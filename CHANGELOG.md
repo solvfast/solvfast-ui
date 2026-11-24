@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.5 — A list that keeps loading asks again, then offers Reload
+
+Fix. `FrappeListView` (`useFrappeList`) could show its loading skeleton until the page was refreshed when a request
+went unanswered. Now, still loading after 3 s (`LIST_RETRY_MS`), it cancels what is still fetching (meta, list
+settings, rows, count) and asks again; still loading after 6 s (`LIST_SLOW_MS`), the skeleton gives way to "This is
+taking longer than usual." with **Reload**, which drops the list's requests and remounts it (as a page refresh would),
+keeping the meta and settings that did load. New messages `listSlow`, `listReload` (en, ar). Tests LV.slow.1, LV.slow.2.
+
 ## 0.11.0-dev.4 — Each section saves itself (sectionEdit, editScope "section")
 
 **Behaviour change.** A record page read first (`sectionEdit`, `editScope` "section", the default) now works like the

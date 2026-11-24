@@ -346,7 +346,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     <>
     <ListView<T>
       // remount once the DocType is known, so default columns and quick filters initialise from it
-      key={f.ready ? "ready" : "meta"}
+      key={`${f.ready ? "ready" : "meta"}-${f.reloads}`}
       viewKey={doctype}
       quickFilterFields={rest.quickFilterFields ?? quickFilterFields}
       loadOptions={rest.loadOptions ?? loadOptions}

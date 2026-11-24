@@ -19,6 +19,8 @@ import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from ".
 import { buildListRequest, type FrappeFilter } from "./query";
 import { parseTags, rowMetaColumns } from "./list/cells";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
+import { Clock, RefreshCw } from "lucide-react";
+import { Button } from "../primitives/button";
 import { formatValue, type FormatContext } from "./services/format";
 import { useFormatContext } from "./FrappeProvider";
 import type { DocPerm, MetaBundle } from "./contract";
@@ -168,6 +170,19 @@ export interface FrappeListOptions<T> {
 type Row = Record<string, unknown>;
 const parseJsonList = (v: unknown): string[] => { if (Array.isArray(v)) return v.map(String); try { const l = JSON.parse(String(v || "[]")) as unknown; return Array.isArray(l) ? l.map(String).filter(Boolean) : []; } catch { return []; } };
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** A list still loading this long asks again for what it waits on; this long, it offers Reload instead of the skeleton. */
+export const LIST_RETRY_MS = 3000;
+export const LIST_SLOW_MS = 6000;
+
+function ListSlowState({ message, action, onReload }: { message: string; action: string; onReload: () => void }) {
+  return (
+    <div role="status" data-list-slow className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+      <Clock aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 text-start text-foreground">{message}</p>
+      <Button size="sm" variant="outline" onClick={onReload}><RefreshCw aria-hidden />{action}</Button>
+    </div>
+  );
+}
 
 /** A row-metadata column's key → its `rowMeta` option. */
 const META_KEY: Record<string, string> = { __indicator: "indicator", _assign: "assignees", _comments: "comments", _liked_by: "likes", _user_tags: "tags" };
@@ -372,6 +387,39 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     if (Object.keys(merged).length) setUserInfo((prev) => (sameJson(prev, { ...prev, ...merged }) ? prev : { ...prev, ...merged }));
   }, [list.data]);
   const err = m.error ?? list.error ?? count.error;
+  // A list still loading after a few seconds asks again for what it is waiting on (a request may have gone unanswered);
+  // a little later it offers Reload, which drops the list's requests and remounts it — what a page refresh would do.
+  const loadingNow = !err && (m.loading || !state || list.isPending);
+  const [reloads, setReloads] = React.useState(0);
+  const [slow, setSlow] = React.useState(false);
+  const retryRef = React.useRef<() => void>(() => {});
+  retryRef.current = () => {
+    // A first load's refetch() would join the unanswered request: cancel what is still fetching, then ask again.
+    const keys = [["sf-frappe", "list-meta", o.doctype], ["sf-frappe", "list-settings", o.doctype], ["sf-frappe", "list", o.doctype],
+      ["sf-frappe", "count", o.doctype]];
+    void Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey, fetchStatus: "fetching" }))).then(() => {
+      if (m.loading) void m.refetch();
+      if (o.listSettings !== false && settingsQ.isPending) void settingsQ.refetch();
+      if (req) { void list.refetch(); if (!countOff) void count.refetch(); }
+    });
+  };
+  React.useEffect(() => {
+    setSlow(false);
+    if (!loadingNow) return;
+    const retry = setTimeout(() => retryRef.current(), LIST_RETRY_MS);
+    const notice = setTimeout(() => setSlow(true), LIST_SLOW_MS);
+    return () => { clearTimeout(retry); clearTimeout(notice); };
+  }, [loadingNow, reloads]);
+  const reload = React.useCallback(() => {
+    void qc.resetQueries({ queryKey: ["sf-frappe", "list", o.doctype] });
+    void qc.resetQueries({ queryKey: ["sf-frappe", "count", o.doctype] });
+    // Settings and meta that did load are kept: only what is still waiting is asked again.
+    if (o.listSettings !== false && settingsQ.isPending) void qc.resetQueries({ queryKey: ["sf-frappe", "list-settings", o.doctype] });
+    if (m.loading || m.error) void qc.resetQueries({ queryKey: ["sf-frappe", "list-meta", o.doctype] });
+    setState(null);
+    setSlow(false);
+    setReloads((n) => n + 1);
+  }, [qc, o.doctype, o.listSettings, settingsQ.isPending, m.loading, m.error]);
   // What a Report-view export of this list sends (`FrappeReportExportDialog` props): the visible columns' fields, the
   // current filters and order, the rows shown and the count (null when off or capped: "Export all matching rows?")
   const reportExport = React.useMemo(() => {
@@ -414,6 +462,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     userSettings: m.userSettings,
     settings,
     ready: !!meta,
+    /** How many times Reload was pressed: the list remounts on each, as on a page refresh. */
+    reloads,
     request: req,
     refetch: () => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } },
     /** A user's display name as far as the list knows it (assignee profiles, User lookups), else the user id. */
@@ -434,9 +484,10 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       totalLabel: countOff ? "" : count.data?.capped ? `${(count.data.count - 1).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}+` : undefined,
       hasMore: countOff || !!count.data?.capped,
       onTotalClick: count.data?.capped ? () => setExactCount(true) : undefined,
-      loading: !err && (m.loading || !state || list.isPending),
+      loading: loadingNow && !slow,
       // FrappeErrorState: the server's message and one action per error kind (Retry only when retrying can help)
-      error: err ? <FrappeErrorState error={err} onRetry={() => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } }} /> : undefined,
+      error: err ? <FrappeErrorState error={err} onRetry={() => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } }} />
+        : loadingNow && slow ? <ListSlowState message={t("listSlow")} action={t("listReload")} onReload={reload} /> : undefined,
       onStateChange,
       onLoadMore: req?.grouped && list.hasNextPage ? () => void list.fetchNextPage() : undefined,
       searchHint: req?.searchNarrowed ? t("searchTitleOnly").replace("{field}", titleLabel) : undefined,

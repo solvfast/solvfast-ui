@@ -150,3 +150,48 @@ describe("P35 integration — FrappeViews carries the List view's filters (SIMUL
     await waitFor(() => expect(JSON.parse(String(gets().at(-1)!.args.filters))).toEqual([["priority", "=", "Low"]]));
   });
 });
+
+describe("List that keeps loading — asks again, then offers Reload (SIMULATED)", () => {
+  // A transport whose `reportview.get` answers only when `answer()` says so: the first calls go unanswered.
+  function hanging(answer: (n: number) => boolean) {
+    const t = site();
+    let n = 0;
+    const transport = Object.assign(async (method: string, args: Record<string, unknown>) => {
+      if (method === "frappe.desk.reportview.get" && !answer(++n)) return new Promise<never>(() => {});
+      return t(method, args);
+    }, t);
+    return { t: transport as typeof t, rowCalls: () => n };
+  }
+
+  it("LV.slow.1 a rows request left unanswered is asked again after a few seconds and the rows show", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { t, rowCalls } = hanging((n) => n > 1);
+      mount(t, {});
+      await waitFor(() => expect(rowCalls()).toBe(1));
+      expect(screen.queryByText("First")).toBeNull();
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(await screen.findByText("First")).toBeTruthy();
+      expect(rowCalls()).toBe(2);
+      expect(document.querySelector("[data-list-slow]")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("LV.slow.2 still loading after the retry: the skeleton gives way to 'taking longer' and Reload, which loads the list", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let open = false;
+      const { t, rowCalls } = hanging(() => open);
+      mount(t, {});
+      await waitFor(() => expect(rowCalls()).toBe(1));
+      await vi.advanceTimersByTimeAsync(6100);
+      expect(rowCalls()).toBe(2);
+      const slow = await waitFor(() => { const el = document.querySelector("[data-list-slow]"); expect(el).toBeTruthy(); return el as HTMLElement; });
+      expect(slow.textContent).toContain("taking longer");
+      open = true;
+      fireEvent.click(within(slow).getByRole("button", { name: /Reload/ }));
+      expect(await screen.findByText("First")).toBeTruthy();
+      expect(document.querySelector("[data-list-slow]")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+});

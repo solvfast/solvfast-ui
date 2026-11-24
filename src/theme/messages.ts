@@ -200,6 +200,8 @@ const en = {
   // ---- frappe:list ----
   listEmptyFiltered: "No records match the current filters.",
   listEmptyNone: "You haven't created a {doctype} yet",
+  listSlow: "This is taking longer than usual.",
+  listReload: "Reload",
   listEmptyFilteredDoctype: "No {doctype} found with matching filters",
   listCreateFirst: "Create your first {doctype}",
   listClearFilters: "Clear filters",
@@ -654,6 +656,8 @@ const ar: Messages = {
   // ---- frappe:list ----
   listEmptyFiltered: "لا توجد سجلات تطابق عوامل التصفية الحالية.",
   listEmptyNone: "لم تُنشئ {doctype} بعد",
+  listSlow: "يستغرق التحميل وقتًا أطول من المعتاد.",
+  listReload: "إعادة التحميل",
   listEmptyFilteredDoctype: "لا توجد نتائج لـ {doctype} تطابق عوامل التصفية",
   listCreateFirst: "أنشئ أول {doctype}",
   listClearFilters: "مسح عوامل التصفية",
