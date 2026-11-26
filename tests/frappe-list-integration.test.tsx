@@ -11,6 +11,7 @@ import { createFrappeClient } from "../src/frappe/client";
 import type { DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
 import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import { FrappeListView, type FrappeListViewProps } from "../src/frappe/FrappeListView";
+import { useFrappeList } from "../src/frappe/useFrappeList";
 import { FrappeViews } from "../src/frappe/views";
 import { createFixtureTransport, viewsDemoBackend, type FixtureTransport } from "../src/frappe/testing";
 
@@ -193,5 +194,39 @@ describe("List that keeps loading — asks again, then offers Reload (SIMULATED)
       expect(await screen.findByText("First")).toBeTruthy();
       expect(document.querySelector("[data-list-slow]")).toBeNull();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("A list whose state came before its meta (SIMULATED)", () => {
+  it("LV.slow.3 the state the list reported before the DocType loaded is used once it loads: the rows are asked for", async () => {
+    const t = site();
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => { release = r; });
+    const calls: string[] = [];
+    const transport = Object.assign(async (method: string, args: Record<string, unknown>) => {
+      calls.push(method);
+      if (method === "frappe.desk.form.load.getdoctype") await held;
+      return t(method, args);
+    }, t) as typeof t;
+    let api: ReturnType<typeof useFrappeList> | null = null;
+    // A host that reports the list's state once, before the meta, and never again (the race seen on a real site).
+    const Probe = () => {
+      api = useFrappeList({ doctype: "Note", columns: [{ key: "title", header: "Title" }] as never });
+      return <span>{api.listProps.rows.map((r) => String((r as Record<string, unknown>).title)).join(",")}</span>;
+    };
+    const client = createFrappeClient({ transport, files: t.files });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={{ user: "u@x.com", roles: ["System Manager"] }} serverMessages={false}>
+          <Probe />
+        </FrappeProvider></QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(api).toBeTruthy());
+    api!.listProps.onStateChange({ search: "", query: { match: "all", conditions: [] } as never, sort: { key: "modified", dir: "desc" } as never, page: 0, pageSize: 20, groupBy: "none", visible: ["title"] });
+    release();
+    expect(await screen.findByText("First")).toBeTruthy();
+    expect(calls).toContain("frappe.desk.reportview.get");
   });
 });

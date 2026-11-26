@@ -316,9 +316,16 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   // its state would fetch rows with `name` only before the real request.
   const metaRef = React.useRef(meta);
   metaRef.current = meta;
+  // The list reports its state once per change, so a report that came before the meta is kept and used when the meta
+  // arrives (and after Reload): without it the rows would never be asked for.
+  const lastReported = React.useRef<ListQueryState | null>(null);
   const onStateChange = React.useCallback((next: ListQueryState) => {
+    lastReported.current = next;
     if (metaRef.current) setState((prev) => (sameJson(prev, next) ? prev : next));
   }, []);
+  React.useEffect(() => {
+    if (meta && !state && lastReported.current) setState(lastReported.current);
+  }, [meta, state]);
 
   // Fiscal years (ERPNext's "Fiscal Year" DocType; none when the site lacks it or the user can't read it). Loaded only
   // when needed — the filter opens, or the query already has a Fiscal Year condition — and once per session.
@@ -416,6 +423,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     // Settings and meta that did load are kept: only what is still waiting is asked again.
     if (o.listSettings !== false && settingsQ.isPending) void qc.resetQueries({ queryKey: ["sf-frappe", "list-settings", o.doctype] });
     if (m.loading || m.error) void qc.resetQueries({ queryKey: ["sf-frappe", "list-meta", o.doctype] });
+    lastReported.current = null;
     setState(null);
     setSlow(false);
     setReloads((n) => n + 1);

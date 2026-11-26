@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.6 — A list no longer waits forever for its own state
+
+Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,
+visible columns). A report that came while the DocType was still loading was dropped, and the list reports only when
+its state changes, so the rows were sometimes never asked for: the skeleton, then "This is taking longer than usual",
+and Reload could stop at the same place. The last report is now kept and used as soon as the DocType is known.
+Test: `LV.slow.3`.
+
 ## 0.11.0-dev.5 — A list that keeps loading asks again, then offers Reload
 
 Fix. `FrappeListView` (`useFrappeList`) could show its loading skeleton until the page was refreshed when a request
