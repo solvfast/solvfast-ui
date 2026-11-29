@@ -255,7 +255,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const selectedCount = sa.selectedCount;
   const bulkBusy = sa.busy;
   const bulkMessage = sa.message;
-  useListRealtime({ port: realtime, doctype, enabled: !f.settings?.disable_auto_refresh, isLargeTable: f.meta?.isLargeTable, suppressed: selectedCount > 0 || bulkBusy, debounceMs: realtimeDebounceMs });
+  useListRealtime({ port: realtime ?? settings.realtime, doctype, enabled: !f.settings?.disable_auto_refresh, isLargeTable: f.meta?.isLargeTable, suppressed: selectedCount > 0 || bulkBusy, debounceMs: realtimeDebounceMs });
   // Desk: frappe.set_route("list", "data-import", { reference_doctype }) — the Data Import LIST (list_view.js:1703-1712)
   const doImport = onImport ?? (() => navigate(dataImportListUrl(doctype), "import"));
   // Desk's sidebar (opt-in) and its "Toggle Sidebar" menu entry (list_view.js:1756-1762)

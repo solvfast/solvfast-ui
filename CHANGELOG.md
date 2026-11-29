@@ -92,6 +92,24 @@ An app card with the same id wins. `FrappeDocTags` takes `addMethod` / `removeMe
 Exported: `FOLLOW_USERS_METHOD`, `UPDATE_FOLLOW_METHOD`, `seenUsers`, `websiteRoute`. Messages `rx*` (en, ar).
 Tests SP.rx.1–4.
 
+### Realtime (GAP-04 / GAP-17: C-10, D-05, D-11, D-12), opt-in
+Additive. No new dependency: the app brings the socket.
+- `createSocketRealtime(socket)` also delivers named events — `on(event, listener)` (`progress`, `notification`,
+  `msgprint`, `task_progress`, …; one socket listener per event) and `subscribeTask(taskId)` (Desk's `task_subscribe`,
+  re-joined on reconnect). `RealtimePort` is unchanged; the additions are the optional `RealtimeEventsPort`
+  (`RealtimeHub` = both; `hasRealtimeEvents(port)`).
+- `createManualRealtime()`: the same hub fed by the host (`emit(event, data)`) — for an app without socket.io-client, a
+  polling / SSE relay or tests.
+- `FrappeProvider realtime`: the default port of every `FrappeListView` (`list_update` → reload) and `FrappeForm`
+  (`doc_update` → refresh a clean form; on a dirty one the existing "modified after you opened it" banner with Reload —
+  D-05) below that is given none. Default: none.
+- `useFrappeProgress` / `FrappeProgressDialog` (D-12): `frappe.publish_progress` (`{ percent }` or `{ progress: [n,
+  total] }`), for the user, a document's room or a task; closes on completion. `progressOf` exported.
+- `useFrappeNotifications({ limit, pollMs, onOpen })` (D-11): Frappe's Notification Log (`get_notification_logs`,
+  `mark_as_read`, `mark_all_as_read`), re-read on the realtime `notification` event; `.panel` fits `AppShell` /
+  `Navbar` `notifications`. `notificationHref(log)` gives Desk's target. Also `useFrappeRealtime`, `useRealtimeEvent`.
+New message `rtProgress` (en, ar). Tests RT.1–RT.7 (fake socket / fixture backend; no socket.io session has run).
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

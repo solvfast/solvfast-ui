@@ -124,7 +124,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   // realtime doc_update, a refetch — is shown, not hidden behind this session's own save)
   const loadedDoc = loaded.data?.doc;
   const doc = local ?? (saved && (!loadedDoc || saved.name !== loadedDoc.name || String(saved.modified ?? "") > String(loadedDoc.modified ?? "")) ? saved : loadedDoc ?? fresh);
-  useRealtimeInvalidation(realtime, creating ? undefined : doctype, creating ? undefined : name);
+  // 0.11.0-rc.1: the provider's port when none is given (FrappeProvider realtime, opt-in)
+  const providerRealtime = useFrappeSettings().realtime;
+  useRealtimeInvalidation(realtime ?? providerRealtime, creating ? undefined : doctype, creating ? undefined : name);
   // the loaded docinfo belongs to the loaded name only (not to a duplicate, a new document or a saved amendment)
   const docinfo = doc && loaded.data && doc.name === loaded.data.doc.name ? loaded.data.docinfo : undefined;
   const permissions = usePermissions(bundle, doc ?? undefined, docinfo);

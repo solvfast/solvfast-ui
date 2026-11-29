@@ -43,6 +43,8 @@ export const parityAGEn = {
   rxViews: "{0} views",
   rxLikes: "Likes",
   rxSeeOnWebsite: "See on Website",
+  // GAP-04 realtime
+  rtProgress: "Progress",
 };
 export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   gridDownload: "تنزيل",
@@ -82,4 +84,5 @@ export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   rxViews: "{0} مشاهدات",
   rxLikes: "الإعجابات",
   rxSeeOnWebsite: "عرض على الموقع",
+  rtProgress: "التقدّم",
 };

@@ -28,6 +28,7 @@ export interface HarnessOpts {
   lang?: "en" | "ar";
   user?: string;
   roles?: string[];
+  realtime?: import("../../src/frappe/contract").RealtimePort;
 }
 
 export function harness(ui: React.ReactElement | ((client: FrappeApi) => React.ReactElement), o: HarnessOpts = {}) {
@@ -37,7 +38,7 @@ export function harness(ui: React.ReactElement | ((client: FrappeApi) => React.R
   const wrap = (node: React.ReactElement) => (
     <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
       <QueryClientProvider client={qc}>
-        <FrappeProvider client={client} session={{ user: o.user ?? "Administrator", roles: o.roles ?? ["System Manager"] }}>{node}</FrappeProvider>
+        <FrappeProvider client={client} realtime={o.realtime} session={{ user: o.user ?? "Administrator", roles: o.roles ?? ["System Manager"] }}>{node}</FrappeProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );
