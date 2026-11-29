@@ -68,6 +68,15 @@ preview goes through the comment sanitizer; Markdown through the new dependency-
 HTML); **Show / Hide** for Password. Read-only rendering and the default (off) are unchanged. New messages `ftx*`
 (en, ar). Tests G10F.1–5.
 
+### SLA countdown (GAP-07 / G-07), opt-in
+Additive. `SayrRecordPage slaCountdown` (`true` or `{ atRiskRatio, atRiskSeconds, tickMs, now }`): each open target
+of a **running** clock shows the time left ("2 h 15 min left") or "Overdue by …", ticking (default every second); a target
+is **At risk** (warning style, `data-sla-at-risk`) when its time left is at most `atRiskSeconds` or at least
+`atRiskRatio` of the policy's target time is used — the host gives the threshold. Paused / fulfilled clocks and met
+targets show no countdown. Due times are read in the site's system time zone (`formatContext.timeZone.system`) through
+the new `systemTimeToEpoch(value, zone)` (`@solvfast/ui/frappe` services). Default: off. Messages `sla*` (en, ar).
+Tests SP.sla.1–4.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

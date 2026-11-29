@@ -22,6 +22,14 @@ export const parityAGEn = {
   ftxBadJson: "Not valid JSON",
   ftxShowPassword: "Show password",
   ftxHidePassword: "Hide password",
+  // GAP-07 SLA countdown (SayrRecordPage slaCountdown)
+  slaLeft: "{0} left",
+  slaOverdue: "Overdue by {0}",
+  slaAtRisk: "At risk",
+  slaDurD: "{0} d",
+  slaDurH: "{0} h",
+  slaDurM: "{0} min",
+  slaDurS: "{0} s",
 };
 export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   gridDownload: "تنزيل",
@@ -42,4 +50,11 @@ export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   ftxBadJson: "ليس JSON صالحًا",
   ftxShowPassword: "إظهار كلمة المرور",
   ftxHidePassword: "إخفاء كلمة المرور",
+  slaLeft: "متبقٍ {0}",
+  slaOverdue: "متأخر {0}",
+  slaAtRisk: "معرّضة للخطر",
+  slaDurD: "{0} ي",
+  slaDurH: "{0} س",
+  slaDurM: "{0} د",
+  slaDurS: "{0} ث",
 };

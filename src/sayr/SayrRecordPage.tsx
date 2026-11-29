@@ -33,7 +33,8 @@ import type { FrappeDoc, FrappeDocField } from "../frappe/contract";
 import { FrappeForm, type FrappeFormProps } from "../frappe/form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../frappe/form/services";
 import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
-import { useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
+import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
+import { systemTimeToEpoch } from "../frappe/services/format";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
 import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
@@ -102,6 +103,24 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
   /** The open page tab, `about`, `history` or a `pageTabs` id (controlled; default: kept by the page, About first). */
   pageTab?: string;
   onPageTabChange?: (id: string) => void;
+  /**
+   * 0.11.0-rc.1 (GAP-07 / G-07), opt-in: the SLA card counts down to each open target ("2 h 15 min left", "Overdue by
+   * 5 min"), ticking while the clock runs (a paused or fulfilled clock shows no countdown). A target is **At risk** (warning
+   * style, `data-sla-at-risk`) when its time left is at most `atRiskSeconds`, or when at least `atRiskRatio` (0–1) of the
+   * policy's target time is used (`sla.targets`). The host provides the threshold (e.g. Sayr's policy setting; the
+   * audit's recommendation is 0.8). Due times are read in the site's system time zone (`FrappeProvider formatContext
+   * .timeZone.system`), else as browser-local time. Default: off — the card shows "Due {date}" as before.
+   */
+  slaCountdown?: boolean | SlaCountdownOptions;
+}
+
+export interface SlaCountdownOptions {
+  atRiskRatio?: number;
+  atRiskSeconds?: number;
+  /** Tick interval in ms (default 1000). */
+  tickMs?: number;
+  /** Clock for tests. */
+  now?: () => number;
 }
 
 /** A page tab of the app's (e.g. Activities): rendered only while open, for the record as loaded. */
@@ -136,7 +155,7 @@ export function useSayrCall<D>(method: string, args: Record<string, unknown>, ke
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
-  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", ...form
+  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", slaCountdown, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
   const api = useFrappeApi();
@@ -145,6 +164,7 @@ export function SayrRecordPage({
   // One form drops the tab breaks and still leaves out what the app's own `fieldFilter` leaves out.
   const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
   const { session } = useFrappeSettings();
+  const formatCtx = useFormatContext();
   const meta = useMetaBundle(doctype);
   const loaded = useDoc(doctype, name);
   const doc = loaded.data?.doc as FrappeDoc | undefined;
@@ -297,7 +317,7 @@ export function SayrRecordPage({
         ) : <Skeleton className="h-8" />}
       </RailCard>
     ),
-    sla: <RailCard id="sla" icon={Timer} title={t("rpSla")}>{page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} />}</RailCard>,
+    sla: <RailCard id="sla" icon={Timer} title={t("rpSla")}>{page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />}</RailCard>,
     playbook: (
       <RailCard id="playbook" icon={ListChecks} title={t("rpPlaybook")}>
         {page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
@@ -425,24 +445,64 @@ function lifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: Frappe
   return [...visited.map((v) => step(v.state, v.entry)), ...(current ? [step(current, currentEntry)] : [])];
 }
 
-function SlaBody({ data, t, language }: { data?: RecordPageData; t: T; language: string }) {
+/** "1 d 2 h", "2 h 15 min", "15 min 20 s" — the two largest units. */
+function remainingText(ms: number, t: T): string {
+  const s = Math.max(0, Math.floor(Math.abs(ms) / 1000));
+  const parts: Array<[number, Parameters<T>[0]]> = [[Math.floor(s / 86400), "slaDurD"], [Math.floor((s % 86400) / 3600), "slaDurH"], [Math.floor((s % 3600) / 60), "slaDurM"], [s % 60, "slaDurS"]];
+  const first = parts.findIndex(([n]) => n > 0);
+  if (first < 0) return fmt(t("slaDurS"), 0);
+  return parts.slice(first, first + 2).filter(([n], i) => i === 0 || n > 0).map(([n, k]) => fmt(t(k), n)).join(" ");
+}
+
+function useTicker(on: boolean, tickMs: number, now: () => number): number {
+  const [at, setAt] = React.useState(now);
+  React.useEffect(() => {
+    if (!on) return;
+    setAt(now());
+    const id = setInterval(() => setAt(now()), tickMs);
+    return () => clearInterval(id);
+  }, [on, tickMs, now]);
+  return at;
+}
+
+function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: RecordPageData; t: T; language: string; countdown?: SlaCountdownOptions; systemTimeZone?: string }) {
   const sla = data?.sla;
+  const clockNow = countdown?.now ?? Date.now;
+  const ticking = !!countdown && !!sla && sla.deployed && sla.clock?.status === "Running";
+  const nowMs = useTicker(ticking, countdown?.tickMs ?? 1000, clockNow);
   if (!sla || !sla.deployed) return <Empty>{t("rpNoSla")}</Empty>;
   const level = sla.level ? t(`rpLevel${sla.level}` as Parameters<T>[0]) || sla.level : null;
   const clock = sla.clock;
   const breached = !!clock && (clock.first_response.breached || clock.resolution.breached);
   const status = clock ? (breached ? { text: t("rpBreached"), variant: "destructive" as const }
     : { text: t(`rpSla${clock.status}` as Parameters<T>[0]), variant: ({ Running: "info", Paused: "warning", Fulfilled: "success" } as const)[clock.status] }) : null;
-  const target = (label: string, clockTarget: SlaTargetClock | undefined, seconds?: number) => (
-    <div className="flex items-start justify-between gap-2">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn("text-end font-medium", clockTarget?.breached ? "text-destructive" : "text-foreground")}>
-        {clockTarget?.met_on ? fmt(t("rpMetAt"), dateTime(parseFrappeTime(clockTarget.met_on), language))
-          : clockTarget?.due ? fmt(t("rpDueAt"), dateTime(parseFrappeTime(clockTarget.due), language))
-          : seconds ? fmt(t("rpTarget"), duration(seconds, t)) : "—"}
-      </span>
-    </div>
-  );
+  const target = (label: string, clockTarget: SlaTargetClock | undefined, seconds?: number) => {
+    // GAP-07 (opt-in): time left on an open target, At risk past the host's threshold
+    // only a running clock counts down: a paused one has no running time (Sayr re-plans the due time on resume)
+    const due = countdown && clockTarget?.due && !clockTarget.met_on && clock?.status === "Running" ? systemTimeToEpoch(clockTarget.due, systemTimeZone) : Number.NaN;
+    const left = Number.isNaN(due) ? null : due - nowMs;
+    const overdue = left != null && (left <= 0 || !!clockTarget?.breached);
+    const ratio = countdown?.atRiskRatio;
+    const atRisk = left != null && !overdue && (
+      (countdown?.atRiskSeconds != null && left <= countdown.atRiskSeconds * 1000)
+      || (ratio != null && !!seconds && 1 - left / (seconds * 1000) >= ratio));
+    return (
+      <div className="flex items-start justify-between gap-2" data-sla-target={label}>
+        <span className="text-muted-foreground">{label}</span>
+        <span className={cn("text-end font-medium", clockTarget?.breached || overdue ? "text-destructive" : atRisk ? "text-warning" : "text-foreground")}>
+          {clockTarget?.met_on ? fmt(t("rpMetAt"), dateTime(parseFrappeTime(clockTarget.met_on), language))
+            : clockTarget?.due ? fmt(t("rpDueAt"), dateTime(parseFrappeTime(clockTarget.due), language))
+            : seconds ? fmt(t("rpTarget"), duration(seconds, t)) : "—"}
+          {left != null ? (
+            <span className="block text-[11px] font-normal" data-sla-countdown={overdue ? "overdue" : atRisk ? "at-risk" : "ok"} data-sla-at-risk={atRisk || undefined} aria-live="off">
+              {overdue ? fmt(t("slaOverdue"), remainingText(left, t)) : fmt(t("slaLeft"), remainingText(left, t))}
+              {atRisk ? <Badge variant="warning" className="ms-1.5 h-4 px-1 text-[10px]">{t("slaAtRisk")}</Badge> : null}
+            </span>
+          ) : null}
+        </span>
+      </div>
+    );
+  };
   return (
     <div className="space-y-2 text-xs" data-sla-status={clock ? (breached ? "breached" : clock.status) : "none"}>
       <div className="flex items-center justify-between gap-2">

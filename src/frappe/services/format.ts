@@ -258,6 +258,28 @@ export function convertZone(p: Parts, from: string, to: string): Parts {
 }
 
 /**
+ * 0.11.0-rc.1 (GAP-07): a server datetime ("YYYY-MM-DD HH:mm:ss[.ffffff]", naive, in the site's SYSTEM time zone —
+ * Frappe stores and sends system time) → epoch ms. With `systemTimeZone` the wall time is read in that zone (so a
+ * countdown is right whatever the browser's zone); without it, as browser-local time (what `Date.parse` does). NaN when
+ * unparsable.
+ */
+export function systemTimeToEpoch(value: string | null | undefined, systemTimeZone?: string): number {
+  if (!value) return Number.NaN;
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value);
+  if (!m) return Date.parse(value);
+  const p: Parts = { y: +m[1]!, mo: +m[2]!, d: +m[3]!, h: +m[4]!, mi: +m[5]!, s: +(m[6] ?? 0) };
+  if (!systemTimeZone) return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime();
+  try {
+    const guess = asUtc(p);
+    let instant = guess - (asUtc(zoneParts(guess, systemTimeZone)) - guess);
+    instant = guess - (asUtc(zoneParts(instant, systemTimeZone)) - instant);
+    return instant;
+  } catch {
+    return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime();
+  }
+}
+
+/**
  * Run 1 (C-24): a date typed in the user's date format → "YYYY-MM-DD" (Desk date.js `parse`, frappe.datetime.user_to_str).
  * The pattern's tokens (YYYY, YY, MM, M, DD, D) are matched in order against the digit groups of the text; any separator
  * is accepted. Null when the groups do not fit or the date does not exist (31-02).
