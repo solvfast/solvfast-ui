@@ -2,7 +2,7 @@
  * @solvfast/ui/frappe — the optional Frappe layer. Requires `@tanstack/react-query` ^5 and a page served by the
  * Frappe site (same origin). The core entry never imports this. See docs/FRAPPE.md.
  */
-export { createFrappeClient, FrappeError, toFrappeError } from "./client";
+export { createFrappeClient, FrappeError, toFrappeError, frappeResponseError } from "./client";
 export type { FrappeClient, FrappeClientOptions, FrappeTransport, FrappeResponse, DocField, DocMeta, GetListArgs, FrappeFilesTransport, DownloadedFile, UploadFileOptions } from "./client";
 export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
 export type { FrappeProviderProps, FrappeSettings } from "./FrappeProvider";

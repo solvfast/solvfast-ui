@@ -14,6 +14,18 @@ ready yet. Save it again in a moment.") instead of "The type X has no DocType ye
 say `No metadata for "X"`, `X not found` and "The list's fields are not loaded yet.". New message `famTypeNotReady`
 (en, ar). Guard test `V24.1` scans every string literal in `src` (simulator excepted). Tests V24.1, V24.2.
 
+### Errors (GAP-03) — field errors in any language; the package's error rules for any transport
+Additive / fix.
+- `fieldErrorsFromFrappeError` (used by `FrappeFormView` on a failed save) maps a `MandatoryError` /
+  `LinkValidationError` to its fields when the server answers in Arabic (or any language): after the English phrases,
+  a language-neutral pass uses the error class and Frappe's own message shapes (": {label}" ending, "#{idx}" for a child
+  row, "{label}: {value}" items). English results are unchanged. Tests E03.1–E03.3, E03.7.
+- `frappeResponseError(status, body)` (`@solvfast/ui/frappe`): the default transport's failure rule as a function —
+  `FrappeError` (`kind`, `excType`, `messages` with the server HTML, `_error_message` first on 403, `session_expired` →
+  401) or `null`. For a host that keeps its own `fetch`. Test E03.4–E03.5.
+- `createFrappeClient({ searchParams })`: query parameters on every request URL of the default transports (calls,
+  downloads, uploads), e.g. `() => ({ _lang })`; never in the body. Without it URLs are unchanged. Test E03.6.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

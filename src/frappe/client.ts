@@ -163,6 +163,36 @@ export interface FrappeClientOptions {
   session?: SessionUser | (() => SessionUser | undefined);
   /** Replace the binary transport (`download` / `uploadFile`) — tests, another auth scheme. Default: fetch, like `transport`. */
   files?: FrappeFilesTransport;
+  /**
+   * 0.11.0-rc.1 (GAP-03): query parameters added to every request URL of the default transports (JSON calls,
+   * downloads, uploads) — e.g. `() => ({ _lang: currentLanguage() })`, so the server answers in the language on
+   * screen. Read on every request when a function. Never put in the body: Frappe's list methods pass body keys on to the
+   * query. With it a host keeps the package's own transport (FrappeError with `exc_type`, `_server_messages`,
+   * `_error_message`, session expiry) instead of injecting a `transport` of its own.
+   */
+  searchParams?: Record<string, string> | (() => Record<string, string> | undefined);
+}
+
+/** `/api/method/<method>` with the client's `searchParams` (0.11.0-rc.1). */
+function methodUrl(opts: FrappeClientOptions, method: string): string {
+  const extra = typeof opts.searchParams === "function" ? opts.searchParams() : opts.searchParams;
+  const q = extra ? new URLSearchParams(Object.entries(extra).filter(([, v]) => v != null && v !== "")).toString() : "";
+  return `${opts.baseUrl ?? ""}/api/method/${method}${q ? `?${q}` : ""}`;
+}
+
+/**
+ * 0.11.0-rc.1 (GAP-03): the package's failure rule for one HTTP answer, for a host that keeps its own `fetch` (a
+ * custom `transport`) but wants the package's error semantics. Returns the `FrappeError` the default transport would
+ * throw — when the status is not 2xx, the body names an `exc_type`, or it says `session_expired` — else `null`.
+ * `body` is the parsed JSON (`{}` when empty; `{ message: text }` when the answer was not JSON).
+ *
+ *   const res = await fetch(url, init); const body = await res.json().catch(() => ({}));
+ *   const err = frappeResponseError(res.status, body); if (err) throw err; return body;
+ */
+export function frappeResponseError(status: number, body: Record<string, unknown> | null | undefined): FrappeError | null {
+  const data = body ?? {};
+  const ok = status >= 200 && status < 300;
+  return !ok || typeof data.exc_type === "string" || data.session_expired ? toFrappeError(status, data) : null;
 }
 
 export interface SessionUser { user: string; fullName?: string }
@@ -258,7 +288,7 @@ function fetchTransport(opts: FrappeClientOptions): FrappeTransport {
     if (token) headers["X-Frappe-CSRF-Token"] = token;
     let res: Response;
     try {
-      res = await (opts.fetch ?? fetch)(`${opts.baseUrl ?? ""}/api/method/${method}`, {
+      res = await (opts.fetch ?? fetch)(methodUrl(opts, method), {
         method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args),
       });
     } catch (e) {
@@ -267,7 +297,8 @@ function fetchTransport(opts: FrappeClientOptions): FrappeTransport {
     const text = await res.text();
     let data: Record<string, unknown> = {};
     try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { data = { message: text.slice(0, 200) }; }
-    if (!res.ok || typeof data.exc_type === "string" || data.session_expired) throw toFrappeError(res.status, data);
+    const failed = frappeResponseError(res.status, data);
+    if (failed) throw failed;
     return data as FrappeResponse;
   };
 }
@@ -293,7 +324,7 @@ function fetchFilesTransport(opts: FrappeClientOptions): FrappeFilesTransport {
       const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "*/*" };
       const t = token(); if (t) headers["X-Frappe-CSRF-Token"] = t;
       let res: Response;
-      try { res = await doFetch(`${opts.baseUrl ?? ""}/api/method/${method}`, { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args) }); } catch (e) { throw network(e); }
+      try { res = await doFetch(methodUrl(opts, method), { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args) }); } catch (e) { throw network(e); }
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok || type.includes("application/json")) return failed(res);
       return { blob: await res.blob(), filename: filenameOf(res, method.split(".").pop() ?? "download"), contentType: type };
@@ -313,7 +344,7 @@ function fetchFilesTransport(opts: FrappeClientOptions): FrappeFilesTransport {
       const headers: Record<string, string> = { Accept: "application/json" };
       const t = token(); if (t) headers["X-Frappe-CSRF-Token"] = t;
       let res: Response;
-      try { res = await doFetch(`${opts.baseUrl ?? ""}/api/method/upload_file`, { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: form }); } catch (e) { throw network(e); }
+      try { res = await doFetch(methodUrl(opts, "upload_file"), { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: form }); } catch (e) { throw network(e); }
       const text = await res.text();
       let data: Record<string, unknown> = {};
       try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { data = { message: text.slice(0, 200) }; }
