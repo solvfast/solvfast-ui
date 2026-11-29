@@ -3,6 +3,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Breadcrumbs, ThemeProvider } from "../src";
+import { UserMenu } from "../src/shell/UserMenu";
 import { FrappeProvider, currencyInfoFromRecord, currencySymbolOf, formatCurrency, withCurrencyRecords } from "../src/frappe";
 import { FrappeFormView } from "../src/frappe/form";
 import type { DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
@@ -81,5 +82,34 @@ describe("E-06 the real Currency record", () => {
     cleanup();
     harness(view(doc("SAR"), false) as never, { meta: { Bill: [INV] } });
     expect(document.querySelector("[data-currency-symbol]")).toBeNull();
+  });
+});
+
+describe("E-03 user menu items (ShellUser.menuItems)", () => {
+  const base = { name: "sara@x.com", fullName: "Sara Ahmed", onProfile: vi.fn(), onLogout: vi.fn() };
+  it("R3U.1 app entries between My Profile and Log out, EN/AR labels, a checkbox entry, a link; none → as before", async () => {
+    const onSettings = vi.fn(); const onWidth = vi.fn();
+    const items = [
+      { id: "settings", label: { en: "My Settings", ar: "إعداداتي" }, onSelect: onSettings },
+      { id: "width", label: { en: "Full width", ar: "عرض كامل" }, checked: true, onSelect: onWidth, separatorBefore: true },
+      { id: "help", label: "Help", href: "/help" },
+    ];
+    render(<ThemeProvider defaultLanguage="ar" storageKeys={null}><UserMenu user={{ ...base, menuItems: items }} /></ThemeProvider>);
+    fireEvent.keyDown(screen.getByRole("button", { name: "الحساب" }), { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    const names = [...menu.querySelectorAll("[role^='menuitem']")].map((e) => e.textContent?.trim());
+    expect(names).toEqual(["ملفي الشخصي", "إعداداتي", "عرض كامل", "Help", "تسجيل الخروج"]);
+    const width = within(menu).getByRole("menuitemcheckbox", { name: "عرض كامل" });
+    expect(width.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(width);
+    expect(onWidth).toHaveBeenCalledTimes(1);
+    expect((within(menu).getByText("Help").closest("a") as HTMLAnchorElement).getAttribute("href")).toBe("/help");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "إعداداتي" }));
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<ThemeProvider defaultLanguage="en" storageKeys={null}><UserMenu user={base} /></ThemeProvider>);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account" }), { key: "Enter" });
+    const m2 = await screen.findByRole("menu");
+    expect([...m2.querySelectorAll("[role^='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["My Profile", "Log out"]);
   });
 });

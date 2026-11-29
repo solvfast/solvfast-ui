@@ -136,7 +136,7 @@ export type { AppSwitcherProps, SwitcherApp, SwitcherSection } from "./shell/App
 export { NotificationPanel } from "./shell/NotificationPanel";
 export type { NotificationPanelProps, NotificationItem } from "./shell/NotificationPanel";
 export { UserMenu, userInitials } from "./shell/UserMenu";
-export type { UserMenuProps, ShellUser } from "./shell/UserMenu";
+export type { UserMenuProps, ShellUser, ShellUserMenuItem } from "./shell/UserMenu";
 export { CompanyLogo } from "./shell/CompanyLogo";
 export type { CompanyLogoProps } from "./shell/CompanyLogo";
 export { defaultIsActive, pathMatches, deepestActive, loc } from "./shell/nav";
