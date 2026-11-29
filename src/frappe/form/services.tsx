@@ -59,6 +59,9 @@ export interface FormServices {
   /** 0.11.0-rc.1 (GAP-10 / A-08), opt-in: Desk's grid **Download** / **Upload** (CSV, grid.js `setup_allow_bulk_edit`)
    *  on Table fields whose DocField has `allow_bulk_edit`. Default off (no buttons). `FrappeFormView gridBulkEdit` sets it. */
   gridBulkEdit?: boolean;
+  /** 0.11.0-rc.1 (GAP-10 / A-01), opt-in: Copy on Code / JSON / HTML Editor / Markdown Editor, JSON validity flag,
+   *  Edit / Preview for Markdown and HTML Editor, Show / Hide for Password (fieldExtras.tsx). Default off. */
+  fieldTypeParity?: boolean;
 }
 
 const OverridesContext = React.createContext<Partial<FormServices> | null>(null);
@@ -103,6 +106,7 @@ export function useFormServices(): FormServices {
         return typeof r?.message === "string" ? r.message : null;
       }),
       ...(o?.gridBulkEdit ? { gridBulkEdit: true } : {}),
+      ...(o?.fieldTypeParity ? { fieldTypeParity: true } : {}),
     };
   }, [api, fmt, translations, o]);
 }

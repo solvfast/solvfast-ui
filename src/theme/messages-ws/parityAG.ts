@@ -16,6 +16,12 @@ export const parityAGEn = {
   emailBackToEdit: "Back to editing",
   emailPreviewLabel: "E-mail preview",
   emailNoSubject: "(no subject)",
+  // A-01 field-type extras
+  ftxEdit: "Edit",
+  ftxPreview: "Preview",
+  ftxBadJson: "Not valid JSON",
+  ftxShowPassword: "Show password",
+  ftxHidePassword: "Hide password",
 };
 export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   gridDownload: "تنزيل",
@@ -31,4 +37,9 @@ export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   emailBackToEdit: "العودة إلى التحرير",
   emailPreviewLabel: "معاينة البريد",
   emailNoSubject: "(بلا موضوع)",
+  ftxEdit: "تحرير",
+  ftxPreview: "معاينة",
+  ftxBadJson: "ليس JSON صالحًا",
+  ftxShowPassword: "إظهار كلمة المرور",
+  ftxHidePassword: "إخفاء كلمة المرور",
 };

@@ -146,6 +146,10 @@ export interface FrappeFormViewProps extends FormEventsConfig {
   /** 0.11.0-rc.1 (GAP-10 / A-08), opt-in: Desk's grid Download / Upload (CSV) on Table fields with `allow_bulk_edit`
    *  (same as `FrappeFormServices value={{ gridBulkEdit: true }}`). Default off. */
   gridBulkEdit?: boolean;
+  /** 0.11.0-rc.1 (GAP-10 / A-01), opt-in: closer Desk parity for text-like field types — Copy on Code / JSON / HTML
+   *  Editor / Markdown Editor, a JSON validity flag, Edit / Preview for Markdown and HTML Editor, Show / Hide for
+   *  Password (same as `FrappeFormServices value={{ fieldTypeParity: true }}`). Default off. */
+  fieldTypeParity?: boolean;
   /** With `sectionEdit`: what an Edit opens.
    *  - `"section"` (default): each section has its own Edit and Cancel (putting back what is saved there).
    *  - `"record"`: one Edit (`data-record-edit`, in the `header` context's `editAction`, else in the toolbar) opens every
@@ -1270,6 +1274,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </FrappeAttachHost>
   );
   // A-08 (opt-in): the grids below offer Desk's bulk-edit Download / Upload
-  return props.gridBulkEdit ? <FrappeFormServices value={GRID_BULK_EDIT}>{body}</FrappeFormServices> : body;
+  const optIn = OPT_INS[(props.gridBulkEdit ? 1 : 0) + (props.fieldTypeParity ? 2 : 0)];
+  return optIn ? <FrappeFormServices value={optIn}>{body}</FrappeFormServices> : body;
 }
-const GRID_BULK_EDIT = { gridBulkEdit: true } as const;
+// stable objects (FrappeFormServices memoizes on identity)
+const OPT_INS: ReadonlyArray<{ gridBulkEdit?: boolean; fieldTypeParity?: boolean } | null> = [null, { gridBulkEdit: true }, { fieldTypeParity: true }, { gridBulkEdit: true, fieldTypeParity: true }];

@@ -60,6 +60,14 @@ Additive.
   recipients, subject and the sanitized message. Through the record menu: `menu={{ emailProps: { searchRecipients:
   "contacts", preview: true } }}`. New messages `email*` (en, ar). G10.7–8.
 
+### Field types (GAP-10 / A-01), opt-in
+Additive. `FrappeFormView` / `FrappeForm` / `SayrRecordPage` `fieldTypeParity` (or `FormServices.fieldTypeParity`):
+**Copy** on Code / JSON / HTML Editor / Markdown Editor; JSON that does not parse is flagged ("Not valid JSON",
+`aria-invalid`; the value is kept, like Desk's soft checks); **Edit / Preview** for Markdown Editor and HTML Editor (the
+preview goes through the comment sanitizer; Markdown through the new dependency-free `markdownToHtml`, which escapes raw
+HTML); **Show / Hide** for Password. Read-only rendering and the default (off) are unchanged. New messages `ftx*`
+(en, ar). Tests G10F.1–5.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

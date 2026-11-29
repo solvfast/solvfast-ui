@@ -60,6 +60,7 @@ import { FrappeChildTable, type TableController } from "./FrappeChildTable";
 import { FrappeTableMultiSelect } from "./FrappeTableMultiSelect";
 import type { LinkQuery } from "./events";
 import { useFrappeMessages } from "../feedback/messages";
+import { CODE_LIKE, CodeLikeExtras, PasswordExtras, isValidJson } from "./fieldExtras";
 
 export interface FrappeFieldProps {
   df: EffectiveField;
@@ -380,10 +381,14 @@ export function FrappeField(props: FrappeFieldProps) {
   }
 
   if (TEXTAREA_TYPES.has(ft)) {
-    return shell(
+    // A-01 (opt-in): JSON that does not parse is flagged like Desk's soft checks (the value is kept)
+    const jsonBad = !!s.fieldTypeParity && ft === "JSON" && !isValidJson(str(value));
+    const area = (
       <DebouncedText {...common} multiline debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)} placeholder={placeholder}
-        className={cn(MONO_TYPES.has(ft) && "font-mono", invalid && FIELD_INVALID)} {...(MONO_TYPES.has(ft) ? { dir: "ltr" } : {})} />,
+        className={cn(MONO_TYPES.has(ft) && "font-mono", (invalid || jsonBad) && FIELD_INVALID)} {...(MONO_TYPES.has(ft) ? { dir: "ltr" } : {})}
+        {...(jsonBad ? { "aria-invalid": true } : {})} />
     );
+    return shell(s.fieldTypeParity && !onlyInput && CODE_LIKE.has(ft) ? <CodeLikeExtras fieldtype={ft} value={str(value)}>{area}</CodeLikeExtras> : area);
   }
   // Data and the string types without their own control. P36D.fields: Desk's Data control is ALWAYS `<input type="text"
   // autocomplete="off">` (data.js:4-5, :15) — options Email / Phone / URL / Name only change the validation, not the
@@ -391,10 +396,13 @@ export function FrappeField(props: FrappeFieldProps) {
   // Password (password.js) and the Phone fieldtype (not a Data option) keep their own types.
   const type = ft === "Password" ? "password" : ft === "Phone" ? "tel" : "text";
   const ltr = ft === "Phone" || (ft === "Data" && ["Email", "Phone", "URL"].includes(str(df.options)));
+  const input = (inputType: string) => (
+    <DebouncedText {...common} type={inputType} autoComplete="off" maxLength={maxLength} onPaste={onPaste} debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)}
+      className={cn(invalid && FIELD_INVALID, ft === "Password" && s.fieldTypeParity && "pe-10")} {...(ltr ? { dir: "ltr" } : {})} placeholder={placeholder} />
+  );
   return shell(
     <>
-      <DebouncedText {...common} type={type} autoComplete="off" maxLength={maxLength} onPaste={onPaste} debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)}
-        className={cn(invalid && FIELD_INVALID)} {...(ltr ? { dir: "ltr" } : {})} placeholder={placeholder} />
+      {ft === "Password" && s.fieldTypeParity ? <PasswordExtras render={input} /> : input(type)}
       {softInvalid && !onlyInput && <span className="sr-only" role="status">{interpolate(t("formInvalidFormat"), { type: str(df.options) })}</span>}
     </>,
   );
