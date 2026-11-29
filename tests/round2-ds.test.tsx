@@ -2,7 +2,7 @@
  *  A-01 FT-20). jsdom; SIMULATED backend where a form is rendered. */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { Breadcrumbs, ThemeProvider } from "../src";
+import { Breadcrumbs, ExportDialog, ThemeProvider } from "../src";
 import { UserMenu } from "../src/shell/UserMenu";
 import { FrappeProvider, currencyInfoFromRecord, currencySymbolOf, formatCurrency, withCurrencyRecords } from "../src/frappe";
 import { FrappeFormView } from "../src/frappe/form";
@@ -180,5 +180,20 @@ describe("A-01 field types (opt-in fieldTypeParity)", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Size" }), { key: "Enter" });
     const items = (await screen.findAllByRole("option")).map((o) => o.textContent?.trim());
     expect(items).toEqual(["", "Large", "Medium", "Small"]);
+  });
+});
+
+describe("G-13 Export dialog field names (I-15)", () => {
+  it("R3X.1 default shows each field's technical name (Desk); showFieldnames={false} shows labels only, the mandatory mark stays", () => {
+    const groups = [{ key: "Order", label: "Order", reqd: true, fields: [{ fieldname: "customer_name", label: "Customer", reqd: 1, mandatory: true }, { fieldname: "notes_text", label: "Notes" }] }] as never;
+    const r = render(<ThemeProvider storageKeys={null}><ExportDialog open onOpenChange={() => {}} groups={groups} onExport={() => {}} /></ThemeProvider>);
+    expect(document.body.textContent).toContain("customer_name");
+    expect(document.body.textContent).toContain("notes_text");
+    r.unmount();
+    render(<ThemeProvider storageKeys={null}><ExportDialog open onOpenChange={() => {}} groups={groups} onExport={() => {}} showFieldnames={false} /></ThemeProvider>);
+    expect(document.body.textContent).not.toContain("customer_name");
+    expect(document.body.textContent).not.toContain("notes_text");
+    expect(document.body.textContent).toContain("Customer");
+    expect(document.querySelector("[data-export-field='customer_name']")!.textContent).toMatch(/Customer.+/); // the mandatory mark
   });
 });

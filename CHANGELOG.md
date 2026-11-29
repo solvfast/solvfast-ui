@@ -8,8 +8,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.11.0-rc.3 — Sayr UI parity round 2 (release candidate, not published)
 
-Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 47 props added,
-0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 19 props added.
+Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 50 props added,
+0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 22 props added.
 - **Traceback for authorized viewers only** (marked: default change, owner D-D2): `FrappeProvider canSeeTraceback`
   (`true` | `"system-manager"` | `(session) => boolean`, inherited; `FrappeErrorState canSeeTraceback`) is required in addition
   to `developerMode` — developer mode alone no longer offers "Show traceback". The Data Import log's traceback is gated the same
@@ -44,6 +44,8 @@ Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API 
   <link>_<title_field>`; default none = names as before). F3 (marked: behaviour) — server saved filters list only the user's
   own and global `List Filter` rows even if the server returns more, and `remove` refuses any other id (Frappe lets a List
   Filter writer delete other users' filters). F2 — Workflow `allow_edit` stays enforced in the form (test added).
+- **Export dialog field names** (G-13 / I-15): `ExportDialog` / `FrappeExportDialog showFieldnames` and
+  `FrappeListView exportShowFieldnames` — `false` shows field labels only (default true, Desk's look).
 - Note (unchanged since 0.7): row checkboxes appear only with `bulk` or `selectable`; `selectionMode` alone shows none.
 - No new dependency; package-lock unchanged except the version.
 

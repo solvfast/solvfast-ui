@@ -142,6 +142,9 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
   /** The applied list state (filters, sort, search, page) after each change — e.g. to carry the filters into another view
    *  (`FrappeViews` does). P35 integration. */
   onQueryStateChange?: (state: ListQueryState) => void;
+  /** 0.11.0-rc.3 (G-13): the Export dialog shows each field's technical name under its label (Desk). `false` = labels only,
+   *  for business users. Default true. */
+  exportShowFieldnames?: boolean;
   /** Labels of the Import / Export entries (default: the message catalogue) and of the Export dialog (English by default). */
   ioLabels?: Partial<ExportDialogLabels & { importEntry: string; exportEntry: string; moreActions: string; reportExportEntry: string }>;
 }
@@ -188,7 +191,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -418,7 +421,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (
       <FrappeExportDialog api={api} bundle={f.bundle} open onOpenChange={(o) => !o && setExporting(null)} selectedNames={exporting.names} defaultRecords={exporting.allMatching ? "by_filter" : undefined}
-        filters={f.request?.filters} levels={perms.known ? perms.levels : undefined} labels={ioLabels} />
+        filters={f.request?.filters} levels={perms.known ? perms.levels : undefined} labels={ioLabels} showFieldnames={exportShowFieldnames} />
     )}
     {f.bundle && f.reportExport && reportExporting && (
       <FrappeReportExportDialog api={api} doctype={doctype} open onOpenChange={(o) => !o && setReportExporting(false)} {...f.reportExport} offerTranslate={language !== "en"}

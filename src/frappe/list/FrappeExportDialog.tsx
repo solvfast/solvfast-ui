@@ -39,11 +39,13 @@ export interface FrappeExportDialogProps {
   /** After the server answered with a file (already handed to the browser when possible). */
   onDone?: (file: DownloadedFile) => void;
   labels?: Partial<ExportDialogLabels>;
+  /** 0.11.0-rc.3 (G-13): `false` = field labels only, no technical names (Core `ExportDialog showFieldnames`). Default true. */
+  showFieldnames?: boolean;
   /** Pre-selected Export Type (e.g. "by_filter" for the list's "all matching records" selection). Default: Desk's. */
   defaultRecords?: "all" | "by_filter" | "5_records" | "blank_template";
 }
 
-export function FrappeExportDialog({ api, bundle, open, onOpenChange, selectedNames, filters, levels, importType = "Insert New Records", onDone, labels, defaultRecords: preset }: FrappeExportDialogProps) {
+export function FrappeExportDialog({ api, bundle, open, onOpenChange, selectedNames, filters, levels, importType = "Insert New Records", onDone, labels, defaultRecords: preset, showFieldnames }: FrappeExportDialogProps) {
   const doctype = bundle.meta.name;
   // Run 1 B-39: the DocType, group and field labels in the session language (provider translations / __messages)
   const tr = useFrappeTranslate(bundle);
@@ -82,6 +84,7 @@ export function FrappeExportDialog({ api, bundle, open, onOpenChange, selectedNa
       unselectKeeps={unselectKeeps}
       renderError={(e) => <FrappeErrorState error={e} compact />}
       labels={labels}
+      showFieldnames={showFieldnames}
       onExport={async ({ fileType, records, fields }) => {
         const exportFilters = records === "by_filter" ? (hasSelection ? selectedNamesFilter(doctype, selectedNames!) : (filters ?? [])) : null;
         const file = await downloadExportTemplate(api, { doctype, fileType, exportRecords: records, exportFields: fields, exportFilters });
