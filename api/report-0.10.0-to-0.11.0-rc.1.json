@@ -7,6 +7,7 @@
   "./frappe:CONTACT_LIST_METHOD",
   "./frappe:contactRecipientSearch",
   "./frappe:createManualRealtime",
+  "./frappe:FrappeNotificationsState",
   "./frappe:FrappeProgressDialog",
   "./frappe:FrappeProgressDialogProps",
   "./frappe:FrappeProgressState",

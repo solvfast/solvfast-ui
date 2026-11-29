@@ -11,7 +11,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 Release candidate of 0.11.0: 0.11.0-dev.1 … dev.6 plus the Sayr UI parity A–G work below. **Every new behaviour is
 opt-in**: without the new props / options a consumer renders and requests exactly as on dev.6 — except the wording fix
 (GAP-24) and the `List Filter` DocType key fix (GAP-09), marked below. API (`npm run check:api:0.10`, against the
-published 0.10.0 snapshot `api/0.10.0.json`): 35 exports and 26 component props added, **0 removed**
+published 0.10.0 snapshot `api/0.10.0.json`): 36 exports and 26 component props added, **0 removed**
 (`api/report-0.10.0-to-0.11.0-rc.1.json`). Deprecations kept: `lifecycleHref` / `defaultLifecycleHref` (announced for
 removal in 0.11.0) are still there — removing them is left to the owner's decision for 0.11.0 stable.
 
