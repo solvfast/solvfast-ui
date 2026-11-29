@@ -309,3 +309,11 @@ requests and renders the right shapes — nothing about what a site accepts. Rep
 - Translations need an app or boot dictionary (§7); the `ar` dictionary size per page load is not measured.
 - Workflow `allow_edit` is a client UX rule here; whether the server enforces it on a plain save is UNVERIFIED.
 - Realtime reconnect behaviour and payload details beyond the cited emitters.
+
+
+## 0.11.0-rc.3: who may see a traceback
+`FrappeProvider canSeeTraceback` (`true` | `"system-manager"` | `(session) => boolean`, inherited) is required **in addition
+to** `developerMode` (owner decision: tracebacks only for authorized developers / admins). Developer mode alone shows no
+traceback any more (a change from rc.1 / rc.2). The Data Import log's traceback follows `canSeeTraceback` too
+(`FrappeDataImport showTraceback` overrides). Currency: `currencyInfoFromRecord`, `withCurrencyRecords`, `currencySymbolOf`
+build `formatContext.currencies` from Frappe `Currency` records the host sends (most users cannot read Currency).

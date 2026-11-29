@@ -72,7 +72,7 @@ These statuses cover the 43 DocField types:
 | Date | Partial | The site's date format; no `t` = today key; `options` JSON is ignored. |
 | Datetime | Partial | Edited in the browser's time zone; seconds are dropped. |
 | Time | Partial | 12 h when the site's time format has `a`; a Now button; no `t` key. |
-| Phone | Partial | Free text, `type=tel`. Desk has a country picker and stores `+isd-number`, which the server checks. |
+| Phone | Partial | Free text, `type=tel`; **0.11.0-rc.3** `fieldTypeParity`: country picker, stored `+isd-number` (the server checks it). |
 | Color | Partial | Hex box; no picker popover; no swatch in read display. |
 | Attach, Attach Image | Complete | Desk's uploader (My Device / Library / Link / Camera, Crop, Optimize, private / public, `max_file_size`); in a form the form is saved after an upload. |
 | Image | Complete | Shows the URL in `doc[options]`. |

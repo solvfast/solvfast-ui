@@ -403,3 +403,11 @@ Documented with screenshots in docs/VALIDATION.md and docs/FEATURES.md.
   System Settings → First Day of the Week gets that day on the server (FrappeListView) but Sunday in client mode.
 - Labels outside dates keep the package's wording ("Contains", "Not equals", "Is set" shown as Is → Set / Not Set);
   only the date operators use Frappe's labels.
+
+## 0.11.0-rc.3 notes
+- Field types still missing with `fieldTypeParity`: a syntax-highlighting code editor (Code stays a monospace textarea),
+  a Geolocation map (read-only feature list), Link Advanced Search, Barcode formats other than CODE128, Phone flags (Desk
+  loads them from an outside site), Desk's paste progress dialog for large pastes.
+- Views: Gantt, Dashboard, Map, Tree and Inbox are not implemented (`availableViews` says so).
+- `bulk.rowGuard` sees only loaded rows (`row` is `undefined` otherwise); bulk Edit's fields are chosen with `editFieldFilter`.
+- Tracebacks need `FrappeProvider canSeeTraceback` as well as `developerMode`.

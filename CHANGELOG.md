@@ -6,6 +6,41 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-rc.3 — Sayr UI parity round 2 (release candidate, not published)
+
+Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 45 props added,
+0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 17 props added.
+- **Traceback for authorized viewers only** (marked: default change, owner D-D2): `FrappeProvider canSeeTraceback`
+  (`true` | `"system-manager"` | `(session) => boolean`, inherited; `FrappeErrorState canSeeTraceback`) is required in addition
+  to `developerMode` — developer mode alone no longer offers "Show traceback". The Data Import log's traceback is gated the same
+  (`FrappeDataImport showTraceback`, default the provider's `canSeeTraceback`). Hosts: add `canSeeTraceback="system-manager"`.
+- **Menu targets** (D-C3): `FrappeListView menuTargets` and `FrappeRecordMenu menuTargets` (also `FrappeForm menu`): Import,
+  User Permissions, Role Permissions, Customize offered only with the right AND a host destination; `MenuTarget`,
+  `MenuDestination`, `resolveMenuTarget`. Without `menuTargets` Desk's URLs as before.
+- **Bulk** (D-B1, lifecycle restrictions): `bulk.rowGuard` (per-document veto, never sent, named "Skipped …"),
+  `bulk.docstatusAware` (Submit drafts / Cancel submitted only), `bulk.tagsMethod` (app's Add Tags method),
+  `BulkOutcome.skipped`; `bulkAddTags(…, method?)`.
+- **Record rail** (D-B1/D-B2): `railExtras.share.methods` / `FrappeSidebarShare methods` (`ShareMethods`); the rail's Shared
+  With card gets a "Share this document" button (marked: small visual change — before, sharing was unreachable there until
+  someone was shared with); a list like also updates the cached document.
+- **Connections** (D-A3): `connections.hideWhenEmpty` (real `get_open_count` counts). Marked: a `canRead` that hides every
+  group no longer leaves an empty Connections tab.
+- **Quick Entry** (D-C1): `create.quickEntry: false` keeps the host's creation flow.
+- **Breadcrumbs** (E-04): new `Breadcrumbs` component (root entry). **User menu** (E-03): `ShellUser.menuItems`
+  (`ShellUserMenuItem`).
+- **Currency** (E-06): `currencyInfoFromRecord`, `withCurrencyRecords`, `currencySymbolOf`; with `fieldTypeParity` the Currency
+  input shows its symbol on its side.
+- **Grid** (A-08): `gridParity` (FrappeFormView / FrappeForm / SayrRecordPage / family forms): spreadsheet paste and drag
+  reorder; Core `DataGrid rowDrag`, `canDragRow`, `onPasteCells`.
+- **Field types** (A-01, `fieldTypeParity`): Phone country picker (`FrappePhoneField`, Frappe `country_info`, `+isd-number`),
+  Barcode CODE128 generator (dependency-free, `BarcodeInput generate`), Select `sort_options`, Date `minDate`/`maxDate`
+  (`DateField minDate / maxDate`).
+- **Wording** (G-13; marked: default text): "Table MultiSelect requires a Table with atleast one Link field" → "This field
+  cannot offer choices: its setup is incomplete." (ar too). Guards V24.3 (messages) and V24.4 (literals).
+- New messages (en, ar): `listBulkSkipped`, `listBulkSkipNotDraft`, `listBulkSkipNotSubmitted`, `gridDragRow`, `gridPasted`,
+  `phoneCountry*`, `ftBarcodeText`, `ftBarcodeRefused`.
+- No new dependency; package-lock unchanged except the version.
+
 ## 0.11.0-rc.2 — fixes found by the consumers of rc.1 (release candidate, not published)
 
 From the integration of rc.1 into Sayr Studio and ServeFast (consumer findings). Opt-in unless marked.

@@ -329,7 +329,7 @@ Data fields with options Email, Phone or URL are checked softly: the field is fl
 | HTML, Heading, Button, Image | supported | HTML is sanitized `options`. A Button fires the event named after its fieldname. |
 | Code, JSON, HTML Editor, Markdown Editor | partial | Monospace textarea; no syntax editor, no preview. |
 | Attach, Attach Image | supported | **P36b**: Desk's control — the uploader dialog (My Device / Library / Link), save after upload, Clear with `remove_attach`, Reload File, image preview, the image_field "Change" menu. See §3.1 (incl. Optimize, Crop, Camera). |
-| Phone (fieldtype) | partial | Telephone text box; no country picker. |
+| Phone (fieldtype) | partial | Telephone text box; **0.11.0-rc.3** with `fieldTypeParity`: Desk's country picker (Frappe's `country_info`), stored `+isd-number`. |
 | Autocomplete (P35) | supported | Suggestions from `df.options` (lines, or a JSON list of strings / `{label, value}`, autocomplete.js:147-166); a typed value outside the list is cleared unless `ignore_validation`; an empty list accepts anything. Server-side `_get_options` / `frm.set_query` on Autocomplete are not used. |
 | Fold, Page Break | partial | Treated as a Section Break (no "Show more" folding). |
 | Signature, Geolocation, Barcode, Icon, any other type | not supported | **P35**: listed in the form's issues banner (`analyzeFieldtypes`, `SUPPORTED_FIELDTYPES`) and the raw stored value is shown **read-only** in every status (JSON for objects). Before 0.7 they silently fell back to an editable text box. |
@@ -701,3 +701,16 @@ const source: LocalLinkSource = (doctype) =>
   uploads or server save validation. Hosts must not imply those exist.
 - FrappeField applies no defaults and does not evaluate `depends_on`; the caller does, as with a server. See
   `docs/audit/p36d/FRAPPEFIELD-TRACE.md`.
+
+
+## 0.11.0-rc.3 additions (all opt-in)
+- `FrappeFormView gridParity` (also `FrappeForm`, `SayrRecordPage`, family forms; `FormServices.gridParity`): Desk's grid
+  paste from a spreadsheet (tab-separated; a header row maps by fieldname / label, else values fill the visible columns from
+  the pasted cell; dates in the user's format, numbers converted; rows added where allowed) and drag reorder by the row
+  handle (Alt+↑/↓ on the handle; rows with `_sortable: false` stay). Core `DataGrid rowDrag / canDragRow / onPasteCells`.
+  The CSV Download / Upload stays `gridBulkEdit` + `allow_bulk_edit`.
+- `fieldTypeParity` now also gives: the Currency input's symbol (from `formatContext.currencies`, `currencyInfoFromRecord`),
+  the Phone country picker (`FrappePhoneField`), the Barcode generator (CODE128, stored as Desk's SVG; `BarcodeInput
+  generate`), Select `sort_options`, Date `options` `minDate` / `maxDate` and DocField `min_date` / `max_date`
+  (`DateField minDate / maxDate`).
+- Not yet: syntax-highlighting code editor, Geolocation map, Link Advanced Search (see LIMITATIONS).

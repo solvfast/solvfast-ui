@@ -575,3 +575,13 @@ the browser, not in plain Node; dates come back as Excel serial numbers; `.xls` 
 - Saved filters cannot store OR conjunctions. Realtime is a full reload, not Desk's by-name refresh. "Edit DocType" (System Manager + developer mode) is not in the menu (the session carries no `developer_mode`).
 - Owner columns resolve names through a `User` read; a site that hides the User list shows ids.
 - Simulated only: all behaviour above is tested against recorded shapes and the fixture transport, never a live site. New P35 server calls (`get_group_by_count`, `get_sidebar_stats`, `save_listview_settings`) have SIMULATED handlers only.
+
+
+## 0.11.0-rc.3 additions (all opt-in)
+- `bulk.rowGuard(kind, row, name)` — the host's veto per checked document (a reason or `true` leaves it out; never sent;
+  named in the outcome line). `row` is `undefined` for a document whose row is not loaded. `bulk.docstatusAware` — Submit
+  only drafts, Cancel only submitted. `bulk.tagsMethod` — the app's permission-checked Add Tags method. `BulkOutcome.skipped`.
+- `menuTargets` — strict setup entries: Import, User Permissions, Role Permissions and Customize show only with the right
+  AND a host destination (URL, `{ onSelect }`, `false`); without `menuTargets` Desk's URLs as before.
+- `create.quickEntry: false` — "Add" always goes to `onOpenFullForm` (the host's own flow).
+- A like from the list also updates the cached document (an open record page shows it).
