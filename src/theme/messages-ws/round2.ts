@@ -5,9 +5,14 @@ export const round2En = {
   listBulkSkipped: "Skipped {n}: {names}",
   listBulkSkipNotDraft: "not a draft",
   listBulkSkipNotSubmitted: "not submitted",
+  // A-08 grid paste / drag reorder
+  gridDragRow: "Move row {n} (drag, or Alt+Arrow keys)",
+  gridPasted: "Pasted {0} rows",
 };
 export const round2Ar: { [K in keyof typeof round2En]: string } = {
   listBulkSkipped: "تُرك {n}: {names}",
   listBulkSkipNotDraft: "ليس مسودة",
   listBulkSkipNotSubmitted: "غير مُرسَل",
+  gridDragRow: "نقل الصف {n} (اسحب، أو Alt مع الأسهم)",
+  gridPasted: "لُصق {0} صفوف",
 };

@@ -150,6 +150,10 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  Editor / Markdown Editor, a JSON validity flag, Edit / Preview for Markdown and HTML Editor, Show / Hide for
    *  Password (same as `FrappeFormServices value={{ fieldTypeParity: true }}`). Default off. */
   fieldTypeParity?: boolean;
+  /** 0.11.0-rc.3 (A-08), opt-in: paste rows from a spreadsheet into a grid and drag rows by their handle, as Desk
+   *  (same as `FrappeFormServices value={{ gridParity: true }}`). The CSV Download / Upload stays `gridBulkEdit` +
+   *  `allow_bulk_edit`. Default off. */
+  gridParity?: boolean;
   /** With `sectionEdit`: what an Edit opens.
    *  - `"section"` (default): each section has its own Edit and Cancel (putting back what is saved there).
    *  - `"record"`: one Edit (`data-record-edit`, in the `header` context's `editAction`, else in the toolbar) opens every
@@ -1275,8 +1279,18 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </FrappeAttachHost>
   );
   // A-08 (opt-in): the grids below offer Desk's bulk-edit Download / Upload
-  const optIn = OPT_INS[(props.gridBulkEdit ? 1 : 0) + (props.fieldTypeParity ? 2 : 0)];
+  const optIn = optInsOf((props.gridBulkEdit ? 1 : 0) + (props.fieldTypeParity ? 2 : 0) + (props.gridParity ? 4 : 0));
   return optIn ? <FrappeFormServices value={optIn}>{body}</FrappeFormServices> : body;
 }
-// stable objects (FrappeFormServices memoizes on identity)
-const OPT_INS: ReadonlyArray<{ gridBulkEdit?: boolean; fieldTypeParity?: boolean } | null> = [null, { gridBulkEdit: true }, { fieldTypeParity: true }, { gridBulkEdit: true, fieldTypeParity: true }];
+// stable objects per combination (FrappeFormServices memoizes on identity)
+type OptIns = { gridBulkEdit?: boolean; fieldTypeParity?: boolean; gridParity?: boolean };
+const OPT_INS = new Map<number, OptIns>();
+function optInsOf(bits: number): OptIns | null {
+  if (!bits) return null;
+  let v = OPT_INS.get(bits);
+  if (!v) {
+    v = { ...(bits & 1 ? { gridBulkEdit: true } : {}), ...(bits & 2 ? { fieldTypeParity: true } : {}), ...(bits & 4 ? { gridParity: true } : {}) };
+    OPT_INS.set(bits, v);
+  }
+  return v;
+}

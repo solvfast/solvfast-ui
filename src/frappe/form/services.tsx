@@ -62,6 +62,9 @@ export interface FormServices {
   /** 0.11.0-rc.1 (GAP-10 / A-01), opt-in: Copy on Code / JSON / HTML Editor / Markdown Editor, JSON validity flag,
    *  Edit / Preview for Markdown and HTML Editor, Show / Hide for Password (fieldExtras.tsx). Default off. */
   fieldTypeParity?: boolean;
+  /** 0.11.0-rc.3 (A-08), opt-in: Desk's grid paste from a spreadsheet (tab-separated, with or without a header row,
+   *  controls/table.js:19-117) and drag reorder by the row handle (grid.js:643-678) on editable tables. Default off. */
+  gridParity?: boolean;
 }
 
 const OverridesContext = React.createContext<Partial<FormServices> | null>(null);
@@ -107,6 +110,7 @@ export function useFormServices(): FormServices {
       }),
       ...(o?.gridBulkEdit ? { gridBulkEdit: true } : {}),
       ...(o?.fieldTypeParity ? { fieldTypeParity: true } : {}),
+      ...(o?.gridParity ? { gridParity: true } : {}),
     };
   }, [api, fmt, translations, o]);
 }

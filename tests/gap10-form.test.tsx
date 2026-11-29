@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FrappeFormView } from "../src/frappe/form";
-import { gridTemplateCsv, parseGridCsv } from "../src/frappe/form/FrappeChildTable";
+import { gridTemplateCsv, parseGridCsv, parseGridPaste } from "../src/frappe/form/FrappeChildTable";
 import { EmailComposer } from "../src/record/EmailComposer";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { contactRecipientSearch, CONTACT_LIST_METHOD } from "../src/frappe/record";
@@ -111,6 +111,53 @@ describe("A-08 grid bulk edit (gridBulkEdit + allow_bulk_edit)", () => {
     await waitFor(() => expect(saved).toHaveBeenCalled());
     const items = (saved.mock.calls[0]![0] as FrappeDoc).items as FrappeDoc[];
     expect(items.map((r) => [r.item, r.qty])).toEqual([["Router", 5], ["Switch", 1]]);
+  });
+
+  it("R3G.1 rc.3 gridParity: paste a spreadsheet block into a cell → rows filled from that column, a row added past the end; header row maps by label; saved", async () => {
+    const saved = vi.fn(async (d: FrappeDoc) => ({ doc: d } as never));
+    harness(view({ gridParity: true, onSave: saved }), { meta });
+    const cell = () => document.querySelector("tr[data-row-key='r1'] td[data-col='item']") as HTMLElement;
+    fireEvent.click(cell());
+    const input = await waitFor(() => { const i = cell().querySelector("input"); if (!i) throw new Error("no editor"); return i; });
+    const paste = (text: string) => {
+      const ev = new Event("paste", { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
+      ev.clipboardData = { getData: () => text };
+      act(() => { input.dispatchEvent(ev); });
+      return ev.defaultPrevented;
+    };
+    expect(paste("just one value")).toBe(false); // a single cell: the browser's own paste
+    expect(paste("Router\t5\nSwitch\t1\n\t\n")).toBe(true);
+    await waitFor(() => expect(screen.getByText("Pasted 2 rows")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const items = (saved.mock.calls[0]![0] as FrappeDoc).items as FrappeDoc[];
+    expect(items.map((r) => [r.item, r.qty])).toEqual([["Router", 5], ["Switch", 1]]);
+  });
+
+  it("R3G.2 parseGridPaste: header row by fieldname / label; dates in the user format; numbers; blank rows skipped", () => {
+    const r = parseGridPaste("Qty\tDue\tnope\n3\t05-12-2026\tx\n\t\t\n", ITEM, ["item", "qty", "due"], "item", (v) => (v === "05-12-2026" ? "2026-12-05" : null));
+    expect(r).toEqual({ columns: ["qty", "due"], rows: [{ qty: 3, due: "2026-12-05" }] });
+    expect(parseGridPaste("a\tb", ITEM, ["item", "qty", "due"], "qty")).toEqual({ columns: ["qty", "due"], rows: [{ qty: 0, due: "b" }] });
+    expect(parseGridPaste("solo", ITEM, ["item"], "item")).toBeNull();
+  });
+
+  it("R3G.3 gridParity: rows get a drag handle; drop moves the row; Alt+↓ on the handle moves it; default has no handle", () => {
+    const two = doc({ items: [...(doc().items as FrappeDoc[]), { doctype: "Ticket Item", name: "r2", idx: 2, parent: "T-1", parentfield: "items", parenttype: "Ticket", item: "Hub", qty: 1 }] });
+    const order = () => [...document.querySelectorAll("tr[data-row-key]")].map((tr) => tr.getAttribute("data-row-key"));
+    harness(view({ doc: two }), { meta });
+    expect(document.querySelector("[data-row-drag-handle]")).toBeNull();
+    cleanup();
+    harness(view({ doc: two, gridParity: true }), { meta });
+    expect(order()).toEqual(["r1", "r2"]);
+    const handle = document.querySelector("[data-row-drag-handle='0']") as HTMLElement;
+    const dt = { effectAllowed: "", dropEffect: "", setData: () => {} };
+    fireEvent.dragStart(handle, { dataTransfer: dt });
+    const target = document.querySelector("tr[data-row-key='r2']") as HTMLElement;
+    fireEvent.dragOver(target, { dataTransfer: dt });
+    fireEvent.drop(target, { dataTransfer: dt });
+    expect(order()).toEqual(["r2", "r1"]);
+    fireEvent.keyDown(document.querySelector("[data-row-drag-handle='0']") as HTMLElement, { key: "ArrowDown", altKey: true });
+    expect(order()).toEqual(["r1", "r2"]);
   });
 
   it("G10.5b a before_items_remove handler that keeps a row stops the upload (nothing appended)", async () => {

@@ -30,6 +30,7 @@ import { LAYOUT_TYPES, NO_VALUE_TYPES, TABLE_TYPES } from "./model/fieldtypes";
 import { buildLayout, sectionFields } from "./model/layout";
 import { controlStatus, ladderStatus } from "./model/status";
 import { usePermissions } from "../hooks";
+import { parseUserDate } from "../services/format";
 import { useFormServices } from "./services";
 import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 
@@ -93,6 +94,41 @@ export function parseGridCsv(text: string, meta: DocTypeMeta): { rows: Record<st
     .filter((r) => r.some((c) => c.trim() !== ""))
     .map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i] ?? ""] as const).filter(([c]) => names.has(c)).map(([c, v]) => [c, conv(byName.get(c), v)])));
   return { rows, columns: columns.filter((c) => names.has(c)) };
+}
+
+/**
+ * 0.11.0-rc.3 (A-08): Desk's grid paste (controls/table.js:19-117) as data. `text` is tab-separated (a spreadsheet's
+ * copy); one single cell → null (an ordinary paste). When the first row's first cell names a child field (fieldname or
+ * label, case-insensitive), that row is the header; otherwise the values fill the visible columns from `fromColumn` on.
+ * Blank rows are skipped; Date values are read in the user's date format (`parseDate`), Int / Check → integer,
+ * Float / Currency / Percent → number.
+ */
+export function parseGridPaste(text: string, meta: DocTypeMeta, visible: readonly string[], fromColumn: string, parseDate?: (v: string) => string | null, label: (df: FrappeDocField) => string = (df) => df.label || ""): { columns: string[]; rows: Record<string, unknown>[] } | null {
+  const table = parseCsv(text.replace(/\r?\n$/, ""), { delimiter: "\t" });
+  if (!table.length || (table.length === 1 && table[0]!.length === 1)) return null;
+  const fields = meta.fields.filter((f) => !NO_VALUE_TYPES.has(f.fieldtype));
+  const fieldOf = (name: string) => {
+    const n = name.trim().toLowerCase();
+    return n ? fields.find((f) => f.fieldname.toLowerCase() === n || (f.label || "").toLowerCase() === n || label(f).toLowerCase() === n) : undefined;
+  };
+  let columns: (string | undefined)[];
+  let body = table;
+  if (fieldOf(table[0]![0] ?? "")) { columns = table[0]!.map((c) => fieldOf(c)?.fieldname); body = table.slice(1); }
+  else { const at = visible.indexOf(fromColumn); columns = at < 0 ? [] : visible.slice(at); }
+  const byName = new Map(meta.fields.map((f) => [f.fieldname, f]));
+  const conv = (name: string, v: string): unknown => {
+    const ft = byName.get(name)?.fieldtype;
+    if (ft === "Date") return v ? (parseDate?.(v) ?? v) : v;
+    if (ft === "Int" || ft === "Check" || ft === "Long Int") return Number.parseInt(v, 10) || 0;
+    if (ft === "Float" || ft === "Currency" || ft === "Percent") return Number.parseFloat(v.replace(/,/g, "")) || 0;
+    return v;
+  };
+  const rows = body.filter((r) => r.some((c) => c.trim() !== "")).map((r) => {
+    const out: Record<string, unknown> = {};
+    r.forEach((v, i) => { const c = columns[i]; if (c) out[c] = conv(c, v); });
+    return out;
+  });
+  return { columns: columns.filter((c): c is string => !!c), rows };
 }
 
 /** A file's text (`Blob.text`, else FileReader). */
@@ -224,6 +260,23 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
   const pageSize = Number(childMeta.grid_page_length) || 50;
   // A-08 (opt-in): Desk's Download / Upload for a Table field with allow_bulk_edit
   const bulkEdit = !!s.gridBulkEdit && !!df.allow_bulk_edit;
+  // rc.3 A-08 (opt-in gridParity): paste from a spreadsheet and drag reorder, as Desk does on every editable grid
+  const parity = !!s.gridParity && editable;
+  const fc = s.formatContext;
+  const paste = (rowIndex: number, column: string, text: string): boolean => {
+    const parsed = parseGridPaste(text, childMeta, cols.map((c) => c.df.fieldname), column, (v) => parseUserDate(v, fc), (f) => s.translate(bundle, f.label || ""));
+    if (!parsed || !parsed.rows.length) return false;
+    let at = rowIndex;
+    for (const values of parsed.rows) {
+      // Desk adds a row when the paste runs past the last one (table.js:78-80); only where rows may be added
+      const target = (ctl.count ? at < ctl.count() : at < data.length) ? (ctl.rows[at] ?? data[at]) : canAdd ? ctl.add() : undefined;
+      if (!target) break;
+      for (const [k, v] of Object.entries(values)) ctl.setCell(target.name, k, v);
+      at++;
+    }
+    setBulkNote({ text: fmt(t("gridPasted"), at - rowIndex), error: false });
+    return true;
+  };
   const title = label || s.translate(bundle, df.label || df.fieldname);
   const download = () => {
     const csv = gridTemplateCsv(fmt(t("gridBulkTitle"), title), childMeta, data, { caseNote: t("gridCsvCase"), headerNote: t("gridCsvHeaders"), dateHint: t("gridDateHint") }, (f) => s.translate(bundle, f.label || f.fieldname));
@@ -276,7 +329,11 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
         onDeleteRows={(idx) => void ctl.remove(idx)}
         onMoveRow={(f, to) => ctl.move(f, to)}
         onOpenRow={open}
+        rowDrag={parity}
+        canDragRow={(r) => (r as { _sortable?: unknown })._sortable !== false}
+        onPasteCells={parity ? paste : undefined}
       />
+      {parity && bulkNote && !bulkEdit ? <p role="status" className="mt-1 text-xs text-muted-foreground">{bulkNote.text}</p> : null}
       <Dialog open={!!row} onOpenChange={(o) => { if (!o) setOpenRow(null); }}>
         {row && (
           <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
