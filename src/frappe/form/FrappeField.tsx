@@ -33,7 +33,7 @@ import { Textarea } from "../../primitives/textarea";
 import { Button } from "../../primitives/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../primitives/select";
 import { DateField, DateTimeField } from "../../primitives/date-time-field";
-import { datetimeFromUserInput, datetimeToUserInput, parseUserDate } from "../services/format";
+import { currencySymbolOf, datetimeFromUserInput, datetimeToUserInput, fieldCurrency, parseUserDate } from "../services/format";
 import { RichTextEditor, RichText, sanitizeHtml } from "../../primitives/rich-text-editor";
 import { FieldShell, FIELD_INPUT, FIELD_INVALID, interpolate } from "../../fields/FieldShell";
 import { NumberInput } from "../../fields/NumberInput";
@@ -313,10 +313,14 @@ export function FrappeField(props: FrappeFieldProps) {
     const precision = kind === "int" ? 0
       : kind === "currency" ? dfPrecision ?? fc.currencyPrecision ?? numberFormatInfo(fc.numberFormat).precision
       : dfPrecision ?? fc.floatPrecision ?? null;
+    // rc.3 (A-01 FT-20, opt-in fieldTypeParity): the field's currency symbol in the box, on its side (Currency record from
+    // the host's formatContext.currencies; the code when none; nothing with hide_currency_symbol)
+    const sym = kind === "currency" && s.fieldTypeParity ? currencySymbolOf(fieldCurrency(df, rowDoc, fc), fc) : null;
+    const adorn = sym ? <span className="text-xs text-muted-foreground" data-currency-symbol={sym.symbol}>{sym.symbol}</span> : undefined;
     return shell(
       <NumberInput {...common} kind={kind} value={num(value)} onChange={(v) => onChange(v)} precision={precision}
         numberFormat={fc.numberFormat} rounding={fc.roundingMethod} onUnparsable="clear" invalid={invalid}
-        selectOnFocus placeholder={placeholder} />,
+        selectOnFocus placeholder={placeholder} {...(sym ? (sym.right ? { suffix: adorn } : { prefix: adorn }) : {})} />,
     );
   }
 

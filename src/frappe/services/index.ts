@@ -1,5 +1,5 @@
 /** Foundation services (pure functions). The Lead re-exports these from src/frappe/index.ts. */
-export { formatValue, numberFormatPrecision, formatNumber, formatCurrency, formatDate, formatDatetime, formatTime, formatDuration, secondsToDuration, roundNumber, fieldCurrency, convertZone, defaultFormatContext, parseUserDate, datetimeToUserInput, datetimeFromUserInput, systemTimeToEpoch } from "./format";
+export { formatValue, numberFormatPrecision, formatNumber, formatCurrency, formatDate, formatDatetime, formatTime, formatDuration, secondsToDuration, roundNumber, fieldCurrency, convertZone, defaultFormatContext, parseUserDate, datetimeToUserInput, datetimeFromUserInput, systemTimeToEpoch, currencyInfoFromRecord, withCurrencyRecords, currencySymbolOf } from "./format";
 export type { FormatContext, CurrencyInfo, RoundingMethod } from "./format";
 export { translateLabel, translateText, withTranslations } from "./translate";
 export type { TranslationDictionary } from "./translate";

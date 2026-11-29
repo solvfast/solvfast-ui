@@ -32,6 +32,41 @@ export interface CurrencyInfo {
   symbol_on_right?: boolean | 0 | 1;
   number_format?: string | null;
   fraction_units?: number | null;
+  /** 0.11.0-rc.3: the Currency's `smallest_currency_fraction_value` (e.g. 0.05), kept for rounding displays. */
+  smallest_currency_fraction_value?: number | null;
+}
+
+/**
+ * 0.11.0-rc.3 (E-06): a Frappe `Currency` record (geo/doctype/currency: `name`, `symbol`, `symbol_on_right`,
+ * `number_format`, `fraction_units`, `smallest_currency_fraction_value`, as Desk's boot `:Currency` docs carry them,
+ * boot.py:466-480) → the `CurrencyInfo` the formatters read. Most users cannot read Currency (System Manager and the
+ * Accounts / Sales / Purchase roles only), so the host sends the records from its own boot. Nothing is hard-coded.
+ */
+export function currencyInfoFromRecord(record: Record<string, unknown>): CurrencyInfo {
+  const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+  return {
+    symbol: typeof record.symbol === "string" && record.symbol ? record.symbol : null,
+    symbol_on_right: Number(record.symbol_on_right ?? 0) ? 1 : 0,
+    number_format: typeof record.number_format === "string" && record.number_format ? record.number_format : null,
+    fraction_units: num(record.fraction_units),
+    smallest_currency_fraction_value: num(record.smallest_currency_fraction_value),
+  };
+}
+
+/** 0.11.0-rc.3: `ctx` with these Currency records added to `ctx.currencies` (by `name`); `defaultCurrency` also sets
+ *  `ctx.currency` (sysdefaults.currency). */
+export function withCurrencyRecords(ctx: FormatContext, records: readonly Record<string, unknown>[], defaultCurrency?: string): FormatContext {
+  const currencies = { ...ctx.currencies };
+  for (const r of records) if (typeof r.name === "string" && r.name) currencies[r.name] = currencyInfoFromRecord(r);
+  return { ...ctx, currencies, ...(defaultCurrency ? { currency: defaultCurrency } : {}) };
+}
+
+/** 0.11.0-rc.3: the currency's symbol (unless `hideCurrencySymbol`) and side — the input adornment of a Currency field. */
+export function currencySymbolOf(currency: string | undefined, ctx: FormatContext = {}): { symbol: string; right: boolean } | null {
+  if (!currency || ctx.hideCurrencySymbol) return null;
+  const info = ctx.currencies?.[currency];
+  const symbol = info?.symbol || currency;
+  return { symbol: ctx.translate ? ctx.translate(symbol) : symbol, right: !!Number(info?.symbol_on_right ?? 0) };
 }
 
 /**

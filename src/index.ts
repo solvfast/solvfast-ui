@@ -129,6 +129,8 @@ export { Sidebar } from "./shell/Sidebar";
 export type { SidebarProps, ShellBrand } from "./shell/Sidebar";
 export { MobileNav } from "./shell/MobileNav";
 export type { MobileNavProps } from "./shell/MobileNav";
+export { Breadcrumbs } from "./shell/Breadcrumbs";
+export type { BreadcrumbsProps, BreadcrumbsItem } from "./shell/Breadcrumbs";
 export { AppSwitcher } from "./shell/AppSwitcher";
 export type { AppSwitcherProps, SwitcherApp, SwitcherSection } from "./shell/AppSwitcher";
 export { NotificationPanel } from "./shell/NotificationPanel";
