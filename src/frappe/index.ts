@@ -161,4 +161,4 @@ export * from "./search";
 export * from "./family";
 // 0.11.0-rc.1 — realtime for apps (GAP-04 / GAP-17), opt-in
 export { useFrappeRealtime, useRealtimeEvent, useFrappeProgress, FrappeProgressDialog, progressOf, useFrappeNotifications, notificationHref, NOTIFICATION_LOGS_METHOD, NOTIFICATION_MARK_READ_METHOD, NOTIFICATION_MARK_ALL_READ_METHOD } from "./realtime";
-export type { FrappeProgressState, UseFrappeProgressOptions, FrappeProgressDialogProps, NotificationLog, UseFrappeNotificationsOptions } from "./realtime";
+export type { FrappeProgressState, UseFrappeProgressOptions, FrappeProgressDialogProps, NotificationLog, UseFrappeNotificationsOptions, FrappeNotificationsState } from "./realtime";

@@ -13,7 +13,6 @@
  *  - the header image's Change / Remove (as FrappeFormImage) — with an `image_field` and `write` only.
  */
 import * as React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "../primitives/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
@@ -23,7 +22,6 @@ import { useLocale } from "../theme/ThemeProvider";
 import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../frappe/contract";
 import { useFrappeApi } from "../frappe/FrappeProvider";
 import { useFrappeAttach } from "../frappe/form/FrappeAttachField";
-import { applyDocInfoChange } from "../frappe/services/cache";
 import { Empty, type T } from "./rail";
 
 export interface SayrRailExtras {
@@ -66,12 +64,15 @@ const nameOf = (info: DocInfo | undefined, user: string) => info?.user_info?.[us
 
 export function FollowersBody({ doctype, name, user, docinfo, t }: { doctype: string; name: string; user?: string; docinfo?: DocInfo; t: T }) {
   const api = useFrappeApi();
-  const qc = useQueryClient();
-  const key = ["sf-frappe", "followers", doctype, name];
-  const q = useQuery({
-    queryKey: key,
-    queryFn: async () => ((await api.call(FOLLOW_USERS_METHOD, { doctype, doc_name: name })).message as Array<{ user: string }> | null ?? []).map((r) => r.user),
-  });
+  // plain state (the sayr layer does not use React Query directly — check-boundaries)
+  const [q, setQ] = React.useState<{ data?: string[]; isLoading: boolean }>({ isLoading: true });
+  const load = React.useCallback(async () => {
+    try {
+      const users = ((await api.call(FOLLOW_USERS_METHOD, { doctype, doc_name: name })).message as Array<{ user: string }> | null ?? []).map((r) => r.user);
+      setQ({ data: users, isLoading: false });
+    } catch { setQ((s) => ({ ...s, isLoading: false })); }
+  }, [api, doctype, name]);
+  React.useEffect(() => { void load(); }, [load]);
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState<{ text: string; error: boolean } | null>(null);
   const following = !!user && (q.data ?? []).includes(user);
@@ -79,10 +80,9 @@ export function FollowersBody({ doctype, name, user, docinfo, t }: { doctype: st
     setBusy(true); setNote(null);
     try {
       const r = await api.call(UPDATE_FOLLOW_METHOD, { doctype, doc_name: name, following: !following });
-      await q.refetch();
+      await load();
       // follow_document returns nothing when the user has document-follow notifications off (document_follow.py:51-52)
       if (!following && !r.message) setNote({ text: t("rxFollowNotTaken"), error: false });
-      void applyDocInfoChange(qc, doctype, name);
     } catch (e) {
       setNote({ text: (e as Error).message, error: true });
     } finally { setBusy(false); }

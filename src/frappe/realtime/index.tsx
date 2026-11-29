@@ -159,7 +159,20 @@ export interface UseFrappeNotificationsOptions {
   enabled?: boolean;
 }
 
-export function useFrappeNotifications(o: UseFrappeNotificationsOptions = {}) {
+export interface FrappeNotificationsState {
+  logs: NotificationLog[];
+  items: NotificationItem[];
+  unread: number;
+  loading: boolean;
+  error: unknown;
+  refresh: () => Promise<unknown>;
+  markRead: (name: string) => Promise<void>;
+  markAllRead: () => Promise<void>;
+  /** Ready for `AppShell` / `Navbar` `notifications`. */
+  panel: NotificationPanelProps;
+}
+
+export function useFrappeNotifications(o: UseFrappeNotificationsOptions = {}): FrappeNotificationsState {
   const api = useFrappeApi();
   const qc = useQueryClient();
   const enabled = o.enabled !== false;
@@ -179,8 +192,8 @@ export function useFrappeNotifications(o: UseFrappeNotificationsOptions = {}) {
     id: l.name, body: htmlToText(String(l.subject || l.email_content || "")) || l.name, at: parseFrappeTime(String(l.creation ?? l.modified ?? "")), read: !!Number(l.read ?? 0),
   })), [logs]);
   const setRead = (names: string[] | "all") => qc.setQueryData<NotificationLog[]>(key, (prev) => (prev ?? []).map((l) => (names === "all" || names.includes(l.name) ? { ...l, read: 1 } : l)));
-  const markRead = async (name: string) => { setRead([name]); await api.call(NOTIFICATION_MARK_READ_METHOD, { docname: name }).catch(() => q.refetch()); };
-  const markAllRead = async () => { setRead("all"); await api.call(NOTIFICATION_MARK_ALL_READ_METHOD, {}).catch(() => q.refetch()); };
+  const markRead = async (name: string) => { setRead([name]); await api.call(NOTIFICATION_MARK_READ_METHOD, { docname: name }).then(() => undefined, () => { void q.refetch(); }); };
+  const markAllRead = async () => { setRead("all"); await api.call(NOTIFICATION_MARK_ALL_READ_METHOD, {}).then(() => undefined, () => { void q.refetch(); }); };
   const panel: NotificationPanelProps = {
     items,
     loading: q.isLoading,
