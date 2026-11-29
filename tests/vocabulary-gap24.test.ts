@@ -56,4 +56,19 @@ describe("GAP-24 vocabulary", () => {
     for (const [k, v] of Object.entries(en)) expect(`${k}: ${v.replace(/\{DocType\}/g, "")}`).not.toMatch(/DocType/);
     for (const [k, v] of Object.entries(ar)) expect(`${k}: ${v}`).not.toMatch(/نوع المستند/);
   });
+
+  it("V24.3 rc.3 G-13: no message (en, ar) shows Frappe's internal terms — DocField, eval:, Fetch From, Property Setter, Custom Field, Child Table, Table MultiSelect, permlevel, fieldname, whitelist, docstatus, a bare doctype", () => {
+    // Allowed: the {doctype} placeholder (filled with the record type's label), and Frappe's verbatim docstatus errors of
+    // the plain-Frappe submit flow (owner decision 1: Frappe features stay in the DS; the server sends the same text).
+    const VERBATIM_FRAPPE = new Set(["subCannotDraftToCancelled", "subCannotSubmittedToDraft"]);
+    const TERMS = /DocField|eval:|Fetch From|fetch_from|Property Setter|Custom Field|Child Table|Table MultiSelect|permlevel|fieldname|whitelist|docstatus|\bdoctype\b/i;
+    const hits: string[] = [];
+    for (const lang of ["en", "ar"] as const) {
+      for (const [k, v] of Object.entries(defaultMessages[lang] as Record<string, string>)) {
+        if (VERBATIM_FRAPPE.has(k)) continue;
+        if (TERMS.test(v.replace(/\{doctype\}/gi, ""))) hits.push(`${lang}.${k}: ${v}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
 });
