@@ -35,6 +35,7 @@ import type { FrappeDoc } from "./contract";
 import { FrappeQuickEntry } from "./form/FrappeQuickEntry";
 import { newDoc, type DefaultsContext } from "./form/model/defaults";
 import { quickEntryFields } from "./form/model/quickEntry";
+import { resolveMenuTarget, type MenuTarget } from "./record/formMenu";
 
 type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange" | "loading" | "error" | "onRetry" | "onLoadMore"
   | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like";
@@ -125,6 +126,15 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * turns one off; `menu={false}` turns every entry off.
    */
   menu?: boolean | { import?: boolean; export?: boolean; reportExport?: boolean; userPermissions?: boolean; rolePermissions?: boolean; customize?: boolean; listSettings?: boolean };
+  /**
+   * 0.11.0-rc.3 (D-C3), opt-in strict mode for the setup entries: with `menuTargets`, Import, User Permissions, Role
+   * Permissions and Customize are offered only when the user has the right (as before: `canImport` for Import, System
+   * Manager for the others) AND the host gives a destination here (`import` may also come from `onImport`). An entry
+   * without one is hidden — no broken / Desk-only link for business users. A URL navigates through `onNavigate` (else
+   * `location.assign`); `{ onSelect }` runs the host's action; `false` / `{ allowed: false }` hides. Without `menuTargets`
+   * the Desk URLs below are used, as before.
+   */
+  menuTargets?: Partial<Record<"import" | "userPermissions" | "rolePermissions" | "customize", MenuTarget>>;
   /** Where menu entries navigate (Import without `onImport`, User Permissions, Role Permissions Manager, Customize).
    *  Default: `location.assign(url)`. `url` is Desk's route as a URL (`/app/…` with route options as the query string). */
   onNavigate?: (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => void;
@@ -172,7 +182,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -235,17 +245,21 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // Desk: `frappe.user_roles.includes("System Manager")` (list_view.js:1714-1733, 1772-1776); Customize needs create on
   // Custom Field + Property Setter (:1735-1754) — System Manager / Administrator in stock Frappe
   const sysManager = actsAsSystemManagerFor(session) && !!f.bundle;
+  // rc.3 D-C3: with `menuTargets` an entry needs the host's destination too (strict); without, Desk's URL
+  const targetOf = (key: "import" | "userPermissions" | "rolePermissions" | "customize", desk: string) =>
+    menuTargets ? resolveMenuTarget(menuTargets[key], doctype) : { href: desk } as { href?: string; onSelect?: () => void };
   const navEntries = ([
-    ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), userPermissionsUrl(doctype)],
-    ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), rolePermissionsUrl(doctype)],
-    ["customize", menuOn.customize, t("listMenuCustomize"), customizeUrl(doctype, !!(f.bundle?.meta as { custom?: unknown } | undefined)?.custom)],
-  ] as const).filter(([, on]) => on !== false && sysManager);
+    ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), targetOf("userPermissions", userPermissionsUrl(doctype))],
+    ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), targetOf("rolePermissions", rolePermissionsUrl(doctype))],
+    ["customize", menuOn.customize, t("listMenuCustomize"), targetOf("customize", customizeUrl(doctype, !!(f.bundle?.meta as { custom?: unknown } | undefined)?.custom))],
+  ] as const).filter(([, on, , target]) => on !== false && sysManager && !!target);
   const showListSettings = menuOn.listSettings !== false && sysManager && !!f.meta;
   const [listSettingsOpen, setListSettingsOpen] = React.useState(false);
   const navigate = (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => {
     if (onNavigate) onNavigate(url, entry); else if (typeof location !== "undefined") location.assign(url);
   };
-  const showImport = menuOn.import !== false && canImport(f.bundle?.meta, session, perms.levels[0]);
+  const importTarget = onImport ? { onSelect: onImport } : targetOf("import", dataImportListUrl(doctype));
+  const showImport = menuOn.import !== false && !!importTarget && canImport(f.bundle?.meta, session, perms.levels[0]);
   const showExport = menuOn.export !== false && !!f.bundle;
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
@@ -264,7 +278,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const bulkMessage = sa.message;
   useListRealtime({ port: realtime ?? settings.realtime, doctype, enabled: !f.settings?.disable_auto_refresh, isLargeTable: f.meta?.isLargeTable, suppressed: selectedCount > 0 || bulkBusy, debounceMs: realtimeDebounceMs });
   // Desk: frappe.set_route("list", "data-import", { reference_doctype }) — the Data Import LIST (list_view.js:1703-1712)
-  const doImport = onImport ?? (() => navigate(dataImportListUrl(doctype), "import"));
+  const doImport = () => (importTarget?.onSelect ? importTarget.onSelect() : navigate(importTarget?.href ?? dataImportListUrl(doctype), "import"));
   // Desk's sidebar (opt-in) and its "Toggle Sidebar" menu entry (list_view.js:1756-1762)
   const sidebarCfg = sidebar ? (typeof sidebar === "object" ? sidebar : {}) : null;
   const [sidebarOpen, setSidebarOpen] = React.useState(sidebarCfg?.open !== false);
@@ -278,8 +292,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
         {showExport && <DropdownMenuItem onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}</DropdownMenuItem>}
         {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
         {(navEntries.length > 0 || sidebarCfg || showListSettings) && (showImport || showExport || showReportExport) && <DropdownMenuSeparator />}
-        {navEntries.map(([key, , label, url]) => (
-          <DropdownMenuItem key={key} data-menu={key} onSelect={() => navigate(url, key)}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
+        {navEntries.map(([key, , label, target]) => (
+          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
         ))}
         {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 h-4 w-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
         {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 h-4 w-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}

@@ -30,7 +30,7 @@ import { useDocAction } from "../hooks/useDocMutations";
 import { usePermissions } from "../hooks/usePermissions";
 import type { PrintSettingsInput } from "../list/print";
 import { useRecordDocInfo } from "./data";
-import { customizeHref, formMenuItems, type FormMenuId } from "./formMenu";
+import { customizeHref, formMenuItems, resolveMenuTarget, type FormMenuId, type MenuTarget } from "./formMenu";
 import { FrappeEmailComposer, type FrappeEmailComposerProps } from "./FrappeEmailComposer";
 import { FrappeFormPrint, type FrappeFormPrintProps } from "./FrappeFormPrint";
 import { FrappeReminder } from "./FrappeReminder";
@@ -58,6 +58,10 @@ export interface FrappeRecordMenuProps {
   onRemind?: () => void;
   /** Customize target (Desk URL, see `customizeHref`). Default: `window.location.assign(deskUrl + href)`. */
   onCustomize?: (href: string) => void;
+  /** 0.11.0-rc.3 (D-C3), opt-in strict targets: with `menuTargets`, Customize is offered only when the user may (System
+   *  Manager / Administrator, as before) AND `menuTargets.customize` gives a destination (`MenuTarget`); otherwise it is
+   *  hidden — no Desk link a business user cannot open. Without `menuTargets`: Desk's URL as before. */
+  menuTargets?: { customize?: MenuTarget };
   /** Desk origin for Customize and the print links. Default "". */
   deskUrl?: string;
   undo?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
@@ -106,10 +110,11 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const [notice, setNotice] = React.useState("");
   const roles = session?.user === "Administrator" ? [...(session.roles ?? []), "Administrator"] : session?.roles;
 
+  const customizeTarget = props.menuTargets ? resolveMenuTarget(props.menuTargets.customize, meta.name) : null;
   const entries = formMenuItems({
     meta, doc, can, dirty, printSettings, roles, exclude,
     undo: props.undo ? { canUndo: props.undo.canUndo, canRedo: props.undo.canRedo } : undefined,
-    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew },
+    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew, customize: !props.menuTargets || !!customizeTarget },
   });
 
   const titleValue = meta.title_field ? doc[meta.title_field] : undefined;
@@ -136,6 +141,11 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
     undo: () => props.undo?.onUndo(),
     redo: () => props.undo?.onRedo(),
     customize: () => {
+      if (customizeTarget) {
+        if (customizeTarget.onSelect) return customizeTarget.onSelect();
+        if (props.onCustomize) return props.onCustomize(customizeTarget.href!);
+        return window.location.assign(customizeTarget.href!);
+      }
       const href = customizeHref(meta);
       if (props.onCustomize) props.onCustomize(href); else window.location.assign(`${props.deskUrl ?? ""}${href}`);
     },

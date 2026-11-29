@@ -23,8 +23,8 @@ export { useCommunications } from "./useCommunications";
 export { stateEntries } from "./stateHistory";
 export type { StateEntry } from "./stateHistory";
 // P35 record
-export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER } from "./formMenu";
-export type { FormMenuId, FormMenuEntry, FormMenuInput } from "./formMenu";
+export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER, resolveMenuTarget } from "./formMenu";
+export type { FormMenuId, FormMenuEntry, FormMenuInput, MenuDestination, MenuTarget } from "./formMenu";
 export { FrappeRecordMenu } from "./FrappeRecordMenu";
 export type { FrappeRecordMenuProps } from "./FrappeRecordMenu";
 export { PRINT_PREVIEW_METHOD, DOWNLOAD_PDF_METHOD, printPreviewArgs, downloadPdfUrl, printViewUrl, downloadPdfArgs, parsePrintPreview } from "./formPrint";

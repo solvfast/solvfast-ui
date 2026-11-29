@@ -78,6 +78,24 @@ export function printAllowedForStatus(meta: DocTypeMeta, doc: FrappeDoc, setting
   return !on(meta.is_submittable) || ds === 1 || (on(cancelled) && ds === 2) || (on(draft) && ds === 0);
 }
 
+/**
+ * 0.11.0-rc.3 (D-C3): where a setup entry (Import, User Permissions, Role Permissions, Customize) leads, given by the
+ * host. A URL (navigated through the host's `onNavigate` / `onCustomize`, else `location.assign`), `{ onSelect }` (the
+ * host's own action), `{ href, allowed: false }` / `false` (not offered). `allowed` can only narrow the package's
+ * permission rule (System Manager for the admin entries, `canImport` for Import), never widen it.
+ */
+export type MenuDestination = string | false | { href?: string; onSelect?: () => void; allowed?: boolean };
+/** A destination or a function of the DocType (name) giving one. */
+export type MenuTarget = MenuDestination | ((doctype: string) => MenuDestination);
+/** Resolve a target for a DocType: null = not offered (no destination, `false`, or `allowed: false`). */
+export function resolveMenuTarget(target: MenuTarget | undefined, doctype: string): { href?: string; onSelect?: () => void } | null {
+  const d = typeof target === "function" ? target(doctype) : target;
+  if (!d) return null;
+  if (typeof d === "string") return d ? { href: d } : null;
+  if (d.allowed === false || (!d.href && !d.onSelect)) return null;
+  return { href: d.href, onSelect: d.onSelect };
+}
+
 /** Customize target (toolbar.js:545-559): a custom DocType opens its DocType form, any other Customize Form. Desk URLs. */
 export function customizeHref(meta: DocTypeMeta): string {
   return on(meta.custom) ? `/app/doctype/${encodeURIComponent(meta.name)}` : `/app/customize-form?doc_type=${encodeURIComponent(meta.name)}`;

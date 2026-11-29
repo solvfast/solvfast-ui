@@ -146,6 +146,23 @@ describe("FrappeRecordMenu on the SIMULATED backend", () => {
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Customize" }));
     expect(onCustomize).toHaveBeenCalledWith("/app/customize-form?doc_type=Deal");
   });
+  it("FV.K3b rc.3 D-C3 menuTargets: Customize only with a host destination (strict); the destination is used; never for a Sales User", async () => {
+    const t = site({ user: "sara@x.org", roles: ["System Manager"] });
+    const onCustomize = vi.fn();
+    const { unmount } = mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} menuTargets={{}} />);
+    await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    expect(labels(await openMenu())).not.toContain("Customize");
+    unmount();
+    mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} menuTargets={{ customize: (dt) => `/setup/types/${dt}` }} onCustomize={onCustomize} />);
+    const menu = await openMenu();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Customize" }));
+    expect(onCustomize).toHaveBeenCalledWith("/setup/types/Deal");
+    cleanup();
+    const t2 = site({ user: "lina@x.org", roles: ["Sales User"] });
+    mount(t2, <FrappeRecordMenu bundle={bundle} doc={stored(t2, "Deal", "D-1")!} menuTargets={{ customize: "/setup" }} />);
+    await waitFor(() => expect(calls(t2, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    expect(labels(await openMenu())).not.toContain("Customize");
+  });
   it("FV.K9 Delete asks 'Permanently delete {title} ({name})?', then frappe.client.delete removes it (SIMULATED store) and onDeleted runs", async () => {
     const t = site({ user: "sara@x.org", roles: ["System Manager"] });
     const onDeleted = vi.fn();
