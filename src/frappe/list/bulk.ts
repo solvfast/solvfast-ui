@@ -31,6 +31,9 @@ export interface BulkMenuInput {
   hasEditableFields: boolean;
   /** The host renders Export (it owns the dialog). Desk pushes Export unconditionally (`list_view.js:2092`). */
   exportable?: boolean;
+  /** 0.11.0-rc.2, opt-in: offer Export only with the `export` right (so nothing while the rights are unknown, e.g. no
+   *  session). Default: Desk's unconditional entry (owner decision Phase 27 #1; the server refuses without the right). */
+  exportNeedsRight?: boolean;
 }
 
 /**
@@ -43,7 +46,8 @@ export function listActionsMenu(i: BulkMenuInput): ListActionKind[] {
   const out: ListActionKind[] = [];
   if (editAllowed && can(i.permissions, "write")) out.push("edit");
   // Export: no client check in Desk (list_view.js:2092) — owner decision Phase 27 #1; the server refuses (exporter.py:116-126)
-  if (i.exportable) out.push("export");
+  // 0.11.0-rc.2 (consumer finding), opt-in `exportNeedsRight`: only with the `export` right (unknown rights: none)
+  if (i.exportable && (!i.exportNeedsRight || can(i.permissions, "export"))) out.push("export");
   // Desk offers "Assign To" unconditionally (list_view.js:2095); the server requires READ on each document
   // (assign_to.add → doc.check_permission(), default ptype "read": assign_to.py:67-68, document.py:225). The package
   // asks for read (Phase 26 rule D.1: hide what the server would refuse; nothing is offered without permissions).

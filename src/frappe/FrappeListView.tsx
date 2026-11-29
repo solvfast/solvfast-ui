@@ -95,7 +95,10 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
   realtime?: RealtimePort;
   /** Override the realtime quiet period (ms). Default 2000, 15000 for large tables. */
   realtimeDebounceMs?: number;
-  serverStorage?: boolean | { user?: string; savedFilters?: boolean; userSettings?: boolean; global?: boolean; legacyLocal?: boolean | string };
+  /** Server storage (List Filter rows, user_settings). 0.11.0-rc.2: `savedFilters: { fallback: "local" }` keeps a filter
+   *  in this browser when the server refuses or cannot be read, marked "(this browser)"; with it the user may arrive late
+   *  (`user` omitted: the provider's session user, read at each call). */
+  serverStorage?: boolean | { user?: string; savedFilters?: boolean | { fallback?: "local"; onFallback?: (reason: "unreadable" | "refused" | "no-user", error?: unknown) => void }; userSettings?: boolean; global?: boolean; legacyLocal?: boolean | string };
   /**
    * The list menu's "Import" (Desk `list_view.js:1703-1712`), offered only when `canImport` (DocType `allow_import` and
    * System Manager or the level-0 `import` right — needs `session.roles`), as Desk gates it. Default: Desk's Data Import
@@ -208,6 +211,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       filter: { active: likedByMe, onChange: setLikedByMe },
     };
   }, [likeUser, likedByMe, c, doctype, queryClient, onLikeError, f.userName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fallbackRef = React.useRef<((reason: "unreadable" | "refused" | "no-user", error?: unknown) => void) | undefined>(undefined);
+  fallbackRef.current = typeof serverStorage === "object" && typeof serverStorage.savedFilters === "object" ? serverStorage.savedFilters.onFallback : undefined;
+  const sessionRef = React.useRef<string | undefined>(undefined);
+  sessionRef.current = likeSession?.user && likeSession.user !== "Guest" ? likeSession.user : undefined;
   const metaRef = React.useRef(f.meta);
   metaRef.current = f.meta;
   const effectiveRowKey = (rowKey ?? data.rowKey) as (row: T) => string;
@@ -339,9 +346,12 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     if (rest.storage !== undefined || !server || !f.ready) return rest.storage;
     return {
       prefs: server.userSettings === false ? undefined : createFrappeUserSettings(c, { doctype, initial: f.userSettings, meta: () => metaRef.current }),
-      saved: server.savedFilters === false || !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal }),
+      saved: server.savedFilters === false ? undefined
+        : typeof server.savedFilters === "object" && server.savedFilters.fallback === "local"
+          ? createFrappeSavedFilters(c, { user: () => server.user ?? sessionRef.current, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal ?? true, fallback: "local", localLabel: t("sfThisBrowser"), onFallback: (r, e) => fallbackRef.current?.(r, e) })
+          : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal }),
     };
-  }, [rest.storage, server?.user, server?.userSettings, server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rest.storage, server?.user, server?.userSettings, typeof server?.savedFilters === "object" ? server.savedFilters.fallback ?? "object" : server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype, t]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <ListView<T>

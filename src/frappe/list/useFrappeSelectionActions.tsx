@@ -16,6 +16,7 @@
  * (:17-21) and card checkboxes (:113), so the Core `ImageView` takes the same `listProps` (its header-actions surface
  * mirrors `ListView`'s). One implementation for the three views.
  */
+import type { ListActionKind } from "./bulk";
 import * as React from "react";
 import { Download } from "lucide-react";
 import type { ListViewProps } from "../../list/ListView";
@@ -106,7 +107,11 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
   // Desk hides Edit / Submit / Cancel / Delete and adds the workflow's actions when the DocType has an active Workflow
   // (frappe.model.has_workflow, list_view.js:1806, 1881-1886, 2108-2125) — read from getdoctype's `__workflow_docs`
   const hasWorkflow = bulk?.hasWorkflow ?? !!perms.workflow;
-  const permissions = bulk ? (bulk.permissions ?? ((p: Parameters<PermissionsResult["can"]>[0]) => perms.can(p))) : undefined;
+  const ownCan = (p: Parameters<PermissionsResult["can"]>[0]) => perms.can(p);
+  const permissions = bulk ? (bulk.permissions ?? ownCan) : undefined;
+  // rc.2: without `bulk`, Export alone (Desk: for everyone); `exportNeedsRight` is a `bulk` option, so here it is Desk's rule
+  const exportOnly = bulk ? undefined : { only: ["export"] as ListActionKind[] };
+  const mayExportAlone = !bulk;
 
   const renderBulk = React.useMemo(() => {
     if ((!bulk && !showExport) || !meta) return host.renderBulkActions;
@@ -122,7 +127,7 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
               // Desk's Actions → Export: the exporter preset to "by_filter" on the checked names (bulk_operations.js:463-474), in Desk's position
               onExport={openExport ? () => openExport({ names }) : undefined} exportLabel={exportLabel}
               options={{ allowEdit, ...bulk, hasWorkflow, permissions }} />
-          ) : openExport ? (
+          ) : openExport && mayExportAlone ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openExport({ names })}><Download className="h-4 w-4" /> {exportLabel}</Button>
           ) : null}
           {host.renderBulkActions?.(ctx)}
@@ -141,7 +146,7 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
     client, meta: meta ?? EMPTY_LIST_META, doctype, keys: names, rows: selectedKeys.map((k) => rowByKey.get(k)).filter((r): r is T => r !== undefined),
     docMeta: bundle?.meta, roles: session?.roles, clear: () => clearRef.current(), onBusy: setBusy, onMessage: setMessage,
     onExport: openExport ? () => openExport({ names }) : undefined, exportLabel,
-    options: { allowEdit, ...bulk, hasWorkflow, permissions },
+    options: { allowEdit, ...bulk, hasWorkflow, permissions, ...exportOnly },
   });
   const headerActions: BulkAction<T>[] | undefined = header && meta && (bulk || showExport)
     ? [...hb.actions.map((a): BulkAction<T> => (a.key === "export"

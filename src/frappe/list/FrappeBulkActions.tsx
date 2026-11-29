@@ -26,6 +26,7 @@ import { NumberInput, type NumberKind } from "../../fields/NumberInput";
 import { TimeInput } from "../../fields/TimeInput";
 import type { FrappeDocField, PermType, RealtimePort } from "../contract";
 import { hasRealtimeEvents } from "../services/realtime";
+import { pluralCategory } from "../../lib/plural";
 import { AssignDialog, AssignPicker } from "../../record";
 import type { UserOption } from "../../record/types";
 import type { BulkAction } from "../../list/parts/ListFooter";
@@ -66,13 +67,21 @@ export interface FrappeBulkOptions {
    *  below the server's queue thresholds) so every failure is named and nothing is queued. `true` = those sizes. */
   chunk?: boolean | { delete?: number; update?: number };
   /** 0.11.0-rc.1 (GAP-09): the entries' labels (e.g. `{ clear_assignment: "إلغاء الإسناد" }`). */
-  labels?: Partial<Record<ListActionKind, string>>;
+  labels?: Partial<Record<ListActionKind, BulkLabel>>;
+  /** 0.11.0-rc.2: the fields bulk Edit offers — a predicate over the list's editable fields (`{ name, label, fieldtype }`)
+   *  and / or a fieldtype allow-list (e.g. `["Data", "Select", "Link", "Check", "Date", "Int"]`). Both apply. Default:
+   *  every editable field (Desk). With none left, Edit is not offered. */
+  editFieldFilter?: (field: { name: string; label: string; fieldtype: string }) => boolean;
+  editableFieldtypes?: readonly string[];
+  /** 0.11.0-rc.2, opt-in: offer Export only with the `export` right — also when the provider has no session (the rights
+   *  are then unknown: no Export). Default: Desk's unconditional Export (owner decision Phase 27 #1). */
+  exportNeedsRight?: boolean;
   /**
    * Bulk Print (`bulk_operations.js:7-167`). `settings`: the site's Print Settings (Desk has them in boot; most users
    * cannot read them — pass them from your boot payload; default: the DocType defaults, drafts allowed, cancelled not).
    * `subscribeTask`: wait for `task_complete:<task_id>` of a background print (the contract's RealtimePort has none).
    */
-  print?: { settings?: PrintSettingsInput; subscribeTask?: PrintTaskSubscriber };
+  print?: { settings?: PrintSettingsInput; subscribeTask?: PrintTaskSubscriber; /** rc.2: see FrappePrintDialog `taskTimeoutMs`. */ taskTimeoutMs?: number };
   // (0.11.0-rc.1: with `FrappeProvider realtime` carrying named events and no `subscribeTask`, Print waits for
   //  `task_complete:<task_id>` through it — see `printTaskSubscriberOf`.)
   /** After each action (also failures), e.g. for the app's own refresh or toast. `action` is the workflow action's name. */
@@ -82,6 +91,10 @@ export interface FrappeBulkOptions {
    *  assign_to.js:191-197). Default on; `false` hides it. The bar's popover (`FrappeBulkActions`) never shows it. */
   userGroups?: boolean;
 }
+
+/** 0.11.0-rc.2: one label, one per language, or a function of the language. */
+export type BulkLabel = string | { en: string; ar: string } | ((language: "en" | "ar") => string);
+const labelText = (l: BulkLabel, language: "en" | "ar") => (typeof l === "string" ? l : typeof l === "function" ? l(language) : l[language]);
 
 const ICON = { delete: Trash2, submit: Send, cancel: Ban, edit: Pencil, assign: UserPlus, export: Download, clear_assignment: UserMinus, assignment_rule: Shuffle, add_tags: Tags, print: Printer, workflow: Workflow } as const;
 const LABEL = {
@@ -125,13 +138,17 @@ export interface FrappeBulkActionsProps<T> {
  * `keys` are Frappe DOCUMENT NAMES (sent to the server), not the list's UI row keys.
  */
 export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options, onBusy, onMessage, onExport, exportLabel }: FrappeBulkActionsProps<T>) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
   const { session } = useFrappeSettings();
   const api = React.useMemo(() => withFrappeApi(client), [client]);
-  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: meta.editable.length > 0, exportable: !!onExport })
+  // rc.2: the host may narrow the fields bulk Edit offers
+  const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),
+    [meta.editable, options.editableFieldtypes, options.editFieldFilter]);
+  // rc.2: `exportNeedsRight` (opt-in) gates Export on the export right (listActionsMenu)
+  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: editable.length > 0, exportable: !!onExport, exportNeedsRight: !!options.exportNeedsRight })
     .filter((k) => !options.only || options.only.includes(k))
     .filter((k) => !options.exclude?.includes(k))
     .filter((k) => { const r = options.rights?.[k]; return !r || permitted(options.permissions, r); });
@@ -139,7 +156,13 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const del = (names: string[]) => (chunk ? bulkDeleteChunked(client, doctype, names, chunk.delete) : bulkDelete(client, doctype, names));
   const scu = (names: string[], action: "submit" | "cancel" | "update", data?: Record<string, unknown>) =>
     (chunk ? bulkSubmitCancelOrUpdateChunked(client, doctype, names, action, data, chunk.update) : bulkSubmitCancelOrUpdate(client, doctype, names, action, data));
-  const lbl = (k: ListActionKind) => options.labels?.[k] ?? t(LABEL[k]);
+  const lbl = (k: ListActionKind) => { const l = options.labels?.[k]; return l != null ? labelText(l, language) : t(LABEL[k]); };
+  const msgs = t as unknown as (k: string) => string;
+  const plural = (key: "listBulkDeleteConfirm" | "listBulkSubmitConfirm" | "listBulkCancelConfirm") => {
+    const cat = pluralCategory(keys.length, language);
+    const form = msgs(`${key}_${cat}`);
+    return (form && form !== `${key}_${cat}` ? form : t(key)).replace("{n}", n);
+  };
   const providerRealtime = useFrappeSettings().realtime;
   const subscribeTask = options.print?.subscribeTask ?? printTaskSubscriberOf(providerRealtime);
   const [asking, setAsking] = React.useState<Confirmable | null>(null);
@@ -148,12 +171,12 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const [printing, setPrinting] = React.useState<string[] | null>(null);
   const [assigning, setAssigning] = React.useState(false);
   const setMessage = (m: string) => onMessage?.(m);
-  const [field, setField] = React.useState(meta.editable[0]?.name ?? "");
+  const [field, setField] = React.useState(editable[0]?.name ?? "");
   // The views (Report / Image) mount this hook before the DocType meta has loaded (a placeholder with no editable fields):
   // follow the meta once it arrives so Edit opens on Desk's first editable field (P36c integration fix).
   React.useEffect(() => {
-    if (!meta.editable.some((f) => f.name === field)) setField(meta.editable[0]?.name ?? "");
-  }, [meta.editable]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!editable.some((f) => f.name === field)) setField(editable[0]?.name ?? "");
+  }, [editable]); // eslint-disable-line react-hooks/exhaustive-deps
   const [value, setValue] = React.useState("");
   const [tags, setTags] = React.useState<string[]>([]);
   const [wf, setWf] = React.useState<{ loading: boolean; actions: string[] }>({ loading: false, actions: [] });
@@ -200,7 +223,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     else if (kind === "cancel") void run(kind, () => scu(keys, "cancel"));
     else if (kind === "clear_assignment") void run(kind, () => bulkClearAssignment(client, doctype, keys));
   };
-  const editField = meta.editable.find((f) => f.name === field);
+  const editField = editable.find((f) => f.name === field);
   const submitForm = () => {
     const f = form; setForm(null);
     if (f === "edit" && editField) void run("edit", () => scu(keys, "update", { [field]: bulkEditValue(value, editField.fieldtype) }));
@@ -273,8 +296,8 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
             <AlertDialogHeader>
               <AlertDialogTitle>{asking ? lbl(asking) : ""}</AlertDialogTitle>
               <AlertDialogDescription>
-                {asking === "delete" ? t("listBulkDeleteConfirm").replace("{n}", n) : asking === "submit" ? t("listBulkSubmitConfirm").replace("{n}", n)
-                  : asking === "clear_assignment" ? t("listBulkClearAssignmentConfirm") : t("listBulkCancelConfirm").replace("{n}", n)}
+                {asking === "delete" ? plural("listBulkDeleteConfirm") : asking === "submit" ? plural("listBulkSubmitConfirm")
+                  : asking === "clear_assignment" ? t("listBulkClearAssignmentConfirm") : plural("listBulkCancelConfirm")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -294,7 +317,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
                 <label className="block space-y-1 text-sm"><span>{t("listBulkField")}</span>
                   <Select value={field} onValueChange={(v) => { setField(v); setValue(""); }}>
                     <SelectTrigger aria-label={t("listBulkField")}><SelectValue /></SelectTrigger>
-                    <SelectContent>{meta.editable.map((f) => <SelectItem key={f.name} value={f.name}>{f.label}</SelectItem>)}</SelectContent>
+                    <SelectContent>{editable.map((f) => <SelectItem key={f.name} value={f.name}>{f.label}</SelectItem>)}</SelectContent>
                   </Select>
                 </label>
                 <BulkEditValue field={editField} value={value} onChange={setValue} client={client} doctype={doctype} fieldDef={meta.fieldDefs[field]} />
@@ -318,7 +341,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         </Dialog>
   
         {printing && (
-          <FrappePrintDialog api={api} doctype={doctype} names={printing} meta={docMeta} settings={options.print?.settings} subscribeTask={subscribeTask}
+          <FrappePrintDialog api={api} doctype={doctype} names={printing} meta={docMeta} settings={options.print?.settings} subscribeTask={subscribeTask} taskTimeoutMs={options.print?.taskTimeoutMs}
             open onOpenChange={(o) => { if (!o) setPrinting(null); }}
             onDone={(r) => options.onDone?.("print", { failed: [], queued: !!r.taskId, silent: true }, printing)} />
         )}

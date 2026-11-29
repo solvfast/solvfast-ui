@@ -370,3 +370,5 @@ export { fuzzyMatch, fuzzySearch, fillTemplate } from "./lib/fuzzy";
 export type { FuzzyHit } from "./lib/fuzzy";
 export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";
+export { pluralCategory, pluralMessage } from "./lib/plural";
+export type { PluralCategory } from "./lib/plural";

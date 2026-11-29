@@ -6,6 +6,35 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-rc.2 — fixes found by the consumers of rc.1 (release candidate, not published)
+
+From the integration of rc.1 into Sayr Studio and ServeFast (consumer findings). Opt-in unless marked.
+- **Bulk Edit fields:** `FrappeBulkOptions.editableFieldtypes` (allow-list) and `editFieldFilter(field)`; with no field
+  left, Edit is not offered. Default: every editable field.
+- **Arabic plural agreement** (marked: default text change, Arabic only): the bulk Delete confirmation reads
+  "حذف عنصر واحد / عنصرين / 5 عناصر / 11 عنصرًا / 100 عنصر …" (CLDR categories through `Intl.PluralRules`; new
+  helper `pluralMessage` / `pluralCategory` in `lib/plural.ts`, keys `<key>_one|_two|_few|_many|_other`). Submit /
+  Cancel get the singular. English wording unchanged.
+- **`bulk.labels` per language:** a label may be a string (as rc.1), `{ en, ar }`, or `(language) => string` (`BulkLabel`).
+- **Saved filters fallback:** `createFrappeSavedFilters({ fallback: "local", localLabel, onFallback })` and
+  `FrappeListView serverStorage={{ savedFilters: { fallback: "local", onFallback } }}`: a refused save (403 /
+  PermissionError) or an unreadable server keeps the filter in this browser, listed after the server's with
+  "(this browser)" (`sfThisBrowser`); `user` may be a function and, with the fallback, defaults to the provider's
+  session user read at each call (a user arriving late). Without the option nothing changes.
+- **Export right:** `FrappeBulkOptions.exportNeedsRight` (opt-in): Export only with the `export` right — none while the
+  rights are unknown (no session). Default stays Desk's unconditional Export (owner decision Phase 27 #1; the tests
+  pin it), so the consumer's request is met as an option, not a default change.
+- **Queued background Print timeout** (marked: default behaviour): `FrappePrintDialog taskTimeoutMs` (default 300000;
+  `0` = wait forever as before; also `bulk.print.taskTimeoutMs`): when `task_complete` never arrives the dialog stops
+  waiting and says the PDF will be in the user's files (`listPrintTimeout`).
+- **Package-raised errors in Arabic** (marked: default text in Arabic): `FrappeError.messageKey` / `messageArgs`;
+  `FrappeErrorState` shows "No metadata for …", "… not found" and the missing file transport in the UI language
+  (`feNoMetadata`, `feNotFoundNamed`, `feNoFileTransport`). `message` stays English.
+- **D-09:** `Toaster cardColors` (opt-in): toasts use the card colours in both themes.
+- **D-13:** with `FrappeProvider onSessionExpired`, a 403 that comes after the `user_id` cookie turned Guest (while the
+  page's user was signed in) counts as an expired session, as Desk's request.js does.
+Tests R2.1–R2.9.
+
 ## 0.11.0-rc.1 — Sayr UI parity A–G, opt-in (release candidate, not published)
 
 Release candidate of 0.11.0: 0.11.0-dev.1 … dev.6 plus the Sayr UI parity A–G work below. **Every new behaviour is

@@ -46,6 +46,24 @@ export const parityAGEn = {
   rxSeeOnWebsite: "See on Website",
   // GAP-04 realtime
   rtProgress: "Progress",
+  // rc.2 plural forms (lib/plural.ts). English keeps the 0.10.0 wording (tests pin it); Arabic gets real agreement
+  listBulkDeleteConfirm_zero: "Delete {n} items permanently?",
+  listBulkDeleteConfirm_one: "Delete {n} items permanently?",
+  listBulkDeleteConfirm_two: "Delete {n} items permanently?",
+  listBulkDeleteConfirm_few: "Delete {n} items permanently?",
+  listBulkDeleteConfirm_many: "Delete {n} items permanently?",
+  listBulkDeleteConfirm_other: "Delete {n} items permanently?",
+  listBulkSubmitConfirm_one: "Submit {n} documents?",
+  listBulkCancelConfirm_one: "Cancel {n} documents?",
+  // rc.2 package-raised errors (FrappeError messageKey)
+  feNoMetadata: 'No metadata for "{0}"',
+  feNotFoundNamed: "{0} not found",
+  feNoFileTransport: "This client has no file transport (createFrappeClient({ files }))",
+  // rc.2 saved filters kept in this browser (serverStorage fallback)
+  sfThisBrowser: "(this browser)",
+  sfSavedLocally: "Saved in this browser: the server did not accept it.",
+  // rc.2 queued print that never completed
+  listPrintTimeout: "The PDF is still being generated. It will be in your files when it is ready.",
 };
 export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   gridDownload: "تنزيل",
@@ -87,4 +105,18 @@ export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   rxLikes: "الإعجابات",
   rxSeeOnWebsite: "عرض على الموقع",
   rtProgress: "التقدّم",
+  listBulkDeleteConfirm_zero: "حذف 0 عنصر نهائيًا؟",
+  listBulkDeleteConfirm_one: "حذف عنصر واحد نهائيًا؟",
+  listBulkDeleteConfirm_two: "حذف عنصرين نهائيًا؟",
+  listBulkDeleteConfirm_few: "حذف {n} عناصر نهائيًا؟",
+  listBulkDeleteConfirm_many: "حذف {n} عنصرًا نهائيًا؟",
+  listBulkDeleteConfirm_other: "حذف {n} عنصر نهائيًا؟",
+  listBulkSubmitConfirm_one: "إرسال مستند واحد؟",
+  listBulkCancelConfirm_one: "إلغاء مستند واحد؟",
+  feNoMetadata: 'لا توجد بيانات تعريف لـ "{0}"',
+  feNotFoundNamed: "لم يُعثر على {0}",
+  feNoFileTransport: "لا يملك هذا العميل وسيلة لنقل الملفات (createFrappeClient({ files }))",
+  sfThisBrowser: "(هذا المتصفح)",
+  sfSavedLocally: "حُفظ في هذا المتصفح: لم يقبله الخادم.",
+  listPrintTimeout: "ما زال ملف PDF قيد الإنشاء. سيكون في ملفاتك عندما يجهز.",
 };

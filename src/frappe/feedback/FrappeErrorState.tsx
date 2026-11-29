@@ -34,7 +34,13 @@ const HINT: Partial<Record<FrappeErrorKind, keyof Messages>> = {
 };
 
 /** Any thrown value → kind + messages, so the component also renders plain Errors (as "server"). */
-export function describeError(error: unknown): { kind: FrappeErrorKind; bodies: string[] } {
+export function describeError(error: unknown, t?: (key: keyof Messages) => string): { kind: FrappeErrorKind; bodies: string[] } {
+  if (error instanceof FrappeError && error.messageKey && t) {
+    // rc.2: the package's own error, in the UI language
+    const text = t(error.messageKey as keyof Messages);
+    const filled = text === error.messageKey ? error.message : (error.messageArgs ?? []).reduce((s, a, i) => s.split(`{${i}}`).join(a), text);
+    return { kind: error.kind, bodies: [filled] };
+  }
   if (error instanceof FrappeError) {
     const shown = visibleMessages(error.messages).map((m) => m.message).filter(Boolean);
     // a 403 with `_error_message` reads better than the generic server messages (Desk's 403 handler does the same)
@@ -67,7 +73,7 @@ export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, 
   const settings = useFrappeSettings();
   const [showTrace, setShowTrace] = React.useState(false);
   const traceback = (developerMode ?? !!settings.developerMode) && error instanceof FrappeError ? error.traceback : undefined;
-  const { kind, bodies } = describeError(error);
+  const { kind, bodies } = describeError(error, t);
   const Icon = kind === "permission" || kind === "session_expired" || kind === "csrf" ? Lock : kind === "not_found" ? SearchX : kind === "network" ? WifiOff : AlertTriangle;
   const destructive = kind === "server" || kind === "too_large";
   const title = t(TITLE[kind]);

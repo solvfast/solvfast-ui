@@ -43,7 +43,11 @@ export class FrappeError extends Error implements FrappeErrorInfo {
   readonly exception?: string;
   /** 0.11.0-rc.1: the full traceback(s) from `exc` (only when the site allows tracebacks). Plain text, never HTML. */
   readonly traceback?: string;
-  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string } = {}) {
+  /** 0.11.0-rc.2: an error the PACKAGE raises (not the server) names its chrome message, so it reads in the UI language
+   *  (`FrappeErrorState`); `message` stays English for logs. `{0}`… are `messageArgs`. */
+  readonly messageKey?: string;
+  readonly messageArgs?: string[];
+  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string; messageKey?: string; messageArgs?: string[] } = {}) {
     super(message);
     this.name = "FrappeError";
     this.status = status;
@@ -52,6 +56,8 @@ export class FrappeError extends Error implements FrappeErrorInfo {
     this.messages = info.messages ?? [];
     this.exception = info.exception;
     this.traceback = info.traceback;
+    this.messageKey = info.messageKey;
+    this.messageArgs = info.messageArgs;
   }
 }
 
@@ -380,7 +386,7 @@ function defaultSession(): SessionUser | undefined {
 export function toMetaBundle(doctype: string, res: FrappeResponse): MetaBundle {
   const docs = arr<DocTypeMeta>(res.docs).filter((d) => d && typeof d.name === "string");
   const meta = docs.find((d) => d.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError");
+  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
   const children: Record<string, DocTypeMeta> = {};
   for (const d of docs) if (d !== meta) children[d.name] = d;
   const top = res.__messages && typeof res.__messages === "object" ? (res.__messages as Record<string, string>) : undefined;
@@ -529,7 +535,7 @@ export function createDocumentApis(call: FrappeTransport, session: FrappeClientO
 export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
   const transport = opts.transport ?? fetchTransport(opts);
   const files = opts.files ?? (opts.transport
-    ? { download: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0); }, upload: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0); } }
+    ? { download: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); }, upload: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); } }
     : fetchFilesTransport(opts));
   const listeners = new Set<ServerMessagesListener>();
   const call: FrappeTransport = async (method, args) => {
@@ -546,7 +552,7 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
       const res = await call("frappe.desk.form.load.getdoctype", { doctype });
       const docs = (res.docs ?? []) as DocMeta[];
       const meta = docs.find((d) => d?.name === doctype);
-      if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError");
+      if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
       return meta;
     },
     async getList(doctype, a) {

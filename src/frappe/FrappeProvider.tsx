@@ -133,6 +133,11 @@ export interface FrappeProviderProps {
   children: React.ReactNode;
 }
 
+/** The `user_id` cookie Frappe sets (Guest after the session ended); false when unreadable. */
+function guestNow(): boolean {
+  try { return /(?:^|;\s*)user_id=Guest(?:;|$)/.test(typeof document !== "undefined" ? document.cookie : ""); } catch { return false; }
+}
+
 /** Boot languages already applied in this page load (A-22). */
 const appliedBootLanguages = new Set<string>();
 /** For tests: forget which boot languages were applied. */
@@ -176,13 +181,19 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;
+  const sessionUserRef = React.useRef<string | undefined>(undefined);
+  sessionUserRef.current = (session ?? boot?.session ?? outer.session)?.user;
   const expiredRef = React.useRef(onSessionExpired);
   expiredRef.current = onSessionExpired;
   React.useEffect(() => {
     if (!onSessionExpired || !activeQc) return;
     let last = 0;
     const seen = (error: unknown) => {
-      if (!(error instanceof FrappeError) || error.kind !== "session_expired") return;
+      // rc.2 (D-13, Desk request.js:148-151): Frappe says `session_expired` only on the FIRST request after expiry; later
+      // ones are plain 403s for Guest. A 403 while this page's user was signed in and the `user_id` cookie now says Guest
+      // is the same expiry.
+      if (error instanceof FrappeError && error.status === 403 && guestNow() && sessionUserRef.current && sessionUserRef.current !== "Guest") { /* expired */ }
+      else if (!(error instanceof FrappeError) || error.kind !== "session_expired") return;
       const now = Date.now();
       if (now - last < 5000) return;
       last = now;
