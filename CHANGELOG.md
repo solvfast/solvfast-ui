@@ -28,7 +28,8 @@ Additive / fix.
 - `fieldErrorsFromFrappeError` (used by `FrappeFormView` on a failed save) maps a `MandatoryError` /
   `LinkValidationError` to its fields when the server answers in Arabic (or any language): after the English phrases,
   a language-neutral pass uses the error class and Frappe's own message shapes (": {label}" ending, "#{idx}" for a child
-  row, "{label}: {value}" items). English results are unchanged. Tests E03.1–E03.3, E03.7.
+  row, "{label}: {value}" items; a label inside a longer one — "Customer" in "Parent Customer: X" — is not a hit of its
+  own). English results are unchanged. Tests E03.1–E03.3b, E03.7.
 - `frappeResponseError(status, body)` (`@solvfast/ui/frappe`): the default transport's failure rule as a function —
   `FrappeError` (`kind`, `excType`, `messages` with the server HTML, `_error_message` first on 403, `session_expired` →
   401) or `null`. For a host that keeps its own `fetch`. Test E03.4–E03.5.
@@ -61,8 +62,9 @@ Additive.
   `allow_bulk_edit` shows **Download** (Desk's template: title, labels, fieldnames, descriptions, two notes, `------`,
   then the rows; dates ISO) and, when rows may be added and deleted, **Upload** (replaces the rows, as Desk's
   `clear_table` + `add_child`; Int / Check / Float / Currency converted; more than 5000 rows refused; a file without
-  this table's columns refused). Exported helpers `gridTemplateCsv`, `parseGridCsv` (module `FrappeChildTable`). New
-  messages `grid*` (en, ar). G10.3–6.
+  this table's columns refused; when a `before_<table>_remove` handler keeps rows nothing is added — an upload replaces,
+  never appends; uploaded rows are saved like typed ones). Exported helpers `gridTemplateCsv`, `parseGridCsv` (module `FrappeChildTable`). New
+  messages `grid*` (en, ar). G10.3–6, G10.5b.
 - **E-mail recipients and preview** — `FrappeEmailComposer searchRecipients="contacts"` searches
   `frappe.email.get_contact_list` as Desk's composer does; `contactRecipientSearch(api, { pageLength, extraFilters })`
   and `CONTACT_LIST_METHOD` exported. `EmailComposer preview` / `FrappeEmailComposer preview`: a **Preview** of

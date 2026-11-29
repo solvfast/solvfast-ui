@@ -92,7 +92,8 @@ describe("A-08 grid bulk edit (gridBulkEdit + allow_bulk_edit)", () => {
     const url = globalThis.URL as unknown as Record<string, unknown>;
     url.createObjectURL = vi.fn((b: Blob) => { blob = b; return "blob:x"; });
     url.revokeObjectURL = vi.fn();
-    harness(view({ gridBulkEdit: true }), { meta });
+    const saved = vi.fn(async (d: FrappeDoc) => ({ doc: d } as never));
+    harness(view({ gridBulkEdit: true, onSave: saved }), { meta });
     expect(screen.getByText("Cable")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
     expect(blob).not.toBeNull();
@@ -105,6 +106,20 @@ describe("A-08 grid bulk edit (gridBulkEdit + allow_bulk_edit)", () => {
     expect(within(grid).getByText("Router")).toBeTruthy();
     expect(within(grid).getByText("Switch")).toBeTruthy();
     expect(within(grid).queryByText("Cable")).toBeNull();
+    // the uploaded rows are saved (not dropped as blank grid rows)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const items = (saved.mock.calls[0]![0] as FrappeDoc).items as FrappeDoc[];
+    expect(items.map((r) => [r.item, r.qty])).toEqual([["Router", 5], ["Switch", 1]]);
+  });
+
+  it("G10.5b a before_items_remove handler that keeps a row stops the upload (nothing appended)", async () => {
+    harness(view({ gridBulkEdit: true, events: { before_items_remove: () => false } }), { meta });
+    const input = document.querySelector("[data-grid-upload-input]") as HTMLInputElement;
+    await act(async () => { fireEvent.change(input, { target: { files: [new File(["item,qty\r\n------\r\nRouter,5"], "x.csv")] } }); });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("nothing was uploaded"));
+    expect(screen.getByText("Cable")).toBeTruthy();
+    expect(screen.queryByText("Router")).toBeNull();
   });
 
   it("G10.6 a file without this table's columns is refused (ar)", async () => {

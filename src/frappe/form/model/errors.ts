@@ -112,7 +112,7 @@ export function fieldErrorsFromFrappeError(err: unknown, bundle: MetaBundle, tra
   for (const t of texts) {
     const hits: { field: string; at: number; item: string }[] = [];
     for (const df of meta.fields ?? []) {
-      if (out[df.fieldname] || (df.fieldtype !== "Link" && df.fieldtype !== "Dynamic Link")) continue;
+      if (df.fieldtype !== "Link" && df.fieldtype !== "Dynamic Link") continue;
       for (const l of labelsOf(df)) {
         const m = new RegExp(`${SEP}(${esc(l)}: [^,،]+)`).exec(t);
         const at = m ? m.index + m[0].indexOf(m[1]) : -1;
@@ -121,17 +121,23 @@ export function fieldErrorsFromFrappeError(err: unknown, bundle: MetaBundle, tra
     }
     for (const c of childMetas) {
       const table = tableOf(c.name);
-      if (!table || out[table.fieldname]) continue;
+      if (!table) continue;
       for (const df of c.fields ?? []) {
         if (df.fieldtype !== "Link" && df.fieldtype !== "Dynamic Link") continue;
         const m = labelsOf(df).map((l) => new RegExp(`${SEP}((?:[^\\s,،#]+\\s*)?#\\s*\\d+:\\s*${esc(l)}: [^,،]+)`).exec(t)).find(Boolean);
         if (m) { hits.push({ field: table.fieldname, at: m.index + m[0].indexOf(m[1]), item: m[1] }); break; }
       }
     }
+    // a label inside a longer one ("Customer" in "Parent Customer: X") is not a hit of its own
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i]!;
+      if (hits.some((o) => o !== h && o.item.length > h.item.length && o.at <= h.at && o.at + o.item.length >= h.at + h.item.length)) hits.splice(i, 1);
+    }
     if (!hits.length) continue;
     // the server's own words before the first item ("Could not find", "لا يمكن أن تجد") lead each field's message
     const lead = t.slice(0, Math.min(...hits.map((h) => h.at))).replace(/[\s,،]+$/, "");
-    for (const h of hits) put(h.field, `${lead} ${h.item}`.trim());
+    // fields the English pass already attributed keep their message (their hits only took part in the overlap check)
+    for (const h of hits) if (!out[h.field]) put(h.field, `${lead} ${h.item}`.trim());
   }
   return out;
 }

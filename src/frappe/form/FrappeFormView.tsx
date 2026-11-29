@@ -637,6 +637,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         if (indexes.length > 1) await trigger(`${tf}_delete`, child);
       },
       move: (from, to) => { store.moveRow(tf, from, to); const r = store.getRows(tf)[to]; void trigger(`${tf}_move`, child, r?.name); },
+      count: () => store.getRows(tf).length,
       setCell: (rowName, fieldname, value) => store.setValue(fieldname, value, { parentfield: tf, name: rowName }, { record: true }),
       fieldsFor: (row) => resolveFields(childFields(child), row, doc, evaluator, overrides[child]),
       statusFor: (df, row) => statusOf(df, row, doc, true),

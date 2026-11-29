@@ -49,6 +49,10 @@ export interface TableController {
   /** Extra FrappeField props for a cell (Link queries, fetch handling, button clicks). */
   cellProps?(df: EffectiveField, row: FrappeDoc): Partial<FrappeFieldProps>;
   onRowFormOpen?(row: FrappeDoc): void;
+  /** 0.11.0-rc.1: the table's current row count (live; `rows` is the snapshot of the last render). */
+  count?(): number;
+  /** 0.11.0-rc.1: replace every row at once (grid Upload on a standalone table). */
+  replace?(values: Record<string, unknown>[]): void;
 }
 
 /** Desk's `frappe.model.is_value_type`: the child fields a bulk-edit template carries. */
@@ -119,6 +123,10 @@ export function useLocalTableController(df: FrappeDocField, childMeta: DocTypeMe
       duplicate: (index) => withStore((s) => s.duplicateRow(df.fieldname, index)),
       remove: (indexes) => { withStore((s) => s.deleteRows(df.fieldname, indexes)); },
       move: (from, to) => withStore((s) => s.moveRow(df.fieldname, from, to)),
+      replace: (list) => withStore((s) => {
+        s.deleteRows(df.fieldname, s.getRows(df.fieldname).map((_, i) => i));
+        for (const values of list) s.addRow(df.fieldname, { values, unedited: true });
+      }),
       setCell: (rowName, fieldname, value) => withStore((s) => s.setValue(fieldname, value, { parentfield: df.fieldname, name: rowName })),
     };
   }, [df, childMeta]);
@@ -227,7 +235,10 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
     if (!parsed || !parsed.columns.length) return setBulkNote({ text: t("gridBadFile"), error: true });
     if (parsed.rows.length > 5000) return setBulkNote({ text: t("gridTooMany"), error: true });
     // Desk clears the table, then adds a row per data row (frm.clear_table + add_child)
+    if (ctl.replace) { ctl.replace(parsed.rows); return setBulkNote({ text: fmt(t("gridUpdated"), parsed.rows.length), error: false }); }
     if (data.length) await ctl.remove(data.map((_, i) => i));
+    // a `before_<table>_remove` handler may keep rows: then nothing is added (an upload replaces, never appends)
+    if (ctl.count && ctl.count() > 0) return setBulkNote({ text: t("gridRemoveRefused"), error: true });
     for (const values of parsed.rows) ctl.add(undefined, values);
     setBulkNote({ text: fmt(t("gridUpdated"), parsed.rows.length), error: false });
   };

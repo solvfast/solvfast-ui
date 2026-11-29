@@ -66,7 +66,9 @@ SQL or every permission rule. These behaviours have **only** simulator (or stub)
   `_link_titles` and the MandatoryError body (both shaped in the tests from Frappe's source), `download_template` and
   `export_query` (unapproved read / writes an Access Log).
 - **Not simulated at all:** `frappe.utils.print_format.download_pdf` (form PDF — only the URL shape is tested).
-- **Realtime:** a fake port only; `createSocketRealtime` is a skeleton, no socket.io session has been run.
+- **Realtime:** a fake port only; `createSocketRealtime` is a skeleton, no socket.io session has been run. 0.11.0-rc.1 adds
+  named events (`on`, `subscribeTask`), `createManualRealtime`, `FrappeProvider realtime`, `FrappeProgressDialog` and
+  `useFrappeNotifications` — all exercised over a fake socket / host-fed hub only (no socket.io session, no nginx path).
 - **Permissions with restricted users, User Permissions and sharing:** simulator and recorded role lists only.
 
 ## Not implemented
@@ -157,7 +159,8 @@ ungrouped lists (they page).
   `get_attached_images` are still not reproduced.
 - **Form Sidebar** (`FrappeFormSidebar`, since 0.7.0-dev.3): the host places it (`FrappeFormView` does not mount it);
   not hidden on phones; no sidebar image, Follow / Followed by, Reviews (energy points), auto-repeat, page views or
-  sidebar extension; uploads show waiting / uploading / uploaded / failed but no percentage
+  sidebar extension (0.11.0-rc.1: Follow / Followed by, Seen by + view count, header image change and See on Website exist
+  as opt-in `SayrRecordPage railExtras`, not in `FrappeFormSidebar`; simulator only); uploads show waiting / uploading / uploaded / failed but no percentage
   (`fetch` has no upload progress); no Google Drive; the Library tab is a text search
   (`get_files_by_search_text`), not Desk's folder tree. Attach "+" and tag editing are offered to every reader, as Desk;
   the server refuses without write. `disable_document_sharing` is not read from the site: pass `sharingDisabled`.

@@ -11,6 +11,7 @@ export const parityAGEn = {
   gridTooMany: "Cannot import table with more than 5000 rows.",
   gridBadFile: "This file has no column of this table. Download the template first.",
   gridDateHint: "yyyy-mm-dd",
+  gridRemoveRefused: "The table's rows could not all be removed, so nothing was uploaded.",
   // A-18 e-mail preview
   emailPreview: "Preview",
   emailBackToEdit: "Back to editing",
@@ -56,6 +57,7 @@ export const parityAGAr: { [K in keyof typeof parityAGEn]: string } = {
   gridTooMany: "لا يمكن استيراد جدول يزيد على 5000 صف.",
   gridBadFile: "لا يحتوي هذا الملف على أي عمود من هذا الجدول. نزّل القالب أولًا.",
   gridDateHint: "سنة-شهر-يوم (yyyy-mm-dd)",
+  gridRemoveRefused: "تعذّر حذف كل صفوف الجدول، لذلك لم يُرفع شيء.",
   emailPreview: "معاينة",
   emailBackToEdit: "العودة إلى التحرير",
   emailPreviewLabel: "معاينة البريد",

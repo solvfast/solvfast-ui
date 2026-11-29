@@ -1,5 +1,6 @@
 /**
- * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). SKELETON — not exercised against a site.
+ * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). Not exercised against a site (fake socket tests only);
+ * 0.11.0-rc.1 adds named events, task rooms and a host-fed hub (`createManualRealtime`).
  *
  * The package does not depend on socket.io-client: the app creates the socket (same origin, namespace `/<site>`,
  * `withCredentials: true` — the Node service authenticates with the `sid` cookie) and passes it in. This adapter only

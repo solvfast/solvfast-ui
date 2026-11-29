@@ -268,6 +268,7 @@ apply (drafts allowed, cancelled not). The dialog: Letter Head (`frappe.client.g
 height / width in mm, both > 0), Background Print (forced above 25). Sync: `api.download("frappe.utils.print_format.download_multi_pdf", {doctype, name, format,
 no_letterhead, letterhead, options})` — the server's PDF handed to the browser (`saveFile`), a refusal shown in the dialog. Background:
 `download_multi_pdf_async` → `{task_id}`; the link arrives on realtime `task_complete:<task_id>`, which the contract's `RealtimePort` does not carry — pass
+(0.11.0-rc.1: or give `FrappeProvider realtime` a hub with named events — `createSocketRealtime` / `createManualRealtime` — and it is used; `printTaskSubscriberOf`)
 `bulk.print.subscribeTask(taskId, onComplete)` (e.g. over your Socket.IO client) and the dialog offers "Download PDF" with the server's `file_url`; without it
 the dialog says the job is queued (the server saves the PDF as a private File) — **NOT REPRODUCED** beyond that.
 

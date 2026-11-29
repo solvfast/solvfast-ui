@@ -117,7 +117,7 @@ DocType's `is_published_field` + `doc.route` (a DS extension; Desk relies on `__
 **Layout** (`11 §2.1–2.3`):
 - A "Details" tab is inserted when the meta has Tab Breaks and the first field is not one. A first field that is not a Section Break gets an anonymous section. Column Breaks split a section into equal columns.
 - A section with no visible field is hidden. A tab is hidden when it is hidden itself, when the user cannot read it, or when it has no visible section. The tab bar disappears when only one tab is left.
-- Collapsible sections are closed by default and follow `collapsible_depends_on`. A section is forced open when a required field inside it is **null** (section.js:150 `== null`; since P35 an empty string no longer forces it open). This is evaluated at load and after each save; the user's own toggles persist in between.
+- Collapsible sections are closed by default and follow `collapsible_depends_on`. A section is forced open when a required field inside it is **null** (section.js:150 `== null`; since P35 an empty string no longer forces it open). This is evaluated at load and after each save; the user's own toggles persist in between. 0.11.0-rc.1: `liveCollapsible` (opt-in) re-evaluates it while editing (Desk's `refresh_dependency`); the section follows the condition when its result changes.
 - New documents with Prompt naming get a "Name" field (`__newname`).
 
 **Display status** (`11 §2.5`):

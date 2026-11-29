@@ -50,6 +50,14 @@ describe("GAP-03 field errors without English", () => {
     expect(fieldErrorsFromFrappeError(link, bundle)).toEqual({ customer: "Could not find Customer: ACME", items: "Could not find Row #2: Item: X-1" });
     expect(fieldErrorsFromFrappeError({ excType: "ValidationError", messages: [{ message: "خطأ: قيمة مفقودة ل الطلب: ملاحظة" }] }, bundle, ar)).toEqual({});
   });
+
+  it("E03.3b a label inside a longer label is not matched on its own (EN and AR)", () => {
+    const two = { ...bundle, meta: { ...bundle.meta, fields: [...bundle.meta.fields, { fieldname: "parent_customer", fieldtype: "Link", label: "Parent Customer", options: "Customer" }] } } as MetaBundle;
+    const arTwo = (l: string) => (l === "Parent Customer" ? "العميل الأم" : l === "Customer" ? "العميل" : ar(l));
+    expect(fieldErrorsFromFrappeError({ excType: "LinkValidationError", messages: [{ message: "Could not find Parent Customer: X" }] }, two)).toEqual({ parent_customer: "Could not find Parent Customer: X" });
+    expect(fieldErrorsFromFrappeError({ excType: "LinkValidationError", messages: [{ message: "لا يمكن أن تجد العميل الأم: X" }] }, two, arTwo)).toEqual({ parent_customer: "لا يمكن أن تجد العميل الأم: X" });
+    expect(fieldErrorsFromFrappeError({ excType: "LinkValidationError", messages: [{ message: "Could not find Customer: A, Parent Customer: B" }] }, two)).toEqual({ customer: "Could not find Customer: A", parent_customer: "Could not find Parent Customer: B" });
+  });
 });
 
 describe("GAP-03 the package's error semantics for any transport", () => {
