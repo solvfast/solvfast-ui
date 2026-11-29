@@ -10,7 +10,8 @@
  *     `/login?redirect-to=<path>`, desk.js handle_session_expired);
  *   permission, not_found, duplicate, mandatory, link, validation, too_large → no action (retrying cannot succeed).
  */
-import { AlertTriangle, Lock, RefreshCw, SearchX, WifiOff } from "lucide-react";
+import * as React from "react";
+import { AlertTriangle, Bug, Lock, RefreshCw, SearchX, WifiOff } from "lucide-react";
 import { Button } from "../../primitives/button";
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -18,6 +19,8 @@ import type { Messages } from "../../theme/messages";
 import { FrappeError, visibleMessages } from "../client";
 import type { FrappeErrorKind } from "../contract";
 import { ServerHtml } from "./ServerHtml";
+import { FrappeTracebackDialog } from "./FrappeTracebackDialog";
+import { useFrappeSettings } from "../FrappeProvider";
 
 const TITLE: Record<FrappeErrorKind, keyof Messages> = {
   permission: "feErrPermission", not_found: "feErrNotFound", duplicate: "feErrDuplicate", timestamp: "feErrTimestamp",
@@ -52,12 +55,18 @@ export interface FrappeErrorStateProps {
   /** Smaller, inline (inside a field or a row). */
   compact?: boolean;
   className?: string;
+  /** 0.11.0-rc.1 (GAP-16): offer "Show traceback" when the error carries one. Default: the provider's
+   *  `developerMode` (off unless the host turned it on). */
+  developerMode?: boolean;
 }
 
 const RETRYABLE = new Set<FrappeErrorKind>(["network", "server", "rate_limited", "unavailable"]);
 
-export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className }: FrappeErrorStateProps) {
+export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className, developerMode }: FrappeErrorStateProps) {
   const { t } = useLocale();
+  const settings = useFrappeSettings();
+  const [showTrace, setShowTrace] = React.useState(false);
+  const traceback = (developerMode ?? !!settings.developerMode) && error instanceof FrappeError ? error.traceback : undefined;
   const { kind, bodies } = describeError(error);
   const Icon = kind === "permission" || kind === "session_expired" || kind === "csrf" ? Lock : kind === "not_found" ? SearchX : kind === "network" ? WifiOff : AlertTriangle;
   const destructive = kind === "server" || kind === "too_large";
@@ -89,7 +98,13 @@ export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, 
         <p className="font-medium text-foreground">{title}</p>
         {showBodies.map((b, i) => <ServerHtml key={i} html={b} className="break-words text-muted-foreground" />)}
         {hint && <p className="text-muted-foreground">{hint}</p>}
-        {action && <div className={cn("flex flex-wrap gap-2", compact ? "pt-1" : "pt-2")}>{action}</div>}
+        {(action || traceback) && (
+          <div className={cn("flex flex-wrap gap-2", compact ? "pt-1" : "pt-2")}>
+            {action}
+            {traceback ? <Button size="sm" variant="ghost" onClick={() => setShowTrace(true)} data-show-traceback=""><Bug aria-hidden />{t("feShowTraceback")}</Button> : null}
+          </div>
+        )}
+        {traceback ? <FrappeTracebackDialog open={showTrace} onOpenChange={setShowTrace} traceback={traceback} /> : null}
       </div>
     </div>
   );

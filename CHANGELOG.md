@@ -35,6 +35,14 @@ A stored "auto" is honoured. `Navbar` / `AppShell` `showThemeToggle="with-auto"`
 `true` (default) is the old toggle. Without a stored "auto" nothing changes (the OS theme is read once, as before). New
 messages `themeLight`, `themeDark`, `themeAuto` (en, ar). Tests TA.1–TA.4.
 
+### Traceback for developers (GAP-16 / D-08), opt-in
+Additive. `FrappeError.traceback` (and `FrappeErrorInfo.traceback`): the server's full traceback(s) from `exc`, which
+Frappe sends only when System Settings allow tracebacks. `FrappeProvider developerMode` (default off; an outer
+provider's value is inherited, `false` turns it off below): `FrappeErrorState` then offers **Show traceback** — a dialog
+(`FrappeTracebackDialog`, exported) with the text as plain text (never HTML) and **Copy**. Without `developerMode`, or
+without a traceback from the server, nothing is rendered. New messages `feShowTraceback`, `feTracebackTitle`,
+`feTracebackNote`, `feCopy`, `feCopied` (en, ar). Tests TB.1–TB.4.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

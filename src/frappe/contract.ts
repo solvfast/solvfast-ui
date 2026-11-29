@@ -209,6 +209,9 @@ export interface FrappeErrorInfo {
   messages: FrappeMessage[];
   /** Last line of the server traceback, when the site allows tracebacks. */
   exception?: string;
+  /** 0.11.0-rc.1 (GAP-16 / D-08): the full server traceback(s) (`exc`, sent only when System Settings allow tracebacks
+   *  — utils/response.py `_make_logs_v1`). Plain text; shown only in developer mode (`FrappeProvider developerMode`). */
+  traceback?: string;
 }
 
 // ---- Client surface (0.4.0). `createFrappeClient` returns an object implementing all of these. -----------------------

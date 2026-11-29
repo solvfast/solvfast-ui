@@ -41,7 +41,9 @@ export class FrappeError extends Error implements FrappeErrorInfo {
   readonly messages: FrappeMessage[];
   /** Last line of the server traceback (only when the site allows tracebacks). */
   readonly exception?: string;
-  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string } = {}) {
+  /** 0.11.0-rc.1: the full traceback(s) from `exc` (only when the site allows tracebacks). Plain text, never HTML. */
+  readonly traceback?: string;
+  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string } = {}) {
     super(message);
     this.name = "FrappeError";
     this.status = status;
@@ -49,6 +51,7 @@ export class FrappeError extends Error implements FrappeErrorInfo {
     this.kind = info.kind ?? frappeErrorKind(status, excType);
     this.messages = info.messages ?? [];
     this.exception = info.exception;
+    this.traceback = info.traceback;
   }
 }
 
@@ -140,8 +143,17 @@ export function toFrappeError(status: number, data: Record<string, unknown>): Fr
   const message = (status === 403 ? errorMessage ?? fromMessages : fromMessages ?? errorMessage) ?? fromException ?? fromMessage ?? excType ?? `HTTP ${status}`;
   // `session_expired: 1` means "log in again" whatever the HTTP status (request.js cleanup checks it first)
   return new FrappeError(message, sessionExpired ? 401 : status, excType, {
-    kind: frappeErrorKind(status, excType, data), messages, exception: exceptionLine,
+    kind: frappeErrorKind(status, excType, data), messages, exception: exceptionLine, traceback: tracebackOf(data.exc),
   });
+}
+
+/** `exc` is a JSON list of traceback strings (utils/response.py `_make_logs_v1`); a plain string is kept as is. */
+function tracebackOf(exc: unknown): string | undefined {
+  if (exc == null || exc === "") return undefined;
+  let v: unknown = exc;
+  if (typeof exc === "string") { try { v = JSON.parse(exc); } catch { v = exc; } }
+  const text = Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join("\n\n") : typeof v === "string" ? v : JSON.stringify(v);
+  return text.trim() || undefined;
 }
 
 export interface FrappeClientOptions {

@@ -42,6 +42,9 @@ export interface FrappeSettings {
   /** New-document user defaults (Desk `frappe.defaults.get_user_defaults`, from boot — `userDefaultsFromBoot`). P35:
    *  FrappeForm, FrappeQuickEntry and FrappeListView's default create apply them unless they are given their own. */
   userDefaults?: Record<string, string | string[]>;
+  /** 0.11.0-rc.1 (GAP-16 / D-08): the site is in developer mode — error states offer the server traceback. Only what the
+   *  host passes (`FrappeProvider developerMode`); never inferred. */
+  developerMode?: boolean;
 }
 const SettingsContext = React.createContext<FrappeSettings>({});
 const EMPTY: FormatContext = {};
@@ -109,6 +112,13 @@ export interface FrappeProviderProps {
    * per burst (several failing requests → one call). Omitted: nothing global (each error state still offers Log in).
    */
   onSessionExpired?: "redirect" | ((error: FrappeError) => void);
+  /**
+   * 0.11.0-rc.1 (GAP-16 / D-08), opt-in: the site is in developer mode (e.g. Desk's `frappe.boot.developer_mode`, which
+   * the host reads itself). Error states then offer "Show traceback" — a dialog with the server's traceback as plain
+   * text and Copy — when the server sent one (`exc`, only when System Settings allow tracebacks). Default: an outer
+   * provider's, else off: normal users never see a traceback.
+   */
+  developerMode?: boolean;
   children: React.ReactNode;
 }
 
@@ -122,7 +132,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -148,8 +158,9 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       translatedDoctypes: translatedDoctypes ?? boot?.translatedDoctypes ?? outer.translatedDoctypes,
       formatContext: formatContext ?? boot?.formatContext ?? outer.formatContext,
       userDefaults: userDefaults === false ? undefined : userDefaults ?? boot?.userDefaults ?? outer.userDefaults,
+      ...((developerMode ?? outer.developerMode) ? { developerMode: true } : {}),
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;
