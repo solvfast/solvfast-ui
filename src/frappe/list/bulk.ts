@@ -113,6 +113,8 @@ export interface BulkOutcome {
    * failed" — say "N requested", not a count.
    */
   silent?: boolean;
+  /** 0.11.0-rc.3: checked documents the host's `rowGuard` (or `docstatusAware`) left out — never sent. */
+  skipped?: string[];
   /** 0.11.0-rc.1: `failed` was CHECKED (chunked delete reads back which documents still exist) — a real count. */
   checked?: boolean;
 }
@@ -205,7 +207,9 @@ export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: str
  * that does not exist yet is created (`tag.py:87-94`). No permission check on the server (`DocTags.update` →
  * `db.set_value`, `:105-116`). The answer is empty (`silent`).
  */
-export async function bulkAddTags(client: FrappeClient, doctype: string, names: string[], tags: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.desk.doctype.tag.tag.add_tags", { tags: json(tags), dt: doctype, docs: json(names) });
+export const ADD_TAGS_METHOD = "frappe.desk.doctype.tag.tag.add_tags";
+/** `method`: 0.11.0-rc.3 — an app's whitelisted wrapper with the same arguments (e.g. permission-checked, D-B1). */
+export async function bulkAddTags(client: FrappeClient, doctype: string, names: string[], tags: string[], method: string = ADD_TAGS_METHOD): Promise<BulkOutcome> {
+  await client.call(method, { tags: json(tags), dt: doctype, docs: json(names) });
   return { failed: [], queued: false, silent: true };
 }

@@ -90,6 +90,21 @@ export interface FrappeBulkOptions {
   /** P36c: "Assign To User Group" in the Assign To dialog (Desk's AssignToDialog, bulk_operations.js:225-238 +
    *  assign_to.js:191-197). Default on; `false` hides it. The bar's popover (`FrappeBulkActions`) never shows it. */
   userGroups?: boolean;
+  /** 0.11.0-rc.3 (D-B1): the whitelisted method bulk Add Tags calls instead of `frappe.desk.doctype.tag.tag.add_tags`
+   *  (same `{ tags, dt, docs }` arguments) — e.g. the app's permission-checked wrapper. */
+  tagsMethod?: string;
+  /**
+   * 0.11.0-rc.3 (host veto per row, e.g. Sayr lifecycle restrictions): asked for every checked document before an action
+   * runs (every kind but Export). Return a reason (string) or `true` to leave that document out; `false` / `null` /
+   * `undefined` keeps it. Left-out documents are never sent to the server and are named in the outcome line
+   * ("Skipped …"); with none left nothing is sent. The guard only narrows — the server still decides for the rest
+   * (never a direct state write: the actions stay Frappe's own methods).
+   */
+  rowGuard?: (kind: ListActionKind, row: Record<string, unknown> | undefined, name: string) => string | boolean | null | undefined;
+  /** 0.11.0-rc.3, opt-in: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
+   *  checked rows whose docstatus is loaded; the others are skipped and named (Frappe's bulk method would pass over them
+   *  without a word, bulk_update.py). Default: off (Desk sends every checked name). */
+  docstatusAware?: boolean;
 }
 
 /** 0.11.0-rc.2: one label, one per language, or a function of the language. */
@@ -158,10 +173,10 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     (chunk ? bulkSubmitCancelOrUpdateChunked(client, doctype, names, action, data, chunk.update) : bulkSubmitCancelOrUpdate(client, doctype, names, action, data));
   const lbl = (k: ListActionKind) => { const l = options.labels?.[k]; return l != null ? labelText(l, language) : t(LABEL[k]); };
   const msgs = t as unknown as (k: string) => string;
-  const plural = (key: "listBulkDeleteConfirm" | "listBulkSubmitConfirm" | "listBulkCancelConfirm") => {
-    const cat = pluralCategory(keys.length, language);
+  const plural = (key: "listBulkDeleteConfirm" | "listBulkSubmitConfirm" | "listBulkCancelConfirm", count = keys.length) => {
+    const cat = pluralCategory(count, language);
     const form = msgs(`${key}_${cat}`);
-    return (form && form !== `${key}_${cat}` ? form : t(key)).replace("{n}", n);
+    return (form && form !== `${key}_${cat}` ? form : t(key)).replace("{n}", String(count));
   };
   const providerRealtime = useFrappeSettings().realtime;
   const subscribeTask = options.print?.subscribeTask ?? printTaskSubscriberOf(providerRealtime);
@@ -180,12 +195,38 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const [value, setValue] = React.useState("");
   const [tags, setTags] = React.useState<string[]>([]);
   const [wf, setWf] = React.useState<{ loading: boolean; actions: string[] }>({ loading: false, actions: [] });
-  const n = String(keys.length);
+  // rc.3: the host's row guard and the opt-in docstatus rule decide which checked documents an action is sent for
+  const rowByName = React.useMemo(() => new Map(((rows ?? []) as unknown[]).map((r) => [String((r as { name?: unknown })?.name ?? ""), r as Record<string, unknown>])), [rows]);
+  const targetsFor = (kind: ListActionKind): { names: string[]; skipped: { name: string; reason?: string }[] } => {
+    if (kind === "export" || (!options.rowGuard && !options.docstatusAware)) return { names: keys, skipped: [] };
+    const names: string[] = [];
+    const skipped: { name: string; reason?: string }[] = [];
+    for (const name of keys) {
+      const row = rowByName.get(name);
+      const ds = row?.docstatus == null ? null : Number(row.docstatus);
+      if (options.docstatusAware && ds != null && ((kind === "submit" && ds !== 0) || (kind === "cancel" && ds !== 1))) {
+        skipped.push({ name, reason: t(kind === "submit" ? "listBulkSkipNotDraft" : "listBulkSkipNotSubmitted") });
+        continue;
+      }
+      const veto = options.rowGuard?.(kind, row, name);
+      if (veto) skipped.push({ name, reason: typeof veto === "string" ? veto : undefined });
+      else names.push(name);
+    }
+    return { names, skipped };
+  };
+  const skippedLine = (skipped: { name: string; reason?: string }[]) =>
+    !skipped.length ? "" : t("listBulkSkipped").replace("{n}", String(skipped.length)).replace("{names}", skipped.map((x) => (x.reason ? `${x.name} (${x.reason})` : x.name)).join(", "));
 
-  const run = async (kind: ListActionKind, call: () => Promise<BulkOutcome>, action?: string) => {
+  const run = async (kind: ListActionKind, call: (names: string[]) => Promise<BulkOutcome>, action?: string) => {
+    const { names: sendNames, skipped } = targetsFor(kind);
+    if (!sendNames.length) { setMessage(skippedLine(skipped)); options.onDone?.(kind, { failed: [], queued: false, skipped: skipped.map((x) => x.name) }, [], action); return; }
+    // the documents actually sent (the checked ones minus those the guard left out)
+    const keys = sendNames;
+    const n = String(keys.length);
     setBusy(kind); setMessage(""); onBusy?.(true);
     try {
-      const out = await call();
+      const out0 = await call(keys);
+      const out = skipped.length ? { ...out0, skipped: skipped.map((x) => x.name) } : out0;
       options.onDone?.(kind, out, keys, action);
       // the server's own list of failed names (`submit_cancel_or_update_docs` answers it; bulk_update.py) is shown as is —
       // never a plain success line when some failed
@@ -195,7 +236,8 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       const requested = t("listBulkRequested").replace("{action}", action ?? lbl(kind)).replace("{n}", n);
       // Submit / Cancel with failures: Desk's own sentence too — "Cannot submit {comma_and(names)}." (bulk_operations.js:286-298)
       const cannot = kind === "submit" || kind === "cancel" ? ` ${t(kind === "submit" ? "listBulkCannotSubmit" : "listBulkCannotCancel").replace("{names}", commaAnd(out.failed, t("recAnd")))}` : "";
-      setMessage(out.queued ? t("listBulkQueued") : out.silent || (kind === "delete" && !out.checked) ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result);
+      const line = out.queued ? t("listBulkQueued") : out.silent || (kind === "delete" && !out.checked) ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result;
+      setMessage(skipped.length ? `${line} ${skippedLine(skipped)}` : line);
       // Desk's selection outcome per action (`selectionAfterBulk`): Edit / Workflow keep the selection; Submit / Cancel clear
       // it only when every document went through; the others clear once the server answered
       const after = selectionAfterBulk(kind, out, keys.length);
@@ -218,27 +260,29 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const confirmed = (kind: Confirmable) => {
     fulfilled.current = true;
     setAsking(null);
-    if (kind === "delete") void run(kind, () => del(keys));
-    else if (kind === "submit") void run(kind, () => scu(keys, "submit"));
-    else if (kind === "cancel") void run(kind, () => scu(keys, "cancel"));
-    else if (kind === "clear_assignment") void run(kind, () => bulkClearAssignment(client, doctype, keys));
+    if (kind === "delete") void run(kind, (ns) => del(ns));
+    else if (kind === "submit") void run(kind, (ns) => scu(ns, "submit"));
+    else if (kind === "cancel") void run(kind, (ns) => scu(ns, "cancel"));
+    else if (kind === "clear_assignment") void run(kind, (ns) => bulkClearAssignment(client, doctype, ns));
   };
   const editField = editable.find((f) => f.name === field);
   const submitForm = () => {
     const f = form; setForm(null);
-    if (f === "edit" && editField) void run("edit", () => scu(keys, "update", { [field]: bulkEditValue(value, editField.fieldtype) }));
-    if (f === "add_tags" && tags.length) { const chosen = tags; setTags([]); void run("add_tags", () => bulkAddTags(client, doctype, keys, chosen)); }
+    if (f === "edit" && editField) void run("edit", (ns) => scu(ns, "update", { [field]: bulkEditValue(value, editField.fieldtype) }));
+    if (f === "add_tags" && tags.length) { const chosen = tags; setTags([]); void run("add_tags", (ns) => bulkAddTags(client, doctype, ns, chosen, options.tagsMethod)); }
   };
 
   // Print: Desk's checks before the dialog (bulk_operations.js:16-45) — the server would silently leave such documents
   // out of the PDF (print_format.py:145-147), so a refused selection never reaches it
   const startPrint = () => {
-    const check = checkPrintable(keys, (rows ?? []) as Array<{ name?: unknown; docstatus?: unknown }>, { isSubmittable: meta.isSubmittable, settings: options.print?.settings, roles: roles ?? session?.roles });
+    const { names: printable, skipped } = targetsFor("print");
+    if (!printable.length) { setMessage(skippedLine(skipped)); return; }
+    const check = checkPrintable(printable, (rows ?? []) as Array<{ name?: unknown; docstatus?: unknown }>, { isSubmittable: meta.isSubmittable, settings: options.print?.settings, roles: roles ?? session?.roles });
     if (!check.ok) {
       setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : t("listPrintTooMany").replace("{n}", String(MAX_PRINT_LIMIT)));
       return;
     }
-    setMessage("");
+    setMessage(skippedLine(skipped));
     setPrinting(check.names);
   };
 
@@ -259,14 +303,14 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     (await client.searchLink("User", q, { referenceDoctype: doctype })).map((u) => ({ id: u.value, label: u.label || u.value, description: u.description }));
   // P36c: Desk's bulk Assign To is the same AssignToDialog (bulk_operations.js:225-238), "Assign To User Group" included
   const assignGroups = React.useMemo(() => (options.userGroups === false ? undefined : userGroupSource(client)), [client, options.userGroups]);
-  const assignTo = (users: UserOption[], d: Parameters<typeof bulkAssign>[4]) => run("assign", () => bulkAssign(client, doctype, keys, users.map((u) => u.id), d));
+  const assignTo = (users: UserOption[], d: Parameters<typeof bulkAssign>[4]) => run("assign", (ns) => bulkAssign(client, doctype, ns, users.map((u) => u.id), d));
   // the same click for a bar button and a menu item (Assign To: the bar keeps its popover; the menu opens Desk's dialog)
   const trigger = (k: ListActionKind) => {
     if (k === "edit" || k === "add_tags") setForm(k);
     else if (k === "export") onExport?.();
     else if (k === "print") startPrint();
     // Apply Assignment Rule runs without a confirmation in Desk (list_view.js:1929-1942)
-    else if (k === "assignment_rule") void run(k, () => bulkApplyAssignmentRule(client, doctype, keys));
+    else if (k === "assignment_rule") void run(k, (ns) => bulkApplyAssignmentRule(client, doctype, ns));
     else if (k === "assign") setAssigning(true);
     else if (k !== "workflow") { fulfilled.current = false; setAsking(k); }
   };
@@ -296,8 +340,8 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
             <AlertDialogHeader>
               <AlertDialogTitle>{asking ? lbl(asking) : ""}</AlertDialogTitle>
               <AlertDialogDescription>
-                {asking === "delete" ? plural("listBulkDeleteConfirm") : asking === "submit" ? plural("listBulkSubmitConfirm")
-                  : asking === "clear_assignment" ? t("listBulkClearAssignmentConfirm") : plural("listBulkCancelConfirm")}
+                {asking === "delete" ? plural("listBulkDeleteConfirm", targetsFor("delete").names.length) : asking === "submit" ? plural("listBulkSubmitConfirm", targetsFor("submit").names.length)
+                  : asking === "clear_assignment" ? t("listBulkClearAssignmentConfirm") : plural("listBulkCancelConfirm", targetsFor("cancel").names.length)}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -351,7 +395,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         onAssign={(users, d) => assignTo(users, d)} />
     </>
   );
-  const runWorkflow = (a: string) => void run("workflow", () => bulkWorkflowApproval(client, doctype, keys, a), a);
+  const runWorkflow = (a: string) => void run("workflow", (ns) => bulkWorkflowApproval(client, doctype, ns, a), a);
   return { kinds, actions, workflowMenu, onMenuOpenChange, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow };
 }
 
