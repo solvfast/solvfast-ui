@@ -39,7 +39,7 @@ export { useOpenCounts, openCountKey } from "./useOpenCounts";
 export { FrappeConnections } from "./FrappeConnections";
 export type { FrappeConnectionsProps } from "./FrappeConnections";
 export { EMAIL_MAKE_METHOD, EMAIL_TEMPLATE_METHOD, emailMakeArgs, emailDefaults } from "./email";
-export { FrappeEmailComposer } from "./FrappeEmailComposer";
+export { FrappeEmailComposer, contactRecipientSearch, CONTACT_LIST_METHOD } from "./FrappeEmailComposer";
 export type { FrappeEmailComposerProps } from "./FrappeEmailComposer";
 export { FrappeReminder, CREATE_REMINDER_METHOD } from "./FrappeReminder";
 export type { FrappeReminderProps } from "./FrappeReminder";

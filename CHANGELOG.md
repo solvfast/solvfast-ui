@@ -43,6 +43,23 @@ provider's value is inherited, `false` turns it off below): `FrappeErrorState` t
 without a traceback from the server, nothing is rendered. New messages `feShowTraceback`, `feTracebackTitle`,
 `feTracebackNote`, `feCopy`, `feCopied` (en, ar). Tests TB.1–TB.4.
 
+### Form (GAP-10: A-02, A-08, A-18), all opt-in
+Additive.
+- **Live `collapsible_depends_on`** — `FrappeFormView` / `FrappeForm` / `SayrRecordPage` `liveCollapsible`: a section
+  with a `collapsible_depends_on` opens / closes when its condition's result changes while editing (Desk's
+  `refresh_dependency`); a manual toggle holds until then. Default: evaluated at load and after a save (0.10.0). G10.1–2.
+- **Grid bulk edit (CSV)** — `gridBulkEdit` (or `FrappeFormServices value={{ gridBulkEdit: true }}`): a Table field with
+  `allow_bulk_edit` shows **Download** (Desk's template: title, labels, fieldnames, descriptions, two notes, `------`,
+  then the rows; dates ISO) and, when rows may be added and deleted, **Upload** (replaces the rows, as Desk's
+  `clear_table` + `add_child`; Int / Check / Float / Currency converted; more than 5000 rows refused; a file without
+  this table's columns refused). Exported helpers `gridTemplateCsv`, `parseGridCsv` (module `FrappeChildTable`). New
+  messages `grid*` (en, ar). G10.3–6.
+- **E-mail recipients and preview** — `FrappeEmailComposer searchRecipients="contacts"` searches
+  `frappe.email.get_contact_list` as Desk's composer does; `contactRecipientSearch(api, { pageLength, extraFilters })`
+  and `CONTACT_LIST_METHOD` exported. `EmailComposer preview` / `FrappeEmailComposer preview`: a **Preview** of
+  recipients, subject and the sanitized message. Through the record menu: `menu={{ emailProps: { searchRecipients:
+  "contacts", preview: true } }}`. New messages `email*` (en, ar). G10.7–8.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

@@ -56,6 +56,9 @@ export interface FormServices {
    *  `show_title_field_in_link`, fetched when the link-title cache has none (link.js:120-132 set_link_title,
    *  utils.js:1585-1604 fetch_link_title). Default: that server method through the provider's client. */
   getLinkTitle?: (doctype: string, name: string) => Promise<string | null | undefined>;
+  /** 0.11.0-rc.1 (GAP-10 / A-08), opt-in: Desk's grid **Download** / **Upload** (CSV, grid.js `setup_allow_bulk_edit`)
+   *  on Table fields whose DocField has `allow_bulk_edit`. Default off (no buttons). `FrappeFormView gridBulkEdit` sets it. */
+  gridBulkEdit?: boolean;
 }
 
 const OverridesContext = React.createContext<Partial<FormServices> | null>(null);
@@ -99,6 +102,7 @@ export function useFormServices(): FormServices {
         const r = await api.call("frappe.desk.search.get_link_title", { doctype, docname });
         return typeof r?.message === "string" ? r.message : null;
       }),
+      ...(o?.gridBulkEdit ? { gridBulkEdit: true } : {}),
     };
   }, [api, fmt, translations, o]);
 }

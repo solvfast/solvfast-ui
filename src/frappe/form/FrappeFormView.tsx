@@ -70,7 +70,7 @@ import type { DefaultsContext } from "./model/defaults";
 import { TABLE_TYPES, analyzeFieldtypes } from "./model/fieldtypes";
 import { runEvent, type CustomButton, type FormController, type FormEventsConfig, type LinkQuery } from "./events";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
-import { useFormServices } from "./services";
+import { FrappeFormServices, useFormServices } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
 import { FrappeField, type FrappeFieldProps } from "./FrappeField";
@@ -139,6 +139,13 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  only a changed value does (the Not saved tag, Save, `onDirtyChange`, the leave guard). Save saves every open
    *  section and closes them. A new record is edited whole. */
   sectionEdit?: boolean;
+  /** 0.11.0-rc.1 (GAP-10 / A-02), opt-in: re-evaluate `collapsible_depends_on` while the user edits, as Desk's
+   *  `refresh_dependency` → `refresh_section_collapse` does (layout.js). A section opens or closes when its condition's
+   *  RESULT changes (a manual toggle is kept until then). Default: evaluated at load and after a save only (0.10.0). */
+  liveCollapsible?: boolean;
+  /** 0.11.0-rc.1 (GAP-10 / A-08), opt-in: Desk's grid Download / Upload (CSV) on Table fields with `allow_bulk_edit`
+   *  (same as `FrappeFormServices value={{ gridBulkEdit: true }}`). Default off. */
+  gridBulkEdit?: boolean;
   /** With `sectionEdit`: what an Edit opens.
    *  - `"section"` (default): each section has its own Edit and Cancel (putting back what is saved there).
    *  - `"record"`: one Edit (`data-record-edit`, in the `header` context's `editAction`, else in the toolbar) opens every
@@ -573,6 +580,24 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     }
     setCollapsed(next);
   }, [layout, version, doc.name]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A-02 (opt-in): the sections with a collapsible_depends_on follow their condition as values change
+  const liveCollapsible = !!props.liveCollapsible;
+  const lastCollapse = React.useRef<Record<string, boolean>>({});
+  React.useEffect(() => { lastCollapse.current = {}; }, [layout, version, doc.name]);
+  React.useEffect(() => {
+    if (!liveCollapsible) return;
+    const effNow = resolveFields(meta.fields ?? [], doc, doc, evaluator, overrides[meta.name]);
+    const changed: Record<string, boolean> = {};
+    for (const tab of layout.tabs) for (const sec of tab.sections) {
+      if (!sec.df?.collapsible || !sec.df.collapsible_depends_on) continue;
+      const c = sectionCollapsed(sec.df, sectionFields(sec).map((f) => effNow.get(f.fieldname) ?? f), doc, evaluator);
+      if (c == null) continue;
+      if (lastCollapse.current[sec.key] !== undefined && lastCollapse.current[sec.key] !== c) changed[sec.key] = c;
+      lastCollapse.current[sec.key] = c;
+    }
+    if (Object.keys(changed).length) setCollapsed((prev) => ({ ...prev, ...changed }));
+  }, [liveCollapsible, doc, layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const locate = (fieldname: string) => {
     for (const tab of layout.tabs) for (const sec of tab.sections) if (sectionFields(sec).some((f) => f.fieldname === fieldname)) return { tab: tab.key, section: sec.key };
@@ -1234,7 +1259,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       </AlertDialog>
     </div>
   );
-  return (
+  const body = (
     <FrappeAttachHost value={props.attachHost === false ? null : attachHost}>
       {props.aside ? (
         <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", className)} data-form-layout="aside">
@@ -1244,4 +1269,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       ) : form}
     </FrappeAttachHost>
   );
+  // A-08 (opt-in): the grids below offer Desk's bulk-edit Download / Upload
+  return props.gridBulkEdit ? <FrappeFormServices value={GRID_BULK_EDIT}>{body}</FrappeFormServices> : body;
 }
+const GRID_BULK_EDIT = { gridBulkEdit: true } as const;

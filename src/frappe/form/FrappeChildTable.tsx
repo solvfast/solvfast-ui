@@ -15,7 +15,9 @@
  * Standalone (no form controller), the table edits `rows` through `onRowsChange` with the same row model.
  */
 import * as React from "react";
-import { X } from "lucide-react";
+import { Download, Upload, X } from "lucide-react";
+import { buildCsv, parseCsv, saveBlob } from "../../list/io/export";
+import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Button } from "../../primitives/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../../primitives/dialog";
@@ -24,7 +26,7 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocPermissions, DocTypeMeta, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
 import { createDocStore } from "./model/docStore";
 import { isEmptyValue, resolveFields, type EffectiveField } from "./model/depends";
-import { LAYOUT_TYPES, NO_VALUE_TYPES } from "./model/fieldtypes";
+import { LAYOUT_TYPES, NO_VALUE_TYPES, TABLE_TYPES } from "./model/fieldtypes";
 import { buildLayout, sectionFields } from "./model/layout";
 import { controlStatus, ladderStatus } from "./model/status";
 import { usePermissions } from "../hooks";
@@ -48,6 +50,51 @@ export interface TableController {
   cellProps?(df: EffectiveField, row: FrappeDoc): Partial<FrappeFieldProps>;
   onRowFormOpen?(row: FrappeDoc): void;
 }
+
+/** Desk's `frappe.model.is_value_type`: the child fields a bulk-edit template carries. */
+const bulkFields = (meta: DocTypeMeta) => meta.fields.filter((f) => !NO_VALUE_TYPES.has(f.fieldtype) && !TABLE_TYPES.has(f.fieldtype));
+
+/**
+ * 0.11.0-rc.1 (A-08): Desk's bulk-edit CSV template (grid.js `setup_download`): row 1 "Bulk Edit {label}", row 2 the
+ * labels, row 3 the fieldnames, row 4 the descriptions, rows 5-6 two notes, row 7 "------", then one row per child row.
+ * Dates stay ISO (yyyy-mm-dd, noted in the description row) where Desk writes the user's date format.
+ */
+export function gridTemplateCsv(title: string, meta: DocTypeMeta, rows: FrappeDoc[], notes: { caseNote: string; headerNote: string; dateHint: string }, label: (df: FrappeDocField) => string = (df) => df.label || df.fieldname): string {
+  const fields = bulkFields(meta);
+  const desc = (df: FrappeDocField) => `${df.description ?? ""} ${df.fieldtype === "Date" ? notes.dateHint : ""}`.trim();
+  const head: unknown[][] = [
+    fields.map(label), fields.map((f) => f.fieldname), fields.map(desc), [notes.caseNote], [notes.headerNote], ["------"],
+    ...rows.map((r) => fields.map((f) => (r[f.fieldname] == null ? "" : r[f.fieldname]))),
+  ];
+  return buildCsv([title], head);
+}
+
+/** Rows of an uploaded bulk-edit CSV (grid.js upload `on_success`): the fieldnames row names the columns; data after
+ *  the "------" row (else after the fieldnames row); blank rows skipped; Int / Check / Float / Currency converted. */
+export function parseGridCsv(text: string, meta: DocTypeMeta): { rows: Record<string, unknown>[]; columns: string[] } | null {
+  const table = parseCsv(text);
+  const names = new Set(bulkFields(meta).map((f) => f.fieldname));
+  const at = table.findIndex((r) => r.some((c) => names.has(c.trim())) && r.every((c) => !c.trim() || names.has(c.trim())));
+  if (at < 0) return null;
+  const columns = table[at]!.map((c) => c.trim());
+  const sep = table.findIndex((r, i) => i > at && (r[0] ?? "").trim().startsWith("------"));
+  const byName = new Map(meta.fields.map((f) => [f.fieldname, f]));
+  const conv = (df: FrappeDocField | undefined, v: string): unknown => {
+    if (!df) return v;
+    if (df.fieldtype === "Int" || df.fieldtype === "Check" || df.fieldtype === "Long Int") return Number.parseInt(v, 10) || 0;
+    if (df.fieldtype === "Float" || df.fieldtype === "Currency" || df.fieldtype === "Percent") return Number.parseFloat(v) || 0;
+    return v;
+  };
+  const rows = table.slice(sep >= 0 ? sep + 1 : at + 1)
+    .filter((r) => r.some((c) => c.trim() !== ""))
+    .map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i] ?? ""] as const).filter(([c]) => names.has(c)).map(([c, v]) => [c, conv(byName.get(c), v)])));
+  return { rows, columns: columns.filter((c) => names.has(c)) };
+}
+
+/** A file's text (`Blob.text`, else FileReader). */
+const readText = (file: Blob): Promise<string> => (typeof file.text === "function" ? file.text() : new Promise((res, rej) => {
+  const r = new FileReader(); r.onload = () => res(String(r.result ?? "")); r.onerror = () => rej(r.error); r.readAsText(file);
+}));
 
 export function childMetaOf(df: FrappeDocField, bundle?: MetaBundle): DocTypeMeta | undefined {
   return df.options ? bundle?.children?.[df.options] : undefined;
@@ -125,6 +172,8 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
   const local = useLocalTableController(df, childMeta, parent, rows, onRowsChange);
   const ctl = controller ?? local;
   const [openRow, setOpenRow] = React.useState<string | null>(null);
+  const [bulkNote, setBulkNote] = React.useState<{ text: string; error: boolean } | null>(null);
+  const fileInput = React.useRef<HTMLInputElement>(null);
   if (!childMeta) return <p className="text-sm text-destructive">{df.options}</p>;
 
   const data = controller ? controller.rows : rows;
@@ -165,9 +214,39 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
   const row = rowIndex >= 0 ? data[rowIndex] : undefined;
   const open = (i: number) => { const r = data[i]; if (!r) return; setOpenRow(r.name); ctl.onRowFormOpen?.(r); };
   const pageSize = Number(childMeta.grid_page_length) || 50;
+  // A-08 (opt-in): Desk's Download / Upload for a Table field with allow_bulk_edit
+  const bulkEdit = !!s.gridBulkEdit && !!df.allow_bulk_edit;
+  const title = label || s.translate(bundle, df.label || df.fieldname);
+  const download = () => {
+    const csv = gridTemplateCsv(fmt(t("gridBulkTitle"), title), childMeta, data, { caseNote: t("gridCsvCase"), headerNote: t("gridCsvHeaders"), dateHint: t("gridDateHint") }, (f) => s.translate(bundle, f.label || f.fieldname));
+    saveBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${title}.csv`);
+  };
+  const upload = async (file: File) => {
+    setBulkNote(null);
+    const parsed = parseGridCsv(await readText(file), childMeta);
+    if (!parsed || !parsed.columns.length) return setBulkNote({ text: t("gridBadFile"), error: true });
+    if (parsed.rows.length > 5000) return setBulkNote({ text: t("gridTooMany"), error: true });
+    // Desk clears the table, then adds a row per data row (frm.clear_table + add_child)
+    if (data.length) await ctl.remove(data.map((_, i) => i));
+    for (const values of parsed.rows) ctl.add(undefined, values);
+    setBulkNote({ text: fmt(t("gridUpdated"), parsed.rows.length), error: false });
+  };
 
   return (
     <>
+      {bulkEdit ? (
+        <div className="mb-2 flex flex-wrap items-center justify-end gap-2" data-grid-bulk-edit={df.fieldname}>
+          {bulkNote ? <span role={bulkNote.error ? "alert" : "status"} className={bulkNote.error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{bulkNote.text}</span> : null}
+          <Button type="button" variant="outline" size="sm" onClick={download} data-grid-download=""><Download className="size-4" aria-hidden />{t("gridDownload")}</Button>
+          {canAdd && canDelete ? (
+            <>
+              <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()} data-grid-upload=""><Upload className="size-4" aria-hidden />{t("gridUpload")}</Button>
+              <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" data-grid-upload-input=""
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <DataGrid<FrappeDoc>
         label={label}
         rows={data}

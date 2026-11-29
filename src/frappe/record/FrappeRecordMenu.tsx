@@ -70,7 +70,7 @@ export interface FrappeRecordMenuProps {
   /** Passed to the built-in print dialog. */
   printProps?: Partial<Pick<FrappeFormPrintProps, "pdf" | "dir" | "baseUrl">>;
   /** Passed to the built-in e-mail composer. */
-  emailProps?: Partial<Pick<FrappeEmailComposerProps, "templates" | "searchRecipients" | "initial" | "onSent">>;
+  emailProps?: Partial<Pick<FrappeEmailComposerProps, "templates" | "searchRecipients" | "initial" | "onSent" | "preview">>;
   /** After a reminder was created. */
   onReminderCreated?: (r: { remindAt: string; name?: string }) => void;
   /** Run 1 (C-81…C-84, Desk form.js:166-171, 1286-1295, toolbar.js:412-471): bind the menu's shortcuts — Ctrl/⌘+P Print,
