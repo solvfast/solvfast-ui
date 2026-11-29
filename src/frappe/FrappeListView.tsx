@@ -158,6 +158,10 @@ export interface FrappeListCreate {
   onOpenFullForm?: (doc: FrappeDoc) => void;
   /** New-document defaults for the default Quick Entry (`routeOptions`, `userDefaults`, …). */
   defaults?: DefaultsContext;
+  /** 0.11.0-rc.3 (D-C1): `false` = never the Quick Entry dialog — "Add" always goes to `onOpenFullForm` (e.g. an app's own
+   *  type-aware creation flow). Default: Quick Entry when the DocType's metadata allows it (`quick_entry` and only the
+   *  fields Desk's Quick Entry shows are mandatory). */
+  quickEntry?: boolean;
 }
 
 /** Moved to `./list/useFrappeSelectionActions` (P36b bulk: shared with the Report view); re-exported unchanged. */
@@ -328,7 +332,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const createCfg = createCfgRaw ? { ...createCfgRaw, defaults: { ...createCfgRaw.defaults, routeOptions: { ...filterOptions, ...createCfgRaw.defaults?.routeOptions } } } : undefined;
   // P35 integration: `create` without render / onCreate → Quick Entry (eligible DocType) or the host's full form
   const qeDefault = !!createCfg && !createCfg.render && !createCfg.onCreate && !onCreate;
-  const qeEligible = qeDefault && f.bundle ? quickEntryFields(f.bundle.meta).eligible : undefined;
+  const qeEligible = qeDefault && f.bundle ? createCfg?.quickEntry !== false && quickEntryFields(f.bundle.meta).eligible : undefined;
   const toFullForm = qeDefault && qeEligible === false && createCfg?.onOpenFullForm && f.bundle
     ? () => createCfg.onOpenFullForm!(newDoc(f.bundle!, { user: session?.user, userFullname: session?.fullName, userDefaults: settings.userDefaults, ...createCfg.defaults }))
     : undefined;
