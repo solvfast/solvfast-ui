@@ -36,6 +36,7 @@ import { FrappeQuickEntry } from "./form/FrappeQuickEntry";
 import { newDoc, type DefaultsContext } from "./form/model/defaults";
 import { quickEntryFields } from "./form/model/quickEntry";
 import { resolveMenuTarget, type MenuTarget } from "./record/formMenu";
+import { applyLikeToDoc } from "./record/like";
 
 type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange" | "loading" | "error" | "onRetry" | "onLoadMore"
   | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like";
@@ -216,6 +217,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
             return { ...r, _liked_by: JSON.stringify(next ? [...users, likeUser] : users) };
           }) })),
         });
+        // rc.3: and the cached document, so a record page open on it (FrappeSidebarLikes) shows the same like — no reload
+        applyLikeToDoc(queryClient, doctype, name, likeUser, next);
       },
       onError: onLikeError,
       filter: { active: likedByMe, onChange: setLikedByMe },

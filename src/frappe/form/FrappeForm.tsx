@@ -35,6 +35,7 @@ import type { FrappeFormMenuContext } from "./FrappeFormView";
 import { FrappeRecordMenu, type FrappeRecordMenuProps } from "../record/FrappeRecordMenu";
 import { FrappeConnections, type FrappeConnectionsProps } from "../record/FrappeConnections";
 import { connectionsFromMeta } from "../record/connections";
+import { useOpenCounts } from "../record/useOpenCounts";
 import { useLocale } from "../../theme/ThemeProvider";
 
 /** Configuration of FrappeForm's default "⋯" menu (`FrappeRecordMenu`). Host callbacks given here replace the built-in
@@ -49,6 +50,10 @@ export interface FrappeFormMenuOptions extends Partial<Pick<FrappeRecordMenuProp
 export interface FrappeFormConnectionsOptions extends Partial<Omit<FrappeConnectionsProps, "meta" | "doc">> {
   /** Tab label. Default "Connections" (translated). */
   label?: string;
+  /** 0.11.0-rc.3 (D-A3), opt-in: show the tab only when this record has linked records — the real counts
+   *  (`frappe.desk.notifications.get_open_count`, the same request the tab makes) are read first and the tab is left out
+   *  while they load, on a new record, and when every count is 0. Default: the tab whenever the DocType has a dashboard. */
+  hideWhenEmpty?: boolean;
 }
 
 const isMenuOptions = (m: unknown): m is FrappeFormMenuOptions =>
@@ -157,15 +162,26 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
     return () => { live = false; };
   }, [api, doctype, doc?.name, doc?.docstatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Connections (D-A3): the DocType's dashboard groups the user may read; with `hideWhenEmpty` also the real counts
+  const connData = bundle ? connectionsFromMeta(bundle.meta) : null;
+  const connObj = typeof connections === "object" ? connections : undefined;
+  const connItems = (connData?.transactions ?? []).flatMap((g) => g.items).filter((d) => !connObj?.canRead || connObj.canRead(d));
+  const savedName = doc && !doc.__islocal ? doc.name : undefined;
+  const connCounts = useOpenCounts(doctype, savedName, connItems, { enabled: !!connObj?.hideWhenEmpty && !!connData?.fieldname, method: connData?.method });
+  const connHasLinks = !connObj?.hideWhenEmpty ? true
+    : !savedName || !connCounts.data ? false
+    : [...connCounts.data.values()].some((c) => c.count === "?" || Number(c.count) > 0);
+
   if (meta.isError) return <FrappeErrorState error={meta.error} onRetry={() => void meta.refetch()} />;
   if (!creating && loaded.isError) return <FrappeErrorState error={loaded.error} onRetry={() => void loaded.refetch()} />;
   if (!bundle || !doc) return <FormSkeleton />;
 
   const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { setLocal(d); menuOpts?.onOpened?.(d, via); };
   const menuOpts: FrappeFormMenuOptions | null = menu === undefined || menu === true ? {} : isMenuOptions(menu) ? menu : null;
-  const connOpts: FrappeFormConnectionsOptions | null = connections === false || !connectionsFromMeta(bundle.meta)
+  // rc.3: no tab when `canRead` leaves no group (it would be empty), nor — with `hideWhenEmpty` — without linked records
+  const connOpts: FrappeFormConnectionsOptions | null = connections === false || !connData || !connItems.length || !connHasLinks
     ? null : typeof connections === "object" ? connections : {};
-  const { label: connLabel, ...connProps } = connOpts ?? {};
+  const { label: connLabel, hideWhenEmpty: _hide, ...connProps } = connOpts ?? {};
   const extraTabs = connOpts
     ? [{ key: "connections", label: connLabel ?? t("r35Connections"), render: () => <FrappeConnections {...connProps} meta={bundle.meta} doc={doc} /> }, ...(rest.extraTabs ?? [])]
     : rest.extraTabs;

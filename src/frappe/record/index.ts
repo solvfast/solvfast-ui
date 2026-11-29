@@ -45,7 +45,7 @@ export { FrappeReminder, CREATE_REMINDER_METHOD } from "./FrappeReminder";
 export type { FrappeReminderProps } from "./FrappeReminder";
 // P36b social
 export { FrappeSidebarShare } from "./FrappeSidebarShare";
-export type { FrappeSidebarShareProps } from "./FrappeSidebarShare";
+export type { FrappeSidebarShareProps, ShareMethods } from "./FrappeSidebarShare";
 export { FrappeSidebarLikes } from "./FrappeSidebarLikes";
 export type { FrappeSidebarLikesProps } from "./FrappeSidebarLikes";
 export { FrappeComments, focusCommentBox } from "./FrappeComments";

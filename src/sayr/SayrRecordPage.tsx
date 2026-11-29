@@ -259,7 +259,8 @@ export function SayrRecordPage({
         addMethod={typeof tagsOpt === "object" ? tagsOpt.addMethod : undefined} removeMethod={typeof tagsOpt === "object" ? tagsOpt.removeMethod : undefined} />
     ) }] : []),
     ...(railExtras.share ? [{ id: "shared", label: t("rxShared"), icon: Share2, render: () => (
-      <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={!permissions.can("share")} heading={false} />
+      <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={!permissions.can("share")} heading={false}
+        methods={typeof railExtras.share === "object" ? railExtras.share.methods : undefined} />
     ) }] : []),
     ...(railExtras.followers && canFollow(bundleMeta) ? [{ id: "followers", label: t("rxFollowers"), icon: BellRing, render: () => (
       <FollowersBody doctype={doctype} name={name} user={session?.user} docinfo={docinfo} t={t} />

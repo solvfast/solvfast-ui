@@ -148,6 +148,51 @@ describe("GAP-08 rail extras (railExtras)", () => {
     await waitFor(() => expect(card.querySelector("[data-follower]")).toBeNull());
   });
 
+  it("SP.rx.5 rc.3 D-B1: the app's permission-checked tag and share methods are called instead of Frappe's", async () => {
+    const hits: string[] = [];
+    const { container } = mountPage({
+      meta: RICH, docs: [richDoc], user: "omar@x.test",
+      props: { railExtras: { tags: { addMethod: "myapp.api.add_tag" }, share: { methods: { getUsers: "myapp.api.share_users", add: "myapp.api.share_add" } } } },
+      handlers: {
+        "myapp.api.add_tag": (a) => { hits.push(`tag:${String(a.tag)}:${String(a.dt)}:${String(a.dn)}`); return { message: String(a.tag) }; },
+        "myapp.api.share_users": () => { hits.push("share_users"); return { message: [] }; },
+        "frappe.desk.doctype.tag.tag.add_tag": () => { hits.push("FRAPPE add_tag"); return { message: "x" }; },
+        "frappe.share.get_users": () => { hits.push("FRAPPE get_users"); return { message: [] }; },
+      },
+    });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='shared'] [data-share-open]")).toBeTruthy());
+    fireEvent.click(container.querySelector("[data-rail-card='shared'] [data-share-open]") as HTMLElement);
+    await waitFor(() => expect(hits).toContain("share_users"));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    const tags = container.querySelector("[data-rail-card='tags']") as HTMLElement;
+    fireEvent.click(within(tags).getByRole("button", { name: /add|tag/i }));
+    const input = await waitFor(() => { const i = tags.querySelector("input"); if (!i) throw new Error("no input"); return i as HTMLInputElement; });
+    fireEvent.change(input, { target: { value: "vip" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(hits).toContain("tag:vip:Ticket Bug:TKT-00008"));
+    expect(hits.filter((h) => h.startsWith("FRAPPE"))).toEqual([]);
+  });
+
+  it("SP.cx.1 rc.3 D-A3: SayrRecordPage shows Connections from the DocType's dashboard with real counts; hideWhenEmpty leaves it out with no links", async () => {
+    const DASH: DocTypeMeta = { ...RICH, __dashboard: { fieldname: "ticket", transactions: [{ label: "Related", items: ["ToDo"] }], non_standard_fieldnames: {}, internal_links: {} } } as DocTypeMeta;
+    let count = 3;
+    const handlers = { "frappe.desk.notifications.get_open_count": () => ({ message: { count: { external_links_found: [{ doctype: "ToDo", count, open_count: 0 }], internal_links_found: [] } } }) };
+    const a = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true } } });
+    expect(await screen.findByRole("tab", { name: /Connections/ })).toBeTruthy();
+    expect(a.calls("frappe.desk.notifications.get_open_count")[0]!.args).toMatchObject({ doctype: "Ticket Bug", name: "TKT-00008" });
+    a.unmount();
+    count = 0;
+    const b = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true } } });
+    await waitFor(() => expect(b.calls("frappe.desk.notifications.get_open_count").length).toBe(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole("tab", { name: /Connections/ })).toBeNull();
+    b.unmount();
+    const c = mountPage(); // no dashboard: no tab, no count request
+    await waitFor(() => expect(screen.getByText("Test Support SLA")).toBeTruthy());
+    expect(screen.queryByRole("tab", { name: /Connections/ })).toBeNull();
+    expect(c.calls("frappe.desk.notifications.get_open_count")).toHaveLength(0);
+  });
+
   it("SP.rx.3 a DocType without the features: no followers / seen cards, no web link, no image menu (ar labels for the rest)", async () => {
     const { container, calls } = mountPage({ props: { railExtras: ALL_EXTRAS }, lang: "ar" });
     await waitFor(() => expect(container.querySelector("[data-rail-card='likes']")).toBeTruthy());

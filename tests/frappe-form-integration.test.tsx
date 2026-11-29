@@ -5,7 +5,7 @@
  * real Frappe site. Test names carry the Form audit row ids (docs/audit/p35/A-form.md).
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { createFrappeClient } from "../src/frappe/client";
@@ -189,6 +189,28 @@ describe("P35 integration — FrappeForm menu + connections (SIMULATED)", () => 
     await waitFor(() => expect(calls(t, "frappe.desk.notifications.get_open_count").length).toBe(1));
     fireEvent.click(await within(panel).findByRole("button", { name: /Deal Note/ }));
     expect(onOpenList).toHaveBeenCalledWith("Deal Note", { deal: "D-1" });
+  });
+
+  it("R3C.1 rc.3 D-A3 connections.hideWhenEmpty: the tab only once real counts show linked records; none → no tab; canRead hiding every group → no tab", async () => {
+    const t = site();
+    mount(t, { connections: { hideWhenEmpty: true } });
+    await titleInput();
+    await waitFor(() => expect(calls(t, "frappe.desk.notifications.get_open_count").length).toBe(1));
+    expect(await screen.findByRole("tab", { name: /Connections/ })).toBeTruthy();
+    cleanup();
+    const t2 = site();
+    t2.store.docs.get("Deal Note")!.clear();
+    mount(t2, { connections: { hideWhenEmpty: true } });
+    await titleInput();
+    await waitFor(() => expect(calls(t2, "frappe.desk.notifications.get_open_count").length).toBe(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByRole("tab", { name: /Connections/ })).toBeNull();
+    cleanup();
+    const t3 = site();
+    mount(t3, { connections: { canRead: () => false } });
+    await titleInput();
+    expect(screen.queryByRole("tab", { name: /Connections/ })).toBeNull();
+    expect(calls(t3, "frappe.desk.notifications.get_open_count")).toHaveLength(0);
   });
 
   it("FV.K15 New opens a new Deal in the form; a host onNew replaces it", async () => {

@@ -27,8 +27,8 @@ import { Empty, type T } from "./rail";
 export interface SayrRailExtras {
   /** Tags card. `{ addMethod, removeMethod }`: the app's whitelisted wrappers (same `{ tag, dt, dn }` arguments). */
   tags?: boolean | { addMethod?: string; removeMethod?: string };
-  /** Shared With card. */
-  share?: boolean;
+  /** Shared With card. 0.11.0-rc.3: `{ methods }` — the app's permission-checked share methods (`ShareMethods`). */
+  share?: boolean | { methods?: { getUsers?: string; add?: string; setPermission?: string } };
   /** Followed By card (Follow / Unfollow for the viewer). */
   followers?: boolean;
   /** Seen By card (`_seen`) with the view count (View Log). */
