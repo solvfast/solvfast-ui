@@ -8,8 +8,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.11.0-rc.3 — Sayr UI parity round 2 (release candidate, not published)
 
-Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 45 props added,
-0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 17 props added.
+Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 47 props added,
+0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 19 props added.
 - **Traceback for authorized viewers only** (marked: default change, owner D-D2): `FrappeProvider canSeeTraceback`
   (`true` | `"system-manager"` | `(session) => boolean`, inherited; `FrappeErrorState canSeeTraceback`) is required in addition
   to `developerMode` — developer mode alone no longer offers "Show traceback". The Data Import log's traceback is gated the same
