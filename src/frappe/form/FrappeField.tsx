@@ -49,6 +49,7 @@ import { ColorInput } from "../../fields/ColorInput";
 import { SignatureInput } from "../../fields/SignatureInput";
 import { BarcodeInput } from "../../fields/BarcodeInput";
 import { GeolocationInput } from "../../fields/GeolocationInput";
+import { FrappePhoneField } from "./FrappePhoneField";
 import { FrappeIconField } from "./FrappeIconField";
 import { numberFormatInfo } from "../../fields/lib/number";
 import type { FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, ValidateLinkResult } from "../contract";
@@ -92,6 +93,17 @@ export interface FrappeFieldProps {
 const TEXTAREA_TYPES = new Set(["Small Text", "Text", "Long Text", "Code", "JSON", "HTML Editor", "Markdown Editor"]);
 const MONO_TYPES = new Set(["Code", "JSON", "HTML Editor", "Markdown Editor"]);
 const MAXLEN_TYPES = new Set(["Data", "Link", "Dynamic Link", "Password", "Read Only"]);
+/** rc.3 (A-01 FT-24): a Date field's `options` JSON (Desk passes it to the datepicker, date.js:91, 180-195) — the
+ *  `minDate` / `maxDate` keys as "YYYY-MM-DD"; Desk's DocField `min_date` / `max_date` too (date.js:67-68). Bad JSON → none. */
+export function dateOptionBounds(df: { options?: unknown; min_date?: unknown; max_date?: unknown }): { minDate?: string; maxDate?: string } {
+  let o: Record<string, unknown> = {};
+  if (typeof df.options === "string" && df.options.trim().startsWith("{")) { try { o = JSON.parse(df.options) as Record<string, unknown>; } catch { o = {}; } }
+  const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined);
+  const minDate = day(o.minDate) ?? day(df.min_date);
+  const maxDate = day(o.maxDate) ?? day(df.max_date);
+  return { ...(minDate ? { minDate } : {}), ...(maxDate ? { maxDate } : {}) };
+}
+
 const NUMBER_KIND: Record<string, "int" | "float" | "currency" | "percent"> = { Int: "int", "Long Int": "int", Float: "float", Currency: "currency", Percent: "percent" };
 
 // Desk's client patterns, verbatim (frappe.utils.validate_type, utils.js:450-480). JS `\w` is ASCII-only, as in Desk.
@@ -276,7 +288,7 @@ export function FrappeField(props: FrappeFieldProps) {
         placeholder={placeholder} {...(onlyInput || read ? aria : {})} {...(read && !onlyInput ? named : {})} {...described} />, { noLabelFor: read });
     }
     if (ft === "Barcode") {
-      return shell(<BarcodeInput id={id} value={str(value)} onChange={(v) => onChange(v)} readOnly={read} invalid={invalid} {...named} {...described} />, { noLabelFor: true });
+      return shell(<BarcodeInput id={id} value={str(value)} onChange={(v) => onChange(v)} readOnly={read} invalid={invalid} generate={!!s.fieldTypeParity} {...named} {...described} />, { noLabelFor: true });
     }
     return shell(<GeolocationInput id={id} value={value} readOnly={read} {...named} {...described} />, { noLabelFor: true });
   }
@@ -337,7 +349,11 @@ export function FrappeField(props: FrappeFieldProps) {
     case "Check":
       return shell(<Checkbox {...common} checked={!!Number(value)} onCheckedChange={(c) => onChange(c === true ? 1 : 0)} />, { inline: true });
     case "Select": {
-      const opts = str(df.options).split("\n");
+      const raw = str(df.options).split("\n");
+      // rc.3 (A-01 FT-12, opt-in fieldTypeParity): Desk's `sort_options` sorts by the shown label (select.js:118-120)
+      const opts = s.fieldTypeParity && Number(df.sort_options ?? 0)
+        ? [...raw].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : s.translate(bundle, a).localeCompare(s.translate(bundle, b))))
+        : raw;
       const EMPTY = "\u0000";
       const cur = str(value);
       return shell(
@@ -356,7 +372,7 @@ export function FrappeField(props: FrappeFieldProps) {
       // Run 1 C-24: Desk's date control can be cleared, typed in the user's format and set to Today (date.js:138-179)
       return shell(<DateField {...common} value={str(value).slice(0, 10)} onChange={(v) => onChange(v || null)} error={undefined} invalid={invalid}
         clearable showToday parseDisplay={(text) => parseUserDate(text, fc)} parseHint={(fc.dateFormat || "yyyy-mm-dd")}
-        formatDisplay={(v) => s.formatValue(v, df, rowDoc)} weekStartsOn={weekStartsOn(fc.firstDayOfWeek)} />);
+        formatDisplay={(v) => s.formatValue(v, df, rowDoc)} weekStartsOn={weekStartsOn(fc.firstDayOfWeek)} {...(s.fieldTypeParity ? dateOptionBounds(df) : {})} />);
     case "Datetime":
       // Run 1 C-25: every minute, seconds kept, Clear / Now; edited in the user's time zone, stored in the system's
       // (datetime.js:1-102) — the conversion is simulator-tested only (real site: pending)
@@ -398,6 +414,10 @@ export function FrappeField(props: FrappeFieldProps) {
   // autocomplete="off">` (data.js:4-5, :15) — options Email / Phone / URL / Name only change the validation, not the
   // input type (a type="email" input would strip newlines from an address list and change the mobile keyboard).
   // Password (password.js) and the Phone fieldtype (not a Data option) keep their own types.
+  // rc.3 (A-01 FT-27, opt-in fieldTypeParity): Desk's Phone control — country picker + number, stored "+isd-number"
+  if (ft === "Phone" && s.fieldTypeParity && !read) {
+    return shell(<FrappePhoneField {...common} value={str(value)} onChange={(v) => onChange(v)} invalid={invalid} placeholder={placeholder} />);
+  }
   const type = ft === "Password" ? "password" : ft === "Phone" ? "tel" : "text";
   const ltr = ft === "Phone" || (ft === "Data" && ["Email", "Phone", "URL"].includes(str(df.options)));
   const input = (inputType: string) => (

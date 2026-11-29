@@ -139,8 +139,11 @@ function AidButtons({ children }: { children: React.ReactNode }) {
 
 export function DateField({
   value, onChange, placeholder, disabled, error, className, id, captionLayout, startMonth, endMonth, weekStartsOn, formatDisplay,
-  clearable, invalid, showToday, parseDisplay, parseHint, ...rest
+  clearable, invalid, showToday, parseDisplay, parseHint, minDate, maxDate, ...rest
 }: BaseProps & CalendarOptions & EditingAids & {
+  /** 0.11.0-rc.3: the earliest / latest day that may be picked or typed ("YYYY-MM-DD"); days outside are disabled. */
+  minDate?: string;
+  maxDate?: string;
   value: string; onChange: (v: string) => void; placeholder?: string;
   /** The text shown for a selected value ("YYYY-MM-DD" in), e.g. a site's date format so the field reads the same as its
    *  read-only display. Display only: the value, `onChange` and the calendar are unchanged. Default: the DS format. */
@@ -162,13 +165,17 @@ export function DateField({
   const a11y = triggerA11y(id, rest["aria-label"], isRTL ? "التاريخ" : "Date", shown);
   const bad = !!error || !!invalid;
   const commit = (v: string) => { onChange(v); setOpen(false); };
+  const outOfRange = (v: string) => (!!minDate && v < minDate) || (!!maxDate && v > maxDate);
+  const minD = minDate ? parseDateValue(minDate) : undefined;
+  const maxD = maxDate ? parseDateValue(maxDate) : undefined;
+  const disabledDays = [...(minD ? [{ before: minD }] : []), ...(maxD ? [{ after: maxD }] : [])];
   const onTypedKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const text = typed.trim();
     if (!text) { if (clearable) commit(""); return; }
     const v = parseDisplay?.(text) ?? null;
-    if (v) commit(v); else setTypedError(true);
+    if (v && !outOfRange(v)) commit(v); else setTypedError(true);
   };
   const aids = clearable || showToday;
 
@@ -209,10 +216,11 @@ export function DateField({
             startMonth={startMonth}
             endMonth={endMonth}
             weekStartsOn={weekStartsOn}
+            {...(disabledDays.length ? { disabled: disabledDays } : {})}
           />
           {aids ? (
             <AidButtons>
-              {showToday ? <Button variant="ghost" size="sm" onClick={() => commit(toDateValue(new Date()))}>{t("dtToday")}</Button> : <span />}
+              {showToday ? <Button variant="ghost" size="sm" disabled={outOfRange(toDateValue(new Date()))} onClick={() => commit(toDateValue(new Date()))}>{t("dtToday")}</Button> : <span />}
               {clearable && selected ? <Button variant="ghost" size="sm" onClick={() => commit("")}>{t("dtClear")}</Button> : null}
             </AidButtons>
           ) : null}

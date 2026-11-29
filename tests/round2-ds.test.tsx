@@ -113,3 +113,72 @@ describe("E-03 user menu items (ShellUser.menuItems)", () => {
     expect([...m2.querySelectorAll("[role^='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["My Profile", "Log out"]);
   });
 });
+
+describe("A-01 field types (opt-in fieldTypeParity)", () => {
+  const FT: DocTypeMeta = {
+    name: "Card", autoname: "hash",
+    fields: [
+      { fieldname: "phone", fieldtype: "Phone", label: "Phone" },
+      { fieldname: "code", fieldtype: "Barcode", label: "Code" },
+      { fieldname: "size", fieldtype: "Select", label: "Size", options: "\nSmall\nLarge\nMedium", sort_options: 1 } as never,
+      { fieldname: "due", fieldtype: "Date", label: "Due", options: '{"minDate": "2026-11-10", "maxDate": "2026-11-20"}' },
+    ],
+    permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1 }],
+  };
+  const COUNTRIES = { country_info: { "Saudi Arabia": { code: "sa", isd: "+966" }, Egypt: { code: "eg", isd: "+20" }, Nowhere: { code: "xx" } } };
+  const mk = (d: Partial<FrappeDoc>, parity = true, onSave = vi.fn(async (x: FrappeDoc) => ({ doc: x } as never))) => {
+    const r = harness(<FrappeFormView guardUnload={false} permissions={allRights} bundle={bundleOf(FT)} fieldTypeParity={parity}
+      doc={{ doctype: "Card", name: "C-1", docstatus: 0, modified: "2026-11-01 10:00:00", ...d } as FrappeDoc} onSave={onSave} />,
+      { meta: { Card: [FT] }, handlers: { "frappe.geo.country_info.get_country_timezone_info": () => ({ message: COUNTRIES }) } });
+    return { ...r, onSave };
+  };
+
+  it("R3F.1 Phone: the stored '+isd-number' splits into the picker and the number; picking a country rewrites the prefix; countries from Frappe's country_info", async () => {
+    const { resetPhoneCountriesForTests } = await import("../src/frappe/form/FrappePhoneField");
+    resetPhoneCountriesForTests();
+    const { onSave, calls } = mk({ phone: "+20-1001234567" });
+    const isd = document.querySelector("[data-phone-isd]") as HTMLElement;
+    expect(isd.getAttribute("data-phone-isd")).toBe("+20");
+    expect((document.querySelector("[data-phone-field] input") as HTMLInputElement).value).toBe("1001234567");
+    await vi.waitFor(() => expect(calls("frappe.geo.country_info.get_country_timezone_info")).toHaveLength(1));
+    fireEvent.click(isd);
+    const sa = await screen.findByText("Saudi Arabia");
+    expect(document.querySelector("[data-phone-country='Nowhere']")).toBeNull(); // no ISD → not offered
+    fireEvent.click(sa);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect((onSave.mock.calls[0]![0] as FrappeDoc).phone).toBe("+966-1001234567");
+  });
+
+  it("R3F.2 Barcode generator: typed text is stored as Desk's SVG (data-barcode-value, CODE128); refused text says so; default has no box", async () => {
+    const { code128Symbols } = await import("../src/fields/lib/code128");
+    expect(code128Symbols("1234")).toEqual([105, 12, 34, 82]); // start C, 12, 34, check (105+12+68) % 103
+    expect(code128Symbols("ABC-123456")).toEqual([104, 33, 34, 35, 13, 99, 12, 34, 56, 70]);
+    const { onSave } = mk({ code: "" });
+    const box = document.querySelector("[data-barcode-input]") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "مرحبا" } });
+    fireEvent.blur(box);
+    expect(document.querySelector("[data-barcode-refused]")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "SKU-0042" } });
+    fireEvent.blur(box);
+    expect(document.querySelector("[data-barcode-svg] svg")!.getAttribute("data-barcode-value")).toBe("SKU-0042");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    const stored = String((onSave.mock.calls[0]![0] as FrappeDoc).code);
+    expect(stored.startsWith("<svg")).toBe(true);
+    expect(stored).toContain('data-barcode-value="SKU-0042"');
+    cleanup();
+    mk({ code: "" }, false);
+    expect(document.querySelector("[data-barcode-input]")).toBeNull();
+  });
+
+  it("R3F.3 Select sort_options sorts by label (blank first); Date options minDate / maxDate refuse a typed day outside", async () => {
+    const { dateOptionBounds } = await import("../src/frappe/form/FrappeField");
+    expect(dateOptionBounds({ options: '{"minDate": "2026-11-10", "maxDate": "2026-11-20"}' })).toEqual({ minDate: "2026-11-10", maxDate: "2026-11-20" });
+    expect(dateOptionBounds({ options: "{bad" })).toEqual({});
+    mk({ size: "" });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Size" }), { key: "Enter" });
+    const items = (await screen.findAllByRole("option")).map((o) => o.textContent?.trim());
+    expect(items).toEqual(["", "Large", "Medium", "Small"]);
+  });
+});
