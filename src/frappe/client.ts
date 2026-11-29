@@ -337,7 +337,7 @@ function defaultSession(): SessionUser | undefined {
 export function toMetaBundle(doctype: string, res: FrappeResponse): MetaBundle {
   const docs = arr<DocTypeMeta>(res.docs).filter((d) => d && typeof d.name === "string");
   const meta = docs.find((d) => d.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for DocType "${doctype}"`, 404, "DoesNotExistError");
+  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError");
   const children: Record<string, DocTypeMeta> = {};
   for (const d of docs) if (d !== meta) children[d.name] = d;
   const top = res.__messages && typeof res.__messages === "object" ? (res.__messages as Record<string, string>) : undefined;
@@ -503,7 +503,7 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
       const res = await call("frappe.desk.form.load.getdoctype", { doctype });
       const docs = (res.docs ?? []) as DocMeta[];
       const meta = docs.find((d) => d?.name === doctype);
-      if (!meta) throw new FrappeError(`No metadata for DocType "${doctype}"`, 404, "DoesNotExistError");
+      if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError");
       return meta;
     },
     async getList(doctype, a) {

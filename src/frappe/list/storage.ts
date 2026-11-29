@@ -46,7 +46,7 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
     list,
     async save(doctype, label, query, saveOpts) {
       const meta = metaOf(o.meta);
-      if (!meta) throw new Error("The DocType's metadata is not loaded yet.");
+      if (!meta) throw new Error("The list's fields are not loaded yet.");
       if ((await list(doctype)).some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`); // Desk rejects duplicates client-side
       const doc = { doctype: "List Filter", reference_doctype: doctype, filter_name: label, for_user: (saveOpts?.global ?? o.global) ? "" : o.user, filters: JSON.stringify(queryToTuples(query, meta)) };
       await client.call("frappe.client.insert", { doc: JSON.stringify(doc) });

@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+### Wording (GAP-24) — no "DocType" in what end users read
+Visual (text only). The view switcher's reasons say "record type" ("This record type has no image field", "… is not a
+tree", "… has no location fields", "Needs server configuration that this record type does not carry"; Arabic
+"نوع السجل" instead of "نوع المستند"). `FrappeTypeForm` raises the translated `famTypeNotReady` ("The type {0} is not
+ready yet. Save it again in a moment.") instead of "The type X has no DocType yet.". Errors the package raises itself
+say `No metadata for "X"`, `X not found` and "The list's fields are not loaded yet.". New message `famTypeNotReady`
+(en, ar). Guard test `V24.1` scans every string literal in `src` (simulator excepted). Tests V24.1, V24.2.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

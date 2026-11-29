@@ -54,7 +54,7 @@ export async function loadDocTypeBundle(client: FrappeClient, doctype: string): 
   const res = await client.call("frappe.desk.form.load.getdoctype", { doctype });
   const docs = (res.docs ?? []) as ListDocMeta[];
   const meta = docs.find((d) => d?.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for DocType "${doctype}"`, 404, "DoesNotExistError");
+  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError");
   let userSettings: Record<string, unknown> = {};
   try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") userSettings = p as Record<string, unknown>; } catch { /* ignore */ }
   return { meta, children: Object.fromEntries(docs.filter((d) => d && d.name !== doctype).map((d) => [d.name, d as DocMeta])), userSettings };

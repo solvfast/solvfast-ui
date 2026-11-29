@@ -95,7 +95,7 @@ export function localModeError(method: string): FrappeError {
   // a 4xx status: React Query's frappeRetry never retries it (the refusal is final, not a transient outage)
   return new FrappeError(`Not available without a Frappe server: ${method}`, 400, "LocalModeError", { kind: "unavailable" });
 }
-const notFound = (doctype: string) => new FrappeError(`DocType ${doctype} not found`, 404, "DoesNotExistError");
+const notFound = (doctype: string) => new FrappeError(`${doctype} not found`, 404, "DoesNotExistError");
 
 /** A client that never touches the network: every method is refused with a LocalModeError. */
 export function createNoServerClient(): FrappeClient {

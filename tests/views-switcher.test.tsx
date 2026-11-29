@@ -55,7 +55,7 @@ describe("LV.H0 view switcher (Core)", () => {
     open();
     const image = screen.getAllByRole("menuitem").find((i) => i.getAttribute("data-view") === "image")!;
     expect(image.getAttribute("aria-disabled")).toBe("true");
-    expect(within(image).getByTestId("sf-view-reason").textContent).toBe("The DocType has no image field");
+    expect(within(image).getByTestId("sf-view-reason").textContent).toBe("This record type has no image field");
     const gantt = screen.getAllByRole("menuitem").find((i) => i.getAttribute("data-view") === "gantt")!;
     expect(gantt.getAttribute("aria-disabled")).toBe("true");
     expect(gantt.textContent).toContain("Not available in this package yet");
