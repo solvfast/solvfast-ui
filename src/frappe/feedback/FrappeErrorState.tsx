@@ -64,15 +64,19 @@ export interface FrappeErrorStateProps {
   /** 0.11.0-rc.1 (GAP-16): offer "Show traceback" when the error carries one. Default: the provider's
    *  `developerMode` (off unless the host turned it on). */
   developerMode?: boolean;
+  /** 0.11.0-rc.3: the viewer may see a traceback (required with `developerMode`). Default: the provider's
+   *  `canSeeTraceback` (no one unless the host said so). */
+  canSeeTraceback?: boolean;
 }
 
 const RETRYABLE = new Set<FrappeErrorKind>(["network", "server", "rate_limited", "unavailable"]);
 
-export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className, developerMode }: FrappeErrorStateProps) {
+export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className, developerMode, canSeeTraceback }: FrappeErrorStateProps) {
   const { t } = useLocale();
   const settings = useFrappeSettings();
   const [showTrace, setShowTrace] = React.useState(false);
-  const traceback = (developerMode ?? !!settings.developerMode) && error instanceof FrappeError ? error.traceback : undefined;
+  // owner decision (rc.3): developer mode AND an authorized viewer (host's role check) — never developer mode alone
+  const traceback = (developerMode ?? !!settings.developerMode) && (canSeeTraceback ?? !!settings.canSeeTraceback) && error instanceof FrappeError ? error.traceback : undefined;
   const { kind, bodies } = describeError(error, t);
   const Icon = kind === "permission" || kind === "session_expired" || kind === "csrf" ? Lock : kind === "not_found" ? SearchX : kind === "network" ? WifiOff : AlertTriangle;
   const destructive = kind === "server" || kind === "too_large";
