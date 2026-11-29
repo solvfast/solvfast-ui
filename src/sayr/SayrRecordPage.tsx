@@ -10,7 +10,7 @@
  */
 import * as React from "react";
 import {
-  ArrowLeft, ArrowRight, CheckSquare, FileText, GitBranch, History, ListChecks, Paperclip, ShieldCheck,
+  ArrowLeft, ArrowRight, BellRing, CheckSquare, Eye, FileText, GitBranch, Heart, History, ListChecks, Paperclip, Share2, ShieldCheck, Tag,
   StickyNote, Timer, UsersRound,
 } from "lucide-react";
 import { cn } from "../lib/cn";
@@ -46,6 +46,10 @@ import {
   OPEN_CHECKLIST_METHOD, RECORD_PAGE_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD,
   type ChecklistData, type RecordPageData, type SlaTargetClock,
 } from "./recordPage";
+import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
+import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
+import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
+import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
 import {
   CustomizeSections, Empty, PHASE_VARIANT, RailCard, railOrder, dateTime, duration, railStorageKeyOf, useHiddenCards,
   type RecordRailExtraCard, type T,
@@ -112,6 +116,15 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
    * .timeZone.system`), else as browser-local time. Default: off — the card shows "Due {date}" as before.
    */
   slaCountdown?: boolean | SlaCountdownOptions;
+  /**
+   * 0.11.0-rc.1 (GAP-08), opt-in: Frappe's form-sidebar extras as rail cards / header parts — `tags`, `share`,
+   * `followers`, `seenBy`, `likes` (cards after the built-in ones, hidden like them under Customize sections), `website`
+   * ("See on Website" in the header) and `headerImage` (Change / Remove the image from the header). Each is off by
+   * default and hides itself when the DocType lacks the feature (Single, no track_changes / track_seen / track_views, no
+   * image_field, not a published website generator) or the user lacks the right (write for tags and the image). See
+   * `SayrRailExtras`.
+   */
+  railExtras?: SayrRailExtras;
 }
 
 export interface SlaCountdownOptions {
@@ -155,7 +168,7 @@ export function useSayrCall<D>(method: string, args: Record<string, unknown>, ke
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
-  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", slaCountdown, ...form
+  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", slaCountdown, railExtras, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
   const api = useFrappeApi();
@@ -235,6 +248,35 @@ export function SayrRecordPage({
 
   const { hidden, toggle } = useHiddenCards(railStorageKey ?? railStorageKeyOf(doctype));
 
+  // GAP-08 (opt-in): Frappe's sidebar extras, each only where the DocType has the feature
+  const bundleMeta = meta.data?.meta;
+  const saved = !!doc && !doc.__islocal;
+  const tagsOpt = railExtras?.tags;
+  const appIds = new Set((extraCards ?? []).map((c) => c.id));
+  const parityCards: RecordRailExtraCard[] = (!railExtras || !saved ? [] : [
+    ...(tagsOpt && !Number(bundleMeta?.issingle ?? 0) ? [{ id: "tags", label: t("rxTags"), icon: Tag, render: () => (
+      <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={meta.data} docinfo={docinfo} readOnly={!canWrite}
+        addMethod={typeof tagsOpt === "object" ? tagsOpt.addMethod : undefined} removeMethod={typeof tagsOpt === "object" ? tagsOpt.removeMethod : undefined} />
+    ) }] : []),
+    ...(railExtras.share ? [{ id: "shared", label: t("rxShared"), icon: Share2, render: () => (
+      <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={!permissions.can("share")} heading={false} />
+    ) }] : []),
+    ...(railExtras.followers && canFollow(bundleMeta) ? [{ id: "followers", label: t("rxFollowers"), icon: BellRing, render: () => (
+      <FollowersBody doctype={doctype} name={name} user={session?.user} docinfo={docinfo} t={t} />
+    ) }] : []),
+    ...(railExtras.seenBy && canSeeViews(bundleMeta) ? [{ id: "seen", label: t("rxSeenBy"), icon: Eye, render: () => (
+      <SeenByBody doc={doc} meta={bundleMeta} docinfo={docinfo} t={t} />
+    ) }] : []),
+    ...(railExtras.likes ? [{ id: "likes", label: t("rxLikes"), icon: Heart, render: () => (
+      <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} />
+    ) }] : []),
+  ] as RecordRailExtraCard[]).filter((c) => !appIds.has(c.id)); // an app card with the same id wins
+  const allExtra = parityCards.length ? [...(extraCards ?? []), ...parityCards] : extraCards;
+  const webRoute = railExtras?.website ? websiteRoute(doc, bundleMeta) : null;
+  const headerImage = !!railExtras?.headerImage && saved && !!bundleMeta?.image_field && canWrite && meta.data && doc
+    ? <HeaderImageMenu bundle={meta.data} doc={doc} docinfo={docinfo} disabled={dirty} onChanged={() => { void refreshDoc(doctype, name).then(() => setFormKey((k) => k + 1)); notify?.(t("formSaved")); }} />
+    : null;
+
   const data = page.data;
   const lc = data?.lifecycle ?? null;
   const stateLabel = (s?: { name_en: string; name_ar: string | null }) => (s ? (isRTL && s.name_ar) || s.name_en : "");
@@ -258,7 +300,13 @@ export function SayrRecordPage({
       avatar={photo ? <img src={photo} alt="" className="h-full w-full rounded-xl object-cover" data-record-photo /> : initials(title) || <FileText className="h-6 w-6" />}
       status={current ? { label: stateLabel(current), variant: PHASE_VARIANT[current.phase as keyof typeof PHASE_VARIANT] ?? "outline", key: current.state_key } : undefined}
       // Who created it and when is the rail's footer card (with who last edited it): not repeated here.
-      chips={typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : undefined}
+      chips={typeLabel || webRoute || headerImage ? (
+        <>
+          {typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : null}
+          {headerImage}
+          {webRoute ? <WebsiteLink route={webRoute} t={t} /> : null}
+        </>
+      ) : undefined}
       subtitle={typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine}
       actions={headerActions}
       nameAction={editAction}
@@ -359,7 +407,7 @@ export function SayrRecordPage({
       </RailCard>
     ),
     // The app's own cards; one with a built-in card's id replaces it.
-    ...Object.fromEntries((extraCards ?? []).map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.title ?? c.label} action={c.action}>{c.render(doc)}</RailCard>])),
+    ...Object.fromEntries([...parityCards, ...(extraCards ?? [])].map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.title ?? c.label} action={c.action}>{c.render(doc)}</RailCard>])),
   };
 
   return (
@@ -398,11 +446,11 @@ export function SayrRecordPage({
         </FrappeFormServices>
       </div>
       <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" aria-label={t("rpVisibleSections")}>
-        <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} />
+        <CustomizeSections hidden={hidden} onToggle={toggle} extra={allExtra} />
         {page.error ? <p role="alert" className="text-xs text-destructive">{page.error.message || t("rpLoadFailed")}</p> : null}
         {/* No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook to show. */}
         {noLifecycle ? null : lifecycleCard}
-        {railOrder(extraCards).filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
+        {[...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
           .map((card) => <React.Fragment key={card}>{cards[card]}</React.Fragment>)}
         {data ? (
           <Card className="space-y-1 p-4 text-[11px] text-muted-foreground" data-rail-footer>

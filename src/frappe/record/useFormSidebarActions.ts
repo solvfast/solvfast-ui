@@ -17,7 +17,9 @@ export type UploadAttachmentVars = Ref & { file: Blob; filename: string; isPriva
 export type AttachExistingVars = Ref & { libraryFileName: string };
 export type AttachLinkVars = Ref & { fileUrl: string };
 export type RemoveAttachmentVars = Ref & { fid: string };
-export type TagVars = Ref & { tag: string };
+/** 0.11.0-rc.1: `method` replaces Frappe's add_tag / remove_tag (same arguments `{ tag, dt, dn }`), e.g. an app's
+ *  permission-checked wrapper. */
+export type TagVars = Ref & { tag: string; method?: string };
 export type CloseAssignmentVars = Ref & { user: string };
 
 export interface FormSidebarActions {
@@ -60,11 +62,11 @@ export function useFormSidebarActions(): FormSidebarActions {
       onSuccess: after,
     }),
     addTag: useMutation<string, FrappeError, TagVars>({
-      mutationFn: async ({ doctype, name, tag }) => { const r = await api.call(ADD_TAG_METHOD, { tag, dt: doctype, dn: name }); return typeof r.message === "string" ? r.message : tag; },
+      mutationFn: async ({ doctype, name, tag, method }) => { const r = await api.call(method ?? ADD_TAG_METHOD, { tag, dt: doctype, dn: name }); return typeof r.message === "string" ? r.message : tag; },
       onSuccess: after,
     }),
     removeTag: useMutation<void, FrappeError, TagVars>({
-      mutationFn: async ({ doctype, name, tag }) => { await api.call(REMOVE_TAG_METHOD, { tag, dt: doctype, dn: name }); },
+      mutationFn: async ({ doctype, name, tag, method }) => { await api.call(method ?? REMOVE_TAG_METHOD, { tag, dt: doctype, dn: name }); },
       onSuccess: after,
     }),
     closeAssignment: useMutation<AssignmentInfo[], FrappeError, CloseAssignmentVars>({

@@ -4,7 +4,9 @@ export type { SayrApi, SayrFieldDesignerOptions, SayrNewType } from "./fieldDesi
 export { SayrFieldDesigner } from "./SayrFieldDesigner";
 export type { SayrFieldDesignerProps } from "./SayrFieldDesigner";
 export { SayrRecordPage } from "./SayrRecordPage";
-export type { RecordPageTab, SayrRecordPageProps } from "./SayrRecordPage";
+export type { RecordPageTab, SayrRecordPageProps, SlaCountdownOptions } from "./SayrRecordPage";
+export { FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, seenUsers, websiteRoute } from "./railExtras";
+export type { SayrRailExtras } from "./railExtras";
 export { RECORD_RAIL_CARDS, railOrder } from "./rail";
 export type { SayrRailCardId, RecordRailCard, RecordRailExtraCard } from "./rail";
 export { RECORD_PAGE_METHOD, TRANSITION_METHOD, defaultLifecycleHref, type LifecycleGraphData } from "./recordPage";

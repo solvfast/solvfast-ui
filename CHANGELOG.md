@@ -77,6 +77,21 @@ targets show no countdown. Due times are read in the site's system time zone (`f
 the new `systemTimeToEpoch(value, zone)` (`@solvfast/ui/frappe` services). Default: off. Messages `sla*` (en, ar).
 Tests SP.sla.1–4.
 
+### Record page extras (GAP-08: A-15, A-19, B-03, B-04, B-05, B-07, B-10), opt-in
+Additive. `SayrRecordPage railExtras` (`SayrRailExtras`, exported from `@solvfast/ui/sayr`), each off by default and
+hidden where the DocType lacks the feature or the user the right:
+- cards after the built-in ones (hideable under Customize sections): `tags` (FrappeDocTags; add / remove with `write`
+  only; `{ addMethod, removeMethod }` routes them through an app's wrapper), `share` (FrappeSidebarShare; the `share`
+  right), `followers` (Followed By with Follow / Unfollow — `frappe.desk.form.document_follow.get_follow_users` /
+  `update_follow`; only for `track_changes` DocTypes; says so when the server did not follow), `seenBy` (`_seen` users,
+  `track_seen`; the View Log count, `track_views`), `likes` (FrappeSidebarLikes);
+- in the header: `website` ("See on Website" for a published website generator — FrappeFormView's rule, exported as
+  `websiteRoute`) and `headerImage` (Change / Remove the record's image, saved at once; `image_field` + `write`; off
+  while the form has unsaved changes).
+An app card with the same id wins. `FrappeDocTags` takes `addMethod` / `removeMethod` (and `TagVars.method`).
+Exported: `FOLLOW_USERS_METHOD`, `UPDATE_FOLLOW_METHOD`, `seenUsers`, `websiteRoute`. Messages `rx*` (en, ar).
+Tests SP.rx.1–4.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

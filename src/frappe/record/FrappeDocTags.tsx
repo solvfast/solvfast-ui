@@ -31,9 +31,13 @@ export interface FrappeDocTagsProps {
   /** docinfo when the page keeps it fresh itself; else the shared docinfo query (`useRecordDocInfo` → `useDocInfo`). */
   docinfo?: DocInfo;
   className?: string;
+  /** 0.11.0-rc.1: whitelisted methods to call instead of Frappe's `add_tag` / `remove_tag` (same `{ tag, dt, dn }`), e.g.
+   *  an app's wrapper that checks a permission first. */
+  addMethod?: string;
+  removeMethod?: string;
 }
 
-export function FrappeDocTags({ doctype, name, readOnly, doc: givenDoc, bundle: givenBundle, docinfo: givenInfo, className }: FrappeDocTagsProps) {
+export function FrappeDocTags({ doctype, name, readOnly, doc: givenDoc, bundle: givenBundle, docinfo: givenInfo, className, addMethod, removeMethod }: FrappeDocTagsProps) {
   const { t } = useLocale();
   const api = useFrappeApi();
   const docQ = useDoc(givenDoc ? undefined : doctype, givenDoc ? undefined : name);
@@ -60,8 +64,8 @@ export function FrappeDocTags({ doctype, name, readOnly, doc: givenDoc, bundle: 
         <p role="alert" className="text-xs text-destructive">{infoQ.error.message || t("sbLoadFailed")}</p>
       ) : (
         <TagList tags={tags} adding={canEdit && adding} onAddingChange={setAdding} search={search} sanitize={sanitizeTag}
-          onAdd={canEdit ? (tag) => actions.addTag.mutateAsync({ ...ref, tag }) : undefined}
-          onRemove={canEdit ? (tag) => actions.removeTag.mutateAsync({ ...ref, tag }) : undefined} />
+          onAdd={canEdit ? (tag) => actions.addTag.mutateAsync({ ...ref, tag, method: addMethod }) : undefined}
+          onRemove={canEdit ? (tag) => actions.removeTag.mutateAsync({ ...ref, tag, method: removeMethod }) : undefined} />
       )}
     </SidebarSection>
   );

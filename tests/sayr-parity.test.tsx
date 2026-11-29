@@ -1,14 +1,13 @@
-/** 0.11.0-rc.1 SayrRecordPage parity options (all opt-in): GAP-07 SLA countdown. SIMULATED backend only. */
+/** 0.11.0-rc.1 SayrRecordPage parity options (all opt-in): GAP-07 SLA countdown, GAP-08 rail extras. SIMULATED backend only. */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import * as React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { createFrappeClient } from "../src/frappe/client";
 import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import type { DocPerm, DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
 import { createFixtureTransport, type FixtureHandler } from "../src/frappe/testing";
-import { RECORD_PAGE_METHOD, SayrRecordPage, type RecordPageData, type SayrRecordPageProps } from "../src/sayr";
+import { FOLLOW_USERS_METHOD, RECORD_PAGE_METHOD, SayrRecordPage, UPDATE_FOLLOW_METHOD, type RecordPageData, type SayrRecordPageProps } from "../src/sayr";
 import { systemTimeToEpoch } from "../src/frappe/services/format";
 import { polyfills } from "./helpers/form-harness";
 
@@ -36,15 +35,15 @@ export const PAGE = (over: Partial<RecordPageData> = {}): RecordPageData => ({
   ...over,
 });
 
-export function mountPage(o: { page?: RecordPageData; props?: Partial<SayrRecordPageProps>; lang?: "en" | "ar"; handlers?: Record<string, FixtureHandler>; meta?: DocTypeMeta; docs?: FrappeDoc[]; tz?: string } = {}) {
+export function mountPage(o: { page?: RecordPageData; props?: Partial<SayrRecordPageProps>; lang?: "en" | "ar"; handlers?: Record<string, FixtureHandler>; meta?: DocTypeMeta; docs?: FrappeDoc[]; tz?: string; roles?: string[]; user?: string } = {}) {
   const transport = createFixtureTransport(
-    { meta: { "Ticket Bug": [o.meta ?? BUG] }, docs: { "Ticket Bug": o.docs ?? [doc] } },
+    { meta: { "Ticket Bug": [o.meta ?? BUG] }, docs: { "Ticket Bug": o.docs ?? [doc] }, user: o.user },
     { handlers: { [RECORD_PAGE_METHOD]: () => ({ message: o.page ?? PAGE() }), ...o.handlers } },
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <FrappeProvider client={createFrappeClient({ transport })} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}
+      <FrappeProvider client={createFrappeClient({ transport })} queryClient={qc} session={{ user: o.user ?? "Administrator", fullName: o.user ?? "Administrator", roles: o.roles ?? ["System Manager"] }}
         formatContext={o.tz ? { timeZone: { system: o.tz, user: o.tz } } : undefined}>
         <ThemeProvider defaultLanguage={o.lang ?? "en"} storageKeys={null}>
           <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...o.props} />
@@ -102,5 +101,76 @@ describe("GAP-07 SLA countdown (slaCountdown)", () => {
     expect(systemTimeToEpoch("2026-11-11 10:00:00.123456", "Asia/Riyadh")).toBe(Date.UTC(2026, 10, 11, 7, 0, 0));
     expect(systemTimeToEpoch("2026-07-01 12:00:00", "Europe/Berlin")).toBe(Date.UTC(2026, 6, 1, 10, 0, 0));
     expect(Number.isNaN(systemTimeToEpoch(null))).toBe(true);
+  });
+});
+
+const RICH: DocTypeMeta = {
+  ...BUG, track_changes: 1, track_seen: 1, track_views: 1, image_field: "photo", has_web_view: 1, is_published_field: "published",
+  fields: [...BUG.fields, { fieldname: "photo", fieldtype: "Attach Image", label: "Photo" }, { fieldname: "published", fieldtype: "Check", label: "Published" }, { fieldname: "route", fieldtype: "Data", label: "Route" }],
+};
+const richDoc = { ...doc, _seen: JSON.stringify(["omar@x.test", "Administrator"]), published: 1, route: "tickets/tkt-00008", photo: "" } as FrappeDoc;
+const ALL_EXTRAS = { tags: true, share: true, followers: true, seenBy: true, likes: true, website: true, headerImage: true } as const;
+
+describe("GAP-08 rail extras (railExtras)", () => {
+  it("SP.rx.1 default: no extra card, no web link, no image menu, no follow request", async () => {
+    const { container, calls } = mountPage({ meta: RICH, docs: [richDoc] });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='attachments']")).toBeTruthy());
+    for (const id of ["tags", "shared", "followers", "seen", "likes"]) expect(container.querySelector(`[data-rail-card='${id}']`)).toBeNull();
+    expect(container.querySelector("[data-web-link]")).toBeNull();
+    expect(container.querySelector("[data-header-image-menu]")).toBeNull();
+    expect(calls(FOLLOW_USERS_METHOD)).toHaveLength(0);
+  });
+
+  it("SP.rx.2 all on, a DocType with every feature: cards after the built-in ones; seen-by, views, web link, image menu; Follow calls update_follow", async () => {
+    let followers: Array<{ user: string }> = [];
+    const follow: string[] = [];
+    const { container } = mountPage({
+      meta: RICH, docs: [richDoc], user: "omar@x.test", props: { railExtras: ALL_EXTRAS },
+      handlers: {
+        [FOLLOW_USERS_METHOD]: () => ({ message: followers }),
+        [UPDATE_FOLLOW_METHOD]: (a) => { follow.push(String(a.following)); followers = a.following ? [{ user: "omar@x.test" }] : []; return { message: a.following ? { name: "DF-1" } : 1 }; },
+      },
+    });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='likes']")).toBeTruthy());
+    const order = [...container.querySelectorAll("[data-rail-card]")].map((c) => c.getAttribute("data-rail-card"));
+    expect(order.slice(-5)).toEqual(["tags", "shared", "followers", "seen", "likes"]);
+    const seen = container.querySelector("[data-rail-card='seen']")!;
+    expect([...seen.querySelectorAll("[data-seen-user]")].map((e) => e.getAttribute("data-seen-user"))).toEqual(["omar@x.test", "Administrator"]);
+    expect(seen.querySelector("[data-view-count]")).toBeTruthy();
+    expect(container.querySelector("[data-web-link]")!.getAttribute("href")).toBe("/tickets/tkt-00008");
+    expect(container.querySelector("[data-header-image-menu]")).toBeTruthy();
+    const card = container.querySelector("[data-rail-card='followers']") as HTMLElement;
+    await waitFor(() => expect(within(card).getByText("No one follows this record")).toBeTruthy());
+    fireEvent.click(within(card).getByRole("button", { name: "Follow" }));
+    await waitFor(() => expect(card.querySelector("[data-follower='omar@x.test']")).toBeTruthy());
+    expect(follow).toEqual(["true"]);
+    fireEvent.click(within(card).getByRole("button", { name: "Unfollow" }));
+    await waitFor(() => expect(card.querySelector("[data-follower]")).toBeNull());
+  });
+
+  it("SP.rx.3 a DocType without the features: no followers / seen cards, no web link, no image menu (ar labels for the rest)", async () => {
+    const { container, calls } = mountPage({ props: { railExtras: ALL_EXTRAS }, lang: "ar" });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='likes']")).toBeTruthy());
+    expect(container.querySelector("[data-rail-card='followers']")).toBeNull();
+    expect(container.querySelector("[data-rail-card='seen']")).toBeNull();
+    expect(container.querySelector("[data-web-link]")).toBeNull();
+    expect(container.querySelector("[data-header-image-menu]")).toBeNull();
+    expect(calls(FOLLOW_USERS_METHOD)).toHaveLength(0);
+    expect(container.querySelector("[data-rail-card='tags']")!.textContent).toContain("الوسوم");
+  });
+
+  it("SP.rx.4 a reader without write: tags offer no add, no image menu; a follow that did not take says why", async () => {
+    const READ: DocTypeMeta = { ...RICH, permissions: [{ role: "Viewer", permlevel: 0, read: 1 }] };
+    const { container } = mountPage({
+      meta: READ, docs: [richDoc], user: "viewer@x.test", roles: ["Viewer"], props: { railExtras: ALL_EXTRAS },
+      handlers: { [FOLLOW_USERS_METHOD]: () => ({ message: [] }), [UPDATE_FOLLOW_METHOD]: () => ({ message: null }) },
+    });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='tags']")).toBeTruthy());
+    const tags = container.querySelector("[data-rail-card='tags']") as HTMLElement;
+    expect(within(tags).queryByRole("button", { name: /add/i })).toBeNull();
+    expect(container.querySelector("[data-header-image-menu]")).toBeNull();
+    const card = container.querySelector("[data-rail-card='followers']") as HTMLElement;
+    fireEvent.click(await within(card).findByRole("button", { name: "Follow" }));
+    await waitFor(() => expect(within(card).getByRole("status").textContent).toContain("turn on e-mail updates"));
   });
 });
