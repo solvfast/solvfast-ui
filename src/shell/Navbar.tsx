@@ -11,10 +11,11 @@
  * 32×32, ≥ WCAG 2.5.8's 24px); desktop (`md:px-6`, `md:gap-1`) is unchanged.
  */
 import * as React from "react";
-import { Globe, Moon, Search, Sun } from "lucide-react";
+import { Globe, Monitor, Moon, Search, Sun } from "lucide-react";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
-import { useLocale, useTheme } from "../theme/ThemeProvider";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { useLocale, useTheme, type ThemePreference } from "../theme/ThemeProvider";
 import { NotificationPanel, type NotificationPanelProps } from "./NotificationPanel";
 import { CompanyLogo, type CompanyLogoProps } from "./CompanyLogo";
 import { UserMenu, type ShellUser } from "./UserMenu";
@@ -50,7 +51,9 @@ export interface NavbarProps {
   /** Bell + panel props, a custom node, or `false` (default: hidden). */
   notifications?: NotificationPanelProps | React.ReactNode | false;
   showLanguageToggle?: boolean;
-  showThemeToggle?: boolean;
+  /** The theme button. `true` (default) toggles light / dark, as before. 0.11.0-rc.1 (GAP-15 / E-07), opt-in:
+   *  `"with-auto"` opens a menu — Light · Dark · Automatic (system), which follows the operating system. */
+  showThemeToggle?: boolean | "with-auto";
   /** Extra controls after the built-in ones. */
   actions?: React.ReactNode;
   /** 0.7.0-dev.7: the customer's logo before the title, desktop only (phones show the app logo). */
@@ -67,7 +70,7 @@ export function Navbar({
   companyLogo, user,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, themePreference, setThemePreference } = useTheme();
 
   let searchEl: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
@@ -126,7 +129,22 @@ export function Navbar({
             <Globe className="h-4 w-4" />
           </Button>
         )}
-        {showThemeToggle && (
+        {showThemeToggle === "with-auto" ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("toggleTheme")} data-theme-menu="">
+                {themePreference === "auto" ? <Monitor className="h-4 w-4" /> : isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup value={themePreference} onValueChange={(v) => setThemePreference(v as ThemePreference)}>
+                <DropdownMenuRadioItem value="light" data-theme-choice="light"><Sun className="me-2 h-4 w-4" aria-hidden />{t("themeLight")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="dark" data-theme-choice="dark"><Moon className="me-2 h-4 w-4" aria-hidden />{t("themeDark")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="auto" data-theme-choice="auto"><Monitor className="me-2 h-4 w-4" aria-hidden />{t("themeAuto")}</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : showThemeToggle && (
           <Button variant="ghost" size="icon-sm" onClick={toggleTheme} className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("toggleTheme")}>
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>

@@ -5,7 +5,7 @@
 
 // Theme
 export { ThemeProvider, useTheme, useLocale, usePortalContainer, isRtlLanguage, RTL_LANGUAGES } from "./theme/ThemeProvider";
-export type { Theme, Direction, StorageKeys, ThemeProviderProps } from "./theme/ThemeProvider";
+export type { Theme, ThemePreference, Direction, StorageKeys, ThemeProviderProps } from "./theme/ThemeProvider";
 export { defaultMessages } from "./theme/messages";
 export type { Language, Messages } from "./theme/messages";
 // Brand colours and the workspace background (0.7.0-dev.7)

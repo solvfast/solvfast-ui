@@ -5,6 +5,9 @@ import { wsEn, wsAr } from "./messages-ws";
 
 const en = {
   toggleTheme: "Toggle theme",
+  themeLight: "Light",
+  themeDark: "Dark",
+  themeAuto: "Automatic (system)",
   toggleLanguage: "Toggle language",
   lightMode: "Light Mode",
   darkMode: "Dark Mode",
@@ -466,6 +469,9 @@ export type Messages = typeof en;
 
 const ar: Messages = {
   toggleTheme: "تبديل المظهر",
+  themeLight: "فاتح",
+  themeDark: "داكن",
+  themeAuto: "تلقائي (حسب النظام)",
   toggleLanguage: "تبديل اللغة",
   lightMode: "الوضع الفاتح",
   darkMode: "الوضع الداكن",

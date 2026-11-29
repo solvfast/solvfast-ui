@@ -26,6 +26,15 @@ Additive / fix.
 - `createFrappeClient({ searchParams })`: query parameters on every request URL of the default transports (calls,
   downloads, uploads), e.g. `() => ({ _lang })`; never in the body. Without it URLs are unchanged. Test E03.6.
 
+### Theme (GAP-15 / E-07) — "Automatic (system)", opt-in
+Additive. `ThemeProvider` keeps a theme **preference** — `ThemePreference = "light" | "dark" | "auto"`; "auto" follows the
+operating system's `prefers-color-scheme`, also when it changes later. `useTheme()` adds `themePreference` /
+`setThemePreference`; `theme` / `isDark` stay the resolved light / dark. `defaultTheme` and the controlled `theme` accept
+"auto"; new `onThemePreferenceChange(preference)` (e.g. to save it on the User); `onThemeChange` still gets light / dark.
+A stored "auto" is honoured. `Navbar` / `AppShell` `showThemeToggle="with-auto"` opens a menu Light · Dark · Automatic;
+`true` (default) is the old toggle. Without a stored "auto" nothing changes (the OS theme is read once, as before). New
+messages `themeLight`, `themeDark`, `themeAuto` (en, ar). Tests TA.1–TA.4.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,
