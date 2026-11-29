@@ -29,9 +29,9 @@ export { fetchListSettings, applyColumnSettings } from "./list/settings";
 export type { ListViewSettings } from "./list/settings";
 export { queryToTuples, tuplesToQuery, UnstorableQueryError } from "./list/tuples";
 export { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
-export { bulkMenu, bulkDelete, bulkSubmitCancelOrUpdate, bulkAssign } from "./list/bulk";
+export { bulkMenu, bulkDelete, bulkSubmitCancelOrUpdate, bulkAssign, bulkDeleteChunked, bulkSubmitCancelOrUpdateChunked } from "./list/bulk";
 export type { BulkKind, BulkPermissions, BulkOutcome } from "./list/bulk";
-export { FrappeBulkActions, useFrappeBulkActions } from "./list/FrappeBulkActions";
+export { FrappeBulkActions, useFrappeBulkActions, printTaskSubscriberOf } from "./list/FrappeBulkActions";
 export type { FrappeBulkOptions, FrappeBulkActionsProps } from "./list/FrappeBulkActions";
 export { useListRealtime } from "./list/realtime";
 

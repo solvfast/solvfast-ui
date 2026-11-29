@@ -110,6 +110,20 @@ Additive. No new dependency: the app brings the socket.
   `Navbar` `notifications`. `notificationHref(log)` gives Desk's target. Also `useFrappeRealtime`, `useRealtimeEvent`.
 New message `rtProgress` (en, ar). Tests RT.1–RT.7 (fake socket / fixture backend; no socket.io session has run).
 
+### List bulk and saved filters (GAP-09), opt-in unless marked
+Additive.
+- `FrappeBulkOptions.exclude` (never offer these, after `only`), `.rights` (an extra right per action on top of Desk's
+  rule — e.g. `{ assignment_rule: "write" }`, the Apply-Assignment-Rule guard Sayr Studio needs), `.labels` (entry
+  labels), `.chunk` (`true` or `{ delete, update }`): Delete in batches of ≤ 10 then a read-back of what still exists
+  (`bulkDeleteChunked` — the failures are named, `BulkOutcome.checked`), Edit / Submit / Cancel in batches of ≤ 19
+  (`bulkSubmitCancelOrUpdateChunked`, failed names merged); nothing queued.
+- Bulk Print: with `FrappeProvider realtime` carrying named events and no `print.subscribeTask`, a background print
+  waits for `task_complete:<task_id>` through it (`printTaskSubscriberOf`).
+- `createFrappeSavedFilters({ doctype, legacyLocal })`; `FrappeListView serverStorage` now passes its DocType, so
+  `List Filter.reference_doctype` is the DocType even when the page sets its own `viewKey` (**fix**: 0.10.0 wrote the
+  view key there), and `serverStorage.legacyLocal` also lists this browser's earlier filters (read-only, removable).
+Tests B9.1–B9.6.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

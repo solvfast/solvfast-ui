@@ -23,11 +23,23 @@ export interface FrappeSavedFiltersOptions {
   /** Store EVERY save as global (the 0.6.0 all-or-nothing switch). Per save: `save(…, { global: true })`, which the list's
    *  "Is Global" checkbox sends (Desk offers it to System Managers only, list_filter.js:6). Default false. */
   global?: boolean;
+  /** 0.11.0-rc.1 (GAP-09): the DocType the filters belong to (`List Filter.reference_doctype`), whatever view key the
+   *  list uses. Default: the view key (0.10.0). `FrappeListView` passes its DocType. */
+  doctype?: string;
+  /** 0.11.0-rc.1 (GAP-09): also list the filters this browser saved before (the core local adapter's
+   *  `<prefix><viewKey>:saved` key, read-only, marked `legacy`), so moving to the server loses nothing. A string is the
+   *  full localStorage key; `true` = `sf:list:<viewKey>:saved`. Removing one deletes it from this browser. */
+  legacyLocal?: boolean | string;
 }
 
-/** `List Filter` rows as `SavedFiltersStorage`. `viewKey` is the DocType. */
+/** `List Filter` rows as `SavedFiltersStorage`. `viewKey` is the DocType (or `o.doctype`). */
 export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFiltersOptions): SavedFiltersStorage {
-  const list = async (doctype: string): Promise<SavedFilter[]> => {
+  const legacyKey = (viewKey: string) => (typeof o.legacyLocal === "string" ? o.legacyLocal : `sf:list:${viewKey}:saved`);
+  const readLegacy = (viewKey: string): SavedFilter[] => {
+    if (!o.legacyLocal) return [];
+    try { const v = JSON.parse(localStorage.getItem(legacyKey(viewKey)) ?? "[]"); return Array.isArray(v) ? (v as SavedFilter[]).map((f) => ({ ...f, id: `legacy:${f.id}`, legacy: true }) as SavedFilter) : []; } catch { return []; }
+  };
+  const serverList = async (doctype: string): Promise<SavedFilter[]> => {
     const rows = await client.getList<{ name: string; filter_name: string; for_user?: string; filters?: string }>("List Filter", {
       fields: ["name", "filter_name", "for_user", "filters"],
       filters: [["reference_doctype", "=", doctype]],
@@ -42,19 +54,33 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
       return { id: r.name, label: r.filter_name, query, ...(r.for_user ? {} : { global: true }) };
     });
   };
+  const dt = (viewKey: string) => o.doctype ?? viewKey;
+  const list = async (viewKey: string): Promise<SavedFilter[]> => {
+    const server = await serverList(dt(viewKey));
+    const legacy = readLegacy(viewKey).filter((l) => !server.some((s) => s.label === l.label));
+    return [...server, ...legacy];
+  };
   return {
     list,
-    async save(doctype, label, query, saveOpts) {
+    async save(viewKey, label, query, saveOpts) {
       const meta = metaOf(o.meta);
       if (!meta) throw new Error("The list's fields are not loaded yet.");
-      if ((await list(doctype)).some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`); // Desk rejects duplicates client-side
-      const doc = { doctype: "List Filter", reference_doctype: doctype, filter_name: label, for_user: (saveOpts?.global ?? o.global) ? "" : o.user, filters: JSON.stringify(queryToTuples(query, meta)) };
+      if ((await serverList(dt(viewKey))).some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`); // Desk rejects duplicates client-side
+      const doc = { doctype: "List Filter", reference_doctype: dt(viewKey), filter_name: label, for_user: (saveOpts?.global ?? o.global) ? "" : o.user, filters: JSON.stringify(queryToTuples(query, meta)) };
       await client.call("frappe.client.insert", { doc: JSON.stringify(doc) });
-      return list(doctype);
+      return list(viewKey);
     },
-    async remove(doctype, id) {
+    async remove(viewKey, id) {
+      if (id.startsWith("legacy:")) {
+        try {
+          const key = legacyKey(viewKey);
+          const rows = JSON.parse(localStorage.getItem(key) ?? "[]") as SavedFilter[];
+          localStorage.setItem(key, JSON.stringify(rows.filter((f) => `legacy:${f.id}` !== id)));
+        } catch { /* storage unavailable */ }
+        return list(viewKey);
+      }
       await client.call("frappe.client.delete", { doctype: "List Filter", name: id });
-      return list(doctype);
+      return list(viewKey);
     },
   };
 }

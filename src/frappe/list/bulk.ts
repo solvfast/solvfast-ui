@@ -109,9 +109,39 @@ export interface BulkOutcome {
    * failed" — say "N requested", not a count.
    */
   silent?: boolean;
+  /** 0.11.0-rc.1: `failed` was CHECKED (chunked delete reads back which documents still exist) — a real count. */
+  checked?: boolean;
 }
 
 const json = (v: unknown) => JSON.stringify(v);
+const chunks = <X,>(xs: X[], n: number): X[][] => { const out: X[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
+
+/**
+ * 0.11.0-rc.1 (GAP-09, WS1 request 3): Delete in synchronous batches. `delete_items` runs inline for at most 10 names
+ * (reportview.py:582-585) and reports failures only by realtime msgprint; each batch is therefore followed by a read of
+ * the names that still exist — those are the failed ones (named, `checked`). Nothing is queued.
+ */
+export async function bulkDeleteChunked(client: FrappeClient, doctype: string, names: string[], size = 10): Promise<BulkOutcome> {
+  const n = Math.max(1, Math.min(10, Math.trunc(size) || 10));
+  const failed: string[] = [];
+  for (const part of chunks(names, n)) {
+    try { await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(part) }); } catch { /* a refusal of the whole batch: read back below */ }
+    const left = await client.getList<{ name: string }>(doctype, { fields: ["name"], filters: [["name", "in", part]], limit_page_length: part.length });
+    failed.push(...left.map((r) => String(r.name)));
+  }
+  return { failed, queued: false, checked: true };
+}
+
+/**
+ * 0.11.0-rc.1 (GAP-09, WS1 request 3): submit / cancel / update in synchronous batches below the server's queue threshold
+ * (fewer than 20 names run inline, bulk_update.py:56-57) — the failed names of every batch are merged; never queued.
+ */
+export async function bulkSubmitCancelOrUpdateChunked(client: FrappeClient, doctype: string, names: string[], action: "submit" | "cancel" | "update", data?: Record<string, unknown>, size = 19): Promise<BulkOutcome> {
+  const n = Math.max(1, Math.min(19, Math.trunc(size) || 19));
+  const failed: string[] = [];
+  for (const part of chunks(names, n)) failed.push(...(await bulkSubmitCancelOrUpdate(client, doctype, part, action, data)).failed);
+  return { failed, queued: false };
+}
 
 /** `delete_items`: more than 10 are enqueued by the server; it answers nothing either way — failures arrive as a REALTIME
  *  msgprint ("Failed to delete {0} documents: {1}", reportview.py:608-616), so `failed: []` here means "not reported in the

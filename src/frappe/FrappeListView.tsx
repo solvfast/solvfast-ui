@@ -95,7 +95,7 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
   realtime?: RealtimePort;
   /** Override the realtime quiet period (ms). Default 2000, 15000 for large tables. */
   realtimeDebounceMs?: number;
-  serverStorage?: boolean | { user?: string; savedFilters?: boolean; userSettings?: boolean; global?: boolean };
+  serverStorage?: boolean | { user?: string; savedFilters?: boolean; userSettings?: boolean; global?: boolean; legacyLocal?: boolean | string };
   /**
    * The list menu's "Import" (Desk `list_view.js:1703-1712`), offered only when `canImport` (DocType `allow_import` and
    * System Manager or the level-0 `import` right — needs `session.roles`), as Desk gates it. Default: Desk's Data Import
@@ -339,9 +339,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     if (rest.storage !== undefined || !server || !f.ready) return rest.storage;
     return {
       prefs: server.userSettings === false ? undefined : createFrappeUserSettings(c, { doctype, initial: f.userSettings, meta: () => metaRef.current }),
-      saved: server.savedFilters === false || !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global }),
+      saved: server.savedFilters === false || !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal }),
     };
-  }, [rest.storage, server?.user, server?.userSettings, server?.savedFilters, server?.global, !!server, f.ready, c, doctype]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rest.storage, server?.user, server?.userSettings, server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <ListView<T>

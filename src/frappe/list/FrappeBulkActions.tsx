@@ -24,7 +24,8 @@ import { DateField, DateTimeField } from "../../primitives/date-time-field";
 import { LinkInput } from "../../fields/LinkInput";
 import { NumberInput, type NumberKind } from "../../fields/NumberInput";
 import { TimeInput } from "../../fields/TimeInput";
-import type { FrappeDocField } from "../contract";
+import type { FrappeDocField, PermType, RealtimePort } from "../contract";
+import { hasRealtimeEvents } from "../services/realtime";
 import { AssignDialog, AssignPicker } from "../../record";
 import type { UserOption } from "../../record/types";
 import type { BulkAction } from "../../list/parts/ListFooter";
@@ -37,7 +38,7 @@ import { useFrappeSettings } from "../FrappeProvider";
 import type { FrappeListMeta } from "../meta";
 import { invalidateFrappeList } from "../useFrappeList";
 import {
-  bulkAddTags, bulkApplyAssignmentRule, bulkAssign, bulkClearAssignment, bulkDelete, bulkSubmitCancelOrUpdate, listActionsMenu, selectionAfterBulk,
+  bulkAddTags, bulkApplyAssignmentRule, bulkAssign, bulkClearAssignment, bulkDelete, bulkDeleteChunked, bulkSubmitCancelOrUpdate, bulkSubmitCancelOrUpdateChunked, listActionsMenu, selectionAfterBulk,
   type BulkOutcome, type BulkPermissions, type ListActionKind,
 } from "./bulk";
 import { checkPrintable, MAX_PRINT_LIMIT, type PrintSettingsInput, type PrintTaskSubscriber } from "./print";
@@ -56,12 +57,24 @@ export interface FrappeBulkOptions {
   allowEdit?: boolean;
   /** Offer only these. */
   only?: ListActionKind[];
+  /** 0.11.0-rc.1 (GAP-09): never offer these (applied after `only`). */
+  exclude?: ListActionKind[];
+  /** 0.11.0-rc.1 (GAP-09): an extra right an action needs on the DocType, on top of Desk's rule — e.g.
+   *  `{ assignment_rule: "write" }` (Sayr's Apply-Assignment-Rule guard; Frappe's bulk_apply checks none). */
+  rights?: Partial<Record<ListActionKind, PermType>>;
+  /** 0.11.0-rc.1 (GAP-09): run Delete / Edit / Submit / Cancel in synchronous batches (Delete ≤ 10, the others ≤ 19 —
+   *  below the server's queue thresholds) so every failure is named and nothing is queued. `true` = those sizes. */
+  chunk?: boolean | { delete?: number; update?: number };
+  /** 0.11.0-rc.1 (GAP-09): the entries' labels (e.g. `{ clear_assignment: "إلغاء الإسناد" }`). */
+  labels?: Partial<Record<ListActionKind, string>>;
   /**
    * Bulk Print (`bulk_operations.js:7-167`). `settings`: the site's Print Settings (Desk has them in boot; most users
    * cannot read them — pass them from your boot payload; default: the DocType defaults, drafts allowed, cancelled not).
    * `subscribeTask`: wait for `task_complete:<task_id>` of a background print (the contract's RealtimePort has none).
    */
   print?: { settings?: PrintSettingsInput; subscribeTask?: PrintTaskSubscriber };
+  // (0.11.0-rc.1: with `FrappeProvider realtime` carrying named events and no `subscribeTask`, Print waits for
+  //  `task_complete:<task_id>` through it — see `printTaskSubscriberOf`.)
   /** After each action (also failures), e.g. for the app's own refresh or toast. `action` is the workflow action's name. */
   onDone?: (kind: ListActionKind, outcome: BulkOutcome, names: string[], action?: string) => void;
   onError?: (error: unknown, kind: ListActionKind) => void;
@@ -76,6 +89,18 @@ const LABEL = {
   clear_assignment: "listBulkClearAssignment", assignment_rule: "listBulkAssignmentRule", add_tags: "listBulkAddTags", print: "listBulkPrint", workflow: "listBulkWorkflow",
 } as const;
 type Confirmable = "delete" | "submit" | "cancel" | "clear_assignment";
+const permitted = (p: BulkPermissions | undefined, r: PermType) => !!p && (typeof p === "function" ? p(r) : !!p[r]);
+
+/** 0.11.0-rc.1: a background print's completion (`task_complete:<task_id>`, bulk_operations.js) through a realtime hub
+ *  with named events (`createSocketRealtime` / `createManualRealtime`); undefined without one. */
+export function printTaskSubscriberOf(port: RealtimePort | undefined): PrintTaskSubscriber | undefined {
+  if (!hasRealtimeEvents(port)) return undefined;
+  return (taskId, onComplete) => {
+    const offRoom = port.subscribeTask?.(taskId);
+    const off = port.on(`task_complete:${taskId}`, (d) => onComplete((d ?? {}) as { file_url?: string }));
+    return () => { off(); offRoom?.(); };
+  };
+}
 
 export interface FrappeBulkActionsProps<T> {
   client: FrappeClient; meta: FrappeListMeta; doctype: string; keys: string[]; clear: () => void; options: FrappeBulkOptions; onBusy?: (busy: boolean) => void;
@@ -107,7 +132,16 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const { session } = useFrappeSettings();
   const api = React.useMemo(() => withFrappeApi(client), [client]);
   const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: meta.editable.length > 0, exportable: !!onExport })
-    .filter((k) => !options.only || options.only.includes(k));
+    .filter((k) => !options.only || options.only.includes(k))
+    .filter((k) => !options.exclude?.includes(k))
+    .filter((k) => { const r = options.rights?.[k]; return !r || permitted(options.permissions, r); });
+  const chunk = options.chunk === true ? {} : options.chunk || null;
+  const del = (names: string[]) => (chunk ? bulkDeleteChunked(client, doctype, names, chunk.delete) : bulkDelete(client, doctype, names));
+  const scu = (names: string[], action: "submit" | "cancel" | "update", data?: Record<string, unknown>) =>
+    (chunk ? bulkSubmitCancelOrUpdateChunked(client, doctype, names, action, data, chunk.update) : bulkSubmitCancelOrUpdate(client, doctype, names, action, data));
+  const lbl = (k: ListActionKind) => options.labels?.[k] ?? t(LABEL[k]);
+  const providerRealtime = useFrappeSettings().realtime;
+  const subscribeTask = options.print?.subscribeTask ?? printTaskSubscriberOf(providerRealtime);
   const [asking, setAsking] = React.useState<Confirmable | null>(null);
   const [form, setForm] = React.useState<"edit" | "add_tags" | null>(null);
   const [busy, setBusy] = React.useState<ListActionKind | null>(null);
@@ -135,10 +169,10 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       const result = t("listBulkResult").replace("{ok}", String(keys.length - out.failed.length)).replace("{failed}", String(out.failed.length));
       // methods that answer nothing per document (delete_items: reportview.py:608-616; remove_multiple; bulk_apply;
       // add_tags; bulk_workflow_approval: workflow.py:309-328 sends the result by realtime): never claim "0 failed"
-      const requested = t("listBulkRequested").replace("{action}", action ?? t(LABEL[kind])).replace("{n}", n);
+      const requested = t("listBulkRequested").replace("{action}", action ?? lbl(kind)).replace("{n}", n);
       // Submit / Cancel with failures: Desk's own sentence too — "Cannot submit {comma_and(names)}." (bulk_operations.js:286-298)
       const cannot = kind === "submit" || kind === "cancel" ? ` ${t(kind === "submit" ? "listBulkCannotSubmit" : "listBulkCannotCancel").replace("{names}", commaAnd(out.failed, t("recAnd")))}` : "";
-      setMessage(out.queued ? t("listBulkQueued") : out.silent || kind === "delete" ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result);
+      setMessage(out.queued ? t("listBulkQueued") : out.silent || (kind === "delete" && !out.checked) ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result);
       // Desk's selection outcome per action (`selectionAfterBulk`): Edit / Workflow keep the selection; Submit / Cancel clear
       // it only when every document went through; the others clear once the server answered
       const after = selectionAfterBulk(kind, out, keys.length);
@@ -161,15 +195,15 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const confirmed = (kind: Confirmable) => {
     fulfilled.current = true;
     setAsking(null);
-    if (kind === "delete") void run(kind, () => bulkDelete(client, doctype, keys));
-    else if (kind === "submit") void run(kind, () => bulkSubmitCancelOrUpdate(client, doctype, keys, "submit"));
-    else if (kind === "cancel") void run(kind, () => bulkSubmitCancelOrUpdate(client, doctype, keys, "cancel"));
+    if (kind === "delete") void run(kind, () => del(keys));
+    else if (kind === "submit") void run(kind, () => scu(keys, "submit"));
+    else if (kind === "cancel") void run(kind, () => scu(keys, "cancel"));
     else if (kind === "clear_assignment") void run(kind, () => bulkClearAssignment(client, doctype, keys));
   };
   const editField = meta.editable.find((f) => f.name === field);
   const submitForm = () => {
     const f = form; setForm(null);
-    if (f === "edit" && editField) void run("edit", () => bulkSubmitCancelOrUpdate(client, doctype, keys, "update", { [field]: bulkEditValue(value, editField.fieldtype) }));
+    if (f === "edit" && editField) void run("edit", () => scu(keys, "update", { [field]: bulkEditValue(value, editField.fieldtype) }));
     if (f === "add_tags" && tags.length) { const chosen = tags; setTags([]); void run("add_tags", () => bulkAddTags(client, doctype, keys, chosen)); }
   };
 
@@ -213,7 +247,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     else if (k === "assign") setAssigning(true);
     else if (k !== "workflow") { fulfilled.current = false; setAsking(k); }
   };
-  const labelOf = (k: ListActionKind) => (k === "export" && exportLabel ? exportLabel : t(LABEL[k]));
+  const labelOf = (k: ListActionKind) => (k === "export" && exportLabel ? exportLabel : lbl(k));
   const actions: BulkAction<T>[] = kinds.filter((k) => k !== "workflow").map((k) => ({
     key: k, label: labelOf(k), icon: ICON[k], tone: k === "delete" ? "destructive" : "default", group: k === "delete" ? "delete" : "main",
     disabled: () => !!busy, run: () => trigger(k),
@@ -237,7 +271,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         <AlertDialog open={!!asking} onOpenChange={(o) => { if (!o) dismissed(asking); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{asking ? t(LABEL[asking]) : ""}</AlertDialogTitle>
+              <AlertDialogTitle>{asking ? lbl(asking) : ""}</AlertDialogTitle>
               <AlertDialogDescription>
                 {asking === "delete" ? t("listBulkDeleteConfirm").replace("{n}", n) : asking === "submit" ? t("listBulkSubmitConfirm").replace("{n}", n)
                   : asking === "clear_assignment" ? t("listBulkClearAssignmentConfirm") : t("listBulkCancelConfirm").replace("{n}", n)}
@@ -254,7 +288,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   
         <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
           <DialogContent>
-            <DialogHeader><DialogTitle>{form ? t(LABEL[form]) : ""}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{form ? lbl(form) : ""}</DialogTitle></DialogHeader>
             {form === "edit" ? (
               <div className="space-y-3">
                 <label className="block space-y-1 text-sm"><span>{t("listBulkField")}</span>
@@ -284,7 +318,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         </Dialog>
   
         {printing && (
-          <FrappePrintDialog api={api} doctype={doctype} names={printing} meta={docMeta} settings={options.print?.settings} subscribeTask={options.print?.subscribeTask}
+          <FrappePrintDialog api={api} doctype={doctype} names={printing} meta={docMeta} settings={options.print?.settings} subscribeTask={subscribeTask}
             open onOpenChange={(o) => { if (!o) setPrinting(null); }}
             onDone={(r) => options.onDone?.("print", { failed: [], queued: !!r.taskId, silent: true }, printing)} />
         )}
@@ -314,14 +348,14 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
           // Desk's Assign To fields (comment / due date / priority) in the bar's popover; applies to every selected document
           return (
             <AssignPicker key={k} withDetails disabled={!!busy} searchUsers={searchUsers} onAssign={(users, d) => assignTo(users, d)}
-              trigger={<Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy}><Icon className="h-4 w-4" /> {t(LABEL[k])}</Button>} />
+              trigger={<Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy}><Icon className="h-4 w-4" /> {labelOf(k)}</Button>} />
           );
         }
         if (k === "workflow") {
           return (
             <DropdownMenu key={k} onOpenChange={(o) => { if (o) void loadWorkflowActions(); }}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {t(LABEL[k])} <ChevronDown className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="h-3.5 w-3.5" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {wf.loading ? <DropdownMenuItem disabled>{t("loading")}</DropdownMenuItem>
