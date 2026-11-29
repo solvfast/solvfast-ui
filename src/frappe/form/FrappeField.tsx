@@ -23,7 +23,7 @@
  * P36e ftypes: Signature (SignatureInput: canvas → PNG data URL, signature.js), Icon (FrappeIconField: a name from
  * Frappe's sprite, icon.js), and the PARTIAL Barcode (BarcodeInput: the stored JsBarcode SVG, sanitized, plus Clear;
  * no generator, barcode.js) and Geolocation (GeolocationInput: the GeoJSON features as a list; no map, geolocation.js).
- * Not implemented: Code editor (a monospace textarea), Phone country picker.
+ * Not implemented: Code editor (a monospace textarea). Phone country picker: 0.11.0-rc.3 with `fieldTypeParity` (FrappePhoneField).
  */
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";

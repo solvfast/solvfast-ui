@@ -98,7 +98,10 @@ export interface FrappeBulkOptions {
    * runs (every kind but Export). Return a reason (string) or `true` to leave that document out; `false` / `null` /
    * `undefined` keeps it. Left-out documents are never sent to the server and are named in the outcome line
    * ("Skipped …"); with none left nothing is sent. The guard only narrows — the server still decides for the rest
-   * (never a direct state write: the actions stay Frappe's own methods).
+   * (never a direct state write: the actions stay Frappe's own methods). `row` is `undefined` for a checked document
+   * whose row is not loaded (e.g. "select all matching" beyond the page): return a reason to leave such documents out
+   * when the guard needs the row. Bulk Edit's field choice is `editFieldFilter` / `editableFieldtypes` — leave a
+   * lifecycle's state field out there (the guard decides per document, not per field).
    */
   rowGuard?: (kind: ListActionKind, row: Record<string, unknown> | undefined, name: string) => string | boolean | null | undefined;
   /** 0.11.0-rc.3, opt-in: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the

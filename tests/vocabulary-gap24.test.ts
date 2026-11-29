@@ -71,4 +71,18 @@ describe("GAP-24 vocabulary", () => {
     }
     expect(hits).toEqual([]);
   });
+
+  it("V24.4 rc.3 G-13: no string literal in src (simulator excepted) carries DocField / Fetch From / Property Setter / Custom Field / Child Table / eval: / Table MultiSelect / permlevel, except the exact code literals (fieldtype names, the depends_on prefix, the permission key)", () => {
+    const CODE_LITERALS = new Set(["Table MultiSelect", "eval:", "permlevel"]);
+    const TERMS = /DocField|Fetch From|Property Setter|Custom Field|Child Table|eval:|Table MultiSelect|permlevel/;
+    const hits: string[] = [];
+    for (const f of files(SRC)) {
+      for (const lit of literals(f)) {
+        const t = lit.trim();
+        if (!t || CODE_LITERALS.has(t)) continue;
+        if (TERMS.test(t)) hits.push(`${path.relative(SRC, f)}: ${t.slice(0, 90)}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
 });

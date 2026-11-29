@@ -1,6 +1,7 @@
 /**
- * BarcodeInput — shows a stored barcode (P36e ftypes). PARTIAL: it displays and clears; it cannot create or change a
- * barcode, because the stored value is the SVG a barcode generator drew and this package has none.
+ * BarcodeInput — shows a stored barcode (P36e ftypes): it displays and clears; with `generate` (0.11.0-rc.3) it also
+ * creates / changes one — a CODE128 SVG drawn by the package's own generator (`lib/code128.ts`). Without `generate` it
+ * cannot create one (the stored value is the SVG a barcode generator drew).
  *
  * Native reference (Frappe 15.110 `form/controls/barcode.js`):
  * - the value is the SVG markup JsBarcode draws from the typed text, with `data-barcode-value="<text>"` and

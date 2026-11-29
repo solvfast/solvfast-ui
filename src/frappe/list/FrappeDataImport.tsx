@@ -95,7 +95,8 @@ interface RealtimeProgress { current: number; total: number; eta: number; succes
 const FILE_TYPES = ".csv,.xls,.xlsx";
 
 export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType: importTypeProp, open, onOpenChange, pollIntervalMs, subscribe, onGoToList, onFinished, docHref, labels, exportLabels, className, showTraceback }: FrappeDataImportProps) {
-  const tracebackAllowed = showTraceback ?? !!useFrappeSettings().canSeeTraceback;
+  const settingsForTrace = useFrappeSettings();
+  const tracebackAllowed = showTraceback ?? !!settingsForTrace.canSeeTraceback;
   const L = useDataImportLabels(labels);
   const [busy, setBusy] = React.useState<null | "upload" | "remap" | "start" | "download">(null);
   const metaQ = useQuery<MetaBundle>({ queryKey: frappeKeys.metaBundle(doctype), queryFn: () => api.getMetaBundle(doctype), enabled: !bundleProp, staleTime: 5 * 60_000, retry: false });

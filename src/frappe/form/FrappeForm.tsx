@@ -52,7 +52,8 @@ export interface FrappeFormConnectionsOptions extends Partial<Omit<FrappeConnect
   label?: string;
   /** 0.11.0-rc.3 (D-A3), opt-in: show the tab only when this record has linked records — the real counts
    *  (`frappe.desk.notifications.get_open_count`, the same request the tab makes) are read first and the tab is left out
-   *  while they load, on a new record, and when every count is 0. Default: the tab whenever the DocType has a dashboard. */
+   *  while they load, on a new record, and when every count is 0. A dashboard without `fieldname` (no counts) or a failed
+   *  count request shows the tab as without this option. Default: the tab whenever the DocType has a dashboard. */
   hideWhenEmpty?: boolean;
 }
 
@@ -168,7 +169,8 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   const connItems = (connData?.transactions ?? []).flatMap((g) => g.items).filter((d) => !connObj?.canRead || connObj.canRead(d));
   const savedName = doc && !doc.__islocal ? doc.name : undefined;
   const connCounts = useOpenCounts(doctype, savedName, connItems, { enabled: !!connObj?.hideWhenEmpty && !!connData?.fieldname, method: connData?.method });
-  const connHasLinks = !connObj?.hideWhenEmpty ? true
+  // no `fieldname` (nothing can be counted) or a failed count: the tab shows as without the option (it says why itself)
+  const connHasLinks = !connObj?.hideWhenEmpty || !connData?.fieldname || connCounts.isError ? true
     : !savedName || !connCounts.data ? false
     : [...connCounts.data.values()].some((c) => c.count === "?" || Number(c.count) > 0);
 

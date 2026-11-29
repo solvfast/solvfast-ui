@@ -159,7 +159,8 @@ export interface FrappeListCreate {
   /** New-document defaults for the default Quick Entry (`routeOptions`, `userDefaults`, …). */
   defaults?: DefaultsContext;
   /** 0.11.0-rc.3 (D-C1): `false` = never the Quick Entry dialog — "Add" always goes to `onOpenFullForm` (e.g. an app's own
-   *  type-aware creation flow). Default: Quick Entry when the DocType's metadata allows it (`quick_entry` and only the
+   *  type-aware creation flow; give `onOpenFullForm` too — without it the dialog shows the whole form, as for any DocType
+   *  that is not Quick Entry eligible). Default: Quick Entry when the DocType's metadata allows it (`quick_entry` and only the
    *  fields Desk's Quick Entry shows are mandatory). */
   quickEntry?: boolean;
 }
