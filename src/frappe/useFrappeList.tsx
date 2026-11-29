@@ -5,7 +5,7 @@
  * chunks with "Load more" (rule C1), and explains narrowed search (rule C2).
  */
 import * as React from "react";
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { fieldOf, mergeColumns, type ColumnDef } from "../list/model/columns";
 import type { GroupByOption } from "../list/model/group";
 import type { FilterField, FilterQuery, FiscalYear } from "../list/model/filters";
@@ -165,6 +165,14 @@ export interface FrappeListOptions<T> {
    * other query parameters kept. `true` = both. Never on the server (no `window`).
    */
   urlFilters?: boolean | { read: boolean; write: boolean; routeOptions?: Record<string, unknown> };
+  /**
+   * 0.11.0-rc.3 (P36 DS-C1): Desk's `frappe.boot.link_title_doctypes` — Link targets whose DocType has
+   * `show_title_field_in_link`. A Link column to one of them shows the linked record's title, as Desk's list
+   * (list_view.js:227-245, 203-210, 814-817): the target's meta is read once, the rows ask `<link>.<title_field> as
+   * <link>_<title_field>`, and the cell shows that title (the name when the title is empty; the name stays the value
+   * filters and sorting use). Default: the provider's `linkTitleDoctypes` (FrappeProvider), else none — names, as before.
+   */
+  linkTitleDoctypes?: readonly string[];
 }
 
 type Row = Record<string, unknown>;
@@ -196,6 +204,26 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const settingsQ = useQuery({ queryKey: ["sf-frappe", "list-settings", o.doctype], queryFn: () => fetchListSettings(client, o.doctype), enabled: o.listSettings !== false, staleTime: 5 * 60_000 });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
+  // DS-C1: link titles (Desk list_view.js:227-245) — the targets' metas, then `<link>.<title_field>` per Link field
+  const providerLinkTitles = useFrappeSettings().linkTitleDoctypes;
+  const linkTitleDoctypes = o.linkTitleDoctypes ?? providerLinkTitles;
+  const linkTargets = React.useMemo(() => {
+    if (!meta || !linkTitleDoctypes?.length) return [] as string[];
+    return [...new Set(Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options && linkTitleDoctypes.includes(String(d.options))).map((d) => String(d.options)))];
+  }, [meta, linkTitleDoctypes]);
+  const targetMetas = useQueries({ queries: linkTargets.map((dt) => ({ queryKey: ["sf-frappe", "list-meta", dt], queryFn: () => loadDocTypeBundle(client, dt), staleTime: 5 * 60_000, retry: false })) });
+  const linkMetasReady = targetMetas.every((q) => !q.isPending);
+  const linkTitleKey = targetMetas.map((q) => (q.data ? `${q.data.meta.name}:${String(q.data.meta.title_field ?? "")}:${String((q.data.meta as { show_title_field_in_link?: unknown }).show_title_field_in_link ?? "")}` : "")).join("|");
+  const linkTitleField = React.useMemo(() => {
+    const byTarget = new Map<string, string>();
+    for (const q of targetMetas) {
+      const tm = q.data?.meta as { name: string; title_field?: string; show_title_field_in_link?: unknown } | undefined;
+      if (tm && Number(tm.show_title_field_in_link ?? 0) && tm.title_field && tm.title_field !== "name") byTarget.set(tm.name, tm.title_field);
+    }
+    const out: Record<string, string> = {};
+    for (const d of Object.values(meta?.fieldDefs ?? {})) if (d.fieldtype === "Link" && byTarget.has(String(d.options))) out[d.fieldname] = byTarget.get(String(d.options))!;
+    return out;
+  }, [linkTitleKey, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   const [userInfo, setUserInfo] = React.useState<Record<string, ReportviewUser>>({});
   const [userNames, setUserNames] = React.useState<Record<string, string>>({});
   const [exactCount, setExactCount] = React.useState(false);
@@ -271,6 +299,16 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
           if (id === null || id === undefined || id === "") return <span className="text-muted-foreground">—</span>;
           const key = String(id);
           return <span title={key}>{userInfo[key]?.fullname || userNames[key] || formatCtx.linkTitles?.[`User::${key}`] || key}</span>;
+        } };
+      }
+      // DS-C1: a Link to a `show_title_field_in_link` DocType shows the linked record's title (Desk list_view.js:814-817)
+      if (!c.render && df?.fieldtype === "Link" && linkTitleField[f]) {
+        const tkey = `${f}_${linkTitleField[f]}`;
+        return { ...c, render: (row: T) => {
+          const v = (row as Row)[f];
+          if (v === null || v === undefined || v === "") return <span className="text-muted-foreground">—</span>;
+          const title = (row as Row)[tkey];
+          return <span title={String(v)} data-link-title={title ? "" : undefined}>{title ? String(title) : String(v)}</span>;
         } };
       }
       // Run 1 B-61: a Select value is shown in the session language (Desk formatters.js Select → __(value)); filtering
@@ -350,17 +388,20 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   // a Currency column shows its amount in the currency named by its `options` field, which the row must carry
   const currencyFields = React.useMemo(() => Object.values(meta?.fieldDefs ?? {}).filter((d) => d.fieldtype === "Currency" && d.options && !String(d.options).includes(":")).map((d) => String(d.options)), [meta]);
   const req = React.useMemo(
-    () => (meta && state && !waitFy && settingsReady ? buildListRequest({ meta, columns: columns as never, state, baseFilters: o.baseFilters, searchFields: o.searchFields, chunkSize: o.chunkSize, fiscalYears, rowFields: true, extraFields: [...(indicatorCfg ? indicatorFields(indicatorCfg) : []), ...currencyFields] }) : null),
-    [meta, state, waitFy, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears],
+    () => (meta && state && !waitFy && settingsReady && linkMetasReady ? buildListRequest({ meta, columns: columns as never, state, baseFilters: o.baseFilters, searchFields: o.searchFields, chunkSize: o.chunkSize, fiscalYears, rowFields: true, extraFields: [...(indicatorCfg ? indicatorFields(indicatorCfg) : []), ...currencyFields] }) : null),
+    [meta, state, waitFy, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears, linkMetasReady],
   );
+  // DS-C1: `<link>.<title_field> as <link>_<title_field>` for the requested Link fields with a title (list_view.js:203-210)
+  const titleSelects = React.useMemo(() => (req ? req.fields.map((x) => String(x).replace(/^`?tab[^`]*`?\./, "").replace(/`/g, ""))
+    .filter((f) => linkTitleField[f]).map((f) => `${f}.${linkTitleField[f]} as ${f}_${linkTitleField[f]}`) : []), [req, linkTitleField]);
 
   const list = useInfiniteQuery({
-    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
+    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff, ...(titleSelects.length ? [titleSelects] : [])]],
     enabled: !!req,
     initialPageParam: req?.limit_start ?? 0,
     // Desk's own row source (`reportview.get`): comment counts and assignee profiles exist only there (docs 13 §1.3)
     queryFn: async ({ pageParam }) => (await reportviewGet<T>(client, o.doctype, {
-      fields: req!.fields, filters: req!.filters, or_filters: req!.or_filters, order_by: req!.order_by,
+      fields: titleSelects.length ? [...req!.fields, ...titleSelects] : req!.fields, filters: req!.filters, or_filters: req!.or_filters, order_by: req!.order_by,
       limit_start: pageParam, limit_page_length: req!.limit_page_length, withCommentCount: !commentsOff, group_by: req!.group_by,
     })),
     // grouped: the next chunk starts where the loaded rows end; paged: one page per query

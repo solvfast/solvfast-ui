@@ -48,6 +48,8 @@ export interface FrappeSettings {
   /** 0.11.0-rc.3 (owner decision D-D2): who may see a traceback — resolved from `FrappeProvider canSeeTraceback`.
    *  A traceback shows only when this is true AND `developerMode` is on. */
   canSeeTraceback?: boolean;
+  /** 0.11.0-rc.3 (P36 DS-C1): Desk's `boot.link_title_doctypes` (FrappeProvider `linkTitleDoctypes`). */
+  linkTitleDoctypes?: readonly string[];
   /** 0.11.0-rc.1 (GAP-04): the provider's realtime port (`FrappeProvider realtime`), the default of every list and form
    *  below that is given none. */
   realtime?: RealtimePort;
@@ -133,6 +135,9 @@ export interface FrappeProviderProps {
    * Default: an outer provider's, else no one (a behaviour change from rc.1/rc.2, where `developerMode` alone sufficed).
    */
   canSeeTraceback?: boolean | "system-manager" | ((session: FrappeSession | undefined) => boolean);
+  /** 0.11.0-rc.3 (P36 DS-C1): Desk's `frappe.boot.link_title_doctypes` (boot.py `get_link_title_doctypes`) — lists show
+   *  the title of a Link to these DocTypes (`FrappeListView linkTitleDoctypes` overrides). Default: an outer provider's. */
+  linkTitleDoctypes?: readonly string[];
   /**
    * 0.11.0-rc.1 (GAP-04), opt-in: one realtime port for everything below — `createSocketRealtime(socket)` over the app's
    * own Socket.IO client, or `createManualRealtime()` fed by the app. Lists (`list_update` → reload), forms
@@ -168,7 +173,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, realtime, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -190,6 +195,7 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
   const settings = React.useMemo(
     () => ({
       ...resolveTracebackRight(canSeeTraceback, session ?? boot?.session ?? outer.session, outer.canSeeTraceback),
+      ...((linkTitleDoctypes ?? outer.linkTitleDoctypes) ? { linkTitleDoctypes: linkTitleDoctypes ?? outer.linkTitleDoctypes } : {}),
       session: session ?? boot?.session ?? outer.session,
       translations: translations ?? boot?.translations ?? outer.translations,
       translatedDoctypes: translatedDoctypes ?? boot?.translatedDoctypes ?? outer.translatedDoctypes,
@@ -198,7 +204,7 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       ...((developerMode ?? outer.developerMode) ? { developerMode: true } : {}),
       ...((realtime ?? outer.realtime) ? { realtime: realtime ?? outer.realtime } : {}),
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, realtime],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;

@@ -585,3 +585,7 @@ the browser, not in plain Node; dates come back as Excel serial numbers; `.xls` 
   AND a host destination (URL, `{ onSelect }`, `false`); without `menuTargets` Desk's URLs as before.
 - `create.quickEntry: false` — "Add" always goes to `onOpenFullForm` (the host's own flow).
 - A like from the list also updates the cached document (an open record page shows it).
+- `linkTitleDoctypes` (or `FrappeProvider linkTitleDoctypes`, Desk's `boot.link_title_doctypes`): Link cells show the linked
+  record's title (`show_title_field_in_link`); the stored name stays the filter / sort value.
+- Server saved filters show only the user's own and global filters, and never delete another user's (P36 F3).
+- Row checkboxes need `bulk` or `selectable`; `selectionMode` alone does not turn selection on.

@@ -636,6 +636,11 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
       if (s === "*" || unquote(s) === `tab${doctype}.*`) return [...known].filter((k) => !k.startsWith("parent") && (!permitted || permitted.has(k))).map((k) => ({ key: k, f: k }));
       const alias = /\s+as\s+(.+)$/i.exec(s);
       const [dt, f] = splitField(alias ? s.slice(0, alias.index) : s);
+      // `<link field>.<target field>` (Frappe 15 db_query: a Link field's target column, joined — Desk's list asks
+      // `<link>.<title_field> as <link>_<title_field>` for link titles, list_view.js:203-210)
+      const dot = !dt ? /^([a-z0-9_]+)\.([a-z0-9_]+)$/i.exec(f) : null;
+      const linkDf = dot ? meta.fields.find((x) => x.fieldname === dot[1] && x.fieldtype === "Link") : undefined;
+      if (dot && linkDf) return [{ key: alias ? unquote(alias[1]) : f, dt: `link:${String(linkDf.options)}:${dot[1]}`, f: dot[2]! }];
       if ((dt ?? doctype) === doctype && !known.has(f)) fail(417, "DataError", `Field not permitted in query: ${f}`);
       if ((dt ?? doctype) === doctype && permitted && !permitted.has(f)) return [];
       if (dt && dt !== doctype) { const cp = childPermitted(dt); if (cp && !cp.has(f)) return []; }
@@ -645,7 +650,11 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
       const o: Row = {};
       for (const c of cols) {
         if (!c.dt || c.dt === doctype) o[c.key] = r[c.f] ?? null;
-        else {
+        else if (c.dt.startsWith("link:")) {
+          const [, target, via] = c.dt.split(":");
+          const name = r[via!];
+          o[c.key] = name == null || name === "" ? null : (table(target!).get(String(name)) as Row | undefined)?.[c.f] ?? null;
+        } else {
           const child = tableFields(meta).filter((tf) => tf.options === c.dt).flatMap((tf) => (r[tf.fieldname] as Row[] | undefined) ?? [])[0];
           o[c.key] = child?.[c.f] ?? null;
         }

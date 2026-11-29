@@ -39,6 +39,12 @@ Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API 
   cannot offer choices: its setup is incomplete." (ar too). Guards V24.3 (messages) and V24.4 (literals).
 - New messages (en, ar): `listBulkSkipped`, `listBulkSkipNotDraft`, `listBulkSkipNotSubmitted`, `gridDragRow`, `gridPasted`,
   `phoneCountry*`, `ftBarcodeText`, `ftBarcodeRefused`.
+- **P36 real-site fixes:** DS-C1 — Link columns show the linked record's title for DocTypes in `linkTitleDoctypes`
+  (`FrappeListView` / `FrappeProvider`, Desk's `boot.link_title_doctypes`; the rows ask `<link>.<title_field> as
+  <link>_<title_field>`; default none = names as before). F3 (marked: behaviour) — server saved filters list only the user's
+  own and global `List Filter` rows even if the server returns more, and `remove` refuses any other id (Frappe lets a List
+  Filter writer delete other users' filters). F2 — Workflow `allow_edit` stays enforced in the form (test added).
+- Note (unchanged since 0.7): row checkboxes appear only with `bulk` or `selectable`; `selectionMode` alone shows none.
 - No new dependency; package-lock unchanged except the version.
 
 ## 0.11.0-rc.2 — fixes found by the consumers of rc.1 (release candidate, not published)

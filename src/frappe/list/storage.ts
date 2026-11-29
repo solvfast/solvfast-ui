@@ -61,6 +61,7 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
     try { localStorage.setItem(legacyKey(viewKey), JSON.stringify([...prev, { id: `f${Date.now()}`, label, query, ...(global ? { global: true } : {}) }])); } catch { /* storage unavailable */ }
   };
   const refused = (e: unknown) => { const x = e as { status?: number; kind?: string }; return x?.status === 403 || x?.kind === "permission"; };
+  const listedOwner = new Map<string, string>();
   const serverList = async (doctype: string): Promise<SavedFilter[]> => {
     const rows = await client.getList<{ name: string; filter_name: string; for_user?: string; filters?: string }>("List Filter", {
       fields: ["name", "filter_name", "for_user", "filters"],
@@ -69,7 +70,13 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
       order_by: "filter_name asc", limit_page_length: 100,
     });
     const meta = metaOf(o.meta);
-    return rows.map((r) => {
+    // rc.3 (P36 F3): Frappe lets a writer of List Filter read and delete OTHER users' personal filters; the package lists
+    // only this user's own and the global ones even if the server sends more, and remembers whose each listed one is
+    const me = userOf() ?? "";
+    const mine = rows.filter((r) => !r.for_user || r.for_user === me);
+    listedOwner.clear();
+    for (const r of mine) listedOwner.set(r.name, r.for_user ?? "");
+    return mine.map((r) => {
       let tuples: unknown = [];
       try { tuples = JSON.parse(r.filters || "[]"); } catch { /* unreadable → no conditions */ }
       const query: FilterQuery = meta ? tuplesToQuery(tuples, meta) : { conjunction: "and", conditions: [] };
@@ -117,6 +124,11 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
         } catch { /* storage unavailable */ }
         return list(viewKey);
       }
+      // rc.3 (P36 F3): only a filter this user was shown (their own or a global one) is deleted — never another
+      // user's personal filter, whatever the server would allow
+      if (!listedOwner.has(id)) await serverList(dt(viewKey));
+      const owner = listedOwner.get(id);
+      if (owner === undefined || (owner && owner !== (userOf() ?? ""))) throw new Error("You can remove only your own or shared saved filters.");
       await client.call("frappe.client.delete", { doctype: "List Filter", name: id });
       return list(viewKey);
     },
