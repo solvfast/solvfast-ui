@@ -8,7 +8,8 @@ let dark = false;
 let listeners: Array<(e: { matches: boolean }) => void> = [];
 function installMatchMedia() {
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({
-    get matches() { return q.includes("dark") ? dark : false; },
+    // rc.4: width queries answer as a desktop viewport (lib/breakpoints.ts asks `(min-width: …)`), so the Navbar is the desktop one
+    get matches() { return q.includes("dark") ? dark : /min-width/.test(q) ? !q.startsWith("not") : false; },
     media: q,
     addEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.push(l),
     removeEventListener: (_: string, l: (e: { matches: boolean }) => void) => { listeners = listeners.filter((x) => x !== l); },
