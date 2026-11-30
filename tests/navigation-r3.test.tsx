@@ -40,10 +40,10 @@ describe("readNavDepth / in-app href safety", () => {
 });
 
 describe("createBrowserNavigationAdapter — in-app depth counter in history.state", () => {
-  it("stamps depth 0 keeping the router's keys; push = depth + 1; replace keeps the depth; canGoBack follows", async () => {
+  it("writes nothing until it navigates; push = depth + 1; replace keeps the depth and the router's keys; canGoBack follows", async () => {
     window.history.replaceState({ usr: { a: 1 }, key: "k0" }, "", "/sear/list");
     const nav = createBrowserNavigationAdapter({ basePath: "/sear" });
-    expect(window.history.state).toMatchObject({ usr: { a: 1 }, key: "k0", [NAV_DEPTH_KEY]: 0 });
+    expect(window.history.state).toEqual({ usr: { a: 1 }, key: "k0" }); // creating an adapter has no side effect
     expect(nav.canGoBack()).toBe(false);
     const seen = vi.fn();
     const off = nav.subscribe(seen);
@@ -54,6 +54,7 @@ describe("createBrowserNavigationAdapter — in-app depth counter in history.sta
     expect(readNavDepth(window.history.state)).toBe(1);
     expect(nav.canGoBack()).toBe(true);
     nav.navigate("?tab=details", { replace: true });
+    expect(window.history.state).toMatchObject({ [NAV_DEPTH_KEY]: 1, __sfNavFrom: "/sear/list" });
     expect(window.history.length).toBe(len + 1);
     expect(nav.getLocation()).toEqual({ pathname: "/sear/list/T-1", search: "?tab=details", hash: "" });
     expect(readNavDepth(window.history.state)).toBe(1);
@@ -72,6 +73,11 @@ describe("createBrowserNavigationAdapter — in-app depth counter in history.sta
     for (const bad of ["https://evil.example/", "javascript:void(0)", "/desk/app", "//evil.example/sear"]) nav.navigate(bad);
     expect(window.history.length).toBe(len);
     expect(window.location.pathname).toBe("/sear/list");
+  });
+  it("an entry pushed from outside basePath (same origin) is not an in-app Back", () => {
+    window.history.replaceState({ [NAV_DEPTH_KEY]: 1, __sfNavFrom: "/desk/app" }, "", "/sear/list");
+    expect(createBrowserNavigationAdapter({ basePath: "/sear" }).canGoBack()).toBe(false);
+    expect(createBrowserNavigationAdapter().canGoBack()).toBe(true); // no basePath: the whole origin is the app
   });
   it("the counter survives a reload (history.state is kept) — a fresh adapter on the same entry still can go back", () => {
     window.history.replaceState(null, "", "/a");
@@ -214,13 +220,30 @@ describe("useUrlListState — replace for refinements, push for new lists, gener
     expect(result.current.generation).toBe(2);
     expect(result.current.hrefFor({ page: 4 })).toBe("/sear/tasks?status=Open&_q=vi&_sort=subject+asc&_view=report&_page=5");
   });
-  it("without a codec (meta loading) nothing is read; disabled writes nothing", () => {
+  it("StrictMode: own writes never bump the generation; one Back bumps it exactly once", async () => {
+    window.history.replaceState(null, "", "/s/t");
+    const nav = createBrowserNavigationAdapter();
+    const wrapper = ({ children }: { children: React.ReactNode }) => <React.StrictMode><NavigationProvider adapter={nav}>{children}</NavigationProvider></React.StrictMode>;
+    const { result } = renderHook(() => useUrlListState({ codec }), { wrapper });
+    act(() => result.current.write({ search: "a" }, { push: true }));
+    act(() => result.current.write({ search: "ab" }));
+    act(() => result.current.write({ page: 2 }));
+    expect(result.current.generation).toBe(0);
+    await act(async () => { window.history.back(); await settle(); });
+    expect(window.location.search).toBe("");
+    expect(result.current.generation).toBe(1);
+    await act(async () => { window.history.forward(); await settle(); });
+    expect(result.current.generation).toBe(2);
+    expect(result.current.state).toMatchObject({ search: "ab", page: 2 });
+  });
+  it("without a codec (meta loading) nothing is read; disabled writes nothing and touches no history state", () => {
     window.history.replaceState(null, "", "/x?status=Open");
     const a = renderHook(() => useUrlListState({ codec: null }));
     expect(a.result.current.state).toBeUndefined();
     const b = renderHook(() => useUrlListState({ codec, enabled: false }));
     act(() => b.result.current.write({ search: "zzz" }));
     expect(window.location.search).toBe("?status=Open");
+    expect(window.history.state).toBeNull();
   });
   it("renders under a component tree (smoke)", () => {
     const Probe = () => { const u = useUrlListState({ codec }); return <span data-testid="s">{u.state?.query.conditions.length ?? -1}</span>; };

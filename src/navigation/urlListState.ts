@@ -204,16 +204,13 @@ export function useUrlListState(o: UseUrlListStateOptions = {}): UrlListStateApi
     () => (enabled && codec ? parseUrlListState(loc.search, codec, o.keys, { views: o.views }) : undefined),
     [enabled, codec, loc.search, keyId, viewsId], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // generation: bump when the list part of the URL changes and it was not our own write
-  const written = React.useRef<string | null>(null);
-  const [gen, setGen] = React.useState(0);
-  const seen = React.useRef(sig);
-  if (seen.current !== sig) {
-    const ours = written.current === sig;
-    written.current = null;
-    seen.current = sig;
-    if (!ours) setGen((g) => g + 1);
-  }
+  // generation: bump when the list part of the URL changes and it was not one of our own writes. Derived with state
+  // (no ref mutation during render), so StrictMode's double render counts a change once.
+  const written = React.useRef<string | null>(null); // the latest write not yet seen in the location
+  const [track, setTrack] = React.useState({ sig, gen: 0 });
+  const gen = track.sig === sig ? track.gen : written.current === sig ? track.gen : track.gen + 1;
+  if (track.sig !== sig) setTrack({ sig, gen });
+  React.useEffect(() => { if (written.current === track.sig) written.current = null; }, [track.sig]);
   const defaultsId = JSON.stringify(o.defaults ?? {});
   const hrefFor = React.useCallback((next: UrlListStateInput) => {
     const l = nav ? nav.getLocation() : { pathname: "/", search: "", hash: "" };

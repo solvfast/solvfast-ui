@@ -30,6 +30,8 @@ export interface NavigationAdapter {
 
 /** The key of the package's in-app depth counter in `history.state`. */
 export const NAV_DEPTH_KEY = "__sfNavDepth";
+/** The key of the path a pushed entry came from (`history.state`): Back is offered only when that path is in the app. */
+export const NAV_FROM_KEY = "__sfNavFrom";
 
 /** The in-app depth recorded in a `history.state` value: the package's counter, else a router's own index. */
 export function readNavDepth(state: unknown): number {
@@ -82,8 +84,9 @@ export interface BrowserNavigationAdapterOptions {
 }
 
 /**
- * The History API adapter. On creation it stamps the current entry with depth 0 when it has no depth yet (keeping the
- * rest of `history.state`, e.g. a router's keys). Each push records depth + 1; a replace keeps the depth.
+ * The History API adapter. Nothing is written until the app navigates (an entry without a counter is depth 0, or the
+ * router's index). Each push records depth + 1 and the path it came from; a replace keeps both and the rest of
+ * `history.state` (e.g. a router's keys).
  */
 export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOptions = {}): NavigationAdapter {
   const win = opts.window ?? (typeof window === "undefined" ? undefined : window);
@@ -92,9 +95,6 @@ export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOpt
   const emit = () => { for (const l of [...listeners]) l(); };
   const state = () => (win?.history.state ?? null) as Record<string, unknown> | null;
   const withDepth = (depth: number) => ({ ...(state() ?? {}), [NAV_DEPTH_KEY]: depth });
-  if (win && !(state() && NAV_DEPTH_KEY in state()!)) {
-    try { win.history.replaceState(withDepth(readNavDepth(state())), ""); } catch { /* a sandbox may refuse */ }
-  }
   let popListening = false;
   const onPop = () => emit();
   return {
@@ -108,11 +108,17 @@ export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOpt
       }
       const depth = readNavDepth(state());
       if (o?.replace) win.history.replaceState(withDepth(depth), "", target);
-      else win.history.pushState({ [NAV_DEPTH_KEY]: depth + 1 }, "", target);
+      else win.history.pushState({ [NAV_DEPTH_KEY]: depth + 1, [NAV_FROM_KEY]: win.location.pathname }, "", target);
       emit();
     },
     back() { win?.history.back(); },
-    canGoBack: () => readNavDepth(state()) > 0,
+    canGoBack: () => {
+      const s = state();
+      if (readNavDepth(s) <= 0) return false;
+      // the entry behind was recorded by this adapter: it must be in the app (another base path → no in-app Back)
+      const from = s?.[NAV_FROM_KEY];
+      return typeof from !== "string" || isWithinBasePath(from, basePath);
+    },
     subscribe(listener) {
       listeners.add(listener);
       if (win && !popListening) { win.addEventListener("popstate", onPop); popListening = true; }
@@ -140,8 +146,12 @@ export interface RouterNavigationAdapterOptions {
 
 /**
  * An adapter over an app's router: navigation goes through the router; Back and `canGoBack` use the browser history,
- * whose entries the router numbers (`history.state.idx`, read by `readNavDepth`). For routers that do not number their
- * entries, prefer `createBrowserNavigationAdapter` and let the router follow `popstate`.
+ * whose entries the router numbers (`history.state.idx`, read by `readNavDepth`; trusted to be the router's own, i.e.
+ * inside its basename). For routers that do not number their entries, prefer `createBrowserNavigationAdapter` and let
+ * the router follow `popstate`.
+ * Pass the router's `getLocation` and `subscribe` (e.g. React Router's `useLocation` value through a ref and a listener
+ * fed from an effect on it): the defaults see only `popstate` and this adapter's own calls — not navigations the app
+ * makes through its router directly, and not a router that updates its location asynchronously.
  */
 export function createRouterNavigationAdapter(o: RouterNavigationAdapterOptions): NavigationAdapter {
   const browser = createBrowserNavigationAdapter({ basePath: o.basePath, window: o.window });
