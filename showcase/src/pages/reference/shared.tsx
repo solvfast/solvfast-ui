@@ -31,9 +31,9 @@ export function RefProvider({ site, children, user = "Administrator", fullName =
 export function SimulatedBackend({ note, engine }: { note?: L; engine?: L }) {
   const tr = useTr();
   return (
-    <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+    <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 overflow-hidden rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
       <Badge variant="warning">{tr(l("Simulated backend", "خلفية محاكاة"))}</Badge>
-      {engine && <Badge variant="outline">{tr(engine)}</Badge>}
+      {engine && <Badge variant="outline" className="h-auto max-w-full whitespace-normal text-start">{tr(engine)}</Badge>}
       <span className="min-w-0 flex-1">
         {tr(note ?? l(
           "Real @solvfast/ui components over an in-browser Frappe simulator (createFixtureTransport) with demo data. Evidence level L3 — not real-backend verification.",

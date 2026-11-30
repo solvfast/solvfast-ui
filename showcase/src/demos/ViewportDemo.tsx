@@ -1,0 +1,72 @@
+/**
+ * The viewport switcher (`#/viewport/<section>?w=390`): the same Showcase page in an iframe at a phone, tablet or desktop
+ * width, so a developer can inspect every example at 360 / 375 / 390 / 414 / 430 / 768 px and desktop. The frame is this
+ * very build (relative URL, same storage): it follows the theme and language set here (it reloads when they change).
+ * Inside a frame the switcher button is hidden. "Open in a window" is the fallback where a host forbids self-framing.
+ */
+import * as React from "react";
+import { ArrowLeft, ExternalLink, Languages, Monitor, Smartphone, Tablet } from "lucide-react";
+import { Button, cn, useLocale, useTheme } from "@ui";
+import { PAGES } from "../routes";
+import { useTr } from "../i18n";
+
+export const VIEWPORT_WIDTHS = [360, 375, 390, 414, 430, 768, 1280] as const;
+const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896, 430: 932, 768: 1024, 1280: 900 };
+
+const parse = () => {
+  const raw = decodeURIComponent(location.hash.replace(/^#\/?viewport\/?/, ""));
+  const [section = "", query = ""] = raw.split("?");
+  const w = Number(new URLSearchParams(query).get("w"));
+  return { section: PAGES.some((p) => p.id === section) ? section : "ref-list", width: (VIEWPORT_WIDTHS as readonly number[]).includes(w) ? w : 390 };
+};
+
+export default function ViewportDemo() {
+  const tr = useTr();
+  const { theme, toggleTheme } = useTheme();
+  const { language, toggleLanguage } = useLocale();
+  const [{ section, width }, setState] = React.useState(parse);
+  React.useEffect(() => { const on = () => setState(parse()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
+  const go = (s: string, w: number) => { history.replaceState(null, "", `#/viewport/${s}?w=${w}`); setState({ section: s, width: w }); };
+  const src = `${location.pathname}${location.search}#${section}`;
+  const h = HEIGHT[width] ?? 900;
+  return (
+    <div className="sf-app min-h-screen bg-background text-foreground" data-testid="viewport-demo">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background/90 px-4 py-2 backdrop-blur">
+        <a href={`#${section}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />{tr({ en: "Back to the Showcase", ar: "العودة إلى العرض" })}
+        </a>
+        <label className="ms-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          {tr({ en: "Section", ar: "القسم" })}
+          <select value={section} onChange={(e) => go(e.target.value, width)} className="h-8 max-w-[14rem] rounded-md border border-border bg-background px-2 text-xs text-foreground" data-testid="viewport-section">
+            {PAGES.map((p) => <option key={p.id} value={p.id}>{tr(p.title)}</option>)}
+          </select>
+        </label>
+        <div role="radiogroup" aria-label={tr({ en: "Viewport width", ar: "عرض الشاشة" })} className="flex flex-wrap gap-1">
+          {VIEWPORT_WIDTHS.map((w) => {
+            const Icon = w < 768 ? Smartphone : w < 1024 ? Tablet : Monitor;
+            return (
+              <button key={w} type="button" role="radio" aria-checked={w === width} onClick={() => go(section, w)}
+                className={cn("inline-flex h-8 items-center gap-1 rounded-md border px-2 font-mono text-xs", w === width ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-accent")}>
+                <Icon className="size-3.5" aria-hidden />{w === 1280 ? tr({ en: "Desktop", ar: "سطح المكتب" }) : w}
+              </button>
+            );
+          })}
+        </div>
+        <div className="ms-auto flex items-center gap-1.5">
+          <Button size="sm" variant="outline" onClick={toggleLanguage} aria-label={tr({ en: "Switch language", ar: "تبديل اللغة" })}><Languages className="size-4" />{language === "ar" ? "EN" : "ع"}</Button>
+          <Button size="sm" variant="outline" onClick={toggleTheme}>{theme === "dark" ? tr({ en: "Light", ar: "فاتح" }) : tr({ en: "Dark", ar: "داكن" })}</Button>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(src, "sfui-viewport", `width=${width},height=${h}`)}>
+            <ExternalLink className="size-4" aria-hidden />{tr({ en: "Open in a window", ar: "فتح في نافذة" })}
+          </Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto px-4 py-6">
+        <div className="mx-auto w-fit">
+          <p className="mb-2 text-center font-mono text-[11px] text-muted-foreground" dir="ltr">{width} × {h} · #{section}</p>
+          <iframe key={`${section}-${width}-${theme}-${language}`} title={tr({ en: `Showcase at ${width} px`, ar: `العرض بعرض ${width} بكسل` })} src={src}
+            data-testid="viewport-frame" style={{ width, height: h }} className="block rounded-[28px] border-[10px] border-foreground/80 bg-background shadow-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
