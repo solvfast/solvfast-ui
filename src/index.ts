@@ -381,3 +381,6 @@ export type { Breakpoint } from "./lib/breakpoints";
 export { useMediaQuery, useBreakpoint, useIsPhone, useIsCoarsePointer } from "./theme/breakpoints";
 export { trackVisualViewport } from "./primitives/phone-sheet";
 export type { PhonePresentation } from "./primitives/phone-sheet";
+// 0.11.0-rc.4 (R-Y5): subtree-wide display formats for the date / time fields
+export { DateDisplayProvider, useDateDisplay } from "./primitives/date-time-field";
+export type { DateDisplay } from "./primitives/date-time-field";

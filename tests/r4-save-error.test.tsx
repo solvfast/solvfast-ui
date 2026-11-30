@@ -1,6 +1,5 @@
 /** R-Y1 (DSGAPS → RESPLAYOUT): FrappeFormView/FrappeForm `onSaveError` — true = the host showed the error, no inline copy. L3. */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import * as React from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { FrappeFormView } from "../src/frappe/form";
 import type { DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
