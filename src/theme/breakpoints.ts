@@ -5,7 +5,7 @@
  * pointer — so the server HTML is the desktop layout and the client switches after hydration without a mismatch.
  */
 import * as React from "react";
-import { MEDIA_QUERIES, matchesMedia, subscribeMedia, type Breakpoint } from "../lib/breakpoints";
+import { BELOW_DESKTOP_QUERY, MEDIA_QUERIES, PHONE_QUERY, matchesMedia, subscribeMedia, type Breakpoint } from "../lib/breakpoints";
 
 /** Whether `query` matches; re-renders when it changes. `serverValue` is the answer on the server (default false). */
 export function useMediaQuery(query: string, serverValue = false): boolean {
@@ -15,14 +15,14 @@ export function useMediaQuery(query: string, serverValue = false): boolean {
 
 /** "phone" (< 768) · "tablet" (768–1023) · "desktop" (≥ 1024). Server: "desktop". */
 export function useBreakpoint(): Breakpoint {
-  const tablet = useMediaQuery(MEDIA_QUERIES.tablet, true);
-  const desktop = useMediaQuery(MEDIA_QUERIES.desktop, true);
-  return desktop ? "desktop" : tablet ? "tablet" : "phone";
+  const phone = useMediaQuery(PHONE_QUERY, false);
+  const belowDesktop = useMediaQuery(BELOW_DESKTOP_QUERY, false);
+  return phone ? "phone" : belowDesktop ? "tablet" : "desktop";
 }
 
-/** True below 768 px (Tailwind: below `md`). Server: false. */
+/** True below 768 px (Tailwind: below `md`). Server, or a matchMedia that answers false to everything: false. */
 export function useIsPhone(): boolean {
-  return !useMediaQuery(MEDIA_QUERIES.tablet, true);
+  return useMediaQuery(PHONE_QUERY, false);
 }
 
 /** True when the primary pointer is coarse (touch). Server: false. */

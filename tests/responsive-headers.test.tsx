@@ -139,3 +139,32 @@ describe("R-Y9 FormSidebar followers / seen-by slots", () => {
     expect(order).toEqual(["share", "followers", "stats", "seenBy"]);
   });
 });
+
+describe("no remount across the breakpoint (a phone rotating to landscape)", () => {
+  function liveViewport(width: number) {
+    let w = width;
+    const ls = new Set<() => void>();
+    window.matchMedia = ((q: string) => {
+      const m = /(not all and )?\(min-width: (\d+)px\)/.exec(q);
+      return { media: q, get matches() { const hit = m ? w >= Number(m[2]) : false; return m ? (m[1] ? !hit : hit) : false; },
+        addEventListener: (_: string, l: () => void) => ls.add(l), removeEventListener: (_: string, l: () => void) => ls.delete(l), addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false };
+    }) as unknown as typeof window.matchMedia;
+    return (nw: number) => act(() => { w = nw; for (const l of [...ls]) l(); });
+  }
+  function Draft() { const [v, setV] = React.useState(""); return <input aria-label="Draft" value={v} onChange={(e) => setV(e.target.value)} />; }
+  function Counter() { const [n, setN] = React.useState(0); return <button type="button" onClick={() => setN(n + 1)}>clicked {n}</button>; }
+
+  it("RecordPage keeps header / children / actions state from 390 to 844 and back", () => {
+    const resize = liveViewport(390);
+    render(wrap(<RecordPage back={{ label: "Back", onClick: () => {} }} actions={<Counter />} header={<Draft />} aside={<p>Rail</p>}>body</RecordPage>));
+    fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "half-typed" } });
+    fireEvent.click(screen.getByRole("button", { name: "clicked 0" }));
+    resize(844);
+    expect((screen.getByLabelText("Draft") as HTMLInputElement).value).toBe("half-typed");
+    expect(screen.getByRole("button", { name: "clicked 1" })).toBeTruthy();
+    expect(screen.getByText("Rail")).toBeTruthy();
+    resize(390);
+    expect((screen.getByLabelText("Draft") as HTMLInputElement).value).toBe("half-typed");
+    expect(screen.queryByText("Rail")).toBeNull();
+  });
+});

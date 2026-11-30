@@ -9,7 +9,7 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
-  BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, breakpointForWidth, currentBreakpoint, matchesMedia, subscribeMedia,
+  BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, BELOW_DESKTOP_QUERY, breakpointForWidth, currentBreakpoint, matchesMedia, subscribeMedia,
   useBreakpoint, useIsPhone, useMediaQuery, ThemeProvider,
   Dialog, DialogContent, DialogTitle, DialogDescription, AlertDialog, AlertDialogContent, AlertDialogTitle,
   AlertDialogDescription, AlertDialogCancel, Sheet, SheetContent, SheetTitle, SheetDescription, trackVisualViewport,
@@ -102,10 +102,17 @@ describe("hooks", () => {
     const mm = installMatchMedia(375);
     const before = __mediaListenerCount();
     const { unmount } = render(<>{Array.from({ length: 10 }, (_, i) => <Probe key={i} />)}</>);
-    expect(mm.stats(MEDIA_QUERIES.tablet).adds).toBe(1);
-    expect(mm.stats(MEDIA_QUERIES.desktop).adds).toBe(1);
+    expect(mm.stats(PHONE_QUERY).adds).toBe(1);
+    expect(mm.stats(BELOW_DESKTOP_QUERY).adds).toBe(1);
     unmount();
     expect(__mediaListenerCount()).toBe(before);
+  });
+
+  it("a matchMedia stub that answers false to everything (common test boilerplate) reads as desktop", () => {
+    window.matchMedia = ((q: string) => ({ media: q, matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    render(<Probe />);
+    expect(screen.getByTestId("p").textContent).toBe("desktop|false|false");
+    expect(currentBreakpoint()).toBe("desktop");
   });
 
   it("server rendering uses the server snapshot (desktop, not a phone)", () => {

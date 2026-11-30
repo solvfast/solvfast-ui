@@ -81,43 +81,27 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
   const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
   const phone = useIsPhone();
   const [asideOpen, setAsideOpen] = React.useState(false);
-  if (phone) {
-    // R3: one toolbar line — Back as an icon (its label is the name), Details (the rail in a sheet), the host's actions
-    const asideInSheet = !!aside && phoneAside === "sheet";
-    const backName = typeof back?.label === "string" ? back.label : undefined;
-    return (
-      <div className={cn(surface !== "plain" && "sf-record-page", "p-3 max-w-[1600px] mx-auto", className)} data-record-page>
-        {banner}
-        <div className="mb-3 flex min-h-11 flex-nowrap items-center gap-1.5" data-sf-header="record-toolbar">
-          {back ? (
-            <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
-              <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
-            </Button>
-          ) : null}
-          <div className="min-w-0 flex-1" />
-          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null}
-          <div className="flex min-w-0 flex-nowrap items-center gap-1.5">{actions}</div>
-        </div>
-        {between}
-        <div className="min-w-0 space-y-4">
-          {header}
-          {children}
-          {asideInSheet ? null : aside}
-        </div>
-        {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{aside}</RecordAsideSheet> : null}
-      </div>
-    );
-  }
+  // R3: ONE tree at every width (the header, children and actions keep their place — nothing remounts when a phone
+  // rotates past 768 px); on phones only the classes change, Back is an icon and the rail moves into a Details sheet.
+  const asideInSheet = phone && !!aside && phoneAside === "sheet";
+  const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
-    <div className={cn(surface !== "plain" && "sf-record-page", "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
+    <div className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
       {banner}
-      <div className="flex items-center justify-between mb-4">
-        {back ? (
+      <div className={phone ? "mb-3 flex min-h-11 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between mb-4"} data-sf-header={phone ? "record-toolbar" : undefined}>
+        {back ? (phone ? (
+          <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
+            <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
+          </Button>
+        ) : (
           <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-brand-violet" onClick={back.onClick}>
             <BackIcon className="h-4 w-4" />{back.label}
           </Button>
-        ) : <span />}
-        <div className="flex items-center gap-2">{actions}</div>
+        )) : <span />}
+        <div className={phone ? "flex min-w-0 flex-nowrap items-center gap-1.5" : "flex items-center gap-2"}>
+          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null}
+          {actions}
+        </div>
       </div>
       {between}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
@@ -125,8 +109,9 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
           {header}
           {children}
         </div>
-        {aside}
+        {asideInSheet ? null : aside}
       </div>
+      {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{aside}</RecordAsideSheet> : null}
     </div>
   );
 }
