@@ -17,7 +17,8 @@ const KIND: Record<string, { label: L; variant: "success" | "warning" | "info" |
   "not-built": { label: l("Not built", "غير منفّذ"), variant: "destructive" },
 };
 const entryOf = (file: string) =>
-  file.startsWith("src/frappe/") ? "@solvfast/ui/frappe" : file.startsWith("src/sayr/") ? "@solvfast/ui/sayr" : file.startsWith("src/toast/") ? "@solvfast/ui/toast" : "@solvfast/ui";
+  file.startsWith("src/frappe/") ? "@solvfast/ui/frappe" : file.startsWith("src/sayr/") ? "@solvfast/ui/sayr" : file.startsWith("src/toast/") ? "@solvfast/ui/toast"
+    : file.startsWith("src/fields/code/") ? "@solvfast/ui/fields/code" : file.startsWith("src/fields/map/") ? "@solvfast/ui/fields/map" : "@solvfast/ui";
 
 export function RefCoveragePage() {
   const tr = useTr();

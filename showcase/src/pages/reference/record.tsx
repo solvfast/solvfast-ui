@@ -6,7 +6,8 @@
  */
 import * as React from "react";
 import { Skeleton } from "@ui";
-import { FrappeComments, FrappeForm, FrappeFormSidebar, FrappeSidebarLikes, FrappeSidebarShare, FrappeTimeline, useDoc, useMetaBundle } from "@ui/frappe";
+import { ExternalLink } from "lucide-react";
+import { FrappeComments, FrappeForm, FrappeFormSidebar, FrappeSidebarFollowers, FrappeSidebarLikes, FrappeSidebarSeenBy, FrappeSidebarShare, FrappeTimeline, useDoc, useMetaBundle, websiteRoute } from "@ui/frappe";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
@@ -26,12 +27,40 @@ function Activity({ name }: { name: string }) {
   );
 }
 
+/** The sidebar: FrappeFormSidebar + the rc.4 generic Followed By / Seen By sections + See on Website (websiteRoute). */
+function Sidebar({ name }: { name: string }) {
+  const tr = useTr();
+  const bundle = useMetaBundle(SR);
+  const q = useDoc(SR, name);
+  const meta = bundle.data?.meta;
+  const doc = q.data?.doc;
+  const route = websiteRoute(doc, meta);
+  return (
+    <div className="space-y-4 lg:sticky lg:top-24" data-testid="ref-sidebar">
+      {route && (
+        <a href={route} onClick={(e) => e.preventDefault()} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" data-testid="see-on-website" title={tr(l("The site's web route (not followed in the Showcase)", "مسار الموقع (لا يُتبع في العرض)"))}>
+          <ExternalLink className="size-3.5" aria-hidden />{tr(l("See on Website", "عرض على الموقع"))} <span className="font-mono text-[11px] text-muted-foreground" dir="ltr">{route}</span>
+        </a>
+      )}
+      <FrappeFormSidebar doctype={SR} name={name}
+        share={<FrappeSidebarShare doctype={SR} name={name} />}
+        likes={<FrappeSidebarLikes doctype={SR} name={name} />}
+        comments={<FrappeComments doctype={SR} name={name} variant="count" />} />
+      <FrappeSidebarFollowers doctype={SR} name={name} user="Administrator" meta={meta} doc={doc} docinfo={q.data?.docinfo} />
+      <FrappeSidebarSeenBy doc={doc} meta={meta} docinfo={q.data?.docinfo} />
+    </div>
+  );
+}
+
 const CODE = `<FrappeForm doctype="Service Request" name={name}
   aside={
     <FrappeFormSidebar doctype="Service Request" name={name}
       share={<FrappeSidebarShare doctype="Service Request" name={name} />}
       likes={<FrappeSidebarLikes doctype="Service Request" name={name} />}
       comments={<FrappeComments doctype="Service Request" name={name} variant="count" />} />
+    <FrappeSidebarFollowers doctype="Service Request" name={name} user={session.user} meta={meta} doc={doc} docinfo={docinfo} />
+    <FrappeSidebarSeenBy doc={doc} meta={meta} docinfo={docinfo} />
+    {websiteRoute(doc, meta) && <a href={websiteRoute(doc, meta)}>See on Website</a>}
   } />
 <FrappeTimeline doc={doc} docinfo={docinfo} bundle={bundle} user={session.user} showFilters />  // comments, emails, versions, assignments`;
 
@@ -61,6 +90,7 @@ export function RefRecordPage() {
           ["B-03", l("Tags: add with suggestions, remove", "الوسوم: إضافة مع اقتراحات وحذف")],
           ["B-04", l("Shared With: Share dialog (Everyone + users, Read / Write / Submit / Share)", "المشاركة: حوار المشاركة")],
           ["B-06", l("Created by / last edited by, relative times", "أنشأه / آخر تعديل")],
+          ["B-05 / B-10 / A-19", l("Followed By (Follow / Unfollow), Seen By, See on Website (published route) — generic ./frappe pieces", "المتابعون وشوهد من والعرض على الموقع")],
           ["B-07", l("Like (heart) and liked-by list", "الإعجاب وقائمة المعجبين")],
           ["B-08", l("Timeline: field changes from Version rows, assignment logs, filters", "السجل: تغييرات الحقول وسجلات الإسناد والتصفية")],
           ["B-09", l("Comments with @mentions (edit, delete), an e-mail Communication", "التعليقات مع الإشارات ورسالة بريد")],
@@ -73,12 +103,7 @@ export function RefRecordPage() {
                 <FrappeForm doctype={SR} name={name} guardUnload={false}
                   onSaved={(d, a) => push(`onSaved: ${a} → ${d.name}`)}
                   menu={{ onDeleted: () => push("onDeleted → route back"), onRenamed: (n) => push(`onRenamed → ${n}`) }}
-                  aside={
-                    <FrappeFormSidebar doctype={SR} name={name} className="lg:sticky lg:top-24"
-                      share={<FrappeSidebarShare doctype={SR} name={name} />}
-                      likes={<FrappeSidebarLikes doctype={SR} name={name} />}
-                      comments={<FrappeComments doctype={SR} name={name} variant="count" />} />
-                  } />
+                  aside={<Sidebar name={name} />} />
                 <Activity name={name} />
               </div>
             </RefProvider>

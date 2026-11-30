@@ -352,6 +352,7 @@ const p36bSocial = () => import("./pages/p36b-social");
     feedback: () => import("./pages/reference/feedback"),
     global: () => import("./pages/reference/global"),
     sayr: () => import("./pages/reference/sayr"),
+    optional: () => import("./pages/reference/optional"),
   };
   const group: Group = { id: "build", title: l("Build an app", "بناء تطبيق"), icon: Hammer, pages: [
     { id: "ref-coverage", title: l("Coverage map (89 items)", "خريطة التغطية (89 بنداً)"), description: l("Every Sayr UI parity requirement → the DS component and file, its import path, the Showcase section that demonstrates it, the docs, and what stays in the apps or is Sayr business logic.", "كل متطلب تكافؤ ← مكوّن نظام التصميم وملفه ومسار الاستيراد وقسم العرض والتوثيق وما يبقى في التطبيقات أو منطق أعمال صاير."), Component: from(ref.coverage, "RefCoveragePage") },
@@ -362,6 +363,7 @@ const p36bSocial = () => import("./pages/p36b-social");
     { id: "ref-global", title: l("Global UI & formats", "الواجهة العامة والتنسيقات"), description: l("SIMULATED backend — the top bar with global search, the notification bell, language, Light / Dark / Auto and the user menu; breadcrumbs; currency, number and date formats from the site's settings.", "خلفية محاكاة — الشريط العلوي مع البحث الشامل وجرس الإشعارات واللغة والسمة وقائمة المستخدم؛ مسار التنقّل؛ وتنسيقات العملة والأرقام والتواريخ."), Component: from(ref.global, "RefGlobalPage") },
     { id: "ref-sayr", title: l("Sayr record page", "صفحة سجل صاير"), description: l("Sayr engine SIMULATED — SayrRecordPage: lifecycle rail, valid next actions and the full diagram, Phase / Status, SLA countdown with At Risk and Breached, the playbook checklist, tasks, and Followed By / Seen By / See on Website.", "محرّك صاير محاكى — SayrRecordPage: شريط دورة الحياة والإجراءات والمخطط، المرحلة والحالة، العدّ التنازلي لـ SLA، قائمة الكتيّب، المهام، المتابعون وشوهد من والموقع."), Component: from(ref.sayr, "RefSayrPage") },
     { id: "ref-sayr-create", title: l("Sayr new record & Type Finder", "سجل صاير جديد ومُعين النوع"), description: l("Sayr engine SIMULATED — SayrNewRecordPage with the type picker, the type preview rail and SayrTypeFinder walking a routing tree.", "محرّك صاير محاكى — SayrNewRecordPage مع منتقي النوع ومعاينة النوع و SayrTypeFinder."), Component: from(ref.sayr, "RefSayrCreatePage") },
+    { id: "ref-optional-fields", title: l("Code editor & map (optional)", "محرّر الكود والخريطة (اختياري)"), description: l("The optional entries @solvfast/ui/fields/code (CodeEditor, CodeMirror 6) and @solvfast/ui/fields/map (GeolocationMap, Leaflet) — value in / value out, Frappe's stored formats; the map uses a local tile, no map host.", "المدخلان الاختياريان CodeEditor و GeolocationMap — قيمة للداخل وللخارج بصيغ فرابيه؛ الخريطة بمربع محلي دون خادم خرائط."), Component: from(ref.optional, "RefOptionalFieldsPage") },
   ] };
   GROUPS.splice(1, 0, group);
   PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));

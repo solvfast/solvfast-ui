@@ -9,9 +9,12 @@
     "FrappeField@src/frappe/form/FrappeField.tsx",
     "FrappeForm@src/frappe/form/FrappeForm.tsx",
     "FrappeLocalForm@src/frappe/form/localServices.tsx",
-    "NumberInput@src/fields/NumberInput.tsx"
+    "NumberInput@src/fields/NumberInput.tsx",
+    "CodeEditor@src/fields/code/CodeEditor.tsx",
+    "GeolocationMap@src/fields/map/GeolocationMap.tsx"
    ],
    "demo": [
+    "ref-optional-fields",
     "ref-form",
     "fieldtypes-inventory",
     "fieldtypes-inspector",
@@ -23,7 +26,7 @@
     "docs/components/forms.md §3",
     "docs/components/frappe-field-types.md"
    ],
-   "gap": "Code highlighting and a map for Geolocation are not built (optional CodeMirror / Leaflet entries: DSGAPS, dependency request first)."
+   "gap": "Code highlighting (./fields/code) and the Geolocation map (./fields/map) now exist as optional entries; FrappeField does not yet register them for Code / Geolocation automatically (form-layer follow-up)."
   },
   {
    "id": "A-02",
@@ -115,7 +118,8 @@
     "FrappeLinkField@src/frappe/form/FrappeLinkField.tsx",
     "FrappeDynamicLinkField@src/frappe/form/FrappeLinkField.tsx",
     "FrappeQuickEntry@src/frappe/form/FrappeQuickEntry.tsx",
-    "LinkInput@src/fields/LinkInput.tsx"
+    "LinkInput@src/fields/LinkInput.tsx",
+    "FrappeLinkSearchDialog@src/frappe/search/FrappeLinkSearchDialog.tsx"
    ],
    "demo": [
     "ref-form",
@@ -325,15 +329,16 @@
    "kind": "ds",
    "ds": [
     "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
-    "websiteRoute@src/sayr/railExtras.tsx"
+    "websiteRoute@src/sayr/railExtras.tsx",
+    "websiteRoute@src/frappe/record/followSeen.tsx"
    ],
    "demo": [
+    "ref-record",
     "ref-sayr"
    ],
    "docs": [
     "docs/components/family.md §12"
-   ],
-   "gap": "Only in @solvfast/ui/sayr (railExtras.website); a plain Frappe FrappeForm has no See on Website entry — DSGAPS: consider a FrappeForm/FrappeFormSidebar option."
+   ]
   },
   {
    "id": "B-01",
@@ -411,15 +416,16 @@
    "kind": "ds",
    "ds": [
     "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
-    "FOLLOW_USERS_METHOD@src/sayr/railExtras.tsx"
+    "FOLLOW_USERS_METHOD@src/sayr/railExtras.tsx",
+    "FrappeSidebarFollowers@src/frappe/record/followSeen.tsx"
    ],
    "demo": [
+    "ref-record",
     "ref-sayr"
    ],
    "docs": [
     "docs/components/family.md §12"
-   ],
-   "gap": "Followed By lives only in @solvfast/ui/sayr (railExtras.followers) although it calls Frappe's own document_follow — DSGAPS: a generic FrappeSidebarFollowers in ./frappe."
+   ]
   },
   {
    "id": "B-06",
@@ -498,15 +504,16 @@
    "kind": "ds",
    "ds": [
     "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
-    "seenUsers@src/sayr/railExtras.tsx"
+    "seenUsers@src/sayr/railExtras.tsx",
+    "FrappeSidebarSeenBy@src/frappe/record/followSeen.tsx"
    ],
    "demo": [
+    "ref-record",
     "ref-sayr"
    ],
    "docs": [
     "docs/components/family.md §12"
-   ],
-   "gap": "Seen By lives only in @solvfast/ui/sayr (railExtras.seenBy) though it reads Frappe's _seen — DSGAPS: a generic FrappeSidebarSeenBy."
+   ]
   },
   {
    "id": "C-01",
@@ -515,7 +522,8 @@
    "ds": [
     "FrappeListView@src/frappe/FrappeListView.tsx",
     "FrappeListSettingsDialog@src/frappe/list/FrappeListSettingsDialog.tsx",
-    "ColumnManager@src/list/parts/Toolbar.tsx"
+    "ColumnManager@src/list/parts/Toolbar.tsx",
+    "ListView@src/list/ListView.tsx"
    ],
    "demo": [
     "ref-list",
@@ -550,7 +558,8 @@
    "ds": [
     "FilterBuilder@src/list/parts/FilterBuilder.tsx",
     "SavedFilters@src/list/parts/Toolbar.tsx",
-    "createFrappeSavedFilters@src/frappe/list/storage.ts"
+    "createFrappeSavedFilters@src/frappe/list/storage.ts",
+    "useUrlListState@src/navigation/urlListState.ts"
    ],
    "demo": [
     "ref-list",
@@ -1322,7 +1331,8 @@
    "item": "Playbook checklist panel",
    "kind": "sayr-business",
    "ds": [
-    "SayrRecordPage@src/sayr/SayrRecordPage.tsx"
+    "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
+    "PlaybookChecklist@src/sayr/presentational.tsx"
    ],
    "demo": [
     "ref-sayr"
@@ -1330,15 +1340,16 @@
    "docs": [
     "docs/components/family.md §12"
    ],
-   "sayr": "open_checklist / tick_step (Sayr).",
-   "gap": "The checklist card exists only inside SayrRecordPage — DSGAPS: export a presentational PlaybookChecklist (data in, onTick out) for other pages."
+   "sayr": "open_checklist / tick_step (Sayr)."
   },
   {
    "id": "G-07",
    "item": "SLA timers + At Risk in My Work",
    "kind": "sayr-business",
    "ds": [
-    "SayrRecordPage@src/sayr/SayrRecordPage.tsx"
+    "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
+    "SlaCountdown@src/sayr/presentational.tsx",
+    "SlaStateBadge@src/sayr/presentational.tsx"
    ],
    "demo": [
     "ref-sayr"
@@ -1346,8 +1357,7 @@
    "docs": [
     "docs/components/family.md §12"
    ],
-   "sayr": "SLA clock (Sayr); My Work At Risk list is app code.",
-   "gap": "The SLA countdown (running / At Risk / Breached) exists only inside SayrRecordPage — DSGAPS: export a presentational SlaCountdown and an At-Risk badge for My Work lists."
+   "sayr": "SLA clock (Sayr); My Work At Risk list is app code."
   },
   {
    "id": "G-08",
@@ -1355,14 +1365,15 @@
    "kind": "sayr-business",
    "ds": [
     "RecordRailTasks@src/record/RecordRail.tsx",
-    "ListView@src/list/ListView.tsx"
+    "ListView@src/list/ListView.tsx",
+    "SlaCountdown@src/sayr/presentational.tsx"
    ],
    "demo": [
     "ref-sayr"
    ],
    "docs": [],
    "sayr": "My Work page (app) acting through execute_transition.",
-   "gap": "No DS 'My Work' presentation (task list with approval actions) — DSGAPS: consider a MyWorkList recipe over ListView."
+   "gap": "No DS My Work list component; #ref-sayr shows a recipe (rows from the app + SlaStateBadge / SlaCountdown)."
   },
   {
    "id": "G-09",

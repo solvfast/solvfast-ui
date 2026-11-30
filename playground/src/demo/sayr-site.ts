@@ -85,6 +85,8 @@ const PLAYBOOK: Record<string, { title: string; steps: string[] }> = {
 export type SlaScenario = "running" | "at-risk" | "breached" | "paused" | "fulfilled" | "none";
 /** The Showcase's fixed clock (deterministic countdowns). */
 export const SAYR_NOW = new Date(2026, 10, 30, 10, 0, 0).getTime();
+/** System-time stamp ("YYYY-MM-DD HH:mm:00.000000") of an epoch, in the browser's zone (the demo site's system zone). */
+export const sayrStamp = (ms: number) => stamp(ms);
 const stamp = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:00.000000`; };
 const H = 3600_000;
 
