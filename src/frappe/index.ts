@@ -162,3 +162,6 @@ export * from "./family";
 // 0.11.0-rc.1 — realtime for apps (GAP-04 / GAP-17), opt-in
 export { useFrappeRealtime, useRealtimeEvent, useFrappeProgress, FrappeProgressDialog, progressOf, useFrappeNotifications, notificationHref, NOTIFICATION_LOGS_METHOD, NOTIFICATION_MARK_READ_METHOD, NOTIFICATION_MARK_ALL_READ_METHOD } from "./realtime";
 export type { FrappeProgressState, UseFrappeProgressOptions, FrappeProgressDialogProps, NotificationLog, UseFrappeNotificationsOptions, FrappeNotificationsState } from "./realtime";
+// 0.11.0-rc.4 (DSGAPS, GAP-29 app request) — whether a DocType gets Desk's Quick Entry (decide a header button without mounting the list)
+export { quickEntryFields } from "./form/model/quickEntry";
+export type { QuickEntryFields, QuickEntryReason } from "./form/model/quickEntry";

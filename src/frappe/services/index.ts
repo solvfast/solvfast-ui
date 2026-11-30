@@ -13,3 +13,9 @@ export type { IndicatorInput as ResolveIndicatorInput, IndicatorResult, Indicato
 export { readFrappeBoot, formatContextFromBoot } from "./boot";
 export type { FrappeBoot, FrappeBootPayload } from "./boot";
 export { useFrappeTranslate, type FrappeTranslate } from "./useTranslate";
+// 0.11.0-rc.4 (DSGAPS) — traceback role contract (GAP-16), the site's realtime connector (R-DS-1), prefs on the User (R-DS-3)
+export { DEFAULT_TRACEBACK_ROLES, tracebackRoleCheck } from "./permissions";
+export { connectFrappeRealtime, useFrappeSocketRealtime, frappeRealtimeOrigin, resetFrappeRealtimeForTests } from "./socket";
+export type { FrappeRealtimeOptions, FrappeIoSocket, FrappeIoFactory } from "./socket";
+export { saveUserLanguage, saveUserTheme, createUserPrefs, bootThemePreference, deskThemeOf, uiLanguageOf } from "./userPrefs";
+export type { DeskTheme, UserPrefsInput, UserPrefsSaver } from "./userPrefs";
