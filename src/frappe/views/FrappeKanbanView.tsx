@@ -65,6 +65,8 @@ export interface FrappeKanbanViewProps {
   toolbarActions?: React.ReactNode;
   storage?: UseListStateOptions<Row>["storage"];
   initialQuery?: FilterQuery;
+  /** rc.4: search text to start with (e.g. from the URL / the previous view). */
+  initialSearch?: string;
   defaultSort?: SortState;
   /** The applied list state after each change (to carry filters / sort to another view). */
   onQueryStateChange?: (state: ListQueryState) => void;
@@ -119,7 +121,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
 }) {
   const onState = v.listProps.onStateChange;
   const onStateChange = React.useCallback((s: ListQueryState) => { onState(s); p.onQueryStateChange?.(s); }, [onState, p.onQueryStateChange]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:kanban`, storage: p.storage, initialQuery: p.initialQuery, defaultSort: p.defaultSort });
+  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:kanban`, storage: p.storage, initialQuery: p.initialQuery, initialSearch: p.initialSearch, defaultSort: p.defaultSort });
   const perms = usePermissions(v.bundle);
   const canWrite = perms.can("write", df?.permlevel ?? 0);
   const [board, setBoard] = React.useState(p.boardDoc);
