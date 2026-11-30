@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { Badge, cn } from "@ui";
-import { FrappeProvider } from "@ui/frappe";
+import { FrappeProvider, type FrappeProviderProps } from "@ui/frappe";
 import { createReferenceSite, type RefSite, type RefSiteOptions } from "../../../../playground/src/demo/reference-site";
 import { l, useTr, type L } from "../../i18n";
 import { Readout } from "../frappe/shared";
@@ -14,12 +14,14 @@ export function useRefSite(opts: RefSiteOptions, deps: React.DependencyList): Re
   return React.useMemo(() => createReferenceSite(opts), deps);
 }
 
-export function RefProvider({ site, children, user = "Administrator", fullName = "Administrator", roles = ["System Manager", "All"] }: {
+export function RefProvider({ site, children, user = "Administrator", fullName = "Administrator", roles = ["System Manager", "All"], extra }: {
   site: RefSite; children: React.ReactNode; user?: string; fullName?: string; roles?: string[];
+  /** More provider props (onSessionExpired, developerMode, canSeeTraceback, formatContext, boot …). */
+  extra?: Omit<FrappeProviderProps, "client" | "queryClient" | "session" | "children">;
 }) {
   const s = site.transport.store.session ?? { user, fullName, roles };
   return (
-    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime}>
+    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime} {...extra}>
       {children}
     </FrappeProvider>
   );
@@ -29,9 +31,9 @@ export function RefProvider({ site, children, user = "Administrator", fullName =
 export function SimulatedBackend({ note, engine }: { note?: L; engine?: L }) {
   const tr = useTr();
   return (
-    <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+    <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 overflow-hidden rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
       <Badge variant="warning">{tr(l("Simulated backend", "خلفية محاكاة"))}</Badge>
-      {engine && <Badge variant="outline">{tr(engine)}</Badge>}
+      {engine && <Badge variant="outline" className="h-auto max-w-full whitespace-normal text-start">{tr(engine)}</Badge>}
       <span className="min-w-0 flex-1">
         {tr(note ?? l(
           "Real @solvfast/ui components over an in-browser Frappe simulator (createFixtureTransport) with demo data. Evidence level L3 — not real-backend verification.",

@@ -11,3 +11,9 @@ Showcase only (`showcase/**`, `playground/src/demo/**`, `e2e/showcase-*.mjs`); n
 - `e2e/showcase-smoke.mjs`: outcome checks for the new sections (depends_on, Save → Submit → Submitted, workflow hides
   Submit, sidebar + timeline + a new comment, list rows / realtime / Actions / sheet / read-only role); `ONLY`, `CHROME`,
   `VERBOSE` options.
+- Milestone 2: `#ref-feedback`, `#ref-global`, `#ref-sayr`, `#ref-sayr-create` (fake Sayr engine in
+  `playground/src/demo/sayr-site.ts`, labelled "Sayr engine simulated"); the reference site now uses `createManualRealtime`
+  and a simulated Notification Log; the **viewport switcher** (`#/viewport/<section>?w=…`, header button); `responsive-*.tsx`
+  pages wired by glob; smoke: outcome checks for the new sections, the viewport switcher, and a phone pass (390) of the
+  `ref-*` / `responsive-*` sections in dark-en, light-en and dark-ar besides light-ar.
+- Fixes found by the smoke on rc.3: duplicate `#type-config` id; app-shell nav items are links.

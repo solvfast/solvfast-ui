@@ -25,6 +25,40 @@ All additive; no export removed, no prop removed. Defaults unchanged unless list
 - `quickEntryFields` (+ types `QuickEntryFields`, `QuickEntryReason`) exported from `@solvfast/ui/frappe`. (GAP-29)
 - `@solvfast/ui/sayr` `SlaTargetClock.at_risk?` and `used_percent?` (server values; optional). (R-DS-4)
 
+- `FrappeSidebarFollowers`, `FrappeSidebarSeenBy` (+ bodies `FrappeFollowersBody`, `FrappeSeenByBody`, helpers `canFollow`,
+  `canSeeViews`, `websiteRoute`, `seenUsers`, `FOLLOW_USERS_METHOD`, `UPDATE_FOLLOW_METHOD`) in `@solvfast/ui/frappe` — Frappe's
+  own Followed by / Seen by for any form; `@solvfast/ui/sayr` railExtras now use them (same output). (B-05, B-10, A-19)
+- `@solvfast/ui/sayr`: display-only `SlaStateBadge`, `SlaCountdown` (prefers the server's `at_risk`), `PlaybookChecklist`
+  (ticks handed back via `onTick`), `slaRemainingText`; `SlaTargetClock` type exported. (G-06, G-07, R-DS-4)
+- `FrappeLinkSearchDialog` — Desk's link selector ("Advanced Search"): search text + the target's standard filters over
+  `frappe.desk.search.search_link` (the field's `get_query` options apply), More, pick. Inline en/ar labels, `labels`
+  override. Wiring into the Link field dropdown is a form-layer follow-up. (A-01)
+- Docs: consumer guides `docs/guides/*.md` (one per major component + "build a new app"), indexed in `docs/CONSUMING.md`.
+
+- **New optional entries** (optional peer dependencies, lazy `import()`, never reached from `@solvfast/ui` or
+  `@solvfast/ui/frappe`):
+  - `@solvfast/ui/fields/code` — `CodeEditor` (CodeMirror 6, MIT), `codeLanguageOf`, `loadCodeLanguage`: Frappe's Code /
+    JSON / HTML Editor / Markdown Editor languages; editor core ≈ 105 KB gzip on first mount + 2–71 KB per language pack.
+  - `@solvfast/ui/fields/map` — `GeolocationMap` (Leaflet 1.9.4 BSD-2-Clause + leaflet-draw 1.0.4 MIT, ≈ 57 KB gzip),
+    `parseGeolocation`, `serializeGeolocation`, `pointFeature`: Desk's stored GeoJSON (circles as `point_type` +
+    `radius`); tile URL + attribution are required host props (nothing hard-coded); leaflet-draw's area readout off
+    (it throws under strict-mode bundling); fallback point editing if leaflet-draw cannot load.
+  - "Optional" is per entry: an app that imports `./fields/code` must let its bundler resolve all seven language packs
+    (install or alias), and `./fields/map` needs both `leaflet` and `leaflet-draw`.
+  - `FieldControlProps` (core) — the value-in / value-out contract of pluggable field controls.
+  - package.json: the CodeMirror packages, `leaflet` and `leaflet-draw` as optional peerDependencies; exports
+    `./fields/code`, `./fields/map`; `docs/guides` shipped. check-boundaries: only `src/fields/code|map/**` may import
+    them; the core and ./frappe dist never reach those entries.
+
+- `FrappeLinkSearchDialog`: each opening starts from `initialText` with no filters (a host keeping it mounted).
+- `GeolocationMap`: a value that arrives while Leaflet loads is the one drawn.
+
+## Fixed
+- The form sidebar's "Assigned to" showed a ToDo's Text Editor description as raw HTML (`<p>…`); it is plain text now.
+  (SHOWCASE #ref-record)
+- Docs: family.md names Sayr's `record_page` method (was `record_state`); forms.md §12 no longer lists the menu,
+  Connections tab and realtime notice as missing.
+
 ## Changed
 - `FrappeRecordMenu` "New {0}" names the DocType through the provider's translations (`translate(meta.name)`); without a
   translation the label is unchanged.

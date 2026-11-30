@@ -68,6 +68,12 @@ export interface UseListStateOptions<T> {
   storage?: { prefs?: ListPrefsStorage | null; saved?: SavedFiltersStorage | null } | null;
   /** The filter query to start with (e.g. filters from the URL). Wins over a query restored from `storage`. Read once, at mount. */
   initialQuery?: FilterQuery;
+  /** 0.11.0-rc.4 (URL list state): search text, sort, 0-based page and page length to start with — e.g. from the URL.
+   *  They win over stored prefs. Read once, at mount. */
+  initialSearch?: string;
+  initialSort?: SortState;
+  initialPage?: number;
+  initialPageSize?: number;
   /** Server mode: called (debounced for typing) whenever what the app must fetch changes. */
   onStateChange?: (state: ListQueryState) => void;
   /** Server mode: anything else that scopes the result (e.g. the app's base filters, serialized). The selection is
@@ -126,11 +132,11 @@ export function useListState<T>(opts: UseListStateOptions<T>) {
 
   // ---- query state -----------------------------------------------------------------------------------------------------
   const [query, setQueryState] = React.useState<FilterQuery>(() => opts.initialQuery ?? (prefsStore?.persistQuery && initial.query ? initial.query : EMPTY_QUERY));
-  const [search, setSearchState] = React.useState("");
-  const [sort, setSortState] = React.useState<SortState>(initial.sort ?? opts.defaultSort ?? DEFAULT_SORT);
+  const [search, setSearchState] = React.useState(opts.initialSearch ?? "");
+  const [sort, setSortState] = React.useState<SortState>(opts.initialSort ?? initial.sort ?? opts.defaultSort ?? DEFAULT_SORT);
   const [groupBy, setGroupByState] = React.useState<string>(initial.groupBy ?? "none");
-  const [page, setPage] = React.useState(0);
-  const [chosenPageSize, setChosenPageSize] = React.useState<number | undefined>(() => (initial.pageSize && initial.pageSize > 0 ? initial.pageSize : undefined));
+  const [page, setPage] = React.useState(() => (opts.initialPage && opts.initialPage > 0 ? Math.floor(opts.initialPage) : 0));
+  const [chosenPageSize, setChosenPageSize] = React.useState<number | undefined>(() => (opts.initialPageSize && opts.initialPageSize > 0 ? opts.initialPageSize : initial.pageSize && initial.pageSize > 0 ? initial.pageSize : undefined));
   const pageSize = chosenPageSize ?? opts.pageSize ?? 20;
   const [quickFields, setQuickFieldsState] = React.useState<string[]>(initial.quick ?? opts.quickFilterFields ?? []);
   const [selected, setSelected] = React.useState<Set<string>>(() => new Set());

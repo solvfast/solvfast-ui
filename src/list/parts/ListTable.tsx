@@ -20,6 +20,7 @@ import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
 import { loc } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
+import { useIsPhone } from "../../theme/breakpoints";
 import { LikeToggle } from "../../record/LikeToggle";
 import { fieldOf, type ColumnDef } from "../model/columns";
 import type { SortState } from "../model/sort";
@@ -112,12 +113,15 @@ export interface ListTableProps<T> {
    */
   selectionHeader?: { count: number; onClear: () => void; matching?: SelectionMatching };
   /**
-   * `"table"` (default): the table. `"cards"`: one card per row (phones — D-crm G1): the primary column as the card's
-   * title, the other columns as label / value lines (`ColumnDef.mobile`: `"primary"` picks the title column, `false`
-   * leaves a column out of the card). `"auto"`: cards below 768 px (`matchMedia`), the table otherwise. Selection, row
-   * click, groups, likes and the selection header work in both.
+   * `"table"` (default here; `ListView` defaults to `"auto"` since 0.11.0-rc.4): the table. `"cards"`: one stacked card
+   * per row (phones — D-crm G1, owner decision R3): the title column, a status badge beside it, then up to `cardFields`
+   * visible columns as label / value lines, the row actions at the end (`ColumnDef.mobile` picks roles: `"primary"`,
+   * `"status"`, `"secondary"`, `false`). `"auto"`: cards below 768 px (`useIsPhone`), the table otherwise. Selection,
+   * row click, groups, likes, the selection header, loading / empty / error work in both. No horizontal scrolling.
    */
   layout?: "table" | "cards" | "auto";
+  /** 0.11.0-rc.4: how many label / value lines a card shows under its title (after the title and status columns). Default 4. */
+  cardFields?: number;
   /** Run 1 (E-14): a totals row (`<tfoot>`) over these rows: a "Total" row header, then the sum of each total column
    *  (`ColumnDef.total`, default numeric fieldtypes), per currency when the column has `currency`. */
   totals?: { rows: T[]; label?: React.ReactNode };
@@ -171,17 +175,6 @@ export function SelectionHeaderContent({ count, onClear, matching, allShownSelec
   );
 }
 
-const PHONE_QUERY = "(max-width: 767px)";
-function usePhone(enabled: boolean): boolean {
-  const subscribe = React.useCallback((notify: () => void) => {
-    if (!enabled || typeof window === "undefined" || !window.matchMedia) return () => {};
-    const mq = window.matchMedia(PHONE_QUERY);
-    mq.addEventListener?.("change", notify);
-    return () => mq.removeEventListener?.("change", notify);
-  }, [enabled]);
-  return React.useSyncExternalStore(subscribe, () => enabled && typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE_QUERY).matches, () => false);
-}
-
 /**
  * Grouping keeps ONE table: every group is a `<tbody>` led by a header row (collapse toggle, label, count, and the
  * group's select-all), so all groups share the header's column order and widths. PMO drew a separate table per group,
@@ -189,10 +182,11 @@ function usePhone(enabled: boolean): boolean {
  */
 export function ListTable<T>({
   columns, rows, rowKey, sort, onSortToggle, onRowClick, rowClassName, selection, loading, error, onRetry, empty, className,
-  groups, partial, like, selectionHeader, layout = "table", totals,
+  groups, partial, like, selectionHeader, layout = "table", totals, cardFields = 4,
 }: ListTableProps<T>) {
   const { language, t } = useLocale();
-  const phone = usePhone(layout === "auto");
+  const phoneNow = useIsPhone();
+  const phone = layout === "auto" && phoneNow;
   const cards = layout === "cards" || (layout === "auto" && phone);
   const [collapsed, setCollapsed] = React.useState<Set<string>>(() => new Set());
   const toggleGroup = (key: string) => setCollapsed((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
@@ -335,9 +329,15 @@ export function ListTable<T>({
   };
 
   if (cards) {
-    // phones (D-crm G1): a card per row — the primary column as the title, the others as label / value lines
-    const primary = columns.find((c) => c.mobile === "primary") ?? columns.find((c) => c.mobile !== false && c.key !== "__actions") ?? columns[0];
-    const details = columns.filter((c) => c !== primary && c.mobile !== false);
+    // phones (D-crm G1, R3): a stacked card per row — title + status, the next visible columns as label / value lines,
+    // the row actions last. Columns the user hid (or the server did not give) are not on the card either.
+    const actionsCol = columns.find((c) => c.key === "__actions");
+    const rest0 = columns.filter((c) => c !== actionsCol && c.mobile !== false);
+    const primary = columns.find((c) => c.mobile === "primary") ?? rest0.find((c) => c.mobile !== "status") ?? columns[0];
+    const statusCol = columns.find((c) => c.mobile === "status" && c !== primary)
+      ?? rest0.find((c) => c !== primary && c.mobile !== "secondary" && (!!c.status || c.key === "__indicator"));
+    const others = rest0.filter((c) => c !== primary && c !== statusCol);
+    const details = [...others.filter((c) => c.mobile === "secondary"), ...others.filter((c) => c.mobile !== "secondary")].slice(0, Math.max(0, cardFields));
     const cell = (c: ColumnDef<T>, row: T) => (c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />);
     const renderCard = (row: T, group?: string) => {
       const on = !!selection?.isSelected(row);
@@ -347,23 +347,31 @@ export function ListTable<T>({
           data-row-index={rowIndex.get(rowKey(row))}
           onFocus={(e) => { if (e.target === e.currentTarget) setActiveKey(rowKey(row)); }}
           onKeyDown={(e) => onRowKey(row, e)}
-          className={cn("flex items-start gap-3 border-b border-border px-3 py-3 last:border-0", onRowClick && "cursor-pointer outline-none hover:bg-accent/50 focus-visible:bg-accent/60", on && "bg-primary/5", rowClassName?.(row))}>
+          aria-selected={selection ? on : undefined}
+          className={cn("flex min-w-0 items-start gap-3 border-b border-border px-3 py-3 last:border-0", onRowClick && "cursor-pointer outline-none hover:bg-accent/50 focus-visible:bg-accent/60", on && "bg-primary/5", rowClassName?.(row))}>
           {selection && (
-            <div className="pt-0.5" onClick={(e) => onCheckClick(row, e)}>
+            // a 44 px touch target around the 16 px checkbox
+            <div className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center" onClick={(e) => onCheckClick(row, e)} data-card-check="">
               <Checkbox checked={on} onCheckedChange={() => selection.toggleRow(row)} aria-label={t("selectRow")} />
             </div>
           )}
           <div className="min-w-0 flex-1 space-y-1.5">
-            {primary && <div className="text-sm font-medium text-foreground">{cell(primary, row)}</div>}
+            <div className="flex min-w-0 items-start gap-2">
+              {primary && <div className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground [overflow-wrap:anywhere] [&_.truncate]:whitespace-normal" data-card-title="" title={primary.title?.(row)}>{linked(primary, row, cell(primary, row))}</div>}
+              {statusCol && <div className="max-w-[45%] shrink-0" data-card-status="">{cell(statusCol, row)}</div>}
+            </div>
             {details.length > 0 && (
-              <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+              <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs" data-card-fields="">
                 {details.map((c) => (
                   <React.Fragment key={c.key}>
-                    <dt className="truncate text-muted-foreground">{loc(c.label, language)}</dt>
-                    <dd className="min-w-0 truncate" onClick={c.key === "__actions" ? (e) => e.stopPropagation() : undefined}>{cell(c, row)}</dd>
+                    <dt className="max-w-[9rem] truncate text-muted-foreground">{loc(c.label, language)}</dt>
+                    <dd className="min-w-0 truncate" title={c.title?.(row)}>{linked(c, row, cell(c, row))}</dd>
                   </React.Fragment>
                 ))}
               </dl>
+            )}
+            {actionsCol && (
+              <div className="flex justify-end pt-1" onClick={(e) => e.stopPropagation()} data-card-actions="">{cell(actionsCol, row)}</div>
             )}
           </div>
           {like && (
@@ -389,9 +397,9 @@ export function ListTable<T>({
       <div className="p-8 text-center text-sm text-muted-foreground">{empty ?? t("noData")}</div>
     ) : null;
     return (
-      <Card className={cn("overflow-hidden", className)} data-layout="cards" data-list-rows="">
+      <Card className={cn("min-w-0 overflow-hidden", className)} data-layout="cards" data-list-rows="">
         {selection && any && (
-          <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground" data-selection-header={selecting ? "" : undefined}>
+          <div className="flex min-h-11 flex-wrap items-center gap-3 border-b border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground" data-selection-header={selecting ? "" : undefined}>
             <Checkbox checked={allOn ? true : someOn ? "indeterminate" : false} onCheckedChange={(c) => selection.setRowsSelected(shown, c === true)} aria-label={t("selectAll")} />
             {selecting && <SelectionHeaderContent count={selectionHeader!.count} onClear={selectionHeader!.onClear} matching={selectionHeader!.matching} allShownSelected={allOn} />}
           </div>

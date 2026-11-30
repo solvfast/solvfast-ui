@@ -5,7 +5,10 @@
  * `rowActions`, `error` + `onRetry`. Nothing here talks to a server: the Frappe entry wraps this component.
  */
 import * as React from "react";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
+import { Badge } from "../primitives/badge";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "../primitives/sheet";
+import { useIsPhone } from "../theme/breakpoints";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../primitives/alert-dialog";
 import { Button } from "../primitives/button";
 import { DropdownMenuItem } from "../primitives/dropdown-menu";
@@ -64,8 +67,10 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
   onRetry?: () => void;
   /** Shown when there are no rows and nothing is filtered (default: "No data yet"). */
   emptyMessage?: React.ReactNode;
-  /** Trailing toolbar content (always shown). */
+  /** Trailing toolbar content (always shown; on phones inside the filter sheet's "more" row). */
   toolbarActions?: React.ReactNode;
+  /** 0.11.0-rc.4: leading toolbar content that stays in the toolbar at every width (e.g. the view switcher). */
+  toolbarLeading?: React.ReactNode;
   /**
    * The page's primary action (e.g. "New" / Desk's "Add {DocType}"), last in the toolbar. In the default header mode it
    * gives way to the Actions menu while ANY row is selected and comes back when the selection is empty (Desk's
@@ -132,10 +137,25 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
    * query, not on `keys`); the others are shown disabled. Unchecking a row, Clear, or a query change ends it. Default off.
    */
   selectAllMatching?: boolean;
-  /** Saved filters: offer "Is Global" when saving (Desk: System Managers only, list_filter.js:6). Default false. */
+  /** Saved filters: offer "Is Global" when saving (Desk: System Managers only, list_filter.js:6). Default false. Since
+   *  0.11.0-rc.4 also who may REMOVE a global saved filter (owner decision R3: authorized administrators only). */
   savedFiltersGlobal?: boolean;
-  /** The table, or one card per row (`"cards"`), or cards on phones only (`"auto"`) — `ListTable`'s `layout`. Default "table". */
+  /** 0.11.0-rc.4: override which saved filters offer Remove (default: personal ones always, global ones only with
+   *  `savedFiltersGlobal`). */
+  canDeleteSavedFilter?: (f: import("./model/storage").SavedFilter) => boolean;
+  /** The table, or one card per row (`"cards"`), or cards on phones only (`"auto"`) — `ListTable`'s `layout`.
+   *  **Default "auto" since 0.11.0-rc.4** (owner decision R3: phone lists are stacked cards, never sideways scrolling); the
+   *  desktop / tablet table is unchanged. `"table"` restores the 0.11.0-rc.3 behaviour. */
   layout?: "table" | "cards" | "auto";
+  /** 0.11.0-rc.4: label / value lines per card (`ListTable` `cardFields`). Default 4. */
+  cardFields?: number;
+  /**
+   * 0.11.0-rc.4 (R3): on phones (< 768 px) the toolbar is the search, ONE "Filters" button (with the active-filter count)
+   * and the primary action / Actions menu; the button opens a bottom sheet with the quick filters, the filter editor,
+   * saved filters, sort, group-by, columns and `toolbarActions` — the same list state and server query as on desktop.
+   * `false` keeps the desktop toolbar at every width. Default true.
+   */
+  phoneControls?: boolean;
   /** Called when the set of selected rows changes (keys). */
   onSelectionChange?: (keys: string[]) => void;
   /** Makes the total a button (Desk: click "1,000+" to count exactly). */
@@ -188,8 +208,11 @@ export function ListView<T>(props: ListViewProps<T>) {
   const { t } = useLocale();
   const {
     like, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
-    emptyMessage, toolbarActions, primaryAction, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout, savedFiltersGlobal,
+    emptyMessage, toolbarActions, toolbarLeading, primaryAction, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true,
   } = props;
+  const phone = useIsPhone();
+  const compact = phone && phoneControls;
+  const [sheetOpen, setSheetOpen] = React.useState(false);
   const totalsCfg = props.totals ? (props.totals === true ? {} : props.totals) : null;
   const s = useListState({ ...props, totalsDefaultShown: totalsCfg?.defaultShown });
   const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: false, quickFiltersCustomizable: false, ...controls };
@@ -206,7 +229,7 @@ export function ListView<T>(props: ListViewProps<T>) {
       count: s.selected.size, onClear: s.clearSelection,
       matching: selectAllMatching && !s.grouped ? { total: s.total, label: totalLabel || undefined, active: s.allMatching, onSelect: s.selectAllMatching } : undefined,
     } : undefined,
-    layout,
+    layout, cardFields,
     totals: totalsCfg && s.showTotals ? { rows: s.totalRows, label: totalsCfg.label } : undefined,
     columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowClassName, like,
     selection: selectable ? { isSelected: s.isSelected, toggleRow: s.toggleRow, setRowsSelected: s.setRowsSelected } : undefined,
@@ -256,7 +279,67 @@ export function ListView<T>(props: ListViewProps<T>) {
 
   const body = (
     <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}>
+      {compact ? (
+        <>
+          {/* the primary action moves to a second line when it does not fit beside a usable search box */}
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-list-toolbar="phone">
+            {toolbarLeading ? <div className="shrink-0 [&_button]:min-h-11" data-list-leading="">{toolbarLeading}</div> : null}
+            {c.search && (
+              <div className="relative min-w-[9rem] flex-1 basis-40">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input className="h-11 ps-9" type="search" placeholder={t("listSearch")} aria-label={t("listSearch")} value={s.search} onChange={(e) => s.setSearch(e.target.value)} />
+              </div>
+            )}
+            <Button type="button" variant="outline" className="relative h-11 shrink-0 gap-1.5 px-3" onClick={() => setSheetOpen(true)}
+              aria-haspopup="dialog" aria-expanded={sheetOpen} data-testid="sf-list-controls"
+              aria-label={s.activeCount ? `${t("filters")} (${s.activeCount})` : t("filters")}>
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              {!c.search && <span>{t("filters")}</span>}
+              {s.activeCount > 0 && <Badge variant="info" className="h-5 px-1.5" data-active-filters={s.activeCount}>{s.activeCount}</Badge>}
+            </Button>
+            {header && selectedKeys.length > 0 && renderBulkActions?.(actionCtx)}
+            {hasActions
+              ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
+                  extra={noActions ? <DropdownMenuItem disabled data-no-actions="">{t("listNoActions")}</DropdownMenuItem> : renderActionsMenu?.(actionCtx)} />
+              : primaryAction ? <div className="shrink-0 [&_button]:min-h-11" data-list-primary="">{primaryAction}</div> : null}
+          </div>
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto" data-testid="sf-list-sheet">
+              <SheetHeader>
+                <SheetTitle>{t("filters")}</SheetTitle>
+                <SheetDescription className="sr-only">{`${t("filters")} · ${t("sortBy")} · ${t("saved")}`}</SheetDescription>
+              </SheetHeader>
+              <div className="mt-3 space-y-5" data-list-sheet-body="">
+                {(s.quickFields.length > 0 || c.quickFiltersCustomizable) && (
+                  <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_input]:min-h-11" data-sheet-section="quick">
+                    <QuickFilters fields={s.filterFields} shown={s.quickFields} onShownChange={s.setQuickFields} customizable={c.quickFiltersCustomizable} query={s.query} onChange={s.setQuery} />
+                  </div>
+                )}
+                {c.filter && <section data-sheet-section="filter"><FilterBuilder inline fields={s.filterFields} query={s.query} onChange={s.setQuery} activeCount={s.activeCount} loadOptions={loadOptions} fiscalYears={props.fiscalYears} loadFiscalYears={props.loadFiscalYears} /></section>}
+                {c.savedFilters && s.canSave && <section data-sheet-section="saved"><SavedFilters inline saved={s.saved} activeCount={s.activeCount} onApply={s.applySaved} onSave={s.saveCurrent} onDelete={s.removeSaved} canSaveGlobal={savedFiltersGlobal} canDelete={props.canDeleteSavedFilter} /></section>}
+                {/* cards have no sortable header: sorting is always offered here on a phone */}
+                <section data-sheet-section="sort"><SortMenu inline columns={c.sortMenuOptions?.options ? (c.sortMenuOptions.options as unknown as ColumnDef<T>[]) : s.visibleColumns} sort={s.sort} onChange={s.setSort}
+                  directionToggle={c.sortMenuOptions?.directionToggle} clearable={c.sortMenuOptions?.clearable} /></section>
+                {s.groupByOptions.length > 0 && <section data-sheet-section="group"><GroupByMenu inline options={s.groupByOptions} value={s.groupBy} onChange={s.setGroupBy} /></section>}
+                {(c.columns || toolbarActions) && (
+                  <section className="flex flex-wrap items-center gap-2 [&_button]:min-h-11" data-sheet-section="more">
+                    {c.columns && <ColumnManager columns={s.columns} visibleKeys={s.visibleKeys} onChange={s.setVisibleKeys}
+                      totalsToggle={totalsCfg ? { checked: s.showTotals, onChange: s.setShowTotals } : undefined} />}
+                    {toolbarActions}
+                  </section>
+                )}
+              </div>
+              <SheetFooter className="mt-5 flex-row justify-between gap-2 sm:justify-between">
+                <Button variant="ghost" className="min-h-11" disabled={!filtered && !s.sort.key}
+                  onClick={() => { s.setQuery(EMPTY_QUERY); s.setSearch(""); }} data-testid="sf-list-sheet-clear">{t("listClearFilters")}</Button>
+                <Button className="min-h-11" onClick={() => setSheetOpen(false)} data-testid="sf-list-sheet-done">{t("close")}</Button>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        </>
+      ) : (
       <div className="flex flex-wrap items-center gap-2">
+        {toolbarLeading}
         {c.search && (
           <div className="relative max-w-xs flex-1">
             <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -267,7 +350,7 @@ export function ListView<T>(props: ListViewProps<T>) {
         {/* Sear's group with `flex-wrap justify-end`: on a phone its buttons wrap instead of widening the page (Sear's
             list page was 506 px wide at 390 px). One line wherever they fit, as in Sear. */}
         <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-          {c.savedFilters && s.canSave && <SavedFilters saved={s.saved} activeCount={s.activeCount} onApply={s.applySaved} onSave={s.saveCurrent} onDelete={s.removeSaved} canSaveGlobal={savedFiltersGlobal} />}
+          {c.savedFilters && s.canSave && <SavedFilters saved={s.saved} activeCount={s.activeCount} onApply={s.applySaved} onSave={s.saveCurrent} onDelete={s.removeSaved} canSaveGlobal={savedFiltersGlobal} canDelete={props.canDeleteSavedFilter} />}
           {c.filter && <FilterBuilder fields={s.filterFields} query={s.query} onChange={s.setQuery} activeCount={s.activeCount} loadOptions={loadOptions} fiscalYears={props.fiscalYears} loadFiscalYears={props.loadFiscalYears} />}
           {s.groupByOptions.length > 0 && <GroupByMenu options={s.groupByOptions} value={s.groupBy} onChange={s.setGroupBy} />}
           {c.sortMenu && <SortMenu columns={c.sortMenuOptions?.options ? (c.sortMenuOptions.options as unknown as ColumnDef<T>[]) : s.visibleColumns} sort={s.sort} onChange={s.setSort}
@@ -282,6 +365,7 @@ export function ListView<T>(props: ListViewProps<T>) {
             : primaryAction}
         </div>
       </div>
+      )}
 
       {belowToolbar}
 

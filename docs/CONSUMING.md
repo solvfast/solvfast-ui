@@ -4,6 +4,23 @@ Status: **0.3.0**, a private package on GitHub Packages. Theme, primitives, styl
 the optional Frappe layer (`@solvfast/ui/frappe`: simulated-request tests passed; real-site validation deferred, not
 done — docs/FRAPPE.md). Known limitations: docs/LIMITATIONS.md. Requirements: React 18.3, a bundler that understands package `exports` (Vite, etc.).
 
+## Consumer guides (0.11.0)
+One guide per major component — props, required DocType metadata, permissions, callbacks and the Frappe / Sayr methods
+each one calls — plus a step-by-step "new app" guide. Start at [docs/guides/README.md](guides/README.md).
+
+| Guide | Covers | Entry |
+|---|---|---|
+| [new-app.md](guides/new-app.md) | Building a new app on the DS + existing Sayr capabilities | all |
+| [frappe-provider.md](guides/frappe-provider.md) | FrappeProvider, boot, translations, traceback role contract, realtime, prefs on the User | `@solvfast/ui/frappe` |
+| [list-view.md](guides/list-view.md) | FrappeListView / ListView, bulk actions, saved filters, views, Quick Entry | `@solvfast/ui/frappe`, `@solvfast/ui` |
+| [form.md](guides/form.md) | FrappeForm, FrappeField, FrappeQuickEntry, form services | `@solvfast/ui/frappe` |
+| [record-page.md](guides/record-page.md) | Record page, rail, form sidebar, record menu, timeline, assign, attachments, print, e-mail | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [errors-and-feedback.md](guides/errors-and-feedback.md) | Error kinds, FrappeErrorState, messages, refusal dialogs, traceback | `@solvfast/ui/frappe` |
+| [sayr-record-page.md](guides/sayr-record-page.md) | SayrRecordPage and the Sayr data contract (display only; engines stay in Sayr) | `@solvfast/ui/sayr` |
+| [family-and-type-config.md](guides/family-and-type-config.md) | Families, type forms, type configuration, field designer | `@solvfast/ui/frappe`, `@solvfast/ui` |
+| [search-and-shell.md](guides/search-and-shell.md) | AppShell, navigation, global search, notifications, theme / language | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [optional-fields.md](guides/optional-fields.md) | Code editor (CodeMirror 6) and Geolocation map (Leaflet) — optional entries | `@solvfast/ui/fields/code`, `@solvfast/ui/fields/map` |
+
 ## Install
 `@solvfast/ui` is a **private** package on GitHub Packages (organisation `solvfast`), so installing it needs a token —
 the same setup as `@solvfast/design-system`.

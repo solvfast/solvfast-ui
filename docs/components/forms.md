@@ -653,9 +653,9 @@ Server-side logic (controllers, Server Scripts) runs unchanged, because the pack
 - Desk Client Scripts are not run (D-24).
 - `__js` and `__form_grid_templates` are ignored.
 - No form viewers.
-- No realtime "modified after you opened it" banner. A conflict shows up at save as a 417 with Reload.
-- No Connections dashboard.
-- No print view, rename dialog, Duplicate menu or prev/next navigation (the `menu` slot hosts an app's or another workstream's menu).
+- (Superseded: since P35 / 0.11.0-rc.1 `FrappeForm` has the "⋯" menu with Print, Rename, Duplicate (§2.4), the
+  Connections tab (§2.4) and, with a realtime port, the "modified after you opened it" notice. Still not reproduced:
+  prev/next navigation.)
 - Quick Entry does not offer Submit after saving a submittable DocType (Desk does).
 
 **UNVERIFIED** (exact Desk behaviour not confirmed):

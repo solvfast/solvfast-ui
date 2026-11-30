@@ -191,7 +191,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -202,7 +202,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     () => (likeUser && likedByMe ? [...(baseFilters ?? []), ["_liked_by", "like", `%${likeUser}%`]] : baseFilters),
     [baseFilters, likeUser, likedByMe],
   );
-  const f = useFrappeList<T>({ doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref, linkTitleDoctypes });
+  const f = useFrappeList<T>({ doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, formHref, linkTitleDoctypes });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;
@@ -235,6 +235,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const fallbackRef = React.useRef<((reason: "unreadable" | "refused" | "no-user", error?: unknown) => void) | undefined>(undefined);
   fallbackRef.current = typeof serverStorage === "object" && typeof serverStorage.savedFilters === "object" ? serverStorage.savedFilters.onFallback : undefined;
   const sessionRef = React.useRef<string | undefined>(undefined);
+  // rc.4 (R3 decision): global saved filters are removed by authorized administrators only (Desk's "Is Global" users)
+  const sysManagerRef = React.useRef(false);
+  sysManagerRef.current = actsAsSystemManagerFor(likeSession);
   sessionRef.current = likeSession?.user && likeSession.user !== "Guest" ? likeSession.user : undefined;
   const metaRef = React.useRef(f.meta);
   metaRef.current = f.meta;
@@ -373,15 +376,16 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       prefs: server.userSettings === false ? undefined : createFrappeUserSettings(c, { doctype, initial: f.userSettings, meta: () => metaRef.current }),
       saved: server.savedFilters === false ? undefined
         : typeof server.savedFilters === "object" && server.savedFilters.fallback === "local"
-          ? createFrappeSavedFilters(c, { user: () => server.user ?? sessionRef.current, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal ?? true, fallback: "local", localLabel: t("sfThisBrowser"), onFallback: (r, e) => fallbackRef.current?.(r, e) })
-          : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal }),
+          ? createFrappeSavedFilters(c, { user: () => server.user ?? sessionRef.current, meta: () => metaRef.current, global: server.global, doctype, canDeleteGlobal: () => sysManagerRef.current, legacyLocal: server.legacyLocal ?? true, fallback: "local", localLabel: t("sfThisBrowser"), onFallback: (r, e) => fallbackRef.current?.(r, e) })
+          : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal, canDeleteGlobal: () => sysManagerRef.current }),
     };
   }, [rest.storage, server?.user, server?.userSettings, typeof server?.savedFilters === "object" ? server.savedFilters.fallback ?? "object" : server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype, t]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <ListView<T>
       // remount once the DocType is known, so default columns and quick filters initialise from it
-      key={`${f.ready ? "ready" : "meta"}-${f.reloads}`}
+      // rc.4: and again when the URL changed under it (Back / Forward with `urlState`), so it restarts from the URL
+      key={`${f.ready ? "ready" : "meta"}-${f.reloads}-${f.urlGeneration}`}
       viewKey={doctype}
       quickFilterFields={rest.quickFilterFields ?? quickFilterFields}
       loadOptions={rest.loadOptions ?? loadOptions}

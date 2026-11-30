@@ -32,6 +32,8 @@ import {
 export type LoadOptions = (field: FilterField, text: string) => Promise<{ value: string; label: string }[]>;
 
 export interface FilterBuilderProps {
+  /** 0.11.0-rc.4: render the editor in place (no trigger, no popover) — e.g. inside the phone's filter sheet. */
+  inline?: boolean;
   fields: FilterField[];
   query: FilterQuery;
   onChange: (q: FilterQuery) => void;
@@ -47,7 +49,7 @@ export interface FilterBuilderProps {
 const valueKind = (op: Operator) =>
   VALUELESS_OPERATORS.includes(op) ? "none" : op === "between" || op === "timespan" || op === "fiscal_year" ? op : op === "in" || op === "not_in" ? "list" : "one";
 
-export function FilterBuilder({ fields, query, onChange, activeCount, loadOptions, fiscalYears: given, loadFiscalYears }: FilterBuilderProps) {
+export function FilterBuilder({ fields, query, onChange, activeCount, loadOptions, fiscalYears: given, loadFiscalYears, inline }: FilterBuilderProps) {
   const { t, language } = useLocale();
   const [loaded, setLoaded] = React.useState<FiscalYear[]>();
   const fiscalYears = given ?? loaded;
@@ -79,15 +81,10 @@ export function FilterBuilder({ fields, query, onChange, activeCount, loadOption
       }),
     });
 
-  return (
-    <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <Filter className="h-4 w-4" /> {t("filter")}
-          {activeCount > 0 && <Badge variant="info" className="ms-0.5 h-5 px-1.5">{activeCount}</Badge>}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className={cn("w-[min(92vw,34rem)] p-3", SURFACE)} align="end">
+  // 0.11.0-rc.4 (R3): `inline` — the same editor without its popover (the phone's filter sheet); fiscal years load at once
+  React.useEffect(() => { if (inline) onOpenChange(true); }, [inline]); // eslint-disable-line react-hooks/exhaustive-deps
+  const body = (
+      <>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-medium">{t("filters")}</span>
           {query.conditions.length > 1 && (
@@ -110,7 +107,7 @@ export function FilterBuilder({ fields, query, onChange, activeCount, loadOption
             const shownOp = isOp ? "is_set" : c.operator;
             const listed = ops.includes(shownOp) ? ops : [...ops, shownOp];
             return (
-              <div key={c.id} className="flex items-center gap-1.5">
+              <div key={c.id} className={inline ? "flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2" : "flex items-center gap-1.5"} data-filter-row="">
                 <FieldPicker fields={fields} value={c.field} onChange={(v) => patch(c.id, { field: v })} />
                 <Select value={shownOp} onValueChange={(v) => patch(c.id, { operator: v as Operator })}>
                   <SelectTrigger className="h-8 w-28" aria-label={t("operator")}><SelectValue /></SelectTrigger>
@@ -118,7 +115,7 @@ export function FilterBuilder({ fields, query, onChange, activeCount, loadOption
                     {listed.map((op) => <SelectItem key={op} value={op}>{operatorLabel(op, field, t, language)}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <div className="min-w-0 flex-1">
+                <div className={inline ? "min-w-0 basis-full" : "min-w-0 flex-1"}>
                   {isOp ? (
                     // Frappe's "Is": Set / Not Set
                     <Select value={c.operator} onValueChange={(v) => patch(c.id, { operator: v as Operator })}>
@@ -151,6 +148,19 @@ export function FilterBuilder({ fields, query, onChange, activeCount, loadOption
             </Button>
           )}
         </div>
+      </>
+  );
+  if (inline) return <div data-filter-builder="inline">{body}</div>;
+  return (
+    <Popover onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5">
+          <Filter className="h-4 w-4" /> {t("filter")}
+          {activeCount > 0 && <Badge variant="info" className="ms-0.5 h-5 px-1.5">{activeCount}</Badge>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className={cn("w-[min(92vw,34rem)] p-3", SURFACE)} align="end" collisionPadding={8}>
+        {body}
       </PopoverContent>
     </Popover>
   );

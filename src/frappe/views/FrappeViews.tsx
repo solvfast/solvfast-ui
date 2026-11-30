@@ -29,6 +29,8 @@ import { FrappeReportView, type FrappeReportViewProps } from "./FrappeReportView
 import { FrappeImageView, type FrappeImageViewProps } from "./FrappeImageView";
 import { FrappeKanbanView, type FrappeKanbanViewProps } from "./FrappeKanbanView";
 import { FrappeCalendarView, type FrappeCalendarViewProps } from "./FrappeCalendarView";
+import { useAdapterOrBrowser, useNavigationLocation } from "../../navigation/NavigationProvider";
+import { listStateToSearch, parseUrlListState } from "../../navigation/urlListState";
 
 type Row = Record<string, unknown>;
 
@@ -63,6 +65,12 @@ export interface FrappeViewsProps {
   image?: Partial<FrappeImageViewProps>;
   kanban?: Partial<FrappeKanbanViewProps>;
   calendarView?: Partial<FrappeCalendarViewProps>;
+  /**
+   * 0.11.0-rc.4 (R3): the view in the URL (`_view=report`, …) and the List view's whole state (`FrappeListView urlState`).
+   * Switching views PUSHES a history entry (a new list: Back returns to the previous view); refinements replace. A
+   * controlled `view` wins. Default off.
+   */
+  urlState?: boolean;
 }
 
 export function FrappeViews(props: FrappeViewsProps) {
@@ -70,18 +78,29 @@ export function FrappeViews(props: FrappeViewsProps) {
   return hasQueryClient ? <Inner {...props} /> : <FrappeProvider client={props.client}><Inner {...props} /></FrappeProvider>;
 }
 
-function Inner({ doctype, client, view: controlled, defaultView = "list", onViewChange, showUnavailable, calendar, bulk, list, report, image, kanban, calendarView }: FrappeViewsProps) {
+function Inner({ doctype, client, view: controlled, defaultView = "list", onViewChange, showUnavailable, calendar, bulk, list, report, image, kanban, calendarView, urlState }: FrappeViewsProps) {
   const { views } = useFrappeAvailableViews(doctype, { client, calendar });
   const [own, setOwn] = React.useState<ListViewType>(defaultView);
-  const wanted = controlled ?? own;
+  const loc = useNavigationLocation();
+  const nav = useAdapterOrBrowser().adapter;
+  const urlView = urlState ? (parseUrlListState(loc.search, null, undefined, { views: views.map((v) => v.view) }).view as ListViewType | null) : null;
+  const wanted = controlled ?? urlView ?? own;
   // never render a view that is not available (e.g. a stored choice the DocType no longer allows)
   const current: ListViewType = views.find((v) => v.view === wanted)?.available ? wanted : "list";
   const carried = React.useRef<ListQueryState | null>(null);
   const remember = (s: ListQueryState) => { carried.current = s; };
-  const change = (v: ListViewType) => { setOwn(v); onViewChange?.(v); };
+  const change = (v: ListViewType) => {
+    setOwn(v); onViewChange?.(v);
+    if (urlState && nav && controlled === undefined) {
+      const l = nav.getLocation();
+      // a new view is a new list: push; the page restarts at 1
+      nav.navigate(`${l.pathname}${listStateToSearch({ view: v, page: 0 }, l.search, null)}${l.hash}`);
+    }
+  };
   const switcher = <ViewSwitcher views={views} value={current} onChange={change} showUnavailable={showUnavailable} />;
   const shared = { initialQuery: carried.current?.query, onQueryStateChange: remember };
   const sort = carried.current?.sort;
+  const listUrl = urlState ? { urlState: true } : {};
   switch (current) {
     case "report":
       return <FrappeReportView key="report" doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
@@ -92,6 +111,6 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
     case "calendar":
       return <FrappeCalendarView key="calendar" doctype={doctype} client={client} fieldMap={calendar || undefined} {...shared} {...calendarView} toolbarLeading={<>{switcher}{calendarView?.toolbarLeading}</>} />;
     default:
-      return <FrappeListView<Row> key="list" doctype={doctype} client={client} initialQuery={carried.current?.query} defaultSort={sort} bulk={bulk} {...list} onQueryStateChange={(st) => { remember(st); list?.onQueryStateChange?.(st); }} toolbarActions={<>{switcher}{list?.toolbarActions}</>} />;
+      return <FrappeListView<Row> key="list" doctype={doctype} client={client} initialQuery={carried.current?.query} defaultSort={sort} bulk={bulk} {...listUrl} {...list} onQueryStateChange={(st) => { remember(st); list?.onQueryStateChange?.(st); }} toolbarLeading={<>{switcher}{list?.toolbarLeading}</>} />;
   }
 }
