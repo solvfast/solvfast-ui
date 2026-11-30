@@ -11,7 +11,8 @@ See docs/responsive/ (breakpoints, defaults, configuration, integration, testing
 - Headers: `HeaderAction`, `HeaderBack`, `useHeaderBack` (Back through `useBackAction`), `BackButton`, `HeaderOverflowMenu`,
   `HeaderPrimaryButton`, `HeaderSecondaryButtons`; `PageHeader` `back` / `primaryAction` / `secondaryActions`;
   `AppShell` `back` / `primaryAction` / `overflowActions`; `Navbar` `back` / `titleText` / `primaryAction` / `overflowActions`.
-- Record page: `RecordPage` `phoneAside` / `asideLabel`; `RecordAsideButton`, `RecordAsideSheet`.
+- Record page: `RecordPage` `phoneAside` / `asideLabel`; `RecordAsideButton`, `RecordAsideSheet`; `RecordToolbar` (the record
+  page's toolbar on its own, for apps with their own record layout — on phones one line whose actions scroll inside it).
 - `FrappeFormImage` `compact`; `BELOW_DESKTOP_QUERY`; `FormServices.linkAdvancedSearch`; `FrappeFormMenuOptions.onError` (R-Y8);
   `FormSidebar` `followers` / `seenBy` (R-Y9).
 - R-Y1 `FrappeForm` / `FrappeFormView` `onSaveError(error, action)` (true = the host showed it).
@@ -25,8 +26,9 @@ See docs/responsive/ (breakpoints, defaults, configuration, integration, testing
 ## Default changes (every consumer: Sayr, ServeFast, Sada, CRM) — below 768 px unless noted
 - Dialogs and AlertDialogs are bottom sheets (opt-out `phone="dialog"`).
 - `PageHeader`, `AppShell` top bar, `RecordPage` toolbar, `FrappeFormView` toolbar: one line (Back · title · primary · ⋯).
-- `RecordPage` / `SayrRecordPage`: the rail opens from a Details button in a bottom sheet (`RecordPage phoneAside="stack"`
-  keeps rc.3).
+- `RecordPage` / `SayrRecordPage` / `RecordToolbar`: the Back button is **icon-only** (its label stays the accessible name
+  and the tooltip), and the record rail (lifecycle, SLA, playbook, tasks, attachments …) moves behind a **Details icon
+  button** that opens it in a bottom sheet (`RecordPage phoneAside="stack"` keeps rc.3's stacking). Seen by COMPAT on Sada.
 - Child tables are cards with the row editor.
 - Coarse pointer (any width): buttons, tabs, options, menu items, inputs ≥ 44 px; checkbox / radio / switch get a 44 px hit
   area; calendar cells 44 px.
@@ -36,6 +38,8 @@ See docs/responsive/ (breakpoints, defaults, configuration, integration, testing
 - Link fields: "Advanced Search" (FrappeLinkSearchDialog) in the dropdown where the session may read the target; never in
   local forms; `FormServices.linkAdvancedSearch = false` turns it off. FormSidebar: `followers` / `seenBy` slots (R-Y9).
 - Breakpoint hooks: an all-false matchMedia stub (test boilerplate) reads as desktop.
+- AppShell `<main>` no longer hides sideways overflow: an app layout that is too wide now shows as sideways scrolling instead
+  of being cut (e.g. a hand-made record toolbar with a long Back label + Save + a status chip — use `RecordToolbar`).
 - Desktop (mouse, ≥ 1024): unchanged — see Scenario E in R3-RESPLAYOUT.md.
 
 ## Notes

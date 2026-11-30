@@ -147,4 +147,5 @@ export type {
 // Form builder (steps → sections → fields, field types, field properties) — docs/components/form-builder.md
 export * from "./form-builder";
 // 0.11.0-rc.4 (R3): the record rail on phones (Details button + bottom sheet)
-export { RecordAsideButton, RecordAsideSheet } from "./RecordPage";
+export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./RecordPage";
+export type { RecordToolbarProps } from "./RecordPage";

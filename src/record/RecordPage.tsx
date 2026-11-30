@@ -77,32 +77,16 @@ export function RecordAsideSheet({ open, onOpenChange, title, children }: { open
 }
 
 export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass", phoneAside = "sheet", asideLabel }: RecordPageProps) {
-  const { isRTL } = useLocale();
-  const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
   const phone = useIsPhone();
   const [asideOpen, setAsideOpen] = React.useState(false);
   // R3: ONE tree at every width (the header, children and actions keep their place — nothing remounts when a phone
   // rotates past 768 px); on phones only the classes change, Back is an icon and the rail moves into a Details sheet.
   const asideInSheet = phone && !!aside && phoneAside === "sheet";
-  const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
     <div className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
       {banner}
-      <div className={phone ? "mb-3 flex min-h-11 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between mb-4"} data-sf-header={phone ? "record-toolbar" : undefined}>
-        {back ? (phone ? (
-          <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
-            <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
-          </Button>
-        ) : (
-          <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-brand-violet" onClick={back.onClick}>
-            <BackIcon className="h-4 w-4" />{back.label}
-          </Button>
-        )) : <span />}
-        <div className={phone ? "flex min-w-0 flex-nowrap items-center gap-1.5" : "flex items-center gap-2"}>
-          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null}
-          {actions}
-        </div>
-      </div>
+      <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
+        details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />
       {between}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         <div className="lg:col-span-3 min-w-0 space-y-5">
@@ -112,6 +96,50 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
         {asideInSheet ? null : aside}
       </div>
       {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{aside}</RecordAsideSheet> : null}
+    </div>
+  );
+}
+
+export interface RecordToolbarProps {
+  /** "Back to <list>": an icon button on phones (the label stays its accessible name and tooltip). */
+  back?: RecordPageProps["back"];
+  /** The end: Save, a status chip, Actions, ⋯ … On phones one row that scrolls sideways inside itself when it is wider
+   *  than the screen (it never widens the page); put the least important items last. */
+  actions?: React.ReactNode;
+  /** Before the actions on phones (RecordPage: the Details button). */
+  details?: React.ReactNode;
+  /** After Back (e.g. a breadcrumb); hidden on phones. */
+  start?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * 0.11.0-rc.4 (R3): the record page's toolbar on its own — Back on the start side, the actions on the end side — for apps
+ * that draw their own record layout (RecordPage uses it). Desktop: rc.3 markup. Phones: one line, Back as an icon, the
+ * actions in a row that scrolls inside itself, so a long Back label + Save + a status chip can never push the page wider
+ * than the screen (RTL included).
+ */
+export function RecordToolbar({ back, actions, details, start, className }: RecordToolbarProps) {
+  const { isRTL } = useLocale();
+  const phone = useIsPhone();
+  const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
+  const backName = typeof back?.label === "string" ? back.label : undefined;
+  return (
+    <div className={cn(phone ? "flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)} data-sf-header={phone ? "record-toolbar" : undefined}>
+      {back ? (phone ? (
+        <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
+          <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
+        </Button>
+      ) : (
+        <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-brand-violet" onClick={back.onClick}>
+          <BackIcon className="h-4 w-4" />{back.label}
+        </Button>
+      )) : <span />}
+      {start && !phone ? start : null}
+      <div className={phone ? "flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [&>*]:shrink-0" : "flex items-center gap-2"} data-record-toolbar-actions={phone ? "" : undefined}>
+        {details}
+        {actions}
+      </div>
     </div>
   );
 }
