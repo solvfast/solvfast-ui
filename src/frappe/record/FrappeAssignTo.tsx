@@ -11,6 +11,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useRecordApi, useRecordDocInfo } from "./data";
 import { useFormSidebarActions } from "./useFormSidebarActions";
+import { htmlToText } from "../feedback/ServerHtml";
 import { userGroupSource } from "./userGroups";
 
 export interface FrappeAssignToProps extends Pick<AssigneeGroupProps, "variant" | "maxVisible" | "heading" | "labels" | "className" | "single" | "withDetails"> {
@@ -67,7 +68,9 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign = t
   const canWrite = canWriteProp ?? (perms.known && !!perms.can?.("write"));
   const assignees = React.useMemo(
     () => (info?.assignments ?? []).filter((a: AssignmentInfo) => !!a.owner).map((a) => ({
-      id: a.owner, name: info?.user_info?.[a.owner]?.fullname ?? a.owner, image: info?.user_info?.[a.owner]?.image ?? null, description: a.description,
+      id: a.owner, name: info?.user_info?.[a.owner]?.fullname ?? a.owner, image: info?.user_info?.[a.owner]?.image ?? null,
+      // rc.4 (SHOWCASE bug): a ToDo description is Text Editor HTML ("<p>…</p>") — shown as plain text, never raw markup
+      description: a.description ? htmlToText(a.description) || undefined : a.description,
     })),
     [info],
   );

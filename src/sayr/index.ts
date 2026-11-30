@@ -20,3 +20,7 @@ export { SayrTypeFinder } from "./SayrTypeFinder";
 export type { SayrTypeFinderProps } from "./SayrTypeFinder";
 export { WALK_TREE_METHOD } from "./recordPage";
 export type { TreeStep } from "./recordPage";
+// 0.11.0-rc.4 (DSGAPS, SHOWCASE G-06 / G-07, ARCH R-DS-4) — display-only SLA badge / countdown and playbook checklist
+export { SlaStateBadge, SlaCountdown, PlaybookChecklist, slaRemainingText } from "./presentational";
+export type { SlaStateBadgeProps, SlaCountdownProps, PlaybookChecklistProps, SlaClockStatus } from "./presentational";
+export type { SlaTargetClock } from "./recordPage";
