@@ -7,12 +7,12 @@
  * demos — their components carry the phone layout themselves. No backend.
  */
 import * as React from "react";
-import { BarChart3, Download, MoreHorizontal, Pencil, Plus, Save, Share2, Trash2, Users } from "lucide-react";
+import { BarChart3, CalendarPlus, Download, FileText, MoreHorizontal, Paperclip, Pencil, PhoneCall, Plus, Save, Share2, StickyNote, Trash2, Users } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Button, DateField, DateTimeField, Dialog, DialogClose, DialogContent,
   DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuTrigger, IconStatCard, Input, Label, PageHeader, RecordToolbar, StatusBadge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet,
+  DropdownMenuTrigger, IconStatCard, Input, Label, PageHeader, RecordHeaderCard, RecordQuickAction, RecordQuickActionMenu, RecordToolbar, StatusBadge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet,
   SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger, Textarea, type HeaderAction,
 } from "@ui";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@ui/chart";
@@ -58,6 +58,23 @@ export function ResponsiveHeadersPage() {
                 <StatusBadge label={tr(l("Phase: Open", "المرحلة: مفتوحة"))} tone="info" />
                 <Button size="icon-sm" variant="outline" aria-label={tr(l("More", "المزيد"))}><MoreHorizontal className="h-4 w-4" aria-hidden /></Button>
               </>} />
+          </div>
+        </Example>
+        <Example title={l("Record header with quick actions", "رأس السجل مع الإجراءات السريعة")}
+          code={`<RecordHeaderCard title="…" name="CONT-00001" actions={<><RecordQuickAction … /><RecordQuickActionMenu … /><RecordQuickAction … /><RecordQuickActionMenu variant="more" … /></>} />`}>
+          {/* ServeFast's Contact record (COMPAT int-r3, 390 px): Meeting / Note / More were cut at the card's edge */}
+          <div className="-m-6 space-y-4 p-3" data-testid="resp-record-header">
+            {(["default", "page"] as const).map((variant) => (
+              <RecordHeaderCard key={variant} variant={variant} avatar={<FileText className="h-6 w-6" />} name="CONT-00001"
+                title={tr(l("Fatima Al-Juhani — Riyadh Hospitality Group", "فاطمة الجهني — مجموعة الرياض للضيافة"))}
+                facts={[{ text: tr(l("Head of Accounts", "مديرة الحسابات الرئيسية")) }]}
+                actions={<>
+                  <RecordQuickAction icon={PhoneCall} label={tr(l("Log Call", "تسجيل مكالمة"))} onClick={() => setLast("call")} />
+                  <RecordQuickActionMenu icon={CalendarPlus} label={tr(l("Meeting", "اجتماع"))} items={[{ label: tr(l("Schedule meeting", "جدولة اجتماع")), onSelect: () => setLast("meeting") }]} />
+                  <RecordQuickAction icon={StickyNote} label={tr(l("Note", "ملاحظة"))} onClick={() => setLast("note")} />
+                  <RecordQuickActionMenu variant="more" label={tr(l("More", "المزيد"))} items={[{ label: tr(l("Attachment", "رفع ملف")), icon: Paperclip, onSelect: () => setLast("attach") }]} />
+                </>} />
+            ))}
           </div>
         </Example>
         <Example title={l("A header with a plain actions node (rc.3 API)", "رأس بعقدة إجراءات عادية (واجهة rc.3)")} code={`<PageHeader title="Contacts" actions={<><Button>…</Button><Button>…</Button></>} />`}>
