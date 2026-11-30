@@ -1127,11 +1127,15 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               <button type="button" onClick={() => setTitleDialog(true)} title={t("titleEditHint")} data-title-edit=""
                 className="max-w-full truncate rounded-sm text-start hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
             ) : title}</h2>
-            {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-            {/* R3: on phones the state pill sits under the title, so the title keeps the row's width */}
-            {phone && indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && (
-              <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="mt-0.5">{indicator.text}</Badge>
-            )}
+            {phone ? (
+              // R3: on phones the name and the state pill share one line under the title, so the title keeps the row's width
+              <div className="flex min-w-0 items-center gap-1.5">
+                {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
+                {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && (
+                  <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="shrink-0">{indicator.text}</Badge>
+                )}
+              </div>
+            ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
             {webRoute && (
               <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
                 {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />

@@ -1,20 +1,38 @@
 # rc.4 — RESPLAYOUT (responsive layout, TASK-2026-03241)
 
-## Added
-- `BREAKPOINTS`, `MEDIA_QUERIES`, `PHONE_QUERY`, `matchesMedia`, `subscribeMedia`, `breakpointForWidth`, `currentBreakpoint`
-  (framework-free, `src/lib/breakpoints.ts`) and the hooks `useMediaQuery`, `useBreakpoint`, `useIsPhone`, `useIsCoarsePointer`
-  (`useSyncExternalStore` + one shared `matchMedia` listener per query; server answer: desktop).
-- `DialogContent` / `AlertDialogContent` prop `phone?: "sheet" | "fullscreen" | "dialog"`.
-- `SheetContent` prop `phoneSide`; `trackVisualViewport()`; type `PhonePresentation`.
-- `SayrRecordPage` SLA: `at_risk` / `used_percent` on a clock target (when the server sends them) decide "At risk" (R-DS-4).
+See docs/responsive/ (breakpoints, defaults, configuration, integration, testing).
 
-## Default changes (every consumer: Sayr, ServeFast, Sada, CRM)
-- **Below 768 px every Dialog and AlertDialog is a bottom sheet** (full width, bottom-anchored, drag handle, safe-area
-  padding, scrolls inside, stays above the virtual keyboard; Dialogs can be dragged down to close unless
-  `dismissible={false}`). Opt out per dialog with `phone="dialog"`. Desktop and tablet (≥ 768 px): unchanged, pixel-identical
-  in the Showcase at 1280.
-- `SheetContent side="bottom"` gets the bottom-sheet look at every width; `side="left" | "right"` slide in from their own
-  edge in RTL (they were anchored correctly but animated from the LTR edge).
+## Added
+- Breakpoints: `BREAKPOINTS`, `MEDIA_QUERIES`, `PHONE_QUERY`, `matchesMedia`, `subscribeMedia`, `breakpointForWidth`,
+  `currentBreakpoint`; hooks `useMediaQuery`, `useBreakpoint`, `useIsPhone`, `useIsCoarsePointer` (one shared
+  `matchMedia` listener per query; server answer: desktop).
+- Phone overlays: `DialogContent` / `AlertDialogContent` `phone?: "sheet" | "fullscreen" | "dialog"`; `SheetContent`
+  `phoneSide`; `trackVisualViewport()`; type `PhonePresentation`.
+- Headers: `HeaderAction`, `HeaderBack`, `useHeaderBack` (Back through `useBackAction`), `BackButton`, `HeaderOverflowMenu`,
+  `HeaderPrimaryButton`, `HeaderSecondaryButtons`; `PageHeader` `back` / `primaryAction` / `secondaryActions`;
+  `AppShell` `back` / `primaryAction` / `overflowActions`; `Navbar` `back` / `titleText` / `primaryAction` / `overflowActions`.
+- Record page: `RecordPage` `phoneAside` / `asideLabel`; `RecordAsideButton`, `RecordAsideSheet`.
+- `FrappeFormImage` `compact`.
+- R-Y1 `FrappeForm` / `FrappeFormView` `onSaveError(error, action)` (true = the host showed it).
+- R-Y2 Arabic plural forms (`key_one/two/few/many/other`) for 13 count strings, gender-neutral «إنشاء {0}» for New / Create,
+  `r35NewValueOf`; `useLocale().tn(key, n)`.
+- R-Y3 `FormServices.fieldControls` + `FrappeFieldControlProps` (field-control registry by fieldtype).
+- R-Y5 `DateDisplayProvider` / `useDateDisplay` / `DateDisplay` (core) and `FrappeDateDisplay` (Frappe layer: System
+  Settings formats for DateField / TimeField / DateTimeField).
+- R-DS-4 / R-Y4 `SayrRecordPage` SLA "At risk" prefers the server's `at_risk` / `used_percent`.
+
+## Default changes (every consumer: Sayr, ServeFast, Sada, CRM) — below 768 px unless noted
+- Dialogs and AlertDialogs are bottom sheets (opt-out `phone="dialog"`).
+- `PageHeader`, `AppShell` top bar, `RecordPage` toolbar, `FrappeFormView` toolbar: one line (Back · title · primary · ⋯).
+- `RecordPage` / `SayrRecordPage`: the rail opens from a Details button in a bottom sheet (`RecordPage phoneAside="stack"`
+  keeps rc.3).
+- Child tables are cards with the row editor.
+- Coarse pointer (any width): buttons, tabs, options, menu items, inputs ≥ 44 px; checkbox / radio / switch get a 44 px hit
+  area; calendar cells 44 px.
+- Any width: Popover / DropdownMenu / Select `collisionPadding` 8 and max width = screen − 16 px; `SheetContent side="bottom"`
+  bottom-sheet look; left/right sheets slide from their own edge in RTL; `ChartContainer` `min-w-0`; AppShell `<main>` no
+  longer `overflow-x: hidden`; MobileNav labels 11 px; Arabic "New …" strings now «إنشاء …».
+- Desktop (mouse, ≥ 1024): unchanged — see Scenario E in R3-RESPLAYOUT.md.
 
 ## Notes
-- Safe-area padding needs `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
+- Safe-area padding needs `viewport-fit=cover` in the app's viewport meta.
