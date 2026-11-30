@@ -8,9 +8,9 @@
  * is evidence of real Frappe behaviour. Showcase / playground only.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { createFrappeClient, type DocPerm, type DocTypeMeta, type FrappeDoc, type WorkflowInfo } from "@ui/frappe";
+import { createFrappeClient, createManualRealtime, toFrappeError, type DocPerm, type DocTypeMeta, type FrappeDoc, type WorkflowInfo } from "@ui/frappe";
 import { createFixtureTransport, withSimulatedSidebar, withSubmitRules, type FixtureHandler, type FixtureTransport, type SimulatedPermissions } from "../../../src/frappe/testing";
-import { CONTACT, REAL_META, SM, createFakeRealtime, userDocs, type FakeRealtime } from "./sim-site";
+import { CONTACT, REAL_META, SM, userDocs } from "./sim-site";
 
 export const SR = "Service Request";
 const SUPPORT: DocPerm = { role: "Support User", permlevel: 0, read: 1, write: 1, create: 1, report: 1, print: 1, email: 1, share: 1, select: 1, export: 1 };
@@ -183,8 +183,12 @@ export interface RefSiteOptions {
   handlers?: Record<string, FixtureHandler>;
   latency?: number;
 }
+/** The host-fed realtime hub (`createManualRealtime`): `emit("list_update" | "progress" | "notification", data)`. */
+export type RefRealtime = ReturnType<typeof createManualRealtime>;
 export interface RefSite {
-  transport: FixtureTransport; client: ReturnType<typeof createFrappeClient>; qc: QueryClient; realtime: FakeRealtime;
+  transport: FixtureTransport; client: ReturnType<typeof createFrappeClient>; qc: QueryClient; realtime: RefRealtime;
+  /** Add a Notification Log for the session user (then emit "notification" to refresh the bell). */
+  notify(subject: string, ref?: { doctype: string; name: string }): void;
   /** Insert one more request straight into the store (the realtime demo: "another user" created it). */
   addRequest(): string;
   /** Seed activity on a request once: two comments (one with a mention), an assignment, an edit (Version rows), a like. */
@@ -199,6 +203,18 @@ export function createReferenceSite(o: RefSiteOptions = {}): RefSite {
     doctype: "ToDo", name: `TD-SR-${i + 1}`, description: `<p>${d}</p>`, status: i === 2 ? "Closed" : "Open", priority: "Medium", reference_type: SR, reference_name: "SR-0001",
     allocated_to: ENGINEERS[i], assigned_by: "Administrator", owner: "Administrator", modified: T0, creation: T0, date: "2026-11-28",
   })) as FrappeDoc[];
+  // SIMULATED Notification Log (get_notification_logs / mark_as_read / mark_all_as_read) and a session-expiry probe
+  const logs: FrappeDoc[] = [
+    { doctype: "Notification Log", name: "NL-3", subject: "<b>Khaled Q</b> assigned you SR-0010: Water leak in server room", document_type: SR, document_name: "SR-0010", type: "Assignment", read: 0, creation: "2026-11-29 16:05:00.000000", from_user: "khaled@example.com", for_user: "Administrator" },
+    { doctype: "Notification Log", name: "NL-2", subject: "<b>Sara Q</b> mentioned you in SR-0001", document_type: SR, document_name: "SR-0001", type: "Mention", read: 0, creation: "2026-11-29 11:40:00.000000", from_user: "sara@example.com", for_user: "Administrator" },
+    { doctype: "Notification Log", name: "NL-1", subject: "SR-0002 was submitted", document_type: SR, document_name: "SR-0002", type: "Alert", read: 1, creation: "2026-11-28 09:00:00.000000", from_user: "omar@example.com", for_user: "Administrator" },
+  ] as FrappeDoc[];
+  const notifHandlers: Record<string, FixtureHandler> = {
+    "frappe.desk.doctype.notification_log.notification_log.get_notification_logs": () => ({ message: { notification_logs: JSON.parse(JSON.stringify(logs)), user_info: {} } }),
+    "frappe.desk.doctype.notification_log.notification_log.mark_as_read": (a) => { const l = logs.find((x) => x.name === a.docname); if (l) l.read = 1; return { message: null }; },
+    "frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": () => { for (const l of logs) l.read = 1; return { message: null }; },
+    "showcase.demo.session_check": () => { throw toFrappeError(401, { session_expired: 1, exc_type: "SessionExpired", _server_messages: JSON.stringify([JSON.stringify({ message: "Session Expired" })]) }); },
+  };
   const base = createFixtureTransport({
     meta: { ...REAL_META, [SR]: [SERVICE_REQUEST, SR_ITEM, SR_WATCHER], "Service Request Item": [SR_ITEM], "Service Request Watcher": [SR_WATCHER] },
     workflows: o.workflow ? { [SR]: SR_WORKFLOW } : {},
@@ -215,12 +231,16 @@ export function createReferenceSite(o: RefSiteOptions = {}): RefSite {
     },
     latency: o.latency ?? 0,
     user: o.permissions?.user ?? "Administrator",
-  }, { handlers: o.handlers ?? {}, permissions: o.permissions, roles: o.permissions ? undefined : ["System Manager", "All"] });
+  }, { handlers: { ...notifHandlers, ...(o.handlers ?? {}) }, permissions: o.permissions, roles: o.permissions ? undefined : ["System Manager", "All"] });
   const transport = withSimulatedSidebar(withSubmitRules(base));
   let extra = 0;
   const seeded = new Set<string>();
   return {
-    transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }), realtime: createFakeRealtime(),
+    transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }), realtime: createManualRealtime(),
+    notify(subject, ref) {
+      const n = logs.length + 1;
+      logs.unshift({ doctype: "Notification Log", name: `NL-${n}`, subject, document_type: ref?.doctype, document_name: ref?.name, type: "Alert", read: 0, creation: new Date().toISOString().replace("T", " ").replace("Z", "000"), from_user: "khaled@example.com", for_user: "Administrator" } as FrappeDoc);
+    },
     async seedActivity(name = "SR-0001") {
       if (seeded.has(name)) return;
       seeded.add(name);

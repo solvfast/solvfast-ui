@@ -39,7 +39,7 @@ export function RefListPage() {
   const user = session === "viewer" ? "lina@example.com" : "Administrator";
   const serverEvent = () => {
     const name = site.addRequest();
-    site.realtime.emit({ event: "list_update", doctype: SR });
+    site.realtime.emit("list_update", { doctype: SR, name });
     push(`realtime list_update → ${name} inserted by another user; the list reloads after 400 ms`);
   };
   return (

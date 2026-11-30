@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { Badge, cn } from "@ui";
-import { FrappeProvider } from "@ui/frappe";
+import { FrappeProvider, type FrappeProviderProps } from "@ui/frappe";
 import { createReferenceSite, type RefSite, type RefSiteOptions } from "../../../../playground/src/demo/reference-site";
 import { l, useTr, type L } from "../../i18n";
 import { Readout } from "../frappe/shared";
@@ -14,12 +14,14 @@ export function useRefSite(opts: RefSiteOptions, deps: React.DependencyList): Re
   return React.useMemo(() => createReferenceSite(opts), deps);
 }
 
-export function RefProvider({ site, children, user = "Administrator", fullName = "Administrator", roles = ["System Manager", "All"] }: {
+export function RefProvider({ site, children, user = "Administrator", fullName = "Administrator", roles = ["System Manager", "All"], extra }: {
   site: RefSite; children: React.ReactNode; user?: string; fullName?: string; roles?: string[];
+  /** More provider props (onSessionExpired, developerMode, canSeeTraceback, formatContext, boot …). */
+  extra?: Omit<FrappeProviderProps, "client" | "queryClient" | "session" | "children">;
 }) {
   const s = site.transport.store.session ?? { user, fullName, roles };
   return (
-    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime}>
+    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime} {...extra}>
       {children}
     </FrappeProvider>
   );
