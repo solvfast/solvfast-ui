@@ -35,6 +35,7 @@ import { deskSlug } from "./search/awesomebar";
 import { DefaultCell } from "../list/parts/ListTable";
 import { Badge } from "../primitives/badge";
 import { useFrappeTranslate } from "./services/useTranslate";
+import { metaCacheKey, readMetaCache, writeMetaCache } from "./list/metaCache";
 
 /**
  * Desk's width-based column limit (`list_view.js:433-444`: 4 at ≤ 1366 px, 10 at ≥ 1920 px, else 6), following the
@@ -51,8 +52,15 @@ function useDeskColumnLimit(enabled: boolean): number {
 }
 
 /** `getdoctype`: the DocType first, then its child-table DocTypes; plus the user's saved `user_settings` (JSON string). */
-export async function loadDocTypeBundle(client: FrappeClient, doctype: string): Promise<{ meta: ListDocMeta; children: Record<string, DocMeta>; userSettings: Record<string, unknown> }> {
-  const res = await client.call("frappe.desk.form.load.getdoctype", { doctype });
+type DocTypeBundle = { meta: ListDocMeta; children: Record<string, DocMeta>; userSettings: Record<string, unknown> };
+export async function loadDocTypeBundle(client: FrappeClient, doctype: string, cached?: { modified: string; bundle: DocTypeBundle }): Promise<DocTypeBundle> {
+  const res = await client.call("frappe.desk.form.load.getdoctype", cached ? { doctype, cached_timestamp: cached.modified } : { doctype });
+  // rc.4: Desk's revalidation — the meta is unchanged (load.py getdoctype → "use_cache"); user_settings are always fresh
+  if (cached && res.message === "use_cache") {
+    let us: Record<string, unknown> = cached.bundle.userSettings;
+    try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") us = p as Record<string, unknown>; } catch { /* keep */ }
+    return { ...cached.bundle, userSettings: us };
+  }
   const docs = (res.docs ?? []) as ListDocMeta[];
   const meta = docs.find((d) => d?.name === doctype);
   if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
@@ -61,11 +69,26 @@ export async function loadDocTypeBundle(client: FrappeClient, doctype: string): 
   return { meta, children: Object.fromEntries(docs.filter((d) => d && d.name !== doctype).map((d) => [d.name, d as DocMeta])), userSettings };
 }
 
-export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /** Desk's `frappe.boot.nested_set_doctypes` (Link targets that are trees). */ treeDoctypes?: readonly string[] } = {}) {
+export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /** Desk's `frappe.boot.nested_set_doctypes` (Link targets that are trees). */ treeDoctypes?: readonly string[]; /** rc.4: keep the meta between page loads (localStorage, revalidated). Default true. */ metaCache?: boolean } = {}) {
   const fallback = useFrappeClient();
   const client = opts.client ?? fallback;
   const { t } = useLocale();
-  const q = useQuery({ queryKey: ["sf-frappe", "list-meta", doctype], queryFn: () => loadDocTypeBundle(client, doctype), staleTime: 5 * 60_000 });
+  // rc.4 (R3 loading delay, cause 3): the meta stored by an earlier visit starts the list at once (initialData, stale:
+  // revalidated immediately with `cached_timestamp`). `metaCache: false` turns it off.
+  const { language } = useLocale();
+  const cacheOn = opts.metaCache !== false;
+  const cacheKey = metaCacheKey(useFrappeSettings().session?.user, language, doctype);
+  const stored = React.useMemo(() => (cacheOn ? readMetaCache<DocTypeBundle>(cacheKey) : undefined), [cacheOn, cacheKey]);
+  const q = useQuery({
+    queryKey: ["sf-frappe", "list-meta", doctype],
+    queryFn: async () => {
+      const b = await loadDocTypeBundle(client, doctype, stored);
+      if (cacheOn) writeMetaCache(cacheKey, String((b.meta as { modified?: unknown }).modified ?? ""), b);
+      return b;
+    },
+    staleTime: 5 * 60_000,
+    ...(stored ? { initialData: stored.bundle, initialDataUpdatedAt: 0 } : {}),
+  });
   // permlevel: with the session's roles, fields at a level the user cannot read are dropped (restrictMetaToReadable)
   const roles = useFrappeSettings().session?.roles;
   const readable = React.useMemo(() => {
@@ -174,6 +197,9 @@ export interface FrappeListOptions<T> {
    * Implies `urlFilters`. Default off.
    */
   urlState?: boolean;
+  /** rc.4 (R3 loading): keep the DocType's meta between page loads (localStorage per user / language, revalidated with
+   *  `cached_timestamp` as Desk does) so a repeat visit asks for the rows at once. Default true; `false` = network only. */
+  metaCache?: boolean;
   /**
    * 0.11.0-rc.3 (P36 DS-C1): Desk's `frappe.boot.link_title_doctypes` — Link targets whose DocType has
    * `show_title_field_in_link`. A Link column to one of them shows the linked record's title, as Desk's list
@@ -208,7 +234,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const fallback = useFrappeClient();
   const client = o.client ?? fallback;
   const { t, language } = useLocale();
-  const m = useFrappeMeta(o.doctype, { client, treeDoctypes: o.treeDoctypes });
+  const m = useFrappeMeta(o.doctype, { client, treeDoctypes: o.treeDoctypes, metaCache: o.metaCache });
   const meta = m.meta;
   const settingsQ = useQuery({ queryKey: ["sf-frappe", "list-settings", o.doctype], queryFn: () => fetchListSettings(client, o.doctype), enabled: o.listSettings !== false, staleTime: 5 * 60_000 });
   const settings = settingsQ.data ?? null;
@@ -221,7 +247,6 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     return [...new Set(Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options && linkTitleDoctypes.includes(String(d.options))).map((d) => String(d.options)))];
   }, [meta, linkTitleDoctypes]);
   const targetMetas = useQueries({ queries: linkTargets.map((dt) => ({ queryKey: ["sf-frappe", "list-meta", dt], queryFn: () => loadDocTypeBundle(client, dt), staleTime: 5 * 60_000, retry: false })) });
-  const linkMetasReady = targetMetas.every((q) => !q.isPending);
   const linkTitleKey = targetMetas.map((q) => (q.data ? `${q.data.meta.name}:${String(q.data.meta.title_field ?? "")}:${String((q.data.meta as { show_title_field_in_link?: unknown }).show_title_field_in_link ?? "")}` : "")).join("|");
   const linkTitleField = React.useMemo(() => {
     const byTarget = new Map<string, string>();
@@ -235,6 +260,9 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   }, [linkTitleKey, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   const [userInfo, setUserInfo] = React.useState<Record<string, ReportviewUser>>({});
   const [userNames, setUserNames] = React.useState<Record<string, string>>({});
+  // rc.4 (R3 loading delay, cause 1): link titles are looked up beside the rows ("<target>::<name>" → title), not joined
+  // into the row request — the rows no longer wait for the link targets' metas
+  const [linkTitles, setLinkTitles] = React.useState<Record<string, string>>({});
   const [exactCount, setExactCount] = React.useState(false);
   const providerFormat = useFormatContext();
   const formatCtx = React.useMemo<FormatContext>(() => ({ checkLabels: { yes: t("yes"), no: t("no") }, ...providerFormat, ...o.formatContext }), [providerFormat, o.formatContext, t]);
@@ -317,10 +345,11 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       // DS-C1: a Link to a `show_title_field_in_link` DocType shows the linked record's title (Desk list_view.js:814-817)
       if (!c.render && df?.fieldtype === "Link" && linkTitleField[f]) {
         const tkey = `${f}_${linkTitleField[f]}`;
+        const target = String(df.options);
         return { ...c, render: (row: T) => {
           const v = (row as Row)[f];
           if (v === null || v === undefined || v === "") return <span className="text-muted-foreground">—</span>;
-          const title = (row as Row)[tkey];
+          const title = linkTitles[`${target}::${String(v)}`] ?? (row as Row)[tkey];
           return <span title={String(v)} data-link-title={title ? "" : undefined}>{title ? String(title) : String(v)}</span>;
         } };
       }
@@ -341,7 +370,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       settingsFields: listedFields(settings), uncounted: ["_assign", "_comments", "_liked_by", "_user_tags"],
       nameColumn: !o.hideNameColumn && !!rawTitle && rawTitle !== "name" && meta.hasField(rawTitle),
     });
-  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField, linkTitles]); // eslint-disable-line react-hooks/exhaustive-deps
   const filterFields = React.useMemo(() => (meta?.filterFields ?? []).map((f) => ({ ...f, label: label(f.name, f.label) })), [meta, label]);
 
   const [state, setState] = React.useState<ListQueryState | null>(null);
@@ -405,22 +434,21 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   // a Currency column shows its amount in the currency named by its `options` field, which the row must carry
   const currencyFields = React.useMemo(() => Object.values(meta?.fieldDefs ?? {}).filter((d) => d.fieldtype === "Currency" && d.options && !String(d.options).includes(":")).map((d) => String(d.options)), [meta]);
   const req = React.useMemo(
-    () => (meta && state && !waitFy && settingsReady && linkMetasReady ? buildListRequest({ meta, columns: columns as never, state, baseFilters: o.baseFilters, searchFields: o.searchFields, chunkSize: o.chunkSize, fiscalYears, rowFields: true, extraFields: [...(indicatorCfg ? indicatorFields(indicatorCfg) : []), ...currencyFields] }) : null),
+    () => (meta && state && !waitFy && settingsReady ? buildListRequest({ meta, columns: columns as never, state, baseFilters: o.baseFilters, searchFields: o.searchFields, chunkSize: o.chunkSize, fiscalYears, rowFields: true, extraFields: [...(indicatorCfg ? indicatorFields(indicatorCfg) : []), ...currencyFields] }) : null),
     // rc.4 (R3 loading delay): `settingsReady` is a dependency — List View Settings that answer AFTER the meta with
     // `null` (most DocTypes) change nothing else, and without it the rows were never requested (stuck until Reload)
-    [meta, state, waitFy, settingsReady, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears, linkMetasReady],
+    // rc.4 (R3 loading delay, cause 1): the rows no longer wait for the link targets' metas (`linkMetasReady`): titles
+    // are looked up beside them (below), so the first row request leaves one round trip earlier
+    [meta, state, waitFy, settingsReady, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears],
   );
-  // DS-C1: `<link>.<title_field> as <link>_<title_field>` for the requested Link fields with a title (list_view.js:203-210)
-  const titleSelects = React.useMemo(() => (req ? req.fields.map((x) => String(x).replace(/^`?tab[^`]*`?\./, "").replace(/`/g, ""))
-    .filter((f) => linkTitleField[f]).map((f) => `${f}.${linkTitleField[f]} as ${f}_${linkTitleField[f]}`) : []), [req, linkTitleField]);
 
   const list = useInfiniteQuery({
-    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff, ...(titleSelects.length ? [titleSelects] : [])]],
+    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
     enabled: !!req,
     initialPageParam: req?.limit_start ?? 0,
     // Desk's own row source (`reportview.get`): comment counts and assignee profiles exist only there (docs 13 §1.3)
     queryFn: async ({ pageParam }) => (await reportviewGet<T>(client, o.doctype, {
-      fields: titleSelects.length ? [...req!.fields, ...titleSelects] : req!.fields, filters: req!.filters, or_filters: req!.or_filters, order_by: req!.order_by,
+      fields: req!.fields, filters: req!.filters, or_filters: req!.or_filters, order_by: req!.order_by,
       limit_start: pageParam, limit_page_length: req!.limit_page_length, withCommentCount: !commentsOff, group_by: req!.group_by,
     })),
     // grouped: the next chunk starts where the loaded rows end; paged: one page per query
@@ -436,6 +464,32 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   });
 
   const rows = React.useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
+  // DS-C1 link titles (Desk list_view.js:814-817), rc.4: one `get_list(<target>, [name, <title_field>])` per target for the
+  // values on screen, in parallel with nothing blocking the rows; cached by React Query. A refused or failed lookup
+  // leaves the names (R-L4: the rows never fail because of titles).
+  const titleLookups = React.useMemo(() => {
+    const byTarget = new Map<string, { field: string; names: Set<string> }>();
+    for (const d of Object.values(meta?.fieldDefs ?? {})) {
+      const tf = linkTitleField[d.fieldname];
+      if (d.fieldtype !== "Link" || !tf) continue;
+      const target = String(d.options);
+      const e = byTarget.get(target) ?? { field: tf, names: new Set<string>() };
+      for (const r of rows as Row[]) { const v = r[d.fieldname]; if (typeof v === "string" && v) e.names.add(v); }
+      byTarget.set(target, e);
+    }
+    return [...byTarget.entries()].filter(([, e]) => e.names.size).map(([target, e]) => ({ target, field: e.field, names: [...e.names].sort() }));
+  }, [rows, meta, linkTitleField]);
+  const titleQueries = useQueries({ queries: titleLookups.map((l) => ({
+    queryKey: ["sf-frappe", "link-titles", l.target, l.field, l.names],
+    queryFn: () => client.getList<Record<string, unknown>>(l.target, { fields: ["name", l.field], filters: [["name", "in", l.names]], limit_page_length: l.names.length })
+      .then((res) => Object.fromEntries(res.filter((r) => r[l.field] != null && r[l.field] !== "").map((r) => [`${l.target}::${String(r.name)}`, String(r[l.field])]))),
+    staleTime: 5 * 60_000, retry: false,
+  })) });
+  const titleKey = titleQueries.map((q) => q.dataUpdatedAt).join(",");
+  React.useEffect(() => {
+    const merged = Object.assign({}, ...titleQueries.map((q) => q.data ?? {})) as Record<string, string>;
+    if (Object.keys(merged).length) setLinkTitles((prev) => (Object.keys(merged).every((k) => prev[k] === merged[k]) ? prev : { ...prev, ...merged }));
+  }, [titleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Full names of the users the rows mention in owner / User-link columns that `user_info` (assignees only) does not cover.
   // Best effort: a site that hides the User list leaves ids.
   const userFields = React.useMemo(() => Object.values(meta?.fieldDefs ?? {}).filter((d) => d.fieldname === "owner" || d.fieldname === "modified_by" || (d.fieldtype === "Link" && d.options === "User")).map((d) => d.fieldname).concat(["owner", "modified_by"]), [meta]);
@@ -470,13 +524,17 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       if (req) { void list.refetch(); if (!countOff) void count.refetch(); }
     });
   };
+  // rc.4 (R3 loading delay, cause 2): the timers count from the start of what the list is waiting for NOW (the meta, then
+  // the rows) — not from the mount. On a slow phone network the row request used to be cancelled and sent again ~0.5 s
+  // after it left, because the meta had used up the 3 s (duplicate reportview.get / get_count, and a later first paint).
+  const phase = !loadingNow ? "done" : m.loading ? "meta" : !req ? "state" : "rows";
   React.useEffect(() => {
     setSlow(false);
     if (!loadingNow) return;
     const retry = setTimeout(() => retryRef.current(), LIST_RETRY_MS);
     const notice = setTimeout(() => setSlow(true), LIST_SLOW_MS);
     return () => { clearTimeout(retry); clearTimeout(notice); };
-  }, [loadingNow, reloads]);
+  }, [loadingNow, reloads, phase]);
   const reload = React.useCallback(() => {
     void qc.resetQueries({ queryKey: ["sf-frappe", "list", o.doctype] });
     void qc.resetQueries({ queryKey: ["sf-frappe", "count", o.doctype] });
