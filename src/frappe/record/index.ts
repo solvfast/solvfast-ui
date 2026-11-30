@@ -81,3 +81,6 @@ export {
 
 // P36d history — Desk's communication delivery-status tone (form_timeline.js:298-311)
 export { deliveryStatusTone } from "./timeline";
+// 0.11.0-rc.4 (DSGAPS, SHOWCASE B-05 / B-10 / A-19) — Followed by, Seen by / views, web route for any Frappe form
+export { FrappeSidebarFollowers, FrappeSidebarSeenBy, FrappeFollowersBody, FrappeSeenByBody, canFollow, canSeeViews, websiteRoute, seenUsers, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD } from "./followSeen";
+export type { FrappeFollowersBodyProps, FrappeSeenByBodyProps } from "./followSeen";
