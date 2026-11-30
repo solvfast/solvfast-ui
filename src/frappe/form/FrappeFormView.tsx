@@ -1109,6 +1109,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     ...customButtons.filter((b) => !b.group).map((b): HeaderAction => ({ id: `btn:${b.label}`, label: s.translate(bundle, b.label), onSelect: () => void b.handler() })),
     ...[...new Set(customButtons.filter((b) => b.group).map((b) => b.group!))].flatMap((g) => customButtons.filter((b) => b.group === g)
       .map((b, i): HeaderAction => ({ id: `grp:${g}:${b.label}`, label: `${s.translate(bundle, g)} · ${s.translate(bundle, b.label)}`, onSelect: () => void b.handler(), separatorBefore: i === 0 }))),
+    // R3: "See on Website" joins the ⋯ menu on phones (a 44 px link under the title would double the header's height)
+    ...(webRoute ? [{ id: "web-link", label: t("formSeeOnWebsite"), icon: ExternalLink, separatorBefore: true, onSelect: () => { window.open(webRoute, "_blank", "noopener,noreferrer"); } }] : []),
     ...(actions.secondary && onCancelDoc ? [{ id: "cancel-doc", label: actionLabel("Cancel"), onSelect: () => void startCancel(), disabled: !!saving, destructive: true, separatorBefore: true }] : []),
   ];
   const form = (
@@ -1136,7 +1138,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
                 )}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-            {webRoute && (
+            {webRoute && !phone && (
               <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
                 {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
               </a>
