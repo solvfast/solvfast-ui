@@ -200,7 +200,7 @@ describe("R-Y7 negatives", () => {
     const box = await screen.findByRole("combobox", { name: /Contact/ }).catch(() => null);
     expect(box).toBeTruthy();
     act(() => (box as HTMLInputElement).focus());
-    fireEvent.change(box, { target: { value: "Ann" } });
+    fireEvent.change(box as HTMLInputElement, { target: { value: "Ann" } });
     await tick(700);
     expect(screen.queryByRole("option", { name: "Advanced Search" })).toBeNull();
     delete VISIT.permissions;
