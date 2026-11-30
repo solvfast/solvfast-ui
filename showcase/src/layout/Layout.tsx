@@ -3,7 +3,7 @@
  *  with search and collapsible groups that collapses to an icon strip; on small screens a sticky bar with the current
  *  section and a menu drawer. Every control is a @solvfast/ui component. */
 import * as React from "react";
-import { ChevronDown, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { ChevronDown, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Smartphone, Sun } from "lucide-react";
 import {
   Button, Input, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipProvider,
   TooltipTrigger, cn, useLocale, useTheme,
@@ -130,6 +130,8 @@ export function Layout({ active, onNavigate, children }: { active: string; onNav
     return () => window.removeEventListener("scroll", on);
   }, []);
   const current = PAGES.find((p) => p.id === active);
+  // inside the viewport switcher's frame the switcher itself is hidden
+  const framed = typeof window !== "undefined" && window.self !== window.top;
 
   return (
     <div className="sf-app relative min-h-screen">
@@ -142,6 +144,13 @@ export function Layout({ active, onNavigate, children }: { active: string; onNav
             scrolled ? "sf-glass-pane sf-glass-pane--airy max-w-[1200px] rounded-full px-5 py-2" : "max-w-[1440px] px-4 py-3 md:px-10")}>
             <Brand />
             <div className="flex items-center gap-2">
+              {!framed && (
+                <Button variant="outline" size="sm" className="gap-1.5" asChild>
+                  <a href={`#/viewport/${active}?w=390`} aria-label={tr({ en: "View at phone / tablet widths", ar: "العرض بعرض الهاتف / الجهاز اللوحي" })} data-testid="viewport-switcher">
+                    <Smartphone className="h-4 w-4" /><span className="hidden sm:inline">{tr({ en: "Viewports", ar: "أحجام الشاشة" })}</span>
+                  </a>
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="gap-1.5" onClick={toggleLanguage} aria-label={tr({ en: "Switch to Arabic", ar: "التبديل إلى الإنجليزية" })}>
                 <Languages className="h-4 w-4" /> {language === "ar" ? "EN" : "ع"}
               </Button>

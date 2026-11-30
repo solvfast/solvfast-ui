@@ -1,6 +1,7 @@
 /** One long page, as on the Design System site: the overview as the hero, then every other section collapsed under its
  *  heading; the sidebar follows the section in view (scroll-spy). `#<section>` opens and scrolls to a section (`#/<section>`,
- *  the earlier per-page form, still works); `#/demo/app-shell` is the app-shell demo, full screen. */
+ *  the earlier per-page form, still works); `#/demo/app-shell` is the app-shell demo, full screen; `#/viewport/<section>?w=390`
+ *  shows a section in a frame at a phone / tablet / desktop width. */
 import * as React from "react";
 import { Skeleton } from "@ui";
 import { PAGES } from "./routes";
@@ -8,6 +9,7 @@ import { Layout } from "./layout/Layout";
 import { DocSection } from "./doc/Doc";
 
 const AppShellDemo = React.lazy(() => import("./demos/AppShellDemo"));
+const ViewportDemo = React.lazy(() => import("./demos/ViewportDemo"));
 const HERO = "overview";
 const IDS = new Set(PAGES.map((p) => p.id));
 const readHash = () => decodeURIComponent(location.hash.replace(/^#\/?/, "").split("?")[0]);
@@ -42,6 +44,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (hash.startsWith("demo/app-shell")) return <React.Suspense fallback={null}><AppShellDemo /></React.Suspense>;
+  if (hash.startsWith("viewport")) return <React.Suspense fallback={null}><ViewportDemo /></React.Suspense>;
   return <DocPage hash={hash} />;
 }
 

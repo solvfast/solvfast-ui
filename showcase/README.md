@@ -69,6 +69,17 @@ host callbacks it received and the server calls the package made.
 | `#ref-form` | a complete `FrappeForm` (new / draft / submitted / cancelled / workflow) with custom buttons, a Create menu, the ⋯ menu, Print, Email, Connections |
 | `#ref-record` | Desk's record page: `FrappeForm` + `FrappeFormSidebar` (assign, attachments, tags, share, likes) + `FrappeTimeline` (comments, e-mail, versions) |
 | `#ref-list` | `FrappeViews` / `FrappeListView`: filters, saved filters, group-by sidebar, indicators, bulk actions, Quick Entry, views, paging, realtime; rows open a sheet |
+| `#ref-feedback` | `createRefusalDialogs` (dialog by error kind), `FrappeErrorState` + role-gated traceback, toasts, confirm, `FrappeProgressDialog`, `onSessionExpired`, a form save conflict |
+| `#ref-global` | `Navbar` with `useFrappeGlobalSearch`, `useFrappeNotifications` (simulated Notification Log + realtime), language, Light/Dark/Auto, user menu; `Breadcrumbs`; `formatValue` with a site `FormatContext` |
+| `#ref-sayr` · `#ref-sayr-create` | `@solvfast/ui/sayr`: `SayrRecordPage` (lifecycle rail + diagram, SLA countdown At Risk / Breached, playbook, tasks, Followed By / Seen By / See on Website), `SayrNewRecordPage` + `SayrTypeFinder` — over a FAKE in-browser Sayr engine (`playground/src/demo/sayr-site.ts`); the engines are Sayr's, not the DS's |
+
+**Viewports.** The header's *Viewports* button opens `#/viewport/<section>?w=390`: the same build in a frame at 360 / 375 /
+390 / 414 / 430 / 768 px or desktop, with a section picker, language and theme (the frame reloads), and *Open in a window*
+where a host forbids framing. Inside the frame the button is hidden.
+
+**Responsive pages.** Files named `showcase/src/pages/responsive-*.tsx` (created by the responsive workstreams) are wired by
+`import.meta.glob` in `routes.ts` into a "Responsive" group: the module's default export (else its first exported component)
+is the section body, the title comes from the file name, and the smoke test picks the ids up from the file names.
 
 `node showcase/scripts/coverage.mjs [out.md]` validates `coverage.json` (files exist and export the symbols, the symbols
 reach their package entry, the anchors exist) and writes the coverage matrix as markdown.
