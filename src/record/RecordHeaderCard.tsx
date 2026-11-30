@@ -67,8 +67,10 @@ const isPageVariant = (v: RecordHeaderCardVariant | undefined) => v === "page" |
 
 function DefaultRecordHeader({ title, name, avatar, status, facts, chips, nameAction, subtitle, actions, children, className }: RecordHeaderCardProps) {
   return (
-    <div className={cn("relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-r from-primary/10 via-card to-accent/10 p-5 shadow-sm", className)} data-record-header>
-      <div className="flex items-start gap-4">
+    <div className={cn("relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-r from-primary/10 via-card to-accent/10 p-5 shadow-sm max-md:p-4", className)} data-record-header>
+      {/* R3: on phones the actions take their own full-width row under the title (one row, scrolling sideways inside the
+          card when there are many) instead of squeezing the title and being cut at the card's edge */}
+      <div className="flex items-start gap-4 max-md:flex-wrap max-md:gap-3">
         {avatar !== undefined ? (
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-card text-lg font-semibold text-primary ring-2 ring-primary/20" aria-hidden>
             {avatar}
@@ -97,7 +99,7 @@ function DefaultRecordHeader({ title, name, avatar, status, facts, chips, nameAc
           {chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : null}
           {children}
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-record-actions>{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 max-md:-mx-1 max-md:min-w-0 max-md:basis-full max-md:flex-nowrap max-md:justify-start max-md:overflow-x-auto max-md:px-1 max-md:pb-1 max-md:[&>*]:shrink-0" data-record-actions>{actions}</div> : null}
       </div>
     </div>
   );
