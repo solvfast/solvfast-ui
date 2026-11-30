@@ -40,7 +40,8 @@ describe("first load ordering", () => {
 });
 
 describe("R3 loading causes 1–3", () => {
-  const LEAD = { name: "Lead", title_field: "subject", modified: "2026-11-01 10:00:00.000000", fields: [
+  const MOD = "2026-11-01 10:00:00.000000";
+  const LEAD = { name: "Lead", title_field: "subject", modified: MOD, fields: [
     { fieldname: "subject", label: "Subject", fieldtype: "Data", in_list_view: 1 },
     { fieldname: "contact", label: "Contact", fieldtype: "Link", options: "Contact", in_list_view: 1 },
   ] } as unknown as DocMeta;
@@ -74,7 +75,7 @@ describe("R3 loading causes 1–3", () => {
   it("cause 3: a repeat visit asks for the rows from the stored meta and revalidates it (cached_timestamp → use_cache)", async () => {
     localStorage.clear();
     const handler = (hold?: Promise<void>, seen: Record<string, unknown>[] = []): FrappeTransport => async (method, args) => {
-      if (method === "frappe.desk.form.load.getdoctype") { seen.push(args); if (hold) await hold; return args.cached_timestamp === LEAD.modified ? { message: "use_cache", user_settings: "{}" } : { docs: [LEAD], user_settings: "{}" }; }
+      if (method === "frappe.desk.form.load.getdoctype") { seen.push(args); if (hold) await hold; return args.cached_timestamp === MOD ? { message: "use_cache", user_settings: "{}" } : { docs: [LEAD], user_settings: "{}" }; }
       if (method === "frappe.desk.listview.get_list_settings") return { message: null };
       if (method === "frappe.desk.reportview.get") { seen.push({ rows: true }); return rowsOf(args); }
       if (method === "frappe.desk.reportview.get_count") return { message: 1 };
@@ -87,7 +88,7 @@ describe("R3 loading causes 1–3", () => {
     mountLead(handler(hold.p, seen));
     // the meta request is still unanswered, yet the rows were asked for and shown
     await waitFor(() => expect(document.body.textContent).toContain("Visa"));
-    expect(seen[0]).toMatchObject({ doctype: "Lead", cached_timestamp: LEAD.modified });
+    expect(seen[0]).toMatchObject({ doctype: "Lead", cached_timestamp: MOD });
     expect(seen.some((x) => x.rows)).toBe(true);
     hold.resolve();
   });
