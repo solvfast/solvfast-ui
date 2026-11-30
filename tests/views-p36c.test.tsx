@@ -128,7 +128,7 @@ const cardsReady = async (n = 6) => waitFor(() => expect(cards()).toHaveLength(n
 const cardBox = (name: string) => screen.getAllByRole("checkbox").find((c) => new RegExp(`${name}$`).test(c.getAttribute("aria-label") ?? ""))!;
 const checkCard = (name: string) => fireEvent.click(cardBox(name));
 const strip = () => screen.queryByTestId("sf-image-selection");
-const imgSelected = (n: number) => strip()?.textContent?.includes(en("listItemsSelected").replace("{n}", String(n))) ?? false;
+const imgSelected = (n: number) => strip()?.textContent?.includes(n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))) ?? false; // rc.4 R-L5 plural
 const ADD = "Add Bulk Invoice";
 const addButton = <button type="button">{ADD}</button>;
 
@@ -369,7 +369,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     const box = screen.getAllByRole("checkbox").find((c) => /INV-1$/.test(c.getAttribute("aria-label") ?? ""))!;
     fireEvent.click(box);
     expect(await screen.findByTestId("sf-list-actions")).toBeTruthy();
-    expect(strip()!.textContent).toContain(defaultMessages.ar.listItemsSelected.replace("{n}", "1"));
+    expect(strip()!.textContent).toContain("عنصر واحد محدد") /* rc.4 R-L5: Arabic plural form */;
     await openActions();
     expect(await screen.findByRole("menuitem", { name: defaultMessages.ar.listBulkSubmit })).toBeTruthy();
   });
@@ -431,7 +431,7 @@ const bodyRows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].f
 const rowsOf = (name: string) => bodyRows().filter((tr) => tr.textContent?.includes(`ref:${name}`));
 /** Check EVERY row of these documents (each is shown twice). */
 const checkDocs = (...names: string[]) => { for (const n of names) for (const tr of rowsOf(n)) fireEvent.click(within(tr).getAllByRole("checkbox")[0]); };
-const rowsSelected = (n: number) => document.querySelector("thead")?.textContent?.includes(en("listItemsSelected").replace("{n}", String(n))) ?? false;
+const rowsSelected = (n: number) => document.querySelector("thead")?.textContent?.includes(n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))) ?? false; // rc.4 R-L5 plural
 async function mountTwins(s: Site, props: Record<string, unknown> = {}) {
   mount("report", s, { bulk: {}, ...props }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport: twinRows(s) });
   await waitFor(() => expect(bodyRows()).toHaveLength(12));

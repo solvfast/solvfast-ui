@@ -151,6 +151,9 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
 
 export interface FrappeListCreate {
   label?: string;
+  /** 0.11.0-rc.4 (DSGAPS R-L2): replaces the list DocType's create right when given (e.g. a family list that creates
+   *  records in child DocTypes). Default: the level-0 `create` right from `session.roles`. */
+  canCreate?: boolean;
   onCreate?: () => void;
   /** The create dialog. Default (P35 integration, when neither `render` nor `onCreate` / the `onCreate` prop is given):
    *  `FrappeQuickEntry` for a Quick Entry eligible DocType (`quickEntryFields(meta).eligible`); for any other DocType
@@ -191,7 +194,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -202,7 +205,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     () => (likeUser && likedByMe ? [...(baseFilters ?? []), ["_liked_by", "like", `%${likeUser}%`]] : baseFilters),
     [baseFilters, likeUser, likedByMe],
   );
-  const f = useFrappeList<T>({ doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, formHref, linkTitleDoctypes });
+  const f = useFrappeList<T>({ doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, metaCache, formHref, linkTitleDoctypes });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;
@@ -316,7 +319,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   ) : null;
 
   // Create: Desk shows "Add {DocType}" and the empty-state create only with `frappe.model.can_create` (list_view.js:279-296, 497-537)
-  const mayCreate = create !== false && perms.can("create");
+  const mayCreate = create !== false && (typeof create === "object" && typeof create.canCreate === "boolean" ? create.canCreate : perms.can("create"));
   // Run 1 B-61: the DocType's name in the session language (Desk __(doctype)) wherever the list says it
   const doctypeLabel = f.translate(doctype, null);
   const [creating, setCreating] = React.useState(false);

@@ -32,14 +32,17 @@ function mount(t: ReturnType<typeof site>, provider: { linkTitleDoctypes?: strin
 }
 
 describe("DS-C1 Link titles in list cells", () => {
-  it("R3L.1 with linkTitleDoctypes (Desk boot.link_title_doctypes) a Link column shows the linked record's title; the row asks <link>.<title> as <link>_<title>", async () => {
+  it("R3L.1 with linkTitleDoctypes (Desk boot.link_title_doctypes) a Link column shows the linked record's title, looked up beside the rows (rc.4: the row request does not wait for the target meta)", async () => {
     const calls = mount(site(), { linkTitleDoctypes: ["SFUI Contact"] });
     expect(await screen.findByText("SFUI Contact 005")).toBeTruthy();
     expect(screen.queryByText("SFUI-CON-0074")).toBeNull();
     expect(document.querySelector("[data-link-title]")!.getAttribute("title")).toBe("SFUI-CON-0074");
     const get = calls("frappe.desk.reportview.get").at(-1)!.args;
-    expect(String(get.fields)).toContain("contact.contact_name as contact_contact_name");
-    expect(calls("frappe.desk.reportview.get")).toHaveLength(1); // the target meta is read first: one row request
+    expect(String(get.fields)).not.toContain(" as "); // no join: titles come from one lookup on the target
+    const lookup = calls("frappe.client.get_list").find((c) => c.args.doctype === "SFUI Contact")!.args;
+    expect(String(lookup.fields)).toContain("contact_name");
+    expect(String(lookup.filters)).toContain("SFUI-CON-0074");
+    expect(calls("frappe.desk.reportview.get")).toHaveLength(1); // titles never cause a second row request
   });
   it("R3L.2 default (no linkTitleDoctypes): names as before, no extra select, no target meta read", async () => {
     const calls = mount(site());

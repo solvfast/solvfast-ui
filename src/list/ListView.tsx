@@ -275,7 +275,9 @@ export function ListView<T>(props: ListViewProps<T>) {
     removeCondition: (field: string) => s.setQuery({ ...s.query, conditions: s.query.conditions.filter((c) => c.field !== field) }),
     query: s.query,
   }), [s.query]); // eslint-disable-line react-hooks/exhaustive-deps
-  const showAside = !!aside && asideOpen !== false;
+  // rc.4: on phones the sidebar (e.g. group-by counts) lives in the Filters sheet instead of a block above the list
+  const showAside = !!aside && asideOpen !== false && !compact;
+  const asideInSheet = !!aside && asideOpen !== false && compact;
 
   const body = (
     <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}>
@@ -320,6 +322,7 @@ export function ListView<T>(props: ListViewProps<T>) {
                 {/* cards have no sortable header: sorting is always offered here on a phone */}
                 <section data-sheet-section="sort"><SortMenu inline columns={c.sortMenuOptions?.options ? (c.sortMenuOptions.options as unknown as ColumnDef<T>[]) : s.visibleColumns} sort={s.sort} onChange={s.setSort}
                   directionToggle={c.sortMenuOptions?.directionToggle} clearable={c.sortMenuOptions?.clearable} /></section>
+                {asideInSheet && <section data-sheet-section="aside">{aside}</section>}
                 {s.groupByOptions.length > 0 && <section data-sheet-section="group"><GroupByMenu inline options={s.groupByOptions} value={s.groupBy} onChange={s.setGroupBy} /></section>}
                 {(c.columns || toolbarActions) && (
                   <section className="flex flex-wrap items-center gap-2 [&_button]:min-h-11" data-sheet-section="more">

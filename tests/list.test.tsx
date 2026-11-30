@@ -708,7 +708,7 @@ describe("F19 group-by and rule C1", () => {
 describe("F20 selection (rule C3) and F21 bulk actions", () => {
   const rowBox = (title: string) => within(bodyRows().find((tr) => tr.textContent!.includes(title))!).getByRole("checkbox");
   // Desk's header (the default selectionMode): "{n} items selected" replaces the column titles; no bar row
-  const count = () => document.querySelector("thead [aria-live]")?.textContent?.replace(" items selected", " selected") ?? "none";
+  const count = () => document.querySelector("thead [aria-live]")?.textContent?.replace(/ items? selected/, " selected") ?? "none";
 
   it("survives sort and paging (negative control), is pruned to matching rows when search or filters change", async () => {
     const run = vi.fn();

@@ -16,7 +16,8 @@ import type { FrappeMessage, RealtimePort } from "./contract";
 import { FrappeMessagesProvider } from "./feedback/messages";
 import type { FrappeBoot } from "./services/boot";
 import type { FormatContext } from "./services/format";
-import type { FrappeSession } from "./services/permissions";
+import { tracebackRoleCheck, type FrappeSession } from "./services/permissions";
+import { FrappeDoctypeNames } from "./feedback/doctypeNames";
 import type { TranslationDictionary } from "./services/translate";
 
 const FrappeContext = React.createContext<FrappeClient | null>(null);
@@ -134,7 +135,11 @@ export interface FrappeProviderProps {
    * (`session.roles`); a function decides from the session; `true` / `false` as given (the host's own role check).
    * Default: an outer provider's, else no one (a behaviour change from rc.1/rc.2, where `developerMode` alone sufficed).
    */
-  canSeeTraceback?: boolean | "system-manager" | ((session: FrappeSession | undefined) => boolean);
+  canSeeTraceback?: boolean | "system-manager" | { roles: readonly string[] } | ((session: FrappeSession | undefined) => boolean);
+  /** 0.11.0-rc.4 (DSGAPS R-L3): business names of DocTypes for error states below (`FrappeDoctypeNames`) — explicit
+   *  `doctypeLabels` (internal → shown) and/or `doctypeNames` shown by their translation. Set once per app. */
+  doctypeLabels?: Readonly<Record<string, string>>;
+  doctypeNames?: readonly string[];
   /** 0.11.0-rc.3 (P36 DS-C1): Desk's `frappe.boot.link_title_doctypes` (boot.py `get_link_title_doctypes`) — lists show
    *  the title of a Link to these DocTypes (`FrappeListView linkTitleDoctypes` overrides). Default: an outer provider's. */
   linkTitleDoctypes?: readonly string[];
@@ -153,13 +158,16 @@ export interface FrappeProviderProps {
 function resolveTracebackRight(right: FrappeProviderProps["canSeeTraceback"], who: FrappeSession | undefined, outer: boolean | undefined): { canSeeTraceback?: true } {
   const ok = right === undefined ? !!outer
     : typeof right === "function" ? !!right(who)
-    : right === "system-manager" ? !!who && (who.user === "Administrator" || (who.roles ?? []).includes("System Manager"))
+    // rc.4 (R-L3): "system-manager" is `tracebackRoleCheck()`; `{ roles }` is `tracebackRoleCheck(roles)`
+    : right === "system-manager" ? tracebackRoleCheck()(who)
+    : typeof right === "object" && right !== null ? tracebackRoleCheck(right.roles)(who)
     : !!right;
   return ok ? { canSeeTraceback: true } : {};
 }
 
 /** The `user_id` cookie Frappe sets (Guest after the session ended); false when unreadable. */
-function guestNow(): boolean {
+/** rc.4: the `user_id` cookie says Guest — the session-expiry check apps can share (DSGAPS sweep). */
+export function guestNow(): boolean {
   try { return /(?:^|;\s*)user_id=Guest(?:;|$)/.test(typeof document !== "undefined" ? document.cookie : ""); } catch { return false; }
 }
 
@@ -173,7 +181,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -233,7 +241,8 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
     return () => { offQ(); offM(); };
   }, [activeQc, !!onSessionExpired]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = serverMessages === "show" ? value : undefined;
-  let inner = <SettingsContext.Provider value={settings}>{children}</SettingsContext.Provider>;
+  const named = doctypeLabels || doctypeNames ? <FrappeDoctypeNames labels={doctypeLabels} doctypes={doctypeNames}>{children}</FrappeDoctypeNames> : children;
+  let inner = <SettingsContext.Provider value={settings}>{named}</SettingsContext.Provider>;
   if (serverMessages) inner = <FrappeMessagesProvider source={source} onAlert={onAlert}>{inner}</FrappeMessagesProvider>;
   inner = <FrappeContext.Provider value={value}>{inner}</FrappeContext.Provider>;
   return own ? <QueryClientProvider client={own}>{inner}</QueryClientProvider> : inner;
