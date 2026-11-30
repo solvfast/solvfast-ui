@@ -37,6 +37,8 @@ Owner instruction of 2026-11-30 (round 3, incl. ERP TASK-2026-03241 "Design Syst
 - **List loading:** rows no longer wait for link-target metadata; per-phase retry timers (no resend of an in-flight request);
   DocType meta and List View Settings cached between visits and revalidated (`cached_timestamp`); full names shared per
   session; fixed the stall where rows were never requested when List View Settings answered after the metadata.
+- **Fixed:** a new document created from a filtered list (+ Add) now always starts with the filters on screen, also when Add
+  is clicked before the row request exists (race found by the rc.4 gate; `useFrappeList` exposes `appliedQuery`).
 - **FrappeViews `views?` allowlist; `FrappeKanbanView canMove?`**; Data Import stepper fits phones.
 - **Optional entries** `@solvfast/ui/fields/code` (CodeMirror 6, MIT) and `@solvfast/ui/fields/map` (Leaflet BSD-2 +
   leaflet-draw MIT) — optional peer dependencies; the core never imports them.
