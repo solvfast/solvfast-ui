@@ -18,7 +18,6 @@ import { relativeTime } from "../lib/relative-time";
 import { Badge } from "../primitives/badge";
 import { Button } from "../primitives/button";
 import { Card } from "../primitives/card";
-import { Checkbox } from "../primitives/checkbox";
 import { Skeleton } from "../primitives/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { LifecycleRail, type LifecycleRailNext } from "../record/LifecycleRail";
@@ -26,6 +25,7 @@ import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
+import { PlaybookChecklist, SlaCountdown } from "./presentational";
 import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
 import { htmlToText } from "../record/sanitize";
@@ -520,15 +520,6 @@ function lifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: Frappe
   return [...visited.map((v) => step(v.state, v.entry)), ...(current ? [step(current, currentEntry)] : [])];
 }
 
-/** "1 d 2 h", "2 h 15 min", "15 min 20 s" — the two largest units. */
-function remainingText(ms: number, t: T): string {
-  const s = Math.max(0, Math.floor(Math.abs(ms) / 1000));
-  const parts: Array<[number, Parameters<T>[0]]> = [[Math.floor(s / 86400), "slaDurD"], [Math.floor((s % 86400) / 3600), "slaDurH"], [Math.floor((s % 3600) / 60), "slaDurM"], [s % 60, "slaDurS"]];
-  const first = parts.findIndex(([n]) => n > 0);
-  if (first < 0) return fmt(t("slaDurS"), 0);
-  return parts.slice(first, first + 2).filter(([n], i) => i === 0 || n > 0).map(([n, k]) => fmt(t(k), n)).join(" ");
-}
-
 function useTicker(on: boolean, tickMs: number, now: () => number): number {
   const [at, setAt] = React.useState(now);
   React.useEffect(() => {
@@ -574,11 +565,11 @@ function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: Reco
           {clockTarget?.met_on ? fmt(t("rpMetAt"), dateTime(parseFrappeTime(clockTarget.met_on), language))
             : clockTarget?.due ? fmt(t("rpDueAt"), dateTime(parseFrappeTime(clockTarget.due), language))
             : seconds ? fmt(t("rpTarget"), duration(seconds, t)) : "—"}
-          {left != null ? (
-            <span className="block text-[11px] font-normal" data-sla-countdown={overdue ? "overdue" : atRisk ? "at-risk" : "ok"} data-sla-at-risk={atRisk || undefined} aria-live="off">
-              {overdue ? fmt(t("slaOverdue"), remainingText(left, t)) : fmt(t("slaLeft"), remainingText(left, t))}
-              {atRisk ? <Badge variant="warning" className="ms-1.5 h-4 px-1 text-[10px]">{t("slaAtRisk")}</Badge> : null}
-            </span>
+          {/* R-Y8b: the countdown is DSGAPS's SlaCountdown (same markup; server at_risk / used_percent first) */}
+          {left != null && countdown && clockTarget ? (
+            <SlaCountdown className="block text-[11px] font-normal" target={clockTarget} running={clock?.status === "Running"}
+              systemTimeZone={systemTimeZone} atRiskRatio={countdown.atRiskRatio} atRiskSeconds={countdown.atRiskSeconds}
+              totalSeconds={seconds} tickMs={countdown.tickMs} now={countdown.now} />
           ) : null}
         </span>
       </div>
@@ -633,27 +624,5 @@ function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; 
   if (checklist.error) return <p role="alert" className="text-xs text-destructive">{checklist.error.message}</p>;
   const c = checklist.data;
   if (!c) return <Empty>{t("rpNoPlaybook")}</Empty>;
-  return (
-    <div className="space-y-2" data-checklist={c.name}>
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="truncate font-medium">{c.playbook_title}</span>
-        {c.checks_total ? <span className="shrink-0 text-muted-foreground">{fmt(t("rpStepsDone"), c.checks_done, c.checks_total)}</span> : null}
-      </div>
-      <ol className="space-y-1.5">
-        {c.steps.map((s, i) => (
-          <li key={s.name} className="flex items-start gap-2 text-xs">
-            {s.done_check ? (
-              <Checkbox checked={s.done} disabled={!c.can_tick || ticking} aria-label={s.step_title ?? ""}
-                onCheckedChange={(v) => void tick(s.name, v === true)} className="mt-0.5" />
-            ) : <span className="w-4 shrink-0 text-center text-muted-foreground">{i + 1}</span>}
-            <span className={cn("min-w-0", s.done && "text-muted-foreground line-through")}>
-              {s.step_title}
-              {s.instruction ? <span className="block text-[11px] text-muted-foreground">{htmlToText(s.instruction)}</span> : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {tickError ? <p role="alert" className="text-xs text-destructive">{tickError}</p> : null}
-    </div>
-  );
+  return <PlaybookChecklist checklist={c} onTick={(step, done) => void tick(step, done)} busy={ticking} error={tickError} />;
 }
