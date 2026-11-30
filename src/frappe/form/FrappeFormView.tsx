@@ -79,6 +79,8 @@ import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
 import { missingLineText } from "./missingLines";
 import { RenameDialog } from "../../record/RenameDialog";
+import { useIsPhone } from "../../theme/breakpoints";
+import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
 
 /** What the form needs from `usePermissions` (foundation). */
 export interface FormPermissions {
@@ -304,6 +306,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const savingRef = React.useRef(false);
   const latestProps = React.useRef(props);
   latestProps.current = props;
+  // R3 (mobile): the toolbar is one line on phones — title, state, primary, ⋯ (custom buttons, groups, Cancel)
+  const phone = useIsPhone();
 
   // ---- evaluator with issue collection ----
   const onIssue = React.useCallback((i: DependsIssue) => {
@@ -1100,23 +1104,34 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
     tabs: [...visibleTabs.map((tb) => tb.key), ...extraTabs.map((x) => x.tabKey)],
   });
+  // R3: on phones the custom buttons, their groups and Cancel go into the toolbar's ⋯ menu
+  const phoneOverflow: HeaderAction[] = !phone ? [] : [
+    ...customButtons.filter((b) => !b.group).map((b): HeaderAction => ({ id: `btn:${b.label}`, label: s.translate(bundle, b.label), onSelect: () => void b.handler() })),
+    ...[...new Set(customButtons.filter((b) => b.group).map((b) => b.group!))].flatMap((g) => customButtons.filter((b) => b.group === g)
+      .map((b, i): HeaderAction => ({ id: `grp:${g}:${b.label}`, label: `${s.translate(bundle, g)} · ${s.translate(bundle, b.label)}`, onSelect: () => void b.handler(), separatorBefore: i === 0 }))),
+    ...(actions.secondary && onCancelDoc ? [{ id: "cancel-doc", label: actionLabel("Cancel"), onSelect: () => void startCancel(), disabled: !!saving, destructive: true, separatorBefore: true }] : []),
+  ];
   const form = (
     <div className={cn("min-w-0 space-y-5", props.aside ? "lg:col-span-3" : className)} data-doctype={meta.name}>
       {!props.hideToolbar && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
           {props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && can("write")}
               initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => latestProps.current.docinfo}
-              setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} />
+              setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-semibold">{titleEditable || nameRenamable ? (
+            <h2 className={phone ? "truncate text-base font-semibold" : "truncate text-lg font-semibold"} dir={phone ? "auto" : undefined} title={phone && typeof title === "string" ? title : undefined}>{titleEditable || nameRenamable ? (
               // Run 1 C-67 (Desk toolbar.js:82-110): the title opens the title / rename dialog
               <button type="button" onClick={() => setTitleDialog(true)} title={t("titleEditHint")} data-title-edit=""
                 className="max-w-full truncate rounded-sm text-start hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
             ) : title}</h2>
             {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
+            {/* R3: on phones the state pill sits under the title, so the title keeps the row's width */}
+            {phone && indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && (
+              <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="mt-0.5">{indicator.text}</Badge>
+            )}
             {webRoute && (
               <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
                 {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
@@ -1124,7 +1139,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
             )}
           </div>
           </>}
-          {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
+          {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
           {/* Open for editing, nothing changed yet, no indicator shown: keep "Not Saved"'s place (invisible), so the first
               change does not push the toolbar's buttons — on a narrow, wrapping toolbar a press on Save would otherwise
               land where Save was a moment before the change committed, and be lost. The label is CSS-generated
@@ -1133,13 +1148,14 @@ export function FrappeFormView(props: FrappeFormViewProps) {
             <Badge variant="outline" className="invisible before:content-[attr(data-label)]" aria-hidden
               data-label={t("formNotSaved")} data-form-indicator-placeholder="" />
           )}
-          {notice && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
-          {!notice && permissionsUnknown && <span role="status" data-permissions="unknown" className="text-xs text-muted-foreground">{t("formReadOnly")}</span>}
-          {props.toolbarExtra}
+          {notice && !phone && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
+          {!notice && permissionsUnknown && !phone && <span role="status" data-permissions="unknown" className="text-xs text-muted-foreground">{t("formReadOnly")}</span>}
+          {phone ? null : props.toolbarExtra}
           {!headerPlacesEdit && editAction}
           {recordEditing && (
             <Button type="button" variant="outline" disabled={!!saving} onClick={cancelRecord} data-record-cancel-edit>{t("rpCancelEdit")}</Button>
           )}
+          {phone ? null : <>
           {customButtons.filter((b) => !b.group).map((b) => (
             <Button key={`btn:${b.label}`} type="button" variant="outline" size="sm" data-custom-button={b.label} onClick={() => void b.handler()}>{s.translate(bundle, b.label)}</Button>
           ))}
@@ -1158,6 +1174,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {actions.secondary && onCancelDoc && (
             <Button type="button" variant="outline" disabled={!!saving} loading={saving === "Cancel"} onClick={() => void startCancel()}>{actionLabel("Cancel")}</Button>
           )}
+          </>}
           {primary && !(viewOnly && (primary === "Save" || primary === "Update")) && !(sectionEdit && primary === "Save" && !unsaved && !held)
             && !(ownSave && (primary === "Save" || primary === "Update")) && (
             <Button type="button" disabled={!!saving || (!held && actions.primaryDisabled) || (primary === "Amend" && !props.onAmend && !canAmend(meta))}
@@ -1166,9 +1183,17 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               {actionLabel(primary)}
             </Button>
           )}
+          {phone ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
           {typeof props.menu === "function" ? props.menu(liveCtx()) : props.menu}
         </div>
       )}
+      {/* R3: the host's toolbar buttons on phones: their own row under the header line, scrolling sideways when wide */}
+      {phone && props.toolbarExtra && !props.hideToolbar ? (
+        <div className="-mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1" data-sf-toolbar-strip="">{props.toolbarExtra}</div>
+      ) : null}
+      {phone && (notice || permissionsUnknown) ? (
+        <p role="status" data-permissions={!notice && permissionsUnknown ? "unknown" : undefined} className="-mt-3 text-xs text-muted-foreground">{notice || t("formReadOnly")}</p>
+      ) : null}
 
       <UnsavedChangesDialog open={pendingOpen !== null} saving={!!saving}
         onSave={() => void save(sectionPrimary).then((ok) => { if (ok && pendingOpen) openSection(pendingOpen); setPendingOpen(null); })}

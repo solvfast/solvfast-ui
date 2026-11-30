@@ -386,3 +386,7 @@ export type { PhonePresentation } from "./primitives/phone-sheet";
 // 0.11.0-rc.4 (R-Y5): subtree-wide display formats for the date / time fields
 export { DateDisplayProvider, useDateDisplay } from "./primitives/date-time-field";
 export type { DateDisplay } from "./primitives/date-time-field";
+// 0.11.0-rc.4 (R3 RESPLAYOUT): phone headers — Back through the navigation contract, primary + overflow actions
+export { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack } from "./primitives/header-actions";
+export type { HeaderAction, HeaderBack } from "./primitives/header-actions";
+export { RecordAsideButton, RecordAsideSheet } from "./record";

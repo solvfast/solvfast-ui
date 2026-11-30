@@ -26,7 +26,8 @@ import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
-import type { RecordPageSurface } from "../record/RecordPage";
+import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
+import { useIsPhone } from "../theme/breakpoints";
 import { htmlToText } from "../record/sanitize";
 import { useLocale } from "../theme/ThemeProvider";
 import type { FrappeDoc, FrappeDocField } from "../frappe/contract";
@@ -171,6 +172,10 @@ export function SayrRecordPage({
   onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", slaCountdown, railExtras, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
+  // R3: below 768 px the rail (lifecycle, SLA, playbook, tasks, attachments …) opens from a Details button as a bottom
+  // sheet, instead of sitting under the whole form
+  const phone = useIsPhone();
+  const [railOpen, setRailOpen] = React.useState(false);
   const api = useFrappeApi();
   const refreshDoc = useRefreshDoc();
   const ownFilter = form.fieldFilter;
@@ -316,11 +321,18 @@ export function SayrRecordPage({
     </RecordHeaderCard>
   );
 
-  const back = onBack ? (
+  const backButton = onBack ? (phone ? (
+    <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={onBack} aria-label={backLabel ?? t("rpBack")} title={backLabel ?? t("rpBack")} data-header-back="">
+      {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}
+    </Button>
+  ) : (
     <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onBack}>
       {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}{backLabel ?? t("rpBack")}
     </Button>
-  ) : null;
+  )) : null;
+  const back = phone ? (
+    <div className="flex items-center gap-1.5">{backButton}<RecordAsideButton onClick={() => setRailOpen(true)} /></div>
+  ) : backButton;
 
   const path = lc ? lifecyclePath(lc, doc, docinfo, isRTL, language) : [];
   const noLifecycle = !!data && !data.lifecycle_deployed && !data.lifecycle;
@@ -411,6 +423,23 @@ export function SayrRecordPage({
     ...Object.fromEntries([...parityCards, ...(extraCards ?? [])].map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.title ?? c.label} action={c.action}>{c.render(doc)}</RailCard>])),
   };
 
+  const railBody = (
+    <>
+        <CustomizeSections hidden={hidden} onToggle={toggle} extra={allExtra} />
+        {page.error ? <p role="alert" className="text-xs text-destructive">{page.error.message || t("rpLoadFailed")}</p> : null}
+        {/* No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook to show. */}
+        {noLifecycle ? null : lifecycleCard}
+        {[...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
+          .map((card) => <React.Fragment key={card}>{cards[card]}</React.Fragment>)}
+        {data ? (
+          <Card className="space-y-1 p-4 text-[11px] text-muted-foreground" data-rail-footer>
+            <FooterLine label={t("rpCreatedBy")} who={data.header.owner_name || data.header.owner} at={data.header.creation} isRTL={isRTL} language={language} />
+            <FooterLine label={t("rpEditedBy")} who={data.header.modified_by_name || data.header.modified_by} at={data.header.modified} isRTL={isRTL} language={language} />
+          </Card>
+        ) : null}
+    </>
+  );
+
   return (
     <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", surface === "glass" && "sf-record-page sf-sayr-record-glass")}
       data-sayr-record-page data-surface={surface === "glass" ? "glass" : undefined}>
@@ -446,20 +475,17 @@ export function SayrRecordPage({
         />
         </FrappeFormServices>
       </div>
+      {phone ? (
+        <RecordAsideSheet open={railOpen} onOpenChange={setRailOpen}>
+          <div className="space-y-4" aria-label={t("rpVisibleSections")} role="region">
+            {railBody}
+          </div>
+        </RecordAsideSheet>
+      ) : (
       <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" aria-label={t("rpVisibleSections")}>
-        <CustomizeSections hidden={hidden} onToggle={toggle} extra={allExtra} />
-        {page.error ? <p role="alert" className="text-xs text-destructive">{page.error.message || t("rpLoadFailed")}</p> : null}
-        {/* No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook to show. */}
-        {noLifecycle ? null : lifecycleCard}
-        {[...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
-          .map((card) => <React.Fragment key={card}>{cards[card]}</React.Fragment>)}
-        {data ? (
-          <Card className="space-y-1 p-4 text-[11px] text-muted-foreground" data-rail-footer>
-            <FooterLine label={t("rpCreatedBy")} who={data.header.owner_name || data.header.owner} at={data.header.creation} isRTL={isRTL} language={language} />
-            <FooterLine label={t("rpEditedBy")} who={data.header.modified_by_name || data.header.modified_by} at={data.header.modified} isRTL={isRTL} language={language} />
-          </Card>
-        ) : null}
+        {railBody}
       </aside>
+      )}
     </div>
   );
 }

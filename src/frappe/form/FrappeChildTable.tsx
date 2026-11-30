@@ -15,7 +15,9 @@
  * Standalone (no form controller), the table edits `rows` through `onRowsChange` with the same row model.
  */
 import * as React from "react";
-import { Download, Upload, X } from "lucide-react";
+import { ChevronRight, Download, Plus, Upload, X } from "lucide-react";
+import { cn } from "../../lib/cn";
+import { useIsPhone } from "../../theme/breakpoints";
 import { buildCsv, parseCsv, saveBlob } from "../../list/io/export";
 import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -216,6 +218,7 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
   const local = useLocalTableController(df, childMeta, parent, rows, onRowsChange);
   const ctl = controller ?? local;
   const [openRow, setOpenRow] = React.useState<string | null>(null);
+  const phone = useIsPhone();
   const [bulkNote, setBulkNote] = React.useState<{ text: string; error: boolean } | null>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   if (!childMeta) return <p className="text-sm text-destructive">{df.options}</p>;
@@ -311,6 +314,38 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
           ) : null}
         </div>
       ) : null}
+      {phone ? (
+        // R3 (mobile): rows as cards — the first columns as label / value pairs; a tap opens the row editor (a bottom sheet
+        // on phones) with every field, Insert / Duplicate / Delete. No sideways-scrolling grid on a phone.
+        <div className={cn("space-y-2", className)} data-grid-cards={df.fieldname} role="list" aria-label={label}>
+          {data.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-center text-sm text-muted-foreground">{t("rlNoRows")}</p> : null}
+          {data.map((r, i) => {
+            const bad = columns.some((c) => c.isInvalid?.(r, i));
+            return (
+              <div key={r.name} role="listitem">
+                <button type="button" onClick={() => open(i)} aria-label={fmt(t("rlEditRow"), i + 1)} data-grid-card={r.name}
+                  className={cn("w-full rounded-xl border bg-card p-3 text-start text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", bad || invalid ? "border-destructive" : "border-border")}>
+                  <span className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{fmt(t("rlRowN"), i + 1)}</span><ChevronRight className="size-4 rtl:rotate-180" aria-hidden /></span>
+                  <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
+                    {columns.slice(0, 4).map((c) => (
+                      <React.Fragment key={c.key}>
+                        <dt className="truncate text-muted-foreground">{c.label}</dt>
+                        <dd className={cn("min-w-0 break-words", c.isInvalid?.(r, i) && "text-destructive")}>{c.renderCell(r, i) || "—"}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                </button>
+              </div>
+            );
+          })}
+          {canAdd ? (
+            <Button type="button" variant="outline" size="sm" className="w-full" data-grid-card-add=""
+              onClick={() => { const r = ctl.add(); setOpenRow(r.name); ctl.onRowFormOpen?.(r); }}>
+              <Plus className="size-4" aria-hidden />{t("rlAddRow")}
+            </Button>
+          ) : null}
+        </div>
+      ) : (
       <DataGrid<FrappeDoc>
         label={label}
         rows={data}
@@ -333,6 +368,7 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
         canDragRow={(r) => (r as { _sortable?: unknown })._sortable !== false}
         onPasteCells={parity ? paste : undefined}
       />
+      )}
       {parity && bulkNote && !bulkEdit ? <p role="status" className="mt-1 text-xs text-muted-foreground">{bulkNote.text}</p> : null}
       <Dialog open={!!row} onOpenChange={(o) => { if (!o) setOpenRow(null); }}>
         {row && (

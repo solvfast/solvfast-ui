@@ -1,10 +1,12 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, PanelBottomOpen } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
+import { useIsPhone } from "../theme/breakpoints";
 
 /**
  * RecordPage — a record's details page as a layout: the toolbar (Back on the start side; Save, Actions and ⋯ on the
@@ -41,11 +43,71 @@ export interface RecordPageProps {
   /** "glass" (default): the record page's glass look (`sf-record-page`; needs glass.css). "plain": no record page
    *  surface styling — each component keeps its own surface classes. */
   surface?: RecordPageSurface;
+  /** 0.11.0-rc.4 (R3): where `aside` goes below 768 px. "sheet" (default): behind a "Details" button in the toolbar, in a
+   *  bottom sheet (the rail no longer sits under the whole form). "stack": under the main column (rc.3). */
+  phoneAside?: "sheet" | "stack";
+  /** The Details button's label and the sheet's title (default "Details" / "التفاصيل"). */
+  asideLabel?: string;
 }
 
-export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass" }: RecordPageProps) {
+/** 0.11.0-rc.4 (R3): the phone "Details" button that opens a record's rail in a bottom sheet. */
+export function RecordAsideButton({ onClick, label, className, iconOnly = true }: { onClick: () => void; label?: string; className?: string; iconOnly?: boolean }) {
+  const { t } = useLocale();
+  const name = label ?? t("rlDetails");
+  return (
+    <Button type="button" variant="outline" size={iconOnly ? "icon-sm" : "sm"} className={cn("shrink-0 gap-1.5", className)} onClick={onClick}
+      aria-label={iconOnly ? name : undefined} title={iconOnly ? name : undefined} data-record-aside-open="">
+      <PanelBottomOpen className="h-4 w-4" aria-hidden />{iconOnly ? null : name}
+    </Button>
+  );
+}
+
+/** 0.11.0-rc.4 (R3): a record's rail (lifecycle, SLA, playbook, attachments, …) in a bottom sheet on phones. */
+export function RecordAsideSheet({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; children: React.ReactNode }) {
+  const { t } = useLocale();
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="space-y-4 px-4" data-record-aside-sheet="">
+        <SheetTitle className="text-base">{title ?? t("rlDetails")}</SheetTitle>
+        <SheetDescription className="sr-only">{title ?? t("rlDetails")}</SheetDescription>
+        {children}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass", phoneAside = "sheet", asideLabel }: RecordPageProps) {
   const { isRTL } = useLocale();
   const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
+  const phone = useIsPhone();
+  const [asideOpen, setAsideOpen] = React.useState(false);
+  if (phone) {
+    // R3: one toolbar line — Back as an icon (its label is the name), Details (the rail in a sheet), the host's actions
+    const asideInSheet = !!aside && phoneAside === "sheet";
+    const backName = typeof back?.label === "string" ? back.label : undefined;
+    return (
+      <div className={cn(surface !== "plain" && "sf-record-page", "p-3 max-w-[1600px] mx-auto", className)} data-record-page>
+        {banner}
+        <div className="mb-3 flex min-h-11 flex-nowrap items-center gap-1.5" data-sf-header="record-toolbar">
+          {back ? (
+            <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
+              <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
+            </Button>
+          ) : null}
+          <div className="min-w-0 flex-1" />
+          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null}
+          <div className="flex min-w-0 flex-nowrap items-center gap-1.5">{actions}</div>
+        </div>
+        {between}
+        <div className="min-w-0 space-y-4">
+          {header}
+          {children}
+          {asideInSheet ? null : aside}
+        </div>
+        {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{aside}</RecordAsideSheet> : null}
+      </div>
+    );
+  }
   return (
     <div className={cn(surface !== "plain" && "sf-record-page", "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
       {banner}

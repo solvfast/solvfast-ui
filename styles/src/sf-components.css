@@ -138,3 +138,36 @@
   :where(.sf-theme) .sf-glass-dialog.sf-glass-dialog[data-state],
   :where(.sf-theme) .sf-bottom-sheet[data-state] { animation-duration: 1ms !important; }
 }
+
+/* 0.11.0-rc.4 (R3) — touch targets: on a coarse primary pointer (a finger) every control is at least 44 × 44 CSS px
+ * (WCAG 2.5.5 / Apple HIG / Material). Visual size is kept where growing it would break the look (checkbox, radio, switch:
+ * an invisible 44 px hit area around them). Mouse / trackpad (pointer: fine): unchanged — desktop is pixel-identical. */
+@media (pointer: coarse) {
+  :where(.sf-theme) button:not([role="checkbox"].h-4):not([role="radio"].aspect-square):not([role="switch"]),
+  :where(.sf-theme) summary,
+  :where(.sf-theme) a[aria-label],
+  :where(.sf-theme) [role="button"],
+  :where(.sf-theme) [role="tab"],
+  :where(.sf-theme) [role="combobox"],
+  :where(.sf-theme) .sf-dialog-close,
+  :where(.sf-theme) [data-sf-touch] { min-height: 2.75rem; min-width: 2.75rem; }
+  :where(.sf-theme) [role="menuitem"],
+  :where(.sf-theme) [role="menuitemcheckbox"],
+  :where(.sf-theme) [role="menuitemradio"],
+  :where(.sf-theme) [role="option"],
+  :where(.sf-theme) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]),
+  :where(.sf-theme) select { min-height: 2.75rem; }
+  :where(.sf-theme) button[role="checkbox"].h-4,
+  :where(.sf-theme) button[role="radio"].aspect-square,
+  :where(.sf-theme) button[role="switch"] { position: relative; }
+  :where(.sf-theme) button[role="checkbox"].h-4::after,
+  :where(.sf-theme) button[role="radio"].aspect-square::after,
+  :where(.sf-theme) button[role="switch"]::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  :where(.sf-theme) .sf-calendar { --cell-size: 2.75rem; }
+}
+
+/* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
+:where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }

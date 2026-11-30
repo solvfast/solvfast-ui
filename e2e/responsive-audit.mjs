@@ -41,6 +41,11 @@ export const TARGETS = [
   { id: "chart", kind: "section", area: "dashboards/charts" },
   { id: "type-config", kind: "section", area: "Type Configuration + Form Builder" },
   { id: "fieldtypes-layout", kind: "section", area: "Form Builder layout" },
+  { id: "ref-form", kind: "section", area: "form view (SHOWCASE reference)" },
+  { id: "ref-record", kind: "section", area: "record page (SHOWCASE reference)" },
+  { id: "responsive-headers", kind: "section", area: "page headers (R3 page)" },
+  { id: "responsive-overlays", kind: "section", area: "overlays (R3 page)", open: "[data-testid=resp-dialog-tall]" },
+  { id: "responsive-dashboard", kind: "section", area: "dashboard (R3 page)" },
   { id: "pg-cards", kind: "pg", view: "cards", area: "workspace / app overview" },
   { id: "pg-shell", kind: "pg", view: "shell", area: "navigation + global header" },
   { id: "pg-frappe", kind: "pg", view: "frappe", area: "form view + record page" },
@@ -89,12 +94,16 @@ async function measure(page, scope, coarse) {
         if (!visible(el) || /^(Show code|Hide code|عرض الشيفرة|إخفاء الشيفرة)$/.test((el.textContent || "").trim())) continue;
         const r = el.getBoundingClientRect();
         if (r.right < 0 || r.left > vw) continue;
-        if (r.width < 44 || r.height < 44) small.push({ el: label(el), w: Math.round(r.width), h: Math.round(r.height) });
+        // a hit area drawn by ::after (checkbox, radio, switch on a coarse pointer) counts
+        const a = getComputedStyle(el, "::after");
+        const aw = a.content && a.content !== "none" && a.position === "absolute" ? parseFloat(a.width) || 0 : 0;
+        const ah = a.content && a.content !== "none" && a.position === "absolute" ? parseFloat(a.height) || 0 : 0;
+        if (Math.max(r.width, aw) < 44 || Math.max(r.height, ah) < 44) small.push({ el: label(el), w: Math.round(r.width), h: Math.round(r.height) });
       }
     }
     // headers that wrap onto a second row: a flex row whose children sit on different lines
     const wrapped = [];
-    const headers = root.querySelectorAll("[data-sf-header], [data-record-header] .md\\:flex-row, [data-record-page] > .justify-between, .justify-between.flex-wrap, .sf-glass-pane.h-14");
+    const headers = root.querySelectorAll("[data-sf-header], [data-record-actions], [data-record-page] > .justify-between, .justify-between.flex-wrap, .sf-glass-pane.h-14");
     for (const h of headers) {
       if (!visible(h)) continue;
       const kids = [...h.children].filter(visible);
