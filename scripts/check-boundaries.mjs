@@ -39,6 +39,9 @@ const RULES = {
   calendar: { deny: [/^@tanstack/, /frappe/, /react-router/, /^sonner/, /^recharts/, /^react-hook-form/, /^\.\.\/(shell|frappe|toast|chart|form|cards|record)/] },
   // @solvfast/ui/sayr (0.7.0-dev.8): Sayr's own methods, over the Frappe client — never the shell or the List View
   sayr: { deny: [/^@tanstack/, /react-router/, /^\.\.\/(shell|list|cards|toast|chart|form)/] },
+  // 0.11.0-rc.4 (round 3): router-free navigation contracts (NavigationAdapter, Back, URL list state) — React + the list
+  // model's types only; never React Query, a router or the Frappe layer
+  navigation: { deny: [/^@tanstack/, /frappe/, /react-router/, /^sonner/, /^recharts/, /^react-hook-form/, /^\.\.\/(shell|frappe|toast|chart|form|cards|record|primitives)/] },
   "index.ts": { deny: [/^@tanstack/, /^\.\/(frappe|toast|chart|form)/, /^sonner/, /^recharts/, /^react-hook-form/] },
   // @solvfast/ui/lifecycle-diagram (Run 1 I1): React Flow + dagre (optional peers) over Core's lifecycle contract and
   // look; never React Query, the Frappe layer, the shell, the List View or the other optional entries
