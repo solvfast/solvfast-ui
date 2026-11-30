@@ -29,6 +29,7 @@ import { copyDoc } from "../form/model/copy";
 import { useDocAction } from "../hooks/useDocMutations";
 import { usePermissions } from "../hooks/usePermissions";
 import type { PrintSettingsInput } from "../list/print";
+import { useFrappeTranslate } from "../services/useTranslate";
 import { useRecordDocInfo } from "./data";
 import { customizeHref, formMenuItems, resolveMenuTarget, type FormMenuId, type MenuTarget } from "./formMenu";
 import { FrappeEmailComposer, type FrappeEmailComposerProps } from "./FrappeEmailComposer";
@@ -82,6 +83,13 @@ export interface FrappeRecordMenuProps {
    *  text fields and dialogs, only for the entries offered and enabled. Default false (a host with its own menu binds its
    *  own keys); `FrappeForm` turns it on unless `hotkeys={false}`. */
   shortcuts?: boolean;
+  /**
+   * 0.11.0-rc.4 (GAP-29, app request): a failed entry (Delete refused, Rename refused, …) is offered here first. Return
+   * `true` to claim it — the host showed it (e.g. its refusal dialog) and nothing is printed under the trigger; return
+   * `false` / nothing to keep the built-in line under the menu. Also called for the Shift+Ctrl/⌘+D delete shortcut.
+   * Default: none (the error is printed under the trigger, as before).
+   */
+  onError?: (error: unknown, item: { id: string }) => boolean | void;
   className?: string;
 }
 
@@ -100,6 +108,7 @@ const LABEL: Record<FormMenuId, keyof Messages> = {
 export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const { bundle, doc, dirty, printSettings, exclude, extra, className } = props;
   const { t } = useLocale();
+  const tr = useFrappeTranslate(bundle);
   const meta = bundle.meta;
   const { session } = useFrappeSettings();
   const actions = useDocAction();
@@ -120,6 +129,16 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const titleValue = meta.title_field ? doc[meta.title_field] : undefined;
   const deleteTitle = meta.autoname === "hash" && titleValue ? `${String(titleValue)} (${doc.name})` : doc.name;
   const writeClipboard = props.writeClipboard ?? ((text: string) => navigator.clipboard.writeText(text));
+
+  // rc.4: an error the host claims (`onError` → true) is not printed under the trigger
+  const onErrorRef = React.useRef(props.onError);
+  onErrorRef.current = props.onError;
+  const claimed = (id: string, action: () => void | Promise<unknown>): void | Promise<unknown> => {
+    const claim = (err: unknown) => { if (onErrorRef.current?.(err, { id }) === true) return; throw err; };
+    let result: void | Promise<unknown>;
+    try { result = action(); } catch (err) { claim(err); return; }
+    return result && typeof (result as Promise<unknown>).then === "function" ? (result as Promise<unknown>).catch(claim) : result;
+  };
 
   const run: Record<FormMenuId, () => unknown> = {
     print: () => (props.onPrint ? props.onPrint() : setDialog("print")),
@@ -155,11 +174,12 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const items: RecordMenuItem[] = [
     ...entries.map((e): RecordMenuItem => ({
       id: e.id, group: e.group, shortcut: e.shortcut, destructive: e.destructive, disabled: e.disabled,
-      label: e.id === "new" ? fmt(t("r35New"), meta.name) : t(LABEL[e.id]),
+      // rc.4 (app request): the DocType's name in the UI language (the provider's translations), as the Export dialog does
+      label: e.id === "new" ? fmt(t("r35New"), tr(meta.name, null)) : t(LABEL[e.id]),
       confirm: !e.confirm ? undefined
         : e.id === "delete" ? { title: fmt(t("r35DeleteConfirm"), deleteTitle), body: t("r35ConfirmBody"), confirmLabel: t("r35Delete") }
         : e.id === "reload" ? { body: t("r35ReloadDirty"), confirmLabel: t("r35Reload") } : true,
-      onSelect: () => { setNotice(""); return run[e.id]() as void | Promise<unknown>; },
+      onSelect: () => { setNotice(""); return claimed(e.id, () => run[e.id]() as void | Promise<unknown>); },
     })),
     ...(extra ?? []).map((x) => ({ group: "extra", ...x })),
   ];
@@ -231,7 +251,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>{t("recCancel")}</AlertDialogCancel>
               <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { setAskDelete(false); setNotice(""); void (run.delete() as Promise<unknown>).catch((err) => setNotice(err instanceof Error ? err.message : String(err))); }}>
+                onClick={() => { setAskDelete(false); setNotice(""); void Promise.resolve(claimed("delete", () => run.delete() as Promise<unknown>)).catch((err) => setNotice(err instanceof Error ? err.message : String(err))); }}>
                 {t("r35Delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
