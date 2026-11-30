@@ -124,6 +124,9 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  explanation marked `data-permissions="unknown"` (rule 9; before 0.4.0-dev.31 unknown offered it). */
   canCancelAllLinked?: (docs: LinkedDoc[]) => Promise<boolean | undefined> | boolean | undefined;
   onSaved?: (doc: FrappeDoc, action: SaveAction | "Cancel") => void;
+  /** 0.11.0-rc.4 (R-Y1): a failed Save / Submit / Update / Cancel. Return `true` when the host has shown the error (e.g.
+   *  in its own dialog): the form then shows no inline error copy — it still marks the fields the server named. */
+  onSaveError?: (error: unknown, action: SaveAction | "Cancel") => boolean | void;
   onDirtyChange?: (dirty: boolean) => void;
   /** Changes the host keeps outside this document that the form's Save also saves (e.g. a type's Form section): while
    *  `dirty` the form counts as not saved, and Save runs `save()` after the document's own save — alone when only they
@@ -733,7 +736,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       if (action === "Submit") await trigger("on_submit");
       return true;
     } catch (e) {
-      setError(e);
+      if (latestProps.current.onSaveError?.(e, action) !== true) setError(e);
       const fe = fieldErrorsFromFrappeError(e, bundle, (l) => s.translate(bundle, l));
       setFieldErrors(fe);
       const first = Object.keys(fe)[0];
@@ -758,7 +761,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       latestProps.current.onSaved?.(saved, "Cancel");
       await trigger("after_cancel");
     } catch (e) {
-      setError(e);
+      if (latestProps.current.onSaveError?.(e, "Cancel") !== true) setError(e);
     } finally {
       savingRef.current = false;
       setSaving(null);
