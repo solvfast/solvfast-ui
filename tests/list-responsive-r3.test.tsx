@@ -16,7 +16,7 @@ beforeAll(() => {
   for (const m of ["scrollIntoView", "setPointerCapture", "releasePointerCapture"]) proto[m] ??= () => {};
   proto.hasPointerCapture ??= () => false;
   // (min-width: 768px) matches only on "desktop"
-  window.matchMedia = ((q: string) => ({ matches: /min-width:\s*768px/.test(q) ? !phone : /min-width:\s*1024px/.test(q) ? !phone : false, media: q,
+  window.matchMedia = ((q: string) => ({ matches: /min-width:\s*(768|1024)px/.test(q) ? (q.startsWith("not") ? phone : !phone) : false, media: q,
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
 });
 beforeEach(() => { localStorage.clear(); phone = true; window.history.replaceState(null, "", "/"); });
