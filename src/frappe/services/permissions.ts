@@ -297,3 +297,23 @@ export function readableFields<F extends Pick<FrappeDocField, "permlevel">>(fiel
   if (!fields || !levels || !levels[0]?.read) return [];
   return fields.filter((f) => !!levels[Number(f.permlevel) || 0]?.read);
 }
+
+/**
+ * 0.11.0-rc.4 (GAP-16 / D-08, owner decision "traceback only for authorized developer/admin roles"): the role contract
+ * of "Show traceback", explicit. The DS default is the narrowest Frappe standard: the Administrator user and System
+ * Manager (`DEFAULT_TRACEBACK_ROLES`). An app adds its own administrator role by passing the list — e.g. Sayr apps
+ * `tracebackRoleCheck(["System Manager", "Sayr Platform Administrator"])` — the DS never names an app's role.
+ *
+ * Use with `FrappeProvider canSeeTraceback={tracebackRoleCheck(roles)}` (the provider resolves it against the session).
+ * A traceback is offered only when BOTH hold: the viewer passes this check AND the host says the site is in developer
+ * mode (`FrappeProvider developerMode`) — and only when the server sent one (`exc`, which System Settings control). No
+ * session / no roles → false (missing information denies). When the server already decided (a boot flag such as
+ * `can_see_traceback`), pass that boolean instead: the server's answer is authoritative.
+ */
+export const DEFAULT_TRACEBACK_ROLES: readonly string[] = Object.freeze(["System Manager"]);
+
+/** `(session) => boolean`: the Administrator user, or a session holding one of `roles` (default `DEFAULT_TRACEBACK_ROLES`). */
+export function tracebackRoleCheck(roles: readonly string[] = DEFAULT_TRACEBACK_ROLES): (session: FrappeSession | undefined) => boolean {
+  const allowed = new Set(roles);
+  return (session) => !!session && (isAdministrator(session) || (session.roles ?? []).some((r) => allowed.has(r) || r === "Administrator"));
+}

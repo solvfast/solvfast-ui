@@ -164,3 +164,6 @@ export { useFrappeRealtime, useRealtimeEvent, useFrappeProgress, FrappeProgressD
 export type { FrappeProgressState, UseFrappeProgressOptions, FrappeProgressDialogProps, NotificationLog, UseFrappeNotificationsOptions, FrappeNotificationsState } from "./realtime";
 // 0.11.0-rc.4 (round 3, RESPLIST M1): Desk's list-route filters as a `useUrlListState` codec
 export { frappeUrlFilterCodec, useFrappeUrlListState } from "./list/urlListState";
+// 0.11.0-rc.4 (DSGAPS, GAP-29 app request) — whether a DocType gets Desk's Quick Entry (decide a header button without mounting the list)
+export { quickEntryFields } from "./form/model/quickEntry";
+export type { QuickEntryFields, QuickEntryReason } from "./form/model/quickEntry";
