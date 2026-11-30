@@ -31,6 +31,8 @@ import { actsAsSystemManagerFor, canExport, canImport } from "./services/permiss
 import { FrappeReportExportDialog } from "./list/FrappeReportExportDialog";
 import { FrappeExportDialog, type ExportDialogLabels } from "./list/FrappeExportDialog";
 import type { ListQueryState } from "../list/useListState";
+import type { FilterQuery } from "../list/model/filters";
+import { queryToTuples } from "./list/tuples";
 import type { FrappeDoc } from "./contract";
 import { FrappeQuickEntry } from "./form/FrappeQuickEntry";
 import { newDoc, type DefaultsContext } from "./form/model/defaults";
@@ -326,10 +328,16 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const createCfgRaw = typeof create === "object" ? create : undefined;
   // Run 1 B-48 (Desk list_view.js:308-326 make_new_doc): a new document starts with the list's "=" / tree filters on
   // editable non-standard fields; the app's own route options win
+  // rc.4 (R3, B-48 race): from the filters the user SEES — the list's applied query, else the query it starts with (URL,
+  // `initialQuery`) — plus the app's base filters; not from the row request, which does not exist until List View Settings
+  // answered and the list reported its state (an early "Add" then started the document without the filters)
+  const shownQuery = f.appliedQuery ?? (data as { initialQuery?: FilterQuery }).initialQuery ?? rest.initialQuery;
   const filterOptions = React.useMemo(() => {
     const out: Record<string, unknown> = {};
     const fields = new Map(((f.bundle?.meta.fields ?? []) as { fieldname: string; read_only?: unknown }[]).map((df) => [df.fieldname, df]));
-    for (const flt of (f.request?.filters ?? []) as unknown[]) {
+    let fromQuery: unknown[] = [];
+    if (shownQuery && f.meta) { try { fromQuery = queryToTuples(shownQuery, f.meta); } catch { fromQuery = []; } }
+    for (const flt of [...((effectiveBaseFilters ?? []) as unknown[]), ...fromQuery]) {
       if (!Array.isArray(flt) || flt.length < 3) continue;
       // [doctype, field, op, value] or the 3-item [field, op, value] form
       const [dt, field, op, value] = (flt.length >= 4 ? flt : [doctype, ...flt]) as [string, string, string, unknown];
@@ -338,7 +346,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       if (df && !Number(df.read_only ?? 0) && !STD_FIELDS.has(String(field))) out[String(field)] = value;
     }
     return out;
-  }, [f.request?.filters, f.bundle, doctype]);
+  }, [shownQuery, effectiveBaseFilters, f.meta, f.bundle, doctype]);
   const createCfg = createCfgRaw ? { ...createCfgRaw, defaults: { ...createCfgRaw.defaults, routeOptions: { ...filterOptions, ...createCfgRaw.defaults?.routeOptions } } } : undefined;
   // P35 integration: `create` without render / onCreate → Quick Entry (eligible DocType) or the host's full form
   const qeDefault = !!createCfg && !createCfg.render && !createCfg.onCreate && !onCreate;
