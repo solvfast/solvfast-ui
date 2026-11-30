@@ -389,7 +389,9 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const currencyFields = React.useMemo(() => Object.values(meta?.fieldDefs ?? {}).filter((d) => d.fieldtype === "Currency" && d.options && !String(d.options).includes(":")).map((d) => String(d.options)), [meta]);
   const req = React.useMemo(
     () => (meta && state && !waitFy && settingsReady && linkMetasReady ? buildListRequest({ meta, columns: columns as never, state, baseFilters: o.baseFilters, searchFields: o.searchFields, chunkSize: o.chunkSize, fiscalYears, rowFields: true, extraFields: [...(indicatorCfg ? indicatorFields(indicatorCfg) : []), ...currencyFields] }) : null),
-    [meta, state, waitFy, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears, linkMetasReady],
+    // rc.4 (R3 loading delay): `settingsReady` is a dependency — List View Settings that answer AFTER the meta with
+    // `null` (most DocTypes) change nothing else, and without it the rows were never requested (stuck until Reload)
+    [meta, state, waitFy, settingsReady, columns, o.baseFilters, o.searchFields, o.chunkSize, fiscalYears, linkMetasReady],
   );
   // DS-C1: `<link>.<title_field> as <link>_<title_field>` for the requested Link fields with a title (list_view.js:203-210)
   const titleSelects = React.useMemo(() => (req ? req.fields.map((x) => String(x).replace(/^`?tab[^`]*`?\./, "").replace(/`/g, ""))

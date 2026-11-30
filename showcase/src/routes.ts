@@ -1,6 +1,6 @@
 /** Sections of the one-page showcase: groups → sections. Only what the package implements. */
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { Bell, Compass, Component, Database, Layers, Shapes, Table2, type LucideIcon } from "lucide-react";
+import { Bell, Compass, Component, Database, Hammer, Layers, Shapes, Table2, type LucideIcon } from "lucide-react";
 import { l, type L } from "./i18n";
 
 export interface Page { id: string; title: L; description: L; Component: LazyExoticComponent<ComponentType> }
@@ -337,5 +337,25 @@ const p36bSocial = () => import("./pages/p36b-social");
     Component: from(c010, "Consolidation010Page"),
   };
   group.pages.push(page);
+  PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
+}
+
+// 0.11.0 R3 — "Build an app": the developer reference. Complete Form View, Record page and List View examples on one
+// reference DocType (playground/src/demo/reference-site.ts, SIMULATED backend), the feedback / global UI and the Sayr
+// presentational components, and the coverage map of the 89 parity items. Placed right after Foundations.
+{
+  const ref = {
+    coverage: () => import("./pages/reference/coverage"),
+    form: () => import("./pages/reference/form"),
+    record: () => import("./pages/reference/record"),
+    list: () => import("./pages/reference/list"),
+  };
+  const group: Group = { id: "build", title: l("Build an app", "بناء تطبيق"), icon: Hammer, pages: [
+    { id: "ref-coverage", title: l("Coverage map (89 items)", "خريطة التغطية (89 بنداً)"), description: l("Every Sayr UI parity requirement → the DS component and file, its import path, the Showcase section that demonstrates it, the docs, and what stays in the apps or is Sayr business logic.", "كل متطلب تكافؤ ← مكوّن نظام التصميم وملفه ومسار الاستيراد وقسم العرض والتوثيق وما يبقى في التطبيقات أو منطق أعمال صاير."), Component: from(ref.coverage, "RefCoveragePage") },
+    { id: "ref-form", title: l("Form View (complete)", "عرض النموذج (كامل)"), description: l("SIMULATED backend — one complete FrappeForm: every common field type, tabs / sections / columns / collapsible, depends_on, fetch_from, Link + Quick Entry, child table with CSV / paste / reorder, Save / Submit / Cancel / Amend, Workflow, custom buttons, the ⋯ menu, Print, Email and Connections.", "خلفية محاكاة — نموذج FrappeForm كامل: كل أنواع الحقول الشائعة والتبويبات والأقسام والأعمدة والطي و depends_on والجلب التلقائي والرابط والإدخال السريع والجدول الفرعي والحفظ والاعتماد والإلغاء والتعديل وسير العمل والقائمة والطباعة والبريد والارتباطات."), Component: from(ref.form, "RefFormPage") },
+    { id: "ref-record", title: l("Record page (complete)", "صفحة السجل (كاملة)"), description: l("SIMULATED backend — Desk's form page from package components: FrappeForm header, status, toolbar and tabs; FrappeFormSidebar (Assigned To, Attachments, Tags, Shared With, Likes, created / modified); FrappeTimeline (comments with mentions, e-mail, field changes, assignments).", "خلفية محاكاة — صفحة نموذج ديسك من مكوّنات الحزمة: رأس FrappeForm والحالة والأدوات والتبويبات؛ FrappeFormSidebar؛ و FrappeTimeline."), Component: from(ref.record, "RefRecordPage") },
+    { id: "ref-list", title: l("List View (complete)", "عرض القائمة (كامل)"), description: l("SIMULATED backend — FrappeViews / FrappeListView: metadata columns, standard and advanced filters, saved filters, sort, group-by sidebar, status indicators, bulk actions, + Add with Quick Entry, the view switcher, counts and paging, the list menu and realtime refresh.", "خلفية محاكاة — FrappeViews / FrappeListView: الأعمدة والمرشحات والمرشحات المحفوظة والترتيب والتجميع والمؤشرات والإجراءات الجماعية والإدخال السريع ومبدّل العروض والصفحات والقائمة والتحديث الفوري."), Component: from(ref.list, "RefListPage") },
+  ] };
+  GROUPS.splice(1, 0, group);
   PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
 }
