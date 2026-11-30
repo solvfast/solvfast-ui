@@ -227,6 +227,7 @@ function ListSlowState({ message, action, onReload }: { message: string; action:
   );
 }
 
+const USER_NAMES_KEY = ["sf-frappe", "user-full-names"];
 /** A row-metadata column's key → its `rowMeta` option. */
 const META_KEY: Record<string, string> = { __indicator: "indicator", _assign: "assignees", _comments: "comments", _liked_by: "likes", _user_tags: "tags" };
 
@@ -259,7 +260,13 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     return out;
   }, [linkTitleKey, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   const [userInfo, setUserInfo] = React.useState<Record<string, ReportviewUser>>({});
-  const [userNames, setUserNames] = React.useState<Record<string, string>>({});
+  // rc.4 (R3 loading, cause 5): full names are shared by every list of the session (React Query cache), so a list opened
+  // again — or another list naming the same users — does not ask again after its rows
+  const namesQc = useQueryClient();
+  const [userNames, setUserNamesState] = React.useState<Record<string, string>>(() => namesQc.getQueryData<Record<string, string>>(USER_NAMES_KEY) ?? {});
+  const setUserNames = React.useCallback((up: (p: Record<string, string>) => Record<string, string>) => {
+    setUserNamesState((p) => { const n = up(p); namesQc.setQueryData(USER_NAMES_KEY, { ...(namesQc.getQueryData<Record<string, string>>(USER_NAMES_KEY) ?? {}), ...n }); return n; });
+  }, [namesQc]);
   // rc.4 (R3 loading delay, cause 1): link titles are looked up beside the rows ("<target>::<name>" → title), not joined
   // into the row request — the rows no longer wait for the link targets' metas
   const [linkTitles, setLinkTitles] = React.useState<Record<string, string>>({});
