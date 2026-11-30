@@ -13,15 +13,19 @@ for (const lang of ["en", "ar"]) {
   check(await sheet.locator("[data-filter-builder=inline]").count() === 1, `C ${lang}: filter editor in the sheet`);
   check(await sheet.locator("[data-sheet-section=saved]").count() === 1, `C ${lang}: saved filters in the sheet`);
   check(await sheet.locator("[data-sheet-section=more] button").count() >= 1, `C ${lang}: secondary actions (columns / ⋯) in the sheet`);
-  // add a filter row (first field, default operator) and type a value
+  // a standard filter (the quick Status filter in the sheet): the first real option
+  await sheet.locator("[data-sheet-section=quick] [role=combobox]").first().click();
+  const opts = page.getByRole("option");
+  const picked = (await opts.nth(1).textContent())?.trim();
+  await opts.nth(1).click();
+  await page.waitForTimeout(900);
+  // and an advanced one: add a row in the filter editor (it stays empty → not active until a value is set)
   await sheet.locator("[data-filter-builder=inline] button").filter({ hasText: /Add filter|إضافة/ }).click();
-  const input = sheet.locator("[data-filter-row] input").first();
-  if (await input.count()) await input.fill("visa");
-  await page.waitForTimeout(800);
+  check(await sheet.locator("[data-filter-row]").count() >= 1, `C ${lang}: advanced filter row added (picked quick filter "${picked}")`);
   const badge = await list.getByTestId("sf-list-controls").getAttribute("aria-label");
   check(/\(1\)/.test(badge ?? ""), `C ${lang}: active-filter indicator "${badge}"`);
   const g1 = await lastGet(page);
-  check(!!g1 && String(g1.filters).includes("visa"), `C ${lang}: server request carries the filter ${String(g1?.filters).slice(0, 80)}`);
+  check(!!g1 && String(g1.filters).includes("status"), `C ${lang}: server request carries the filter ${String(g1?.filters).slice(0, 80)}`);
   await sheet.locator("[data-sort-selector=inline] button[aria-pressed]").nth(1).click();
   await page.waitForTimeout(600);
   const g2 = await lastGet(page);
@@ -29,7 +33,7 @@ for (const lang of ["en", "ar"]) {
   await page.getByTestId("sf-list-sheet-clear").click();
   await page.waitForTimeout(800);
   const g3 = await lastGet(page);
-  check(!!g3 && !String(g3.filters).includes("visa"), `C ${lang}: Clear removes the filter from the request`);
+  check(!!g3 && !String(g3.filters).includes("status"), `C ${lang}: Clear removes the filter from the request ${String(g3?.filters).slice(0, 60)}`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `C ${lang}: no horizontal overflow with the sheet open`);
   await ctx.close();
 }

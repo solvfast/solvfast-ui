@@ -76,7 +76,7 @@ function MiniApp() {
   if (route?.startsWith("user/")) return <UserRecord name={route.slice(5)} />;
   return (
     <div data-testid="rl-list">
-      <FrappeListView doctype="ToDo" urlState like={false} storage={null} bulk={{}} groupByFields={["status", "priority"]} controls={{ sortMenu: true }}
+      <FrappeListView doctype="ToDo" urlState like={false} serverStorage={{ savedFilters: { fallback: "local" }, userSettings: false }} bulk={{}} groupByFields={["status", "priority"]} controls={{ sortMenu: true }}
         onRowClick={(r) => nav.navigate(routeHref(`todo/${String((r as { name?: unknown }).name)}`, false))} />
     </div>
   );
