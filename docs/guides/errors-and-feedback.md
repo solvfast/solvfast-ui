@@ -100,6 +100,17 @@ change, so links and `href`s keep working. Longer names are matched first, and o
 `FrappeTracebackDialog`: `open`, `onOpenChange`, `traceback` (plain text), `copyText`. `FrappeErrorState` already
 opens it for you.
 
+### Refusal dialogs without the bridge, page titles, 403 (rc.4)
+- **Your own message host:** `createRefusalDialogs({ show: (m) => messages.show(m, { replace: true }) })` (or
+  `refusals.setShow(fn)` once the host exists) — no `RefusalBridge` needed. A mounted bridge still wins while mounted.
+- **The page's heading as the title:** `refusals.notify(e, (e) => toast.error(title, …), { title })`,
+  `refusals.refusalDialog(e, { title })`. It is used only when the server gave no title and it is not the error's own
+  text again (`refusals.refusalTexts(e)` lists what the person reads).
+- **403:** any HTTP 403 (not only PermissionError) is titled "Not permitted"; without a server sentence the body is
+  "You are not permitted to do this." — override with `notPermittedTitle` / `notPermittedMessage` (string or `(rtl) => string`).
+- Studio's `surfacing` hand-off (a page that formats an error and toasts it without passing it) is an app shim and is not
+  in the DS: pass the error to `notify` instead.
+
 ### Error kinds
 `FrappeErrorKind` is one of `permission`, `not_found`, `duplicate`, `timestamp`, `mandatory`, `link`, `validation`,
 `csrf`, `session_expired`, `too_large`, `rate_limited`, `unavailable`, `network`, `server`.

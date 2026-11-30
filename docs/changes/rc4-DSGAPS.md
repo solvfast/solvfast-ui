@@ -53,6 +53,13 @@ All additive; no export removed, no prop removed. Defaults unchanged unless list
 - `FrappeLinkSearchDialog`: each opening starts from `initialText` with no filters (a host keeping it mounted).
 - `GeolocationMap`: a value that arrives while Leaflet loads is the one drawn.
 
+- `createRefusalDialogs` (COMPAT / Studio parity, additive): `show` option + `setShow()` to use the host's own message host
+  instead of `RefusalBridge` (a mounted bridge still wins while mounted); per-call `{ title, rtl }` on `refusalDialog`,
+  `notify(e, fallback, opts)` and `refusalMessages(e, opts)` (the page's heading becomes the title when the server gave
+  none and it does not repeat the error's text); any HTTP 403 is "Not permitted", with `notPermittedTitle` /
+  `notPermittedMessage` options and a fallback body when the server sent no sentence; `refusalTexts(e)`; kinds checked
+  duck-typed (any object with a blocking `kind`). Type `RefusalCallOptions`.
+
 ## Fixed
 - The form sidebar's "Assigned to" showed a ToDo's Text Editor description as raw HTML (`<p>…`); it is plain text now.
   (SHOWCASE #ref-record)

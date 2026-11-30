@@ -23,11 +23,14 @@
  * they exist (`FrappeRecordMenu onError`, `FrappeForm onSaveError` once available): this wrapper is the app-wide
  * fallback the apps used in rc.3.
  *
- * Mount `<RefusalBridge />` once under the FrappeProvider (it hands the provider's message dialog to the instance).
- * Without a mounted bridge nothing is shown and every call returns false (the caller's own fallback runs).
+ * Mount `<RefusalBridge />` once under the FrappeProvider (it hands the provider's message dialog to the instance), or
+ * pass the host's own message host as `show` (rc.4). Without either nothing is shown and every call returns false (the
+ * caller's own fallback runs). rc.4 also covers Studio's serverRefusal.ts: per-call `{ title, rtl }`, any HTTP 403 as
+ * "Not permitted" with a fallback body, `refusalTexts`.
  */
 import * as React from "react";
 import { FrappeError, visibleMessages } from "../client";
+import { htmlToText } from "./ServerHtml";
 import type { FrappeErrorKind, FrappeMessage } from "../contract";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useFrappeMessages } from "./messages";
@@ -49,6 +52,27 @@ export interface RefusalDialogsOptions {
   keepError?: (e: FrappeError) => boolean;
   /** Right-to-left now? Default: `document.documentElement.dir === "rtl"`. */
   isRTL?: () => boolean;
+  /**
+   * rc.4 (COMPAT, Studio): show the dialog through the host's own message host instead of mounting `RefusalBridge`
+   * (e.g. `show: (m) => frappeMessages.show(m, { replace: true })`). With it, every call works without a bridge; a
+   * mounted bridge still takes over while it is mounted. `setShow` swaps it later.
+   */
+  show?: (messages: FrappeMessage[]) => void;
+  /** rc.4: the title of a permission refusal (HTTP 403 / PermissionError). Default "Not permitted" / "غير مسموح" (the
+   *  bridge uses the package's `feErrPermission` in the UI language). */
+  notPermittedTitle?: string | ((rtl: boolean) => string);
+  /** rc.4: the body of a 403 the server sent no sentence for (no `_error_message`, no messages, empty error text).
+   *  Default "You are not permitted to do this." / "غير مسموح لك بهذا الإجراء." */
+  notPermittedMessage?: string | ((rtl: boolean) => string);
+}
+
+/** rc.4: per-call presentation (`refusalDialog(e, opts)`, `notify(e, fallback, opts)`, `refusalMessages(e, opts)`). */
+export interface RefusalCallOptions {
+  /** The page's own heading — the dialog title when the server gave none, unless it only repeats the error's text
+   *  (Studio's toast-title rule). */
+  title?: string;
+  /** Right-to-left for this call (default: the instance's `isRTL()`). */
+  rtl?: boolean;
 }
 
 export interface RefusalDialogs {
@@ -58,16 +82,20 @@ export interface RefusalDialogs {
   rememberBody(error: FrappeError, body: Record<string, unknown>): void;
   /** A refusal that blocks the action (by kind). */
   isBlockingRefusal(e: unknown): e is FrappeError;
-  /** Desk's dialog content for a refusal, with business DocType names. */
-  refusalMessages(error: FrappeError, rtl?: boolean): FrappeMessage[];
-  /** Open the dialog for a blocking refusal (true; once per error object), else false. */
-  refusalDialog(e: unknown): boolean;
+  /** Desk's dialog content for a refusal, with business DocType names. rc.4: or per-call options (title, rtl). */
+  refusalMessages(error: FrappeError, rtlOrOptions?: boolean | RefusalCallOptions): FrappeMessage[];
+  /** The plain sentences a person reads for this error (HTML stripped, whitespace squashed) — Studio's `refusalTexts`. */
+  refusalTexts(error: FrappeError): string[];
+  /** Open the dialog for a blocking refusal (true; once per error object), else false. rc.4: `opts.title` / `opts.rtl`. */
+  refusalDialog(e: unknown, opts?: RefusalCallOptions): boolean;
+  /** rc.4: route the dialog to another message host (null: back to the option / the bridge). */
+  setShow(show: ((messages: FrappeMessage[]) => void) | null): void;
   /** This error was already shown in the dialog. */
   shownInDialog(e: unknown): boolean;
   /** A form's caught error: the dialog for a blocking refusal (the inline line cleared), else the message inline. */
   reportInline(e: unknown, setInline: (message: string) => void): void;
-  /** The dialog for a blocking refusal, else `fallback(e)` (e.g. a toast). */
-  notify(e: unknown, fallback: (e: unknown) => void): void;
+  /** The dialog for a blocking refusal, else `fallback(e)` (e.g. a toast). rc.4: `opts.title` / `opts.rtl`. */
+  notify(e: unknown, fallback: (e: unknown) => void, opts?: RefusalCallOptions): void;
   /** Wrap a client's saveDoc / cancelDoc / deleteDoc (see the module comment). */
   withRefusalDialogs<A extends object>(api: A): A;
 }
@@ -81,35 +109,50 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
   const isRTL = options.isRTL ?? defaultRTL;
   const bodies = new WeakMap<FrappeError, Record<string, unknown>>();
   const presented = new WeakSet<object>();
-  // set by the mounted bridge
-  let sink: ((messages: FrappeMessage[]) => void) | null = null;
-  let notPermitted: (rtl: boolean) => string = (rtl) => (rtl ? "غير مسموح" : "Not permitted");
+  // the mounted bridge's host wins while mounted; else `setShow`'s; else the `show` option
+  let bridgeSink: ((messages: FrappeMessage[]) => void) | null = null;
+  let hostSink: ((messages: FrappeMessage[]) => void) | null = options.show ?? null;
+  const sinkNow = () => bridgeSink ?? hostSink;
+  const fromOption = (o: string | ((rtl: boolean) => string) | undefined, rtl: boolean) => (typeof o === "function" ? o(rtl) : o);
+  let bridgeNotPermitted: string | null = null;
+  const notPermitted = (rtl: boolean) => fromOption(options.notPermittedTitle, rtl) ?? bridgeNotPermitted ?? (rtl ? "غير مسموح" : "Not permitted");
+  const notPermittedMessage = (rtl: boolean) => fromOption(options.notPermittedMessage, rtl) ?? (rtl ? "غير مسموح لك بهذا الإجراء." : "You are not permitted to do this.");
   let contextLabels: Readonly<Record<string, string>> | null = null;
 
   const labelsFor = (rtl: boolean) => (typeof options.labels === "function" ? options.labels(rtl) : options.labels ?? contextLabels ?? undefined);
   // duck-typed as in Studio's serverRefusal.ts: an error from another copy of the package (or a quiet copy) still counts
   const isBlockingRefusal = (e: unknown): e is FrappeError =>
-    !!e && typeof e === "object" && (e instanceof FrappeError || (typeof (e as FrappeError).status === "number" && e instanceof Error))
-    && typeof (e as FrappeError).kind === "string" && blocking.has((e as FrappeError).kind);
+    !!e && typeof e === "object" && typeof (e as FrappeError).kind === "string" && blocking.has((e as FrappeError).kind);
+  const squash = (x: string) => x.replace(/\s+/g, " ").trim();
+  const refusalTexts = (error: FrappeError): string[] => {
+    const shown = visibleMessages(error.messages ?? []).map((m) => squash(htmlToText(m.message))).filter(Boolean);
+    return error.status === 403 || !shown.length ? [squash(error.message ?? "")] : shown;
+  };
 
-  function refusalMessages(error: FrappeError, rtl = isRTL()): FrappeMessage[] {
+  function refusalMessages(error: FrappeError, rtlOrOptions?: boolean | RefusalCallOptions): FrappeMessage[] {
+    const o: RefusalCallOptions = typeof rtlOrOptions === "boolean" ? { rtl: rtlOrOptions } : rtlOrOptions ?? {};
+    const rtl = o.rtl ?? isRTL();
+    // the page's own heading, unless it only repeats what the person reads anyway
+    const own = o.title && !refusalTexts(error).includes(squash(o.title)) ? o.title : undefined;
     const labels = labelsFor(rtl);
     const swap = createDoctypeNameSwap(labels);
     const named = (m: FrappeMessage): FrappeMessage => ({ ...m, message: translateDoctypeNames(m.message, labels), ...(m.title ? { title: swap(m.title) } : {}) });
     const body = bodies.get(error) ?? {};
-    const shown = visibleMessages(error.messages);
-    if (error.kind === "permission") {
+    const shown = visibleMessages(error.messages ?? []);
+    if (error.kind === "permission" || error.status === 403) {
       const raw = typeof body._error_message === "string" && body._error_message.trim() ? body._error_message : undefined;
-      return [named({ title: notPermitted(rtl), indicator: "red", message: raw ?? (shown.length ? shown.map((m) => m.message).join("<br>") : error.message) })];
+      const message = raw ?? (shown.length ? shown.map((m) => m.message).join("<br>") : error.message?.trim() ? error.message : notPermittedMessage(rtl));
+      return [named({ title: notPermitted(rtl), indicator: "red", message })];
     }
-    if (!shown.length) return [named({ indicator: "red", message: error.message })];
-    return shown.map((m) => named({ ...m, indicator: m.indicator || "red" }));
+    if (!shown.length) return [named({ ...(own ? { title: own } : {}), indicator: "red", message: error.message })];
+    return shown.map((m) => named({ ...m, ...(m.title ? {} : own ? { title: own } : {}), indicator: m.indicator || "red" }));
   }
 
-  function refusalDialog(e: unknown): boolean {
+  function refusalDialog(e: unknown, opts?: RefusalCallOptions): boolean {
     if (!!e && typeof e === "object" && presented.has(e)) return true;
+    const sink = sinkNow();
     if (!isBlockingRefusal(e) || !sink) return false;
-    sink(refusalMessages(e));
+    sink(refusalMessages(e, opts));
     presented.add(e);
     return true;
   }
@@ -119,12 +162,11 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
     const { t } = useLocale();
     const labels = useDoctypeLabels();
     React.useEffect(() => {
-      sink = (messages) => show(messages, { replace: true });
-      return () => { sink = null; };
+      bridgeSink = (messages) => show(messages, { replace: true });
+      return () => { bridgeSink = null; };
     }, [show]);
     contextLabels = labels;
-    const title = t("feErrPermission");
-    notPermitted = () => title;
+    bridgeNotPermitted = t("feErrPermission");
     return null;
   }
 
@@ -168,13 +210,15 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
     rememberBody: (error, body) => { bodies.set(error, body); },
     isBlockingRefusal,
     refusalMessages,
+    refusalTexts,
     refusalDialog,
+    setShow(next) { hostSink = next ?? options.show ?? null; },
     shownInDialog: (e) => !!e && typeof e === "object" && presented.has(e),
     reportInline(e, setInline) {
       if (refusalDialog(e)) { setInline(""); return; }
       setInline(e instanceof Error ? e.message : String(e));
     },
-    notify(e, fallback) { if (!refusalDialog(e)) fallback(e); },
+    notify(e, fallback, opts) { if (!refusalDialog(e, opts)) fallback(e); },
     withRefusalDialogs,
   };
 }
