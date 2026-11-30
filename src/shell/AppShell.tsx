@@ -18,6 +18,8 @@ import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
 import { deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { useIsPhone } from "../theme/breakpoints";
+import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
 
 export interface AppShellProps
   extends Pick<NavbarProps, "help" | "search" | "notifications" | "showLanguageToggle" | "showThemeToggle" | "actions" | "companyLogo" | "user"> {
@@ -46,6 +48,14 @@ export interface AppShellProps
    *  page.js:747-764 / toolbar.js:71-74 set it per page); a function builds it; `false` leaves `document.title` alone.
    *  The previous title is restored when the shell unmounts. */
   documentTitle?: boolean | ((pageTitle: string, brand: string) => string);
+  /** 0.11.0-rc.4 (R3), phones: the top bar's Back (in place of the logo) through the navigation contract — shown when a
+   *  NavigationProvider reports an in-app entry behind this page, or when `fallbackHref` is set (e.g. a record's list);
+   *  hidden otherwise. `false`: never. Tablet / desktop: unchanged (no Back in the bar). */
+  back?: HeaderBack | false;
+  /** 0.11.0-rc.4 (R3), phones: the page's main action, kept visible in the top bar. */
+  primaryAction?: HeaderAction;
+  /** 0.11.0-rc.4 (R3), phones: actions for the top bar's ⋯ menu (with the language and theme switches). */
+  overflowActions?: readonly HeaderAction[];
   children: React.ReactNode;
 }
 
@@ -62,8 +72,11 @@ function readBool(key: string | null | undefined): boolean | undefined {
 export function AppShell({
   brand, items, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
-  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, children,
+  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
+  back = {}, primaryAction, overflowActions, children,
 }: AppShellProps) {
+  const phone = useIsPhone();
+  const backNav = useHeaderBack({ back });
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();
   const mainRef = React.useRef<HTMLElement>(null);
@@ -132,10 +145,12 @@ export function AppShell({
             title={<><span ref={setTitleSlot} data-title-slot="" className="contents" />{claims.length ? null : pageTitle}</>} help={help} search={search} notifications={notifications}
             showLanguageToggle={showLanguageToggle} showThemeToggle={showThemeToggle} actions={actions}
             companyLogo={companyLogo} user={user}
+            back={phone && backNav.show ? { onClick: backNav.onClick, label: backNav.label } : undefined}
+            titleText={claims.length ? undefined : pageTitle} primaryAction={primaryAction} overflowActions={overflowActions}
             logo={brand.logoSrc ? { src: brand.logoSrc, alt: brandName, onClick: brand.href ? () => onNavigate(brand.href!) : undefined } : undefined}
           />
         </div>
-        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overflow-x-hidden overscroll-contain pt-14 pb-16 md:pb-0">
+        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-16 md:pb-0">
           <ShellTitleContext.Provider value={titleApi}>{children}</ShellTitleContext.Provider>
         </main>
       </div>

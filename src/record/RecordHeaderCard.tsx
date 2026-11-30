@@ -123,14 +123,15 @@ export function RecordHeaderIcon({ icon: Icon, color, className }: {
 function PageRecordHeader({ title, titlePrefix, name, avatar, status, statusNode, titleExtra, facts, value, chips, actions, children, className }: RecordHeaderCardProps) {
   return (
     <div className={cn("relative overflow-hidden rounded-2xl border border-border bg-card", className)} data-record-header="page">
-      <div className="relative p-5 space-y-4">
+      <div className="relative p-5 space-y-4 max-md:p-4">
         <div className="flex flex-col md:flex-row md:items-start gap-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
             {avatar}
             <div className="flex-1 min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 {titlePrefix != null ? <span className="text-xl md:text-2xl font-semibold text-foreground">{titlePrefix}</span> : null}
-                <h1 className="min-w-0 max-w-full truncate text-xl md:text-2xl font-semibold text-foreground">{title}</h1>
+                {/* R3: on phones the title wraps to two lines (then clamps) instead of cutting at "Mariam Al…"; `title` keeps it whole */}
+                <h1 className="min-w-0 max-w-full truncate text-xl md:text-2xl font-semibold text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words" title={typeof title === "string" ? title : undefined}>{title}</h1>
                 {name ? <span className="font-mono text-xs text-muted-foreground">#{name}</span> : null}
                 {statusNode ?? (status ? <Badge variant={status.variant ?? "outline"} data-status={status.key}>{status.label}</Badge> : null)}
                 {titleExtra}
@@ -162,7 +163,8 @@ function PageRecordHeader({ title, titlePrefix, name, avatar, status, statusNode
               {children}
             </div>
           </div>
-          {actions ? <div className="flex flex-wrap items-center gap-1.5 md:self-start md:ms-auto md:pt-1 shrink-0">{actions}</div> : null}
+          {/* R3: on phones the quick actions are one row that scrolls sideways (never 2–3 wrapped rows) */}
+          {actions ? <div className="flex flex-wrap items-center gap-1.5 md:self-start md:ms-auto md:pt-1 shrink-0 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 max-md:[&>*]:shrink-0" data-record-actions="">{actions}</div> : null}
         </div>
       </div>
     </div>

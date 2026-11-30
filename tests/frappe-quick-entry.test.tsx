@@ -177,3 +177,32 @@ describe("F6 Link 'Create a new X' opens Quick Entry and writes the new name bac
     expect(within(dialog).queryByRole("button", { name: "Edit Full Form" })).toBeNull();
   });
 });
+
+describe("R-Y7 Link 'Advanced Search' (Desk link_selector.js)", () => {
+  it("the dropdown offers Advanced Search; it opens FrappeLinkSearchDialog with the typed text", async () => {
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />);
+    const box = await screen.findByRole("combobox", { name: /Contact/ });
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box, { target: { value: "Ann" } });
+    await tick(600);
+    fireEvent.click(await screen.findByRole("option", { name: "Advanced Search" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Search Contact" })).toBeTruthy();
+    expect([...dialog.querySelectorAll("input")].some((i) => i.value === "Ann")).toBe(true);
+  });
+});
+
+describe("R-Y7 negatives", () => {
+  it("no Advanced Search for a target the session cannot read (rule 9)", async () => {
+    // Visit is readable by "Field Agent"; Contact (real 15.110 meta) is not
+    VISIT.permissions = [{ role: "Field Agent", permlevel: 0, read: 1, write: 1 }];
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />, { session: { user: "u@x", roles: ["Field Agent"] } });
+    const box = await screen.findByRole("combobox", { name: /Contact/ }).catch(() => null);
+    expect(box).toBeTruthy();
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box as HTMLInputElement, { target: { value: "Ann" } });
+    await tick(700);
+    expect(screen.queryByRole("option", { name: "Advanced Search" })).toBeNull();
+    delete VISIT.permissions;
+  });
+});

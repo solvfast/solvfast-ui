@@ -247,6 +247,18 @@ export function FrappeField(props: FrappeFieldProps) {
       </FieldShell>
     );
 
+  // ---- 0.11.0-rc.4 (R-Y3): a control the app registered for this fieldtype (FormServices.fieldControls) wins ----
+  const Registered = s.fieldControls?.[ft];
+  if (Registered) {
+    const raw = value == null || value === "" ? null : typeof value === "string" ? value : JSON.stringify(value);
+    return shell(
+      <Registered id={id} value={raw} onChange={(v) => onChange(v ?? "")} readOnly={read} invalid={invalid} placeholder={placeholder}
+        df={{ fieldtype: ft, options: df.options == null ? null : str(df.options), label, fieldname: df.fieldname }}
+        {...(onlyInput ? aria : { "aria-labelledby": `${id}-label` })} {...(error || description ? { "aria-describedby": errId } : {})} />,
+      { noLabelFor: true },
+    );
+  }
+
   // ---- no control for this fieldtype: the stored value, read-only (reported by the form) ----
   if (!SUPPORTED_FIELDTYPES.has(ft)) {
     const raw = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
