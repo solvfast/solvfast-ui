@@ -32,6 +32,7 @@ npm run showcase:preview    # serves showcase/dist at http://127.0.0.1:4850/
 ```sh
 npm run showcase:build && npm run showcase:preview   # in one terminal
 node e2e/showcase-smoke.mjs                          # in another: [baseUrl] [screenshotDir]
+# options: ONLY='^ref-' (only matching sections and checks), CHROME=<browser binary>, VERBOSE=1 (print each check)
 ```
 
 The smoke test opens every section from its address in light/dark × English/Arabic. It fails on any page error, console error, wrong `dir` or theme on `<html>`, more than one section open, a section not scrolled into view, or sideways scrolling (desktop and phone width). It also checks:
@@ -49,6 +50,28 @@ The smoke test opens every section from its address in light/dark × English/Ara
 | `src/pages/*.tsx` | Section bodies, one module per group; they use `Section` (a block), `Example` (live example + "Show code") and `Props` from `src/doc/Doc.tsx` |
 | `src/layout/Layout.tsx` | The frame: header bar/pill (language, theme), the sidebar and its icon rail, the phone bar and menu |
 | `src/demos/AppShellDemo.tsx` | The app shell full screen (`#/demo/app-shell`), embedded on the App shell page |
+
+## Build an app (0.11.0, the developer reference)
+
+The second group, right after Foundations, is where an app developer starts. Every example renders the exported package
+components (`@ui` / `@ui/frappe` → `src/index.ts` / `src/frappe/index.ts`; Sayr pieces from `src/sayr/index.ts`) over the
+**simulated reference site** `playground/src/demo/reference-site.ts`: one authored DocType, *Service Request*, built to use
+every common Frappe form feature (all common field types on four tabs, collapsible sections with
+`collapsible_depends_on`, `depends_on` / `mandatory_depends_on` / `read_only_depends_on`, `fetch_from`, Link + Quick Entry,
+Dynamic Link, a child table with `allow_bulk_edit`, a Table MultiSelect, submit / cancel / amend, an optional Workflow, a
+print format and a Connections dashboard) and twelve realistic requests. Each section opens with a **Simulated backend**
+badge (evidence level L3 — never real-backend verification), a "What this example covers" list keyed by checklist ID, the
+host callbacks it received and the server calls the package made.
+
+| Section | What it shows |
+|---|---|
+| `#ref-coverage` | the 89 parity items → DS component + file, import path, Showcase section, docs, app-only / Sayr business (`coverage.json`) |
+| `#ref-form` | a complete `FrappeForm` (new / draft / submitted / cancelled / workflow) with custom buttons, a Create menu, the ⋯ menu, Print, Email, Connections |
+| `#ref-record` | Desk's record page: `FrappeForm` + `FrappeFormSidebar` (assign, attachments, tags, share, likes) + `FrappeTimeline` (comments, e-mail, versions) |
+| `#ref-list` | `FrappeViews` / `FrappeListView`: filters, saved filters, group-by sidebar, indicators, bulk actions, Quick Entry, views, paging, realtime; rows open a sheet |
+
+`node showcase/scripts/coverage.mjs [out.md]` validates `coverage.json` (files exist and export the symbols, the symbols
+reach their package entry, the anchors exist) and writes the coverage matrix as markdown.
 
 ## The Frappe layer group (Phase 26)
 
