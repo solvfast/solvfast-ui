@@ -349,13 +349,47 @@ const p36bSocial = () => import("./pages/p36b-social");
     form: () => import("./pages/reference/form"),
     record: () => import("./pages/reference/record"),
     list: () => import("./pages/reference/list"),
+    feedback: () => import("./pages/reference/feedback"),
+    global: () => import("./pages/reference/global"),
+    sayr: () => import("./pages/reference/sayr"),
+    optional: () => import("./pages/reference/optional"),
   };
   const group: Group = { id: "build", title: l("Build an app", "بناء تطبيق"), icon: Hammer, pages: [
     { id: "ref-coverage", title: l("Coverage map (89 items)", "خريطة التغطية (89 بنداً)"), description: l("Every Sayr UI parity requirement → the DS component and file, its import path, the Showcase section that demonstrates it, the docs, and what stays in the apps or is Sayr business logic.", "كل متطلب تكافؤ ← مكوّن نظام التصميم وملفه ومسار الاستيراد وقسم العرض والتوثيق وما يبقى في التطبيقات أو منطق أعمال صاير."), Component: from(ref.coverage, "RefCoveragePage") },
     { id: "ref-form", title: l("Form View (complete)", "عرض النموذج (كامل)"), description: l("SIMULATED backend — one complete FrappeForm: every common field type, tabs / sections / columns / collapsible, depends_on, fetch_from, Link + Quick Entry, child table with CSV / paste / reorder, Save / Submit / Cancel / Amend, Workflow, custom buttons, the ⋯ menu, Print, Email and Connections.", "خلفية محاكاة — نموذج FrappeForm كامل: كل أنواع الحقول الشائعة والتبويبات والأقسام والأعمدة والطي و depends_on والجلب التلقائي والرابط والإدخال السريع والجدول الفرعي والحفظ والاعتماد والإلغاء والتعديل وسير العمل والقائمة والطباعة والبريد والارتباطات."), Component: from(ref.form, "RefFormPage") },
     { id: "ref-record", title: l("Record page (complete)", "صفحة السجل (كاملة)"), description: l("SIMULATED backend — Desk's form page from package components: FrappeForm header, status, toolbar and tabs; FrappeFormSidebar (Assigned To, Attachments, Tags, Shared With, Likes, created / modified); FrappeTimeline (comments with mentions, e-mail, field changes, assignments).", "خلفية محاكاة — صفحة نموذج ديسك من مكوّنات الحزمة: رأس FrappeForm والحالة والأدوات والتبويبات؛ FrappeFormSidebar؛ و FrappeTimeline."), Component: from(ref.record, "RefRecordPage") },
     { id: "ref-list", title: l("List View (complete)", "عرض القائمة (كامل)"), description: l("SIMULATED backend — FrappeViews / FrappeListView: metadata columns, standard and advanced filters, saved filters, sort, group-by sidebar, status indicators, bulk actions, + Add with Quick Entry, the view switcher, counts and paging, the list menu and realtime refresh.", "خلفية محاكاة — FrappeViews / FrappeListView: الأعمدة والمرشحات والمرشحات المحفوظة والترتيب والتجميع والمؤشرات والإجراءات الجماعية والإدخال السريع ومبدّل العروض والصفحات والقائمة والتحديث الفوري."), Component: from(ref.list, "RefListPage") },
+    { id: "ref-feedback", title: l("Feedback & errors", "التنبيهات والأخطاء"), description: l("SIMULATED backend — server refusals as Desk's dialogs by error kind (validation, mandatory, 403, link, timestamp, duplicate, linked), the error state with the role-gated developer traceback, toasts, confirmations, publish_progress and session expiry.", "خلفية محاكاة — رفض الخادم كحوارات ديسك بحسب نوع الخطأ، وحالة الخطأ مع تتبّع المطوّر المقيّد بالدور، والتنبيهات والتأكيدات والتقدّم وانتهاء الجلسة."), Component: from(ref.feedback, "RefFeedbackPage") },
+    { id: "ref-global", title: l("Global UI & formats", "الواجهة العامة والتنسيقات"), description: l("SIMULATED backend — the top bar with global search, the notification bell, language, Light / Dark / Auto and the user menu; breadcrumbs; currency, number and date formats from the site's settings.", "خلفية محاكاة — الشريط العلوي مع البحث الشامل وجرس الإشعارات واللغة والسمة وقائمة المستخدم؛ مسار التنقّل؛ وتنسيقات العملة والأرقام والتواريخ."), Component: from(ref.global, "RefGlobalPage") },
+    { id: "ref-sayr", title: l("Sayr record page", "صفحة سجل صاير"), description: l("Sayr engine SIMULATED — SayrRecordPage: lifecycle rail, valid next actions and the full diagram, Phase / Status, SLA countdown with At Risk and Breached, the playbook checklist, tasks, and Followed By / Seen By / See on Website.", "محرّك صاير محاكى — SayrRecordPage: شريط دورة الحياة والإجراءات والمخطط، المرحلة والحالة، العدّ التنازلي لـ SLA، قائمة الكتيّب، المهام، المتابعون وشوهد من والموقع."), Component: from(ref.sayr, "RefSayrPage") },
+    { id: "ref-sayr-create", title: l("Sayr new record & Type Finder", "سجل صاير جديد ومُعين النوع"), description: l("Sayr engine SIMULATED — SayrNewRecordPage with the type picker, the type preview rail and SayrTypeFinder walking a routing tree.", "محرّك صاير محاكى — SayrNewRecordPage مع منتقي النوع ومعاينة النوع و SayrTypeFinder."), Component: from(ref.sayr, "RefSayrCreatePage") },
+    { id: "ref-optional-fields", title: l("Code editor & map (optional)", "محرّر الكود والخريطة (اختياري)"), description: l("The optional entries @solvfast/ui/fields/code (CodeEditor, CodeMirror 6) and @solvfast/ui/fields/map (GeolocationMap, Leaflet) — value in / value out, Frappe's stored formats; the map uses a local tile, no map host.", "المدخلان الاختياريان CodeEditor و GeolocationMap — قيمة للداخل وللخارج بصيغ فرابيه؛ الخريطة بمربع محلي دون خادم خرائط."), Component: from(ref.optional, "RefOptionalFieldsPage") },
   ] };
   GROUPS.splice(1, 0, group);
   PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
+}
+
+// 0.11.0 R3 — responsive pages created by RESPLIST / RESPLAYOUT as `pages/responsive-*.tsx` (they own the files; this file
+// wires them). Each module's `default` export (else its first exported component) is the section body (it should render
+// `Section` blocks, as the other pages); the title comes from the file name. A new file appears without editing this block.
+{
+  const mods = import.meta.glob<Record<string, unknown>>("./pages/responsive-*.tsx");
+  const entries = Object.entries(mods).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length) {
+    const group: Group = { id: "responsive", title: l("Responsive", "التجاوب"), icon: Component, pages: [] };
+    for (const [file, load] of entries) {
+      const id = file.replace(/^.*\/(responsive-[a-z0-9-]+)\.tsx$/, "$1");
+      const words = id.replace(/^responsive-/, "").replace(/-/g, " ");
+      const page: Page = {
+        id, title: l(`Responsive: ${words}`, `التجاوب: ${words}`), description: l("A responsive-layout page (phones, tablets, desktop).", "صفحة تخطيط متجاوب (هاتف، جهاز لوحي، سطح مكتب)."),
+        Component: lazy(() => load().then((m) => {
+          const C = (m.default ?? Object.values(m).find((v) => typeof v === "function")) as ComponentType;
+          return { default: C };
+        })),
+      };
+      group.pages.push(page);
+    }
+    GROUPS.splice(2, 0, group);
+    PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
+  }
 }

@@ -21,6 +21,8 @@ const ENTRIES = [
   ["src/toast/", "@solvfast/ui/toast", "src/toast/index.ts"],
   ["src/chart/", "@solvfast/ui/chart", "src/chart/index.ts"],
   ["src/form/", "@solvfast/ui/form", "src/form/index.ts"],
+  ["src/fields/code/", "@solvfast/ui/fields/code", "src/fields/code/index.ts"],
+  ["src/fields/map/", "@solvfast/ui/fields/map", "src/fields/map/index.ts"],
   ["src/lifecycle-diagram/", "@solvfast/ui/lifecycle-diagram", "src/lifecycle-diagram/index.ts"],
   ["src/", "@solvfast/ui", "src/index.ts"],
 ];

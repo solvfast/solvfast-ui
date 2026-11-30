@@ -11,6 +11,8 @@ if (fs.existsSync(path.resolve(__dirname, "src/frappe/index.ts"))) entries["frap
 if (fs.existsSync(path.resolve(__dirname, "src/frappe/testing/index.ts"))) entries["frappe/testing/index"] = path.resolve(__dirname, "src/frappe/testing/index.ts");
 if (fs.existsSync(path.resolve(__dirname, "src/toast/index.ts"))) entries["toast/index"] = path.resolve(__dirname, "src/toast/index.ts");
 for (const e of ["chart", "form", "sayr", "lifecycle-diagram"]) if (fs.existsSync(path.resolve(__dirname, `src/${e}/index.ts`))) entries[`${e}/index`] = path.resolve(__dirname, `src/${e}/index.ts`);
+// 0.11.0-rc.4 optional field entries (CodeMirror 6 / Leaflet as optional peers, kept external like every npm import)
+for (const e of ["fields/code", "fields/map"]) if (fs.existsSync(path.resolve(__dirname, `src/${e}/index.ts`))) entries[`${e}/index`] = path.resolve(__dirname, `src/${e}/index.ts`);
 
 export default defineConfig({
   plugins: [react()],

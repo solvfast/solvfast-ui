@@ -3,9 +3,9 @@
  * SIMULATED reference site (playground/src/demo/reference-site.ts). Every control is the exported package component.
  */
 import * as React from "react";
-import { CalendarClock, ChevronDown, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, Plus, Search } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui";
-import { FrappeForm, type FrappeDoc } from "@ui/frappe";
+import { FrappeForm, FrappeLinkSearchDialog, type FormController, type FrappeDoc } from "@ui/frappe";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
@@ -61,6 +61,8 @@ export function RefFormPage() {
   const site = useRefSite({ workflow: !!doc.workflow }, [key]);
   const { log, push, clear } = useLog();
   const [opened, setOpened] = React.useState<string | undefined>(doc.name);
+  const ctrl = React.useRef<FormController | null>(null);
+  const [linkSearch, setLinkSearch] = React.useState(false);
   React.useEffect(() => { setOpened(doc.name); clear(); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -83,6 +85,7 @@ export function RefFormPage() {
           ["A-03 / A-04", l("Tick Escalated → reason appears and is mandatory; Status On Hold → reason; Priority Low → Customer PO read-only", "علّم «مُصعَّد» → يظهر السبب وإلزامي؛ «معلّق» → سبب؛ «منخفضة» → رقم الطلب للقراءة فقط")],
           ["A-06", l("Change Customer → Customer name is fetched (fetch_from)", "غيّر العميل → يُجلب الاسم تلقائياً")],
           ["A-07", l("Customer link search; type a new name → Create a new Contact (Quick Entry)", "بحث الرابط؛ اكتب اسماً جديداً → إنشاء جهة اتصال (إدخال سريع)")],
+          ["A-07 (rc.4)", l("Advanced search: FrappeLinkSearchDialog with the target's standard filters; the pick sets Customer", "البحث المتقدّم: الاختيار يضبط العميل")],
           ["A-08", l("Parts table: add / delete rows, open a row form, Download / Upload CSV, paste, drag to reorder", "جدول القطع: إضافة وحذف ونموذج الصف وتنزيل/رفع CSV ولصق وسحب")],
           ["A-09 / A-17", l("Save → Submit → read-only except allow_on_submit fields (Update) → Cancel → Amend", "حفظ ← اعتماد ← للقراءة فقط عدا حقول allow_on_submit ← إلغاء ← تعديل")],
           ["A-10", l("With a Workflow: Actions → Approve / Reject (Submit hidden)", "مع سير عمل: إجراءات ← موافقة / رفض")],
@@ -96,7 +99,7 @@ export function RefFormPage() {
           <RefProvider site={site} key={key}>
             <div data-testid="ref-form">
               <FrappeForm doctype={SR} name={opened} guardUnload={false} gridBulkEdit gridParity liveCollapsible fieldTypeParity
-                toolbarExtra={<CustomActions onLog={push} />}
+                toolbarExtra={<CustomActions onLog={push} />} controllerRef={ctrl}
                 menu={{
                   onOpened: (d: FrappeDoc, via) => { push(`${via} → ${d.name} opened in the form (unsaved)`); },
                   onRenamed: (n) => { push(`onRenamed → ${n}`); setOpened(n); },
@@ -110,6 +113,12 @@ export function RefFormPage() {
                 onSaved={(d, a) => { push(`onSaved: ${a} → ${d.name} (docstatus ${String(d.docstatus)})`); if (d.name !== opened) setOpened(String(d.name)); }}
                 onAmended={(d) => { push(`onAmended → ${d.name}`); setOpened(String(d.name)); }}
               />
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLinkSearch(true)} data-testid="link-search-open"><Search className="size-4" aria-hidden />{tr(l("Advanced search: Customer", "بحث متقدّم: العميل"))}</Button>
+                <span className="text-xs text-muted-foreground">{tr(l("FrappeLinkSearchDialog (rc.4): Desk's link selector — standard filters of the target, More, pick → sets the field.", "FrappeLinkSearchDialog (rc.4): منتقي الروابط في ديسك — مرشحات الهدف، المزيد، الاختيار يضبط الحقل."))}</span>
+              </div>
+              <FrappeLinkSearchDialog doctype="Contact" open={linkSearch} onOpenChange={setLinkSearch}
+                onSelect={(v) => { ctrl.current?.setValue("customer", v); push(`Advanced search → customer = ${v}`); setLinkSearch(false); }} />
             </div>
           </RefProvider>
         </Example>

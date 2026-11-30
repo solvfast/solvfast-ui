@@ -15,6 +15,8 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
   // every page object (one line or several, ids with digits — the P35 pages appended at the end included): an `id`
   // followed by `Component: from(` with no other `id:` in between (a group's id is followed by its first page's)
   .matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
+// responsive pages (RESPLIST / RESPLAYOUT files, wired by import.meta.glob in routes.ts): their ids come from the file names
+PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter(Boolean));
 const HERO = "overview";
 // ONLY=<regex> limits the per-section passes and the interactive checks to matching section ids (quick local runs);
 // CHROME=<path> picks the browser binary when playwright-core's own build is not installed.
@@ -674,6 +676,111 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await list.locator("tbody tr").first().waitFor({ timeout: 15_000 });
     if (await list.getByRole("button", { name: /Add Service Request|إضافة/ }).count()) throw new Error("+ Add offered to a read-only role");
   });
+  await check("ref-feedback: refusal dialog by kind, network → no dialog, traceback by role, session expiry", async () => {
+    const sec = await go(page, "ref-feedback");
+    await sec.getByTestId("refusal-buttons").getByRole("button", { name: /D-06/ }).click();
+    await page.getByRole("dialog").getByText("SR-0001").first().waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 5000 });
+    await sec.getByTestId("refusal-buttons").getByRole("button", { name: /Network|خطأ شبكة/ }).click();
+    await sec.getByText(/network → transient → toast/).waitFor({ timeout: 5000 });
+    if (await page.getByRole("dialog").count()) throw new Error("a transient error opened a dialog");
+    const host = sec.getByTestId("traceback-host");
+    await host.getByRole("button", { name: /traceback|تتبع الخطأ/i }).waitFor({ timeout: 5000 });
+    await sec.getByRole("radio", { name: T("Support User", "مستخدم الدعم") }).click();
+    await page.waitForTimeout(300);
+    if (await host.getByRole("button", { name: /traceback|تتبع الخطأ/i }).count()) throw new Error("traceback offered to a non-admin");
+    await sec.getByRole("button", { name: /session expired|انتهاء الجلسة/ }).click();
+    await page.getByTestId("session-expired").waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+  });
+  await check("ref-global: bell unread count, realtime notification, formats per site", async () => {
+    const sec = await go(page, "ref-global");
+    await sec.getByTestId("unread").getByText("unread: 2").waitFor({ timeout: 10_000 });
+    await sec.getByRole("button", { name: /Push a notification|أرسل إشعاراً/ }).click();
+    await sec.getByTestId("unread").getByText("unread: 3").waitFor({ timeout: 10_000 });
+    const cell = sec.getByTestId("format-table").locator('[data-field="estimated_cost"]');
+    if (!(await cell.innerText()).includes("ر.س")) throw new Error(`SAR: ${await cell.innerText()}`);
+    await sec.getByRole("radio", { name: /Europe|أوروبا/ }).click();
+    if (!(await cell.innerText()).includes("12.500,50")) throw new Error(`EUR: ${await cell.innerText()}`);
+  });
+  await check("ref-sayr: lifecycle action, At Risk → Breached, playbook tick", async () => {
+    const sec = await go(page, "ref-sayr");
+    const rec = sec.getByTestId("ref-sayr-record");
+    await rec.locator('[data-sla-at-risk]').first().waitFor({ timeout: 15_000 });
+    await rec.locator('[data-rail-card="lifecycle"]').getByText(T("Resolve", "حل"), { exact: true }).click();
+    await rec.locator('[data-rail-card="lifecycle"]').getByText(T("Reopen", "إعادة فتح"), { exact: true }).waitFor({ timeout: 10_000 });
+    await sec.getByRole("radio", { name: /Breached|متجاوزة/ }).click();
+    await sec.getByTestId("ref-sayr-record").locator('[data-sla-status="breached"]').waitFor({ timeout: 15_000 });
+    const pb = sec.getByTestId("ref-sayr-record").locator('[data-rail-card="playbook"]');
+    await pb.getByRole("checkbox").first().click();
+    await pb.getByText(/1 of 4|1 من 4/).waitFor({ timeout: 5000 });
+  });
+  await check("ref-sayr-create: Type Finder walks the tree and picks Repair", async () => {
+    const sec = await go(page, "ref-sayr-create");
+    await sec.locator("[data-type-finder]").click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByRole("button", { name: T("Something stopped working", "شيء توقف عن العمل") }).click();
+    await dlg.getByRole("button", { name: T("Yes", "نعم"), exact: true }).click();
+    await dlg.getByRole("button", { name: T("Use this type", "استخدم هذا النوع") }).click();
+    await sec.getByText("Asset tag").first().waitFor({ timeout: 10_000 });
+  });
+  await check("ref-viewport: the switcher frames the section at 390 and 768; no switcher inside the frame", async () => {
+    await go(page, "ref-list");
+    await page.getByTestId("viewport-switcher").click();
+    const frame = page.getByTestId("viewport-frame");
+    await frame.waitFor({ timeout: 10_000 });
+    const f = page.frameLocator('[data-testid="viewport-frame"]');
+    await f.locator("#ref-list-content h3").first().waitFor({ timeout: 20_000 });
+    if (await f.getByTestId("viewport-switcher").count()) throw new Error("switcher shown inside the frame");
+    if (Math.round((await frame.boundingBox()).width) !== 390) throw new Error("frame not 390 px");
+    await page.getByRole("radio", { name: "768" }).click();
+    await page.waitForTimeout(300);
+    if (Math.round((await page.getByTestId("viewport-frame").boundingBox()).width) !== 768) throw new Error("frame not 768 px");
+    if (await overflow(page) > 0) throw new Error("the switcher page scrolls sideways");
+  });
+  await check("ref-form-linksearch: Advanced search sets Customer", async () => {
+    const sec = await go(page, "ref-form");
+    await sec.getByTestId("ref-form").getByText("Chiller not cooling on floor 3").first().waitFor({ timeout: 15_000 });
+    await sec.getByTestId("link-search-open").click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByText("Mona Haddad").first().click({ timeout: 10_000 });
+    await sec.getByText(/Advanced search → customer = Mona Haddad/).waitFor({ timeout: 5000 });
+  });
+  await check("ref-record-social: Followed By, Seen By, See on Website", async () => {
+    const sec = await go(page, "ref-record");
+    const side = sec.getByTestId("ref-sidebar");
+    await side.getByTestId("see-on-website").waitFor({ timeout: 15_000 });
+    await side.getByText("Omar Q").first().waitFor();
+    if ((await side.getByText("Sara Q").count()) < 2) throw new Error("Followed By (Sara Q) missing");
+  });
+  await check("ref-list-url: search and view go to the URL; Back restores", async () => {
+    const sec = await go(page, "ref-list");
+    await sec.locator("tbody tr").first().waitFor({ timeout: 15_000 });
+    await sec.getByRole("searchbox").or(sec.getByPlaceholder(/Search|بحث/)).first().fill("chiller");
+    await sec.getByTestId("address").getByText(/_q=chiller/).waitFor({ timeout: 5000 });
+    await sec.getByRole("button", { name: /Switch view|تبديل العرض/ }).click();
+    await page.locator('[role="menuitem"],[role="menuitemradio"],[role="option"]').nth(1).click();
+    await sec.getByTestId("address").getByText(/_view=report/).waitFor({ timeout: 5000 });
+    await sec.getByTestId("address-bar").getByRole("button").click();
+    await page.waitForTimeout(500);
+    if ((await sec.getByTestId("address").innerText()).includes("_view=")) throw new Error("Back did not restore the list view");
+  });
+  await check("ref-optional-fields: CodeEditor and GeolocationMap with a local tile", async () => {
+    const sec = await go(page, "ref-optional-fields");
+    await sec.getByTestId("code-editor").locator(".cm-editor").waitFor({ timeout: 15_000 });
+    await sec.getByTestId("geo-map").locator(".leaflet-container").waitFor({ timeout: 15_000 });
+    const tiles = await sec.locator(".leaflet-tile").evaluateAll((els) => els.map((e) => e.getAttribute("src") ?? ""));
+    if (!tiles.length || tiles.some((t) => !t.startsWith("data:"))) throw new Error(`non-local tile: ${tiles.find((t) => !t.startsWith("data:"))}`);
+  });
+  await check("ref-sayr-parts: SLA badges, My Work countdowns, standalone checklist", async () => {
+    const sec = await go(page, "ref-sayr");
+    if ((await sec.getByTestId("sla-badges").locator("> *").count()) !== 5) throw new Error("SLA badges");
+    await sec.getByTestId("my-work").locator("li").nth(3).waitFor();
+    const pb = sec.getByTestId("playbook-standalone");
+    await pb.getByRole("checkbox").nth(1).click();
+    await pb.getByText(/2 of 3|2 من 3/).waitFor({ timeout: 5000 });
+  });
   await check("theme + language toggles", async () => {
     await go(page, "button");
     await page.getByRole("button", { name: T("Toggle theme", "تبديل السمة") }).click();
@@ -709,6 +816,29 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.locator("#calendar-content h3").first().waitFor();
     if (!page.url().endsWith("#calendar")) throw new Error(page.url());
   } catch (e) { fail("phone-ar menu", e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
+// 4. The "Build an app" and responsive sections at phone width in the other combinations too (dark-en, light-en, dark-ar).
+for (const [theme, lang] of [["dark", "en"], ["light", "en"], ["dark", "ar"]]) {
+  const { ctx, page, errors } = await open(theme, lang, { width: 390, height: 844 });
+  for (const id of PAGES.filter((x) => /^(ref|responsive)-/.test(x))) {
+    errors.length = 0;
+    try {
+      await go(page, id);
+      const over = await overflow(page);
+      if (over > 0) fail(`phone-${theme}-${lang} #${id}`, `horizontal overflow ${over}px`);
+      if (id === "ref-list") {
+        const sec = page.locator("#ref-list");
+        await sec.locator("[data-card]").first().waitFor({ timeout: 15_000 });
+        if (await sec.getByTestId("ref-list").locator("table").count()) throw new Error("a table on a phone list");
+        await sec.getByTestId("sf-list-controls").click();
+        await page.getByRole("dialog").waitFor({ timeout: 5000 });
+        await page.keyboard.press("Escape");
+      }
+    } catch (e) { fail(`phone-${theme}-${lang} #${id}`, e.message.split("\n")[0]); }
+    for (const e of errors) fail(`phone-${theme}-${lang} #${id}`, e);
+  }
   await ctx.close();
 }
 
