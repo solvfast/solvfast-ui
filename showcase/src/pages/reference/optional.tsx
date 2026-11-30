@@ -13,13 +13,9 @@ import { GeolocationMap } from "../../../../src/fields/map";
 import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
+import { LOCAL_GRID_TILE } from "./localTile";
 
-/** One 256×256 grid tile, the same for every z/x/y — a stand-in for a tile server (no network). */
-const GRID_TILE = `data:image/svg+xml;utf8,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef2f6"/>'
-  + '<path d="M0 0H256V256" fill="none" stroke="#b8c4d2" stroke-width="2"/><path d="M0 128H256M128 0V256" fill="none" stroke="#d5dde6" stroke-width="1"/>'
-  + '<text x="8" y="20" font-family="sans-serif" font-size="11" fill="#8a97a6">local tile</text></svg>',
-)}`;
+
 
 const SAMPLES: Record<"python" | "javascript" | "json" | "sql", { text: string; fieldtype: string; options: string }> = {
   python: { fieldtype: "Code", options: "Python", text: "def validate(doc):\n    if doc.estimated_cost > 10000:\n        frappe.throw(_(\"Needs approval\"))\n" },
@@ -68,7 +64,7 @@ import { GeolocationMap } from "@solvfast/ui/fields/map";
 <GeolocationMap value={doc.location} onChange={(v) => setValue("location", v)}
   tileUrl="https://tiles.example.com/{z}/{x}/{y}.png" attribution="© your tile provider" center={[24.71, 46.67]} zoom={11} />`}>
           <div data-testid="geo-map">
-            <GeolocationMap value={geo} onChange={setGeo} tileUrl={GRID_TILE} attribution={tr(l("Local grid tile (Showcase) — no map host", "مربع شبكي محلي (العرض) — دون خادم خرائط"))}
+            <GeolocationMap value={geo} onChange={setGeo} tileUrl={LOCAL_GRID_TILE} attribution={tr(l("Local grid tile (Showcase) — no map host", "مربع شبكي محلي (العرض) — دون خادم خرائط"))}
               center={[24.7136, 46.6753]} zoom={11} height="320px" label={tr(l("Site location", "موقع الموقع"))} />
           </div>
           <Readout label="value (GeoJSON) →">{geo ?? "null"}</Readout>

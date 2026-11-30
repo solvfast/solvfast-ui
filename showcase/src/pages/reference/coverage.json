@@ -4,14 +4,15 @@
   {
    "id": "A-01",
    "item": "Field controls per field type",
-   "kind": "ds-partial",
+   "kind": "ds",
    "ds": [
     "FrappeField@src/frappe/form/FrappeField.tsx",
     "FrappeForm@src/frappe/form/FrappeForm.tsx",
     "FrappeLocalForm@src/frappe/form/localServices.tsx",
     "NumberInput@src/fields/NumberInput.tsx",
     "CodeEditor@src/fields/code/CodeEditor.tsx",
-    "GeolocationMap@src/fields/map/GeolocationMap.tsx"
+    "GeolocationMap@src/fields/map/GeolocationMap.tsx",
+    "FrappeFormServices@src/frappe/form/services.tsx"
    ],
    "demo": [
     "ref-optional-fields",
@@ -26,7 +27,7 @@
     "docs/components/forms.md §3",
     "docs/components/frappe-field-types.md"
    ],
-   "gap": "Code highlighting (./fields/code) and the Geolocation map (./fields/map) now exist as optional entries; FrappeField does not yet register them for Code / Geolocation automatically (form-layer follow-up)."
+   "gap": "Optional peers (CodeMirror 6, Leaflet + leaflet-draw) — registered per app through FormServices.fieldControls (rc.4 R-Y3), not by default; a map needs the app's own tile server."
   },
   {
    "id": "A-02",
@@ -130,7 +131,8 @@
    "docs": [
     "docs/components/forms.md §4",
     "docs/components/forms.md §5"
-   ]
+   ],
+   "app": "rc.4: Advanced Search (FrappeLinkSearchDialog) in every Link dropdown where the session may read the target (RESPLAYOUT R-Y7)."
   },
   {
    "id": "A-08",
@@ -143,12 +145,14 @@
    "demo": [
     "ref-form",
     "fieldtypes-layout",
-    "frappe-forms"
+    "frappe-forms",
+    "responsive-overlays"
    ],
    "docs": [
     "docs/components/forms.md §6",
     "docs/components/forms.md 0.11.0-rc.3 additions (gridBulkEdit, gridParity)"
-   ]
+   ],
+   "app": "rc.4: on phones child tables are cards with a row-editor sheet (RESPLAYOUT)."
   },
   {
    "id": "A-09",
@@ -264,17 +268,20 @@
    "ds": [
     "FrappeFormView@src/frappe/form/FrappeFormView.tsx",
     "FrappeFormImage@src/frappe/form/FrappeFormImage.tsx",
-    "RecordHeaderCard@src/record/RecordHeaderCard.tsx"
+    "RecordHeaderCard@src/record/RecordHeaderCard.tsx",
+    "HeaderPrimaryButton@src/primitives/header-actions.tsx"
    ],
    "demo": [
     "ref-form",
     "ref-record",
     "p36b-attachimage",
-    "record-page-crm"
+    "record-page-crm",
+    "responsive-headers"
    ],
    "docs": [
     "docs/components/record.md §11"
-   ]
+   ],
+   "app": "rc.4: one-line phone headers (Back · title · primary · ⋯) on PageHeader, AppShell, RecordPage and FrappeFormView (RESPLAYOUT)."
   },
   {
    "id": "A-16",
@@ -866,7 +873,8 @@
    "demo": [
     "ref-feedback",
     "ref-form",
-    "alert-dialog"
+    "alert-dialog",
+    "responsive-overlays"
    ],
    "docs": [
     "docs/components/forms.md §2"
@@ -977,15 +985,19 @@
    "kind": "ds",
    "ds": [
     "Breadcrumbs@src/shell/Breadcrumbs.tsx",
-    "Breadcrumb@src/primitives/breadcrumb.tsx"
+    "Breadcrumb@src/primitives/breadcrumb.tsx",
+    "BackButton@src/primitives/header-actions.tsx",
+    "useBackAction@src/navigation/NavigationProvider.tsx"
    ],
    "demo": [
     "ref-global",
-    "breadcrumb"
+    "breadcrumb",
+    "responsive-headers"
    ],
    "docs": [
     "docs/FEATURES.md"
-   ]
+   ],
+   "app": "rc.4: Back in headers through useBackAction (in-app history, safe fallback) — RESPLIST + RESPLAYOUT."
   },
   {
    "id": "E-05",
@@ -1298,7 +1310,8 @@
    "ds": [
     "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
     "LifecycleRail@src/record/LifecycleRail.tsx",
-    "LifecycleActions@src/record/LifecycleActions.tsx"
+    "LifecycleActions@src/record/LifecycleActions.tsx",
+    "RecordAsideSheet@src/record/RecordPage.tsx"
    ],
    "demo": [
     "ref-sayr",
@@ -1309,7 +1322,8 @@
     "docs/components/record.md §9",
     "docs/components/family.md §12"
    ],
-   "sayr": "execute_transition + can_act (Sayr engine)."
+   "sayr": "execute_transition + can_act (Sayr engine).",
+   "app": "rc.4: on phones the record rail (lifecycle, SLA, playbook…) opens from a Details button in a bottom sheet (RESPLAYOUT)."
   },
   {
    "id": "G-05",

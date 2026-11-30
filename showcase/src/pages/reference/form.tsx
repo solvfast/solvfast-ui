@@ -5,7 +5,12 @@
 import * as React from "react";
 import { CalendarClock, ChevronDown, Plus, Search } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui";
-import { FrappeForm, FrappeLinkSearchDialog, type FormController, type FrappeDoc } from "@ui/frappe";
+import { FrappeForm, FrappeFormServices, FrappeLinkSearchDialog, type FormController, type FrappeDoc, type FrappeFieldControlProps } from "@ui/frappe";
+import "leaflet/dist/leaflet.css";
+import "leaflet-draw/dist/leaflet.draw.css";
+import { CodeEditor } from "../../../../src/fields/code";
+import { GeolocationMap } from "../../../../src/fields/map";
+import { LOCAL_GRID_TILE } from "./localTile";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
@@ -41,9 +46,19 @@ function CustomActions({ onLog }: { onLog: (s: string) => void }) {
   );
 }
 
+/** R-Y3 field-control registry: the optional entries plugged in for Code / JSON / Markdown Editor and Geolocation. */
+function CodeControl(p: FrappeFieldControlProps) {
+  return <div dir="ltr"><CodeEditor id={p.id} value={p.value} onChange={p.onChange} readOnly={p.readOnly} fieldtype={p.df.fieldtype} options={p.df.options} label={p.df.label ?? undefined} invalid={p.invalid} /></div>;
+}
+function MapControl(p: FrappeFieldControlProps) {
+  return <GeolocationMap id={p.id} value={p.value} onChange={p.onChange} readOnly={p.readOnly} label={p.df.label ?? undefined} tileUrl={LOCAL_GRID_TILE} attribution="Local grid tile (Showcase) — no map host" center={[24.7136, 46.6753]} zoom={11} height="240px" />;
+}
+const FIELD_CONTROLS = { fieldControls: { Code: CodeControl, JSON: CodeControl, "Markdown Editor": CodeControl, Geolocation: MapControl } };
+
 const CODE = `import { FrappeProvider, FrappeForm } from "@solvfast/ui/frappe";
 
 <FrappeProvider realtime={socketRealtime} onSessionExpired="redirect">
+ <FrappeFormServices value={{ fieldControls: { Code: CodeControl, JSON: CodeControl, Geolocation: MapControl } }}>  // optional entries
   <FrappeForm
     doctype="Service Request" name={name}          // omit name → a new document with Desk defaults
     gridBulkEdit gridParity liveCollapsible fieldTypeParity   // rc.3 opt-ins: CSV (allow_bulk_edit), paste + reorder, live collapsible_depends_on, field parity
@@ -86,6 +101,7 @@ export function RefFormPage() {
           ["A-06", l("Change Customer → Customer name is fetched (fetch_from)", "غيّر العميل → يُجلب الاسم تلقائياً")],
           ["A-07", l("Customer link search; type a new name → Create a new Contact (Quick Entry)", "بحث الرابط؛ اكتب اسماً جديداً → إنشاء جهة اتصال (إدخال سريع)")],
           ["A-07 (rc.4)", l("Advanced search: FrappeLinkSearchDialog with the target's standard filters; the pick sets Customer", "البحث المتقدّم: الاختيار يضبط العميل")],
+          ["A-01 (rc.4)", l("Code / JSON / Markdown use CodeEditor and Geolocation uses GeolocationMap through FormServices.fieldControls (Notes › Technical, Site tab); Customer's dropdown has Advanced Search", "الكود و JSON و Markdown عبر CodeEditor والموقع عبر الخريطة؛ وقائمة العميل فيها «بحث متقدّم»")],
           ["A-08", l("Parts table: add / delete rows, open a row form, Download / Upload CSV, paste, drag to reorder", "جدول القطع: إضافة وحذف ونموذج الصف وتنزيل/رفع CSV ولصق وسحب")],
           ["A-09 / A-17", l("Save → Submit → read-only except allow_on_submit fields (Update) → Cancel → Amend", "حفظ ← اعتماد ← للقراءة فقط عدا حقول allow_on_submit ← إلغاء ← تعديل")],
           ["A-10", l("With a Workflow: Actions → Approve / Reject (Submit hidden)", "مع سير عمل: إجراءات ← موافقة / رفض")],
@@ -97,6 +113,7 @@ export function RefFormPage() {
         ]} />
         <Example title={l("FrappeForm — Service Request", "FrappeForm — طلب الخدمة")} code={CODE} className="p-3 sm:p-6">
           <RefProvider site={site} key={key}>
+            <FrappeFormServices value={FIELD_CONTROLS}>
             <div data-testid="ref-form">
               <FrappeForm doctype={SR} name={opened} guardUnload={false} gridBulkEdit gridParity liveCollapsible fieldTypeParity
                 toolbarExtra={<CustomActions onLog={push} />} controllerRef={ctrl}
@@ -120,6 +137,7 @@ export function RefFormPage() {
               <FrappeLinkSearchDialog doctype="Contact" open={linkSearch} onOpenChange={setLinkSearch}
                 onSelect={(v) => { ctrl.current?.setValue("customer", v); push(`Advanced search → customer = ${v}`); setLinkSearch(false); }} />
             </div>
+            </FrappeFormServices>
           </RefProvider>
         </Example>
         <div className="grid gap-3 lg:grid-cols-2">
