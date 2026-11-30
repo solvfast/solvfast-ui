@@ -48,3 +48,5 @@ export {
   localModeError, useFormCapabilities, SERVER_CAPABILITIES, LOCAL_CAPABILITIES,
 } from "./localServices";
 export type { FrappeLocalFormProps, LocalFormServicesOptions, LocalLinkSource, LocalLinkTarget, LocalRow, LocalTargetMeta, FormCapabilities } from "./localServices";
+// 0.11.0-rc.4 (R-Y3) field-control registry contract
+export type { FrappeFieldControlProps } from "./services";
