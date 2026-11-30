@@ -100,7 +100,8 @@ export function usePhoneSheet({ presentation, draggable = true }: PhoneSheetOpti
       if (!d || d.id !== e.pointerId) return;
       d.dy = Math.max(0, e.clientY - d.y0);
       const el = e.currentTarget as HTMLElement;
-      el.style.transform = d.dy ? `translateY(${d.dy}px)` : "";
+      // a custom property, not style.transform: the phone rule's `transform: … !important` would beat an inline value
+      el.style.setProperty("--sf-drag", `${d.dy}px`);
       el.style.transition = "none";
     },
     onPointerUp: (e) => {
@@ -110,7 +111,7 @@ export function usePhoneSheet({ presentation, draggable = true }: PhoneSheetOpti
       const el = e.currentTarget as HTMLElement;
       el.releasePointerCapture?.(e.pointerId);
       const v = d.dy / Math.max(1, performance.now() - d.t0);
-      el.style.transform = "";
+      el.style.removeProperty("--sf-drag");
       el.style.transition = "";
       if (d.dy > DISMISS_DISTANCE || (d.dy > 24 && v > DISMISS_VELOCITY)) {
         // Escape goes through Radix's dismiss path: onEscapeKeyDown, `dismissible`, focus return.
@@ -121,7 +122,7 @@ export function usePhoneSheet({ presentation, draggable = true }: PhoneSheetOpti
       if (!drag.current) return;
       drag.current = null;
       const el = e.currentTarget as HTMLElement;
-      el.style.transform = "";
+      el.style.removeProperty("--sf-drag");
       el.style.transition = "";
     },
     // a field focused inside the sheet stays visible above the virtual keyboard
