@@ -11,4 +11,4 @@ export { indicatorTone } from "./tone";
 export { FrappeDoctypeNames, useDoctypeLabels, useDoctypeNameSwap, translateDoctypeNames, createDoctypeNameSwap } from "./doctypeNames";
 export type { FrappeDoctypeNamesProps } from "./doctypeNames";
 export { createRefusalDialogs, DEFAULT_BLOCKING_KINDS, keepsFormDetail } from "./refusal";
-export type { RefusalDialogs, RefusalDialogsOptions } from "./refusal";
+export type { RefusalDialogs, RefusalDialogsOptions, RefusalCallOptions } from "./refusal";
