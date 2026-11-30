@@ -18,6 +18,7 @@ const problems = [];
 const area = (file) => {
   const rel = path.relative(path.join(root, "src"), file).split(path.sep);
   if (rel[0] === "list" && rel[1] === "model") return "list/model";
+  if (rel[0] === "fields" && (rel[1] === "code" || rel[1] === "map")) return "fields/optional";
   return rel.length === 1 ? rel[0] : rel[0];
 };
 const RULES = {
@@ -46,6 +47,10 @@ const RULES = {
 };
 // Only the lifecycle-diagram entry may import its graph engine (React Flow, dagre): Core and the other entries never do.
 for (const [a, rule] of Object.entries(RULES)) if (a !== "lifecycle-diagram") rule.deny.push(/^reactflow/, /^@reactflow\//, /^@dagrejs\//, /^(\.\.\/)+lifecycle-diagram/, /^\.\/lifecycle-diagram/);
+// 0.11.0-rc.4 optional field entries: only src/fields/code/** and src/fields/map/** may import CodeMirror / Lezer /
+// Leaflet, and nothing else imports those two folders (they ship only as @solvfast/ui/fields/code and /fields/map).
+RULES["fields/optional"] = { deny: [...RULES.fields.deny] };
+for (const [a, rule] of Object.entries(RULES)) if (a !== "fields/optional") rule.deny.push(/^@codemirror\//, /^@lezer\//, /^leaflet(-draw)?(\/|$)/, /(^|\/)fields\/(code|map)(\/|$)/, /^\.\/(code|map)(\/|$)/);
 // Nothing outside src/sayr may import it: core, ./frappe and the other entries stay free of Sayr's methods.
 for (const [a, rule] of Object.entries(RULES)) if (a !== "sayr") rule.deny.push(/^(\.\.\/)+sayr/, /^\.\/sayr/);
 for (const file of walk(path.join(root, "src")).filter((f) => /\.(ts|tsx)$/.test(f))) {
@@ -71,10 +76,11 @@ if (fs.existsSync(path.join(dist, "index.js"))) {
     const src = fs.readFileSync(f, "utf8");
     for (const spec of importsOf(src)) {
       if (spec.startsWith(".")) queue.push(path.resolve(path.dirname(f), spec));
-      else if (/^(@tanstack\/|sonner|recharts|react-hook-form|reactflow|@reactflow\/|@dagrejs\/)/.test(spec)) problems.push(`dist: ${path.relative(dist, f)} imports ${spec}`);
+      else if (/^(@tanstack\/|sonner|recharts|react-hook-form|reactflow|@reactflow\/|@dagrejs\/|@codemirror\/|@lezer\/|leaflet)/.test(spec)) problems.push(`dist: ${path.relative(dist, f)} imports ${spec}`);
     }
     if (path.relative(dist, f).split(path.sep)[0] === "frappe") problems.push(`dist: core entry reaches the Frappe layer (${path.relative(dist, f)})`);
     for (const entry of ["toast", "chart", "form", "sayr", "lifecycle-diagram"]) if (path.relative(dist, f).split(path.sep)[0] === entry) problems.push(`dist: core entry reaches the ${entry} entry (${path.relative(dist, f)})`);
+    if (/^fields\/(code|map)\//.test(path.relative(dist, f).split(path.sep).join("/"))) problems.push(`dist: core entry reaches an optional field entry (${path.relative(dist, f)})`);
     if (/\/api\/(method|resource)|csrf/i.test(src)) problems.push(`dist: ${path.relative(dist, f)} references Frappe endpoints`);
   }
   console.log(`  core entry reaches ${seen.size} modules — none import @tanstack/*, sonner, recharts, react-hook-form, the Frappe layer or the toast / chart / form entries` + (problems.length ? " (see problems)" : ""));
@@ -102,7 +108,9 @@ if (fs.existsSync(path.join(dist, "index.js"))) {
 
   // the chart and form entries (0.3.0): built whenever their src folder exists; each uses its own optional peer and at most
   // the theme / primitives / lib — never React Query, sonner, the other peer, the Frappe layer, the shell or the List View
-  for (const [name, peer, others] of [["chart", "recharts", ["react-hook-form", "sonner", "@tanstack/react-query", "reactflow", "@dagrejs/dagre"]], ["form", "react-hook-form", ["recharts", "sonner", "@tanstack/react-query", "reactflow", "@dagrejs/dagre"]], ["lifecycle-diagram", "reactflow", ["recharts", "react-hook-form", "sonner", "@tanstack/react-query"]]]) {
+  for (const [name, peer, others] of [["chart", "recharts", ["react-hook-form", "sonner", "@tanstack/react-query", "reactflow", "@dagrejs/dagre"]], ["form", "react-hook-form", ["recharts", "sonner", "@tanstack/react-query", "reactflow", "@dagrejs/dagre"]], ["lifecycle-diagram", "reactflow", ["recharts", "react-hook-form", "sonner", "@tanstack/react-query"]],
+    ["fields/code", "@codemirror/view", ["recharts", "react-hook-form", "sonner", "@tanstack/react-query", "reactflow", "leaflet", "leaflet-draw"]],
+    ["fields/map", "leaflet", ["recharts", "react-hook-form", "sonner", "@tanstack/react-query", "reactflow", "@codemirror/view", "@codemirror/state"]]]) {
     if (!fs.existsSync(path.join(root, `src/${name}/index.ts`))) continue;
     const entry = path.join(dist, `${name}/index.js`);
     if (!fs.existsSync(entry)) { problems.push(`dist: src/${name} exists but dist/${name}/index.js was not built`); continue; }
@@ -137,6 +145,7 @@ if (fs.existsSync(path.join(dist, "index.js"))) {
         }
         if (path.relative(dist, f).split(path.sep)[0] === "shell") problems.push(`dist: the Frappe entry reaches the shell (${path.relative(dist, f)})`);
         if (path.relative(dist, f).split(path.sep)[0] === "sayr") problems.push(`dist: the Frappe entry reaches the Sayr entry (${path.relative(dist, f)})`);
+        if (/^fields\/(code|map)\//.test(path.relative(dist, f).split(path.sep).join("/"))) problems.push(`dist: the Frappe entry reaches an optional field entry (${path.relative(dist, f)})`);
         if (path.relative(dist, f).split(path.sep).slice(0, 2).join("/") === "frappe/testing") problems.push(`dist: the Frappe entry reaches the simulated backend (${path.relative(dist, f)}) — it ships only as @solvfast/ui/frappe/testing`);
       }
       console.log(`  frappe entry reaches ${fseen.size} modules; npm imports: ${[...npm].sort().join(", ")}`);
