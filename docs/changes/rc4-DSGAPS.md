@@ -35,6 +35,19 @@ All additive; no export removed, no prop removed. Defaults unchanged unless list
   override. Wiring into the Link field dropdown is a form-layer follow-up. (A-01)
 - Docs: consumer guides `docs/guides/*.md` (one per major component + "build a new app"), indexed in `docs/CONSUMING.md`.
 
+- **New optional entries** (optional peer dependencies, lazy `import()`, never reached from `@solvfast/ui` or
+  `@solvfast/ui/frappe`):
+  - `@solvfast/ui/fields/code` — `CodeEditor` (CodeMirror 6, MIT), `codeLanguageOf`, `loadCodeLanguage`: Frappe's Code /
+    JSON / HTML Editor / Markdown Editor languages; editor core ≈ 105 KB gzip on first mount + 2–71 KB per language pack.
+  - `@solvfast/ui/fields/map` — `GeolocationMap` (Leaflet 1.9.4 BSD-2-Clause + leaflet-draw 1.0.4 MIT, ≈ 57 KB gzip),
+    `parseGeolocation`, `serializeGeolocation`, `pointFeature`: Desk's stored GeoJSON (circles as `point_type` +
+    `radius`); tile URL + attribution are required host props (nothing hard-coded); leaflet-draw's area readout off
+    (it throws under strict-mode bundling); fallback point editing if leaflet-draw cannot load.
+  - `FieldControlProps` (core) — the value-in / value-out contract of pluggable field controls.
+  - package.json: the CodeMirror packages, `leaflet` and `leaflet-draw` as optional peerDependencies; exports
+    `./fields/code`, `./fields/map`; `docs/guides` shipped. check-boundaries: only `src/fields/code|map/**` may import
+    them; the core and ./frappe dist never reach those entries.
+
 ## Fixed
 - The form sidebar's "Assigned to" showed a ToDo's Text Editor description as raw HTML (`<p>…`); it is plain text now.
   (SHOWCASE #ref-record)

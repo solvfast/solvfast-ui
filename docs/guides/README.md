@@ -33,6 +33,7 @@ Start with [new-app.md](./new-app.md).
 | [sayr-record-page.md](./sayr-record-page.md) | `SayrRecordPage`, `SayrNewRecordPage`, `SayrTypeFinder`, `LifecycleGraphDialog`, rail extras, `RecordPageData` | `@solvfast/ui/sayr` |
 | [family-and-type-config.md](./family-and-type-config.md) | `FrappeNewFamilyRecord`, `FrappeFamilyRecord`, `FrappeTypeForm`, `TypeConfigPage`, `FieldDesigner`, `SayrFieldDesigner` | `@solvfast/ui/frappe`, `@solvfast/ui`, `@solvfast/ui/sayr` |
 | [search-and-shell.md](./search-and-shell.md) | `AppShell`, `Sidebar`, `Navbar`, `UserMenu`, `MobileNav`, `GlobalSearchBar`, `useFrappeGlobalSearch`, `useFrappeNotifications`, `ThemeProvider` | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [optional-fields.md](./optional-fields.md) | `CodeEditor` (CodeMirror 6), `GeolocationMap` (Leaflet + leaflet-draw), `FieldControlProps` | `@solvfast/ui/fields/code`, `@solvfast/ui/fields/map` |
 
 ## Deep docs
 - [CONSUMING.md](../CONSUMING.md): install, CSS paths, ThemeProvider and shell. Its version pins are old.
