@@ -374,3 +374,10 @@ export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";
 export { pluralCategory, pluralMessage } from "./lib/plural";
 export type { PluralCategory } from "./lib/plural";
+
+// 0.11.0-rc.4 (R3 RESPLAYOUT): breakpoints (one set for the package) and the phone presentation of dialogs / sheets
+export { BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, matchesMedia, subscribeMedia, breakpointForWidth, currentBreakpoint } from "./lib/breakpoints";
+export type { Breakpoint } from "./lib/breakpoints";
+export { useMediaQuery, useBreakpoint, useIsPhone, useIsCoarsePointer } from "./theme/breakpoints";
+export { trackVisualViewport } from "./primitives/phone-sheet";
+export type { PhonePresentation } from "./primitives/phone-sheet";
