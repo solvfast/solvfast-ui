@@ -12,7 +12,8 @@ See docs/responsive/ (breakpoints, defaults, configuration, integration, testing
   `HeaderPrimaryButton`, `HeaderSecondaryButtons`; `PageHeader` `back` / `primaryAction` / `secondaryActions`;
   `AppShell` `back` / `primaryAction` / `overflowActions`; `Navbar` `back` / `titleText` / `primaryAction` / `overflowActions`.
 - Record page: `RecordPage` `phoneAside` / `asideLabel`; `RecordAsideButton`, `RecordAsideSheet`.
-- `FrappeFormImage` `compact`.
+- `FrappeFormImage` `compact`; `BELOW_DESKTOP_QUERY`; `FormServices.linkAdvancedSearch`; `FrappeFormMenuOptions.onError` (R-Y8);
+  `FormSidebar` `followers` / `seenBy` (R-Y9).
 - R-Y1 `FrappeForm` / `FrappeFormView` `onSaveError(error, action)` (true = the host showed it).
 - R-Y2 Arabic plural forms (`key_one/two/few/many/other`) for 13 count strings, gender-neutral «إنشاء {0}» for New / Create,
   `r35NewValueOf`; `useLocale().tn(key, n)`.
@@ -32,6 +33,9 @@ See docs/responsive/ (breakpoints, defaults, configuration, integration, testing
 - Any width: Popover / DropdownMenu / Select `collisionPadding` 8 and max width = screen − 16 px; `SheetContent side="bottom"`
   bottom-sheet look; left/right sheets slide from their own edge in RTL; `ChartContainer` `min-w-0`; AppShell `<main>` no
   longer `overflow-x: hidden`; MobileNav labels 11 px; Arabic "New …" strings now «إنشاء …».
+- Link fields: "Advanced Search" (FrappeLinkSearchDialog) in the dropdown where the session may read the target; never in
+  local forms; `FormServices.linkAdvancedSearch = false` turns it off. FormSidebar: `followers` / `seenBy` slots (R-Y9).
+- Breakpoint hooks: an all-false matchMedia stub (test boilerplate) reads as desktop.
 - Desktop (mouse, ≥ 1024): unchanged — see Scenario E in R3-RESPLAYOUT.md.
 
 ## Notes
