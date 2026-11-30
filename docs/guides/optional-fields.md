@@ -81,9 +81,30 @@ import { GeolocationMap } from "@solvfast/ui/fields/map";
 - Labels are inline English and Arabic, and `labels` overrides them.
 - Tests: R4I.3–R4I.5 (jsdom, real Leaflet and leaflet-draw, no tiles fetched; evidence level L3).
 
-## Using them in Frappe forms
-`FrappeField` still renders its built-in controls: a monospace textarea for Code-like fields, and the read-only
-feature list for Geolocation. Plugging these controls in for a fieldtype needs a field-control registry on
-`FrappeFormServices`. That registry is a form-layer follow-up (request R-Y3 in the rc.4 workstream), and its contract
-is `FieldControlProps`. Until it lands, render the controls in your own form, or in a FrappeForm field slot where your
-app has one.
+## Using them in Frappe forms (`FormServices.fieldControls`, rc.4)
+`FrappeField` uses a control the app registers for a fieldtype before its built-in one (in Read and Write). The
+registry lives on `FrappeFormServices`, so the core and `./frappe` never import the optional entries — the app does:
+```tsx
+import { FrappeFormServices, type FrappeFieldControlProps } from "@solvfast/ui/frappe";
+import { CodeEditor } from "@solvfast/ui/fields/code";
+import { GeolocationMap } from "@solvfast/ui/fields/map";
+
+const MapControl = (p: FrappeFieldControlProps) => (
+  <GeolocationMap {...p} tileUrl={TILE_URL} attribution={TILE_ATTRIBUTION} />
+);
+const FIELD_CONTROLS = { Code: CodeEditor, JSON: CodeEditor, "HTML Editor": CodeEditor, Geolocation: MapControl };
+
+<FrappeFormServices value={{ fieldControls: FIELD_CONTROLS }}>
+  <FrappeForm doctype="Web Page" name={name} />
+</FrappeFormServices>
+```
+- Define `FIELD_CONTROLS` (and `MapControl`) once at module level, not inside a render, so the controls keep their
+  identity (a new component per render would remount the editor / map).
+- The form passes `{ id, value, onChange, readOnly, df: { fieldtype, options, label, fieldname }, invalid, placeholder,
+  aria-* }`; both controls read the language / label from `df` when the flat props are absent, so `CodeEditor` registers
+  as is. `value` arrives as text (a non-string stored value as JSON); `onChange(null)` clears the field.
+- Lazy loading is kept: the CodeMirror core / Leaflet load when the first such field mounts. To keep even the entry out
+  of a page's first chunk, register a `React.lazy` wrapper instead.
+- Tests: `tests/r4-dsgaps-registry.test.tsx` R4J.1 (Code with `options: "Python"` → the Python pack, labelled by the
+  field label, edits written; JSON → JSON text and pack; Geolocation → the map with the stored value, nothing written on
+  load). The registry itself: `tests/r4-field-controls.test.tsx` (RESPLAYOUT).

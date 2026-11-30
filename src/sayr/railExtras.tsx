@@ -81,7 +81,7 @@ export function HeaderImageMenu({ bundle, doc, docinfo, disabled, onChanged }: {
 
 export function WebsiteLink({ route, t }: { route: string; t: T }) {
   return (
-    <a href={route} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
+    <a href={route} target="_blank" rel="noopener noreferrer" data-web-link="" data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
       <ExternalLink className="h-3 w-3" aria-hidden />{t("rxSeeOnWebsite")}
     </a>
   );

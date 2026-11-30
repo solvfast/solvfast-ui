@@ -102,10 +102,11 @@ function toLayers(L: LeafletNS, c: GeoFeatureCollection, group: import("leaflet"
 }
 
 export function GeolocationMap({
-  id, value, onChange, readOnly = false, label, invalid: invalidProp, className, tileUrl, attribution, center = [0, 0], zoom = 2,
+  id, value, onChange, readOnly = false, label: labelProp, df, invalid: invalidProp, className, tileUrl, attribution, center = [0, 0], zoom = 2,
   height = "20rem", locate = true, draw = true, labels, onReady, "aria-describedby": describedBy, "aria-labelledby": labelledBy,
 }: GeolocationMapProps) {
   const { language } = useLocale();
+  const label = labelProp ?? (labelledBy ? undefined : df?.label ?? undefined);
   const L_ = (k: keyof typeof DEFAULT_LABELS) => loc(labels?.[k] ?? DEFAULT_LABELS[k], language);
   const host = React.useRef<HTMLDivElement>(null);
   const state = React.useRef<{ L: LeafletNS; map: import("leaflet").Map; group: import("leaflet").FeatureGroup; mode: "draw" | "fallback" | "read" } | null>(null);

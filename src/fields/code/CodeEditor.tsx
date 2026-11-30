@@ -25,7 +25,6 @@ export interface CodeEditorProps extends FieldControlProps {
   language?: CodeLanguage;
   /** Soft-wrap long lines. Default false (Ace's default). */
   wrap?: boolean;
-  placeholder?: string;
   /** Minimum height (CSS). Default "8rem". */
   minHeight?: string;
   /** Maximum height before the editor scrolls (CSS). Default "24rem". */
@@ -38,10 +37,14 @@ let setupPromise: Promise<Setup> | null = null;
 const loadSetup = () => (setupPromise ??= import("./setup"));
 
 export function CodeEditor({
-  id, value, onChange, onBlur, readOnly = false, fieldtype, options, label, invalid, className,
+  id, value, onChange, onBlur, readOnly = false, fieldtype: fieldtypeProp, options: optionsProp, label: labelProp, invalid, className, df,
   language: languageProp, wrap = false, placeholder, minHeight = "8rem", maxHeight = "24rem", onReady,
   "aria-describedby": describedBy, "aria-labelledby": labelledBy,
 }: CodeEditorProps) {
+  // registered through FormServices.fieldControls the DocField comes as `df`
+  const fieldtype = fieldtypeProp ?? df?.fieldtype;
+  const options = optionsProp ?? df?.options;
+  const label = labelProp ?? (labelledBy ? undefined : df?.label ?? undefined);
   const host = React.useRef<HTMLDivElement>(null);
   const viewRef = React.useRef<View | null>(null);
   const setupRef = React.useRef<Setup | null>(null);
