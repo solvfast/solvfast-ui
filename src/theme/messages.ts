@@ -759,7 +759,7 @@ const ar: Messages = {
   formOpenRecord: "فتح {name}",
   formSearching: "جارٍ البحث…",
   formSearchFailed: "تعذّر البحث",
-  formCreateNew: "إنشاء {doctype} جديد",
+  formCreateNew: "إنشاء {doctype}", // rc.4 R-Y2: gender-neutral
   formRatingValue: "{n} من {max}",
   formPickColor: "اختر لونًا",
   formAddRow: "إضافة صف",
@@ -792,7 +792,7 @@ const ar: Messages = {
   formCancelled: "ملغى",
   formSaved: "تم الحفظ",
   formNoChanges: "لا توجد تغييرات في المستند",
-  formNewDoc: "{doctype} جديد",
+  formNewDoc: "إنشاء {doctype}", // rc.4 R-Y2: gender-neutral (was "{doctype} جديد": "ملاحظة جديد")
   formDetails: "التفاصيل",
   formMissingFields: "حقول ناقصة",
   formMissingIntro: "يرجى تعبئة الحقول الإلزامية التالية قبل الحفظ:",

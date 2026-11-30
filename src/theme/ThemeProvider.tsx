@@ -1,6 +1,7 @@
 import * as React from "react";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { defaultMessages, type Language, type Messages } from "./messages";
+import { pluralMessage } from "../lib/plural";
 
 export type Theme = "light" | "dark";
 /** 0.11.0-rc.1 (GAP-15 / E-07): what the user chose — a theme, or "auto" (follow the operating system, also when it
@@ -65,6 +66,9 @@ interface ThemeContextValue {
   setLanguage: (l: Language) => void;
   toggleLanguage: () => void;
   t: (key: keyof Messages) => string;
+  /** 0.11.0-rc.4 (R-Y2): the message in the plural form for `n` (`key_one`, `key_two`, `key_few`, `key_many`,
+   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان". */
+  tn: (key: keyof Messages, n: number) => string;
   /** Run 1 (A-22): the user's language code (`locale`), or the chrome language when none is set. */
   locale: string;
   /** Run 1 (A-22): set the user's language code (direction from Frappe's RTL list; chrome Arabic for "ar*", else
@@ -222,6 +226,7 @@ export function ThemeProvider({
       setLanguage,
       toggleLanguage: () => setLanguage(language === "ar" ? "en" : "ar"),
       t: (key) => merged[key] ?? String(key),
+      tn: (key, n) => pluralMessage(merged as Record<string, string | undefined>, String(key), n, language),
       locale,
       setLocale,
     }),
@@ -256,6 +261,7 @@ function fallback(): ThemeContextValue {
     theme, setTheme: noop, toggleTheme: noop, locale: lang, setLocale: noop, themePreference: theme, setThemePreference: noop,
     language, direction, isRTL: direction === "rtl", setLanguage: noop, toggleLanguage: noop,
     t: (key) => defaultMessages[language][key] ?? String(key),
+    tn: (key, n) => pluralMessage(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language),
   };
 }
 
@@ -271,8 +277,8 @@ export function useTheme() {
 
 /** Language, direction and the package's translated chrome strings. Safe outside a provider. */
 export function useLocale() {
-  const { language, direction, isRTL, setLanguage, toggleLanguage, t, locale, setLocale } = useThemeContext();
-  return { language, direction, isRTL, setLanguage, toggleLanguage, t, locale, setLocale };
+  const { language, direction, isRTL, setLanguage, toggleLanguage, t, tn, locale, setLocale } = useThemeContext();
+  return { language, direction, isRTL, setLanguage, toggleLanguage, t, tn, locale, setLocale };
 }
 
 /** Where popups should portal to: the element-scope host, or undefined (document.body). */

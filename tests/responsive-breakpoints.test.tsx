@@ -13,6 +13,7 @@ import {
   useBreakpoint, useIsPhone, useMediaQuery, ThemeProvider,
   Dialog, DialogContent, DialogTitle, DialogDescription, AlertDialog, AlertDialogContent, AlertDialogTitle,
   AlertDialogDescription, AlertDialogCancel, Sheet, SheetContent, SheetTitle, SheetDescription, trackVisualViewport,
+  useLocale as useLocaleHook,
 } from "../src";
 import { __mediaListenerCount } from "../src/lib/breakpoints";
 
@@ -218,4 +219,21 @@ describe("phone presentation — behaviour", () => {
     drag(screen.getByRole("dialog"), 200);
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+});
+
+describe("R-Y2 Arabic plurals and gender-neutral New", () => {
+  function T({ k, n }: { k: Parameters<ReturnType<typeof import("../src").useLocale>["tn"]>[0]; n: number }) {
+    const { tn } = useLocaleHook();
+    return <span data-testid={`${k}-${n}`}>{tn(k, n)}</span>;
+  }
+  it("tn picks the CLDR form and fills {n}; formNewDoc is gender-neutral in ar", () => {
+    render(<ThemeProvider storageKeys={null} defaultLanguage="ar">{[1, 2, 5, 11, 100].map((n) => <T key={n} k="listItemsSelected" n={n} />)}<NewDoc /></ThemeProvider>);
+    expect([1, 2, 5, 11, 100].map((n) => screen.getByTestId(`listItemsSelected-${n}`).textContent)).toEqual(["عنصر واحد محدد", "عنصران محددان", "5 عناصر محددة", "11 عنصرًا محددًا", "100 عنصر محدد"]);
+    expect(screen.getByTestId("new").textContent).toBe("إنشاء ملاحظة");
+    cleanup();
+    render(<ThemeProvider storageKeys={null} defaultLanguage="en"><T k="listItemsSelected" n={1} /><T k="listItemsSelected" n={3} /></ThemeProvider>);
+    expect(screen.getByTestId("listItemsSelected-1").textContent).toBe("1 item selected");
+    expect(screen.getByTestId("listItemsSelected-3").textContent).toBe("3 items selected");
+  });
+  function NewDoc() { const { t } = useLocaleHook(); return <span data-testid="new">{t("formNewDoc").replace("{doctype}", "ملاحظة")}</span>; }
 });
