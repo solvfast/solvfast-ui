@@ -3,6 +3,8 @@
  * month mode only). Presentational: the host passes the events of the shown month and reacts to `onMonthChange`
  * (fetch the visible range, `monthGrid(month).start … end`). Multi-day events appear on each day they cover. RTL: the
  * grid follows the page direction and the previous / next arrows swap, as the list pager does.
+ * Phones (< 768 px, rc.4 R3): the month's days that have events as an agenda list (44 px rows) instead of the 7-column
+ * grid, which needed 672 px and scrolled sideways. Same month navigation, same events, same `onEventClick`.
  */
 import * as React from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,6 +12,7 @@ import { Button } from "../../primitives/button";
 import { Card } from "../../primitives/card";
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
+import { useIsPhone } from "../../theme/breakpoints";
 import { addMonths, eventsOn, monthGrid, monthStart, parseDay, ymd, type CalendarEvent } from "./calendarModel";
 
 export interface CalendarMonthProps {
@@ -44,6 +47,9 @@ export function CalendarMonth({ month, onMonthChange, events, onEventClick, week
   const Prev = direction === "rtl" ? ChevronRight : ChevronLeft;
   const Next = direction === "rtl" ? ChevronLeft : ChevronRight;
   const inMonth = (d: string) => d.slice(0, 7) === current.slice(0, 7);
+  const phone = useIsPhone();
+  const agenda = React.useMemo(() => (phone ? weeks.flat().filter(inMonth).map((d) => ({ day: d, list: eventsOn(events, d) })).filter((x) => x.list.length) : []),
+    [phone, weeks, events, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={cn("space-y-3", className)}>
@@ -60,6 +66,32 @@ export function CalendarMonth({ month, onMonthChange, events, onEventClick, week
         <Card className="flex flex-col items-center gap-3 p-8 text-center text-sm" role={typeof error === "boolean" ? "alert" : undefined}>
           {typeof error === "boolean" ? <><AlertTriangle className="h-5 w-5 text-destructive" /><span>{t("loadError")}</span></> : error}
           {onRetry && typeof error === "boolean" && <Button variant="outline" size="sm" onClick={onRetry}>{t("retry")}</Button>}
+        </Card>
+      ) : phone ? (
+        <Card className="p-0" data-calendar-agenda="" aria-busy={loading || undefined} aria-label={t("calendarLabel").replace("{month}", title)} role="region">
+          {agenda.length === 0
+            ? <p className="p-6 text-center text-sm text-muted-foreground">{loading ? "…" : t("noData")}</p>
+            : <ol className="divide-y divide-border">
+              {agenda.map(({ day, list }) => (
+                <li key={day} data-day={day} aria-current={day === today ? "date" : undefined} className="flex gap-3 p-3">
+                  <div className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border border-border text-xs", day === today && "border-primary bg-primary text-primary-foreground")} dir="ltr">
+                    <span className="font-semibold tabular-nums">{parseDay(day).toLocaleDateString(locale, { day: "numeric" })}</span>
+                    <span className="opacity-80">{parseDay(day).toLocaleDateString(locale, { weekday: "short" })}</span>
+                  </div>
+                  <ul className="min-w-0 flex-1 space-y-1">
+                    {list.map((e) => (
+                      <li key={e.id}>
+                        <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          title={e.title} onClick={() => onEventClick?.(e)} data-event-id={e.id}>
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-primary" style={e.color ? { background: e.color } : undefined} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{e.title}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>}
         </Card>
       ) : (
         <Card className="overflow-x-auto p-0">
