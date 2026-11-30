@@ -6,8 +6,11 @@ with the app's router (or the History API adapter):
 
 ```tsx
 import { NavigationProvider, createBrowserNavigationAdapter, createRouterNavigationAdapter } from "@solvfast/ui";
-const adapter = createRouterNavigationAdapter({ /* the app's router: navigate, location, subscribe */ });
+// React Router (basename "/studio"): navigation through the router, Back / canGoBack from the browser history
+const navigate = useNavigate();
+const adapter = React.useMemo(() => createRouterNavigationAdapter({ navigate: (href, { replace }) => navigate(href, { replace }), basePath: "/studio" }), [navigate]);
 // or, router-free: createBrowserNavigationAdapter({ basePath: "/studio" })
+// (options: src/navigation/adapter.ts — RouterNavigationAdapterOptions { navigate, getLocation?, subscribe?, basePath?, stripBasePath? })
 <NavigationProvider adapter={adapter} basePath="/studio"><App /></NavigationProvider>
 ```
 - Back is shown only when the adapter reports an in-app entry behind the page (`canGoBack`) or the page passes a

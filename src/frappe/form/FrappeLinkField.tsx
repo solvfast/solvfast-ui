@@ -208,7 +208,10 @@ export function FrappeLinkField({
   // read: for the open link of a value. Nothing is fetched for the Administrator's plain links or a role-less session.
   const needCreateMeta = focused && wantsCreate && ((s.builtin.canCreate && !admin && !!session?.roles) || (!s.onCreateNew && !!s.quickEntry));
   const needReadMeta = !!value && s.builtin.linkHref && !admin && !!session?.roles;
-  const needMeta = !!target && (needCreateMeta || needReadMeta);
+  // rc.4 R-Y7: Advanced Search only for a target the session may read (its meta, once focused)
+  const wantsAdvanced = status === "Write" && !!target && !df?.only_select && s.linkAdvancedSearch !== false;
+  const needAdvancedMeta = focused && wantsAdvanced && !admin && !!session?.roles;
+  const needMeta = !!target && (needCreateMeta || needReadMeta || needAdvancedMeta);
   const targetMeta = useMetaBundle(needMeta ? target : undefined).data?.meta;
   const level0 = targetMeta && session?.roles ? rolePermissions(targetMeta.permissions, session.roles).levels[0] : undefined;
   const mayRead = admin || !!level0?.read;
@@ -238,7 +241,7 @@ export function FrappeLinkField({
   const createWith = s.onCreateNew ?? (quickEntryOk ? s.quickEntry : undefined);
   const canCreate = wantsCreate && mayCreate && !!createWith;
   // rc.4 (R-Y7, Desk link_selector.js): "Advanced Search" — the link selector dialog with the field's get_query and the typed text
-  const advanced = !!target && !df?.only_select;
+  const advanced = wantsAdvanced && (admin || !session?.roles || mayRead);
   const actions = canCreate || advanced
     ? (typed: string): SuggestionAction[] => [
       ...(canCreate ? [{

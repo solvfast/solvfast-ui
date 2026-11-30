@@ -26,6 +26,9 @@ const LANGS = arg("langs", "en,ar").split(",");
 const THEMES = arg("themes", "light,dark").split(",");
 const ONLY = arg("only", "") ? new Set(arg("only").split(",")) : null;
 const TOLERANCE = Number(arg("tolerance", "0"));
+/** --touch: every width with a touch (coarse) pointer — e.g. an iPad in landscape at 1024 / 1280 gets the desktop layout
+ *  with 44 px controls. Default: touch below 1024, mouse from 1024. */
+const TOUCH_ALL = process.argv.includes("--touch");
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 
 /** id: Showcase section (or route); open: overlay trigger inside the section; e: part of Scenario E (exists in rc.3). */
@@ -49,6 +52,18 @@ const TARGETS = [
   { id: "chart", e: true },
   { id: "stat-cards", e: true },
   { id: "app-shell-demo", route: "#/demo/app-shell", e: true },
+  // child tables as cards → the row editor sheet; the Sayr record page's Details sheet (rail: lifecycle, SLA, playbook,
+  // attachments) — phone-only openers
+  { id: "frappe-forms" },
+  { id: "frappe-forms", key: "frappe-forms:row", open: "[data-grid-card]", sheet: true, phoneOnly: true },
+  { id: "ref-sayr" },
+  { id: "ref-sayr", key: "ref-sayr:details", open: "[data-record-aside-open]", sheet: true, phoneOnly: true },
+  // other owners' components under the global coarse-pointer rule (lists, type configuration, form builder layout)
+  { id: "ref-list", others: true },
+  { id: "list-view", others: true },
+  { id: "frappe-list-view", others: true },
+  { id: "type-config", others: true },
+  { id: "fieldtypes-layout", others: true },
 ];
 
 function chromiumPath() {
@@ -145,7 +160,7 @@ const browser = await chromium.launch({ executablePath: chromiumPath() });
 let failures = 0, rows = 0;
 const report = [];
 async function open(base, t, width, lang, theme) {
-  const coarse = width < 1024;
+  const coarse = width < 1024 || TOUCH_ALL;
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 1000 }, hasTouch: coarse, isMobile: coarse && width < 768, reducedMotion: "reduce", deviceScaleFactor: 1 });
   await ctx.addInitScript(([l, th]) => { localStorage.setItem("sfui-showcase-lang", l); localStorage.setItem("sfui-showcase-theme", th); }, [lang, theme]);
   const page = await ctx.newPage();
@@ -157,6 +172,7 @@ for (const t of TARGETS) {
   const key = t.key ?? t.id;
   if (ONLY && !ONLY.has(t.id) && !ONLY.has(key)) continue;
   for (const width of WIDTHS) for (const lang of LANGS) for (const theme of THEMES) {
+    if (t.phoneOnly && width >= 768) continue;
     rows++;
     let fails = [];
     const { ctx, page, coarse } = await open(BASE, t, width, lang, theme).catch((e) => ({ ctx: null, page: null, err: e }));
@@ -170,6 +186,7 @@ for (const t of TARGETS) {
           await page.waitForTimeout(600);
           fails.push(...(await overlay(page, !!t.sheet, width < 768)));
         }
+        if (coarse && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) fails.push("emulation: no coarse pointer");
         const r = await check(page, t.route ? null : t.id, coarse);
         if (r.missing) fails.push("section missing"); else fails.push(...r.fails);
         if (OUT && (width === 390 || width === 1280) && theme === "light") await page.screenshot({ path: path.join(OUT, `${key.replace(/:/g, "-")}-${width}-${lang}-${theme}.png`) });
@@ -178,7 +195,7 @@ for (const t of TARGETS) {
     }
     const uniq = [...new Set(fails)];
     if (uniq.length) failures++;
-    report.push({ key, width, lang, theme, fails: uniq });
+    report.push({ key, width, lang, theme, others: !!t.others, fails: uniq });
     console.log(`${uniq.length ? "✖" : "✔"} ${key} ${width} ${lang} ${theme}${uniq.length ? "\n    " + uniq.slice(0, 6).join("\n    ") + (uniq.length > 6 ? `\n    … +${uniq.length - 6}` : "") : ""}`);
   }
 }

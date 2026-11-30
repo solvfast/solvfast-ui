@@ -84,6 +84,9 @@ export interface FormServices {
   /** 0.11.0-rc.4 (R-Y3): field controls by fieldtype (e.g. `{ Code: CodeEditor, Geolocation: MapInput }`); a registered
    *  control is used before the built-in one, in Read and Write. The core never imports them: the app passes them in. */
   fieldControls?: Partial<Record<string, React.ComponentType<FrappeFieldControlProps>>>;
+  /** 0.11.0-rc.4 (R-Y7): the "Advanced Search" item in Link dropdowns (Desk link_selector.js). Default true; local
+   *  (no-server) forms turn it off. Shown only when the session may read the target DocType. */
+  linkAdvancedSearch?: boolean;
 }
 
 const OverridesContext = React.createContext<Partial<FormServices> | null>(null);
@@ -131,6 +134,7 @@ export function useFormServices(): FormServices {
       ...(o?.fieldTypeParity ? { fieldTypeParity: true } : {}),
       ...(o?.gridParity ? { gridParity: true } : {}),
       ...(o?.fieldControls ? { fieldControls: o.fieldControls } : {}),
+      ...(o?.linkAdvancedSearch === false ? { linkAdvancedSearch: false } : {}),
     };
   }, [api, fmt, translations, o]);
 }

@@ -191,3 +191,18 @@ describe("R-Y7 Link 'Advanced Search' (Desk link_selector.js)", () => {
     expect([...dialog.querySelectorAll("input")].some((i) => i.value === "Ann")).toBe(true);
   });
 });
+
+describe("R-Y7 negatives", () => {
+  it("no Advanced Search for a target the session cannot read (rule 9)", async () => {
+    // Visit is readable by "Field Agent"; Contact (real 15.110 meta) is not
+    VISIT.permissions = [{ role: "Field Agent", permlevel: 0, read: 1, write: 1 }];
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />, { session: { user: "u@x", roles: ["Field Agent"] } });
+    const box = await screen.findByRole("combobox", { name: /Contact/ }).catch(() => null);
+    expect(box).toBeTruthy();
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box, { target: { value: "Ann" } });
+    await tick(700);
+    expect(screen.queryByRole("option", { name: "Advanced Search" })).toBeNull();
+    delete VISIT.permissions;
+  });
+});
