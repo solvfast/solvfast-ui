@@ -325,7 +325,10 @@ export function ListView<T>(props: ListViewProps<T>) {
                 {asideInSheet && <section data-sheet-section="aside">{aside}</section>}
                 {s.groupByOptions.length > 0 && <section data-sheet-section="group"><GroupByMenu inline options={s.groupByOptions} value={s.groupBy} onChange={s.setGroupBy} /></section>}
                 {(c.columns || toolbarActions) && (
-                  <section className="flex flex-wrap items-center gap-2 [&_button]:min-h-11" data-sheet-section="more">
+                  // an action chosen from a menu here (Import, Export, List Settings…) opens its own dialog: the sheet closes first
+                  // (menu items are portalled, but React events still reach this section)
+                  <section className="flex flex-wrap items-center gap-2 [&_button]:min-h-11" data-sheet-section="more"
+                    onClick={(e) => { if ((e.target as HTMLElement).closest?.("[role=menuitem]")) setSheetOpen(false); }}>
                     {c.columns && <ColumnManager columns={s.columns} visibleKeys={s.visibleKeys} onChange={s.setVisibleKeys}
                       totalsToggle={totalsCfg ? { checked: s.showTotals, onChange: s.setShowTotals } : undefined} />}
                     {toolbarActions}

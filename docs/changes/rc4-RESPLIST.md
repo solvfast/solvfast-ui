@@ -54,3 +54,12 @@
 - Loading: the 3 s retry / 6 s "taking longer" timers count per phase (meta, then rows) — a row request is no longer
   cancelled and sent again right after it left on a slow network.
 - Users' full names are shared by every list of the session (no repeat lookup).
+
+## COMPAT requests (additive)
+- `FrappeViews views?: ListViewType[]` — the views an app offers (List always kept); absent = every supported view.
+- Move guard per card and target column: `KanbanBoard canMoveTo(row, to) => boolean | string`, `FrappeKanbanView
+  canMove(card, toColumn)` — combined with the built-in rule (write right, docstatus / allow_on_submit); a refused target
+  is disabled in Move-to with its reason, a refused drop / Alt+arrow move is announced and not sent. Server stays authoritative.
+- `FrappeDataImport` stepper fits phones: below 768 px only the current step's label is visible (the others stay for
+  screen readers), shorter connectors — no sideways scrolling (312/312 px at 360, 342/342 at 390, EN/AR).
+- Phone Filters sheet: choosing a menu action in it (Import, Export, List Settings…) closes the sheet first.

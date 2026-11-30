@@ -56,6 +56,10 @@ export interface FrappeKanbanViewProps {
   renderCard?: (row: Row) => React.ReactNode;
   /** A card moved on the server (the document's new column). */
   onCardMoved?: (row: Row, column: string) => void;
+  /** 0.11.0-rc.4 (COMPAT request): the host's move guard per card and target column (e.g. Sayr lifecycle transitions):
+   *  `false` or a reason refuses the move; combined with the built-in rule (write right, docstatus / allow_on_submit).
+   *  The server stays authoritative. */
+  canMove?: (card: Row, toColumn: string) => boolean | string | undefined;
   controls?: ViewToolbarControls;
   toolbarLeading?: React.ReactNode;
   toolbarActions?: React.ReactNode;
@@ -168,7 +172,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
       <KanbanBoard<Row>
         columns={columns} rows={s.rows} rowKey={s.rowKey} columnOf={(r) => String(r[field] ?? "")}
         title={(r) => String(r[titleField] ?? r.name ?? "")} renderCard={renderCard} order={order}
-        onMove={canWrite ? onMove : undefined} canMove={movable} onOpen={p.onOpen} onAddCard={p.onAddCard}
+        onMove={canWrite ? onMove : undefined} canMove={movable} canMoveTo={p.canMove} onOpen={p.onOpen} onAddCard={p.onAddCard}
         loading={v.listProps.loading} error={v.listProps.error} onRetry={v.refetch}
         readOnlyReason={!canWrite && perms.known ? t("kanbanReadOnly").replace("{doctype}", p.doctype) : undefined} />
     </div>
