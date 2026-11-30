@@ -1,6 +1,5 @@
 // R3 loading delay (RESPLIST): the rows are requested whatever order the meta and List View Settings answer in.
 import { afterEach, describe, expect, it } from "vitest";
-import * as React from "react";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ListView, ThemeProvider } from "../src";
