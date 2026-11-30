@@ -167,6 +167,12 @@
     transform: translate(-50%, -50%);
   }
   :where(.sf-theme) .sf-calendar { --cell-size: 2.75rem; }
+  /* a small link that must not grow its row (e.g. a header's "See on Website"): an invisible 44 px hit area */
+  :where(.sf-theme) [data-sf-hit] { position: relative; }
+  :where(.sf-theme) [data-sf-hit]::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
 }
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */

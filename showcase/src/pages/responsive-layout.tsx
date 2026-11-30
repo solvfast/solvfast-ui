@@ -7,12 +7,12 @@
  * demos — their components carry the phone layout themselves. No backend.
  */
 import * as React from "react";
-import { BarChart3, Download, Pencil, Plus, Share2, Trash2, Users } from "lucide-react";
+import { BarChart3, Download, MoreHorizontal, Pencil, Plus, Save, Share2, Trash2, Users } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Button, DateField, DateTimeField, Dialog, DialogClose, DialogContent,
   DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuTrigger, IconStatCard, Input, Label, PageHeader, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet,
+  DropdownMenuTrigger, IconStatCard, Input, Label, PageHeader, RecordToolbar, StatusBadge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet,
   SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger, Textarea, type HeaderAction,
 } from "@ui";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@ui/chart";
@@ -47,6 +47,18 @@ export function ResponsiveHeadersPage() {
               secondaryActions={secondary} />
           </div>
           <p className="mt-4 text-xs text-muted-foreground" data-testid="resp-last-action">{tr(l("Last action:", "آخر إجراء:"))} {last}</p>
+        </Example>
+        <Example title={l("A record toolbar (an app's own record layout)", "شريط أدوات السجل (تخطيط سجل خاص بالتطبيق)")}
+          code={`<RecordToolbar back={{ label: "Back to Leads", onClick }} actions={<><Button>Save</Button><StatusBadge … /><Button aria-label="More">⋯</Button></>} />`}>
+          {/* The CRM Lead page's case (COMPAT, rc4-int 5ad9d6f): a long Back label + Save + a status chip, in Arabic at 390 px */}
+          <div className="-m-6 p-3" data-testid="resp-record-toolbar">
+            <RecordToolbar back={{ label: tr(l("Back to Leads", "العودة إلى العملاء المحتملين")), onClick: () => setLast("back") }}
+              actions={<>
+                <Button size="sm"><Save className="h-4 w-4" aria-hidden />{tr(l("Save", "حفظ"))}</Button>
+                <StatusBadge label={tr(l("Phase: Open", "المرحلة: مفتوحة"))} tone="info" />
+                <Button size="icon-sm" variant="outline" aria-label={tr(l("More", "المزيد"))}><MoreHorizontal className="h-4 w-4" aria-hidden /></Button>
+              </>} />
+          </div>
         </Example>
         <Example title={l("A header with a plain actions node (rc.3 API)", "رأس بعقدة إجراءات عادية (واجهة rc.3)")} code={`<PageHeader title="Contacts" actions={<><Button>…</Button><Button>…</Button></>} />`}>
           <div className="-m-6">
