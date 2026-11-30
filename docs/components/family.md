@@ -257,7 +257,7 @@ Every other prop is `FrappeForm`'s and goes to the form.
      the record's current state, the states it passed and the path taken; "<type> lifecycle · <lifecycle>", "<record>
      · currently <state>"). The new-record page's preview opens the type's lifecycle the same way (no current state).
      `lifecycleHref` (0.9.0: "View full lifecycle" opened Sayr Studio's builder in a new tab) is **deprecated since
-     0.10.0 and removed in 0.11.0**, on both `SayrRecordPage` and `SayrNewRecordPage`: a host that still passes it gets
+     0.10.0; removal moved to 0.12.0** (kept through 0.11.x, rc.4), on both `SayrRecordPage` and `SayrNewRecordPage`: a host that still passes it gets
      0.9.0's behaviour (`window.open(lifecycleHref(lifecycle), "_blank", "noopener")`) and, on its first use, one console
      warning in development; without it the dialog above opens. `defaultLifecycleHref` (Studio's builder URL) stays exported,
      deprecated, for the same window.

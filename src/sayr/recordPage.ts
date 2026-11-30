@@ -8,7 +8,7 @@ export const TICK_STEP_METHOD = "sear_product.apis.sear_playbook_checklist.sear_
 /**
  * Sayr Studio's lifecycle builder (sear_product's `/sayr-framework` app).
  * @deprecated since 0.10.0 — "View full lifecycle" opens the lifecycle diagram in place (`LifecycleGraphDialog`). Kept
- * for 0.9.x hosts that pass it to `lifecycleHref`; removed in 0.11.0.
+ * for 0.9.x hosts that pass it to `lifecycleHref`; removed in 0.12.0 (kept through 0.11.x).
  */
 export const defaultLifecycleHref = (lifecycle: string) =>
   `/sayr-framework/workspace/build/sear_studio/life_cycles/${encodeURIComponent(lifecycle)}`;

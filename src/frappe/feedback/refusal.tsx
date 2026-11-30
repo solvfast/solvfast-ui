@@ -2,8 +2,8 @@
  * 0.11.0-rc.4 (R-DS-2, ARCH; owner round-2 decision D-01..D-07: "dialogs for blocking errors, toasts for success;
  * structured error classification instead of toast-text matching"): a server REFUSAL shown as Desk shows it — the
  * package's message dialog (`useFrappeMessages`, msgprint semantics) with the server's own sanitised HTML. Lifted from
- * the two identical app modules (Sayr Studio `lib/serverRefusal.ts`, ServeFast `lib/refusal.ts`); the apps keep only
- * their data (DocType label maps).
+ * ServeFast `lib/refusal.ts` (same design as Sayr Studio `lib/serverRefusal.ts`, whose duck-typed kind check is kept;
+ * Studio's wording de-duplication is not carried over); the apps keep only their data (DocType label maps).
  *
  * The decision is the error's KIND (from Frappe's `exc_type`, a subclass the package does not list falling back to its
  * HTTP status — `frappeErrorKind`), never its text:
@@ -87,7 +87,10 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
   let contextLabels: Readonly<Record<string, string>> | null = null;
 
   const labelsFor = (rtl: boolean) => (typeof options.labels === "function" ? options.labels(rtl) : options.labels ?? contextLabels ?? undefined);
-  const isBlockingRefusal = (e: unknown): e is FrappeError => e instanceof FrappeError && blocking.has(e.kind);
+  // duck-typed as in Studio's serverRefusal.ts: an error from another copy of the package (or a quiet copy) still counts
+  const isBlockingRefusal = (e: unknown): e is FrappeError =>
+    !!e && typeof e === "object" && (e instanceof FrappeError || (typeof (e as FrappeError).status === "number" && e instanceof Error))
+    && typeof (e as FrappeError).kind === "string" && blocking.has((e as FrappeError).kind);
 
   function refusalMessages(error: FrappeError, rtl = isRTL()): FrappeMessage[] {
     const labels = labelsFor(rtl);

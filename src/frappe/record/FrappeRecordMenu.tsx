@@ -84,7 +84,9 @@ export interface FrappeRecordMenuProps {
    *  own keys); `FrappeForm` turns it on unless `hotkeys={false}`. */
   shortcuts?: boolean;
   /**
-   * 0.11.0-rc.4 (GAP-29, app request): a failed entry (Delete refused, Rename refused, …) is offered here first. Return
+   * 0.11.0-rc.4 (GAP-29, app request): an entry that fails while running from the menu (Delete refused, Copy to
+   * Clipboard failed, a host callback that throws) is offered here first — not the Rename dialog, which shows its own
+   * refusal inside the dialog. Return
    * `true` to claim it — the host showed it (e.g. its refusal dialog) and nothing is printed under the trigger; return
    * `false` / nothing to keep the built-in line under the menu. Also called for the Shift+Ctrl/⌘+D delete shortcut.
    * Default: none (the error is printed under the trigger, as before).
