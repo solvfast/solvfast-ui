@@ -6,6 +6,52 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-rc.4 — Sayr UI parity round 3 + mobile experience (release candidate, not published)
+
+Owner instruction of 2026-11-30 (round 3, incl. ERP TASK-2026-03241 "Design System fully responsive"). API vs 0.10.0:
+186 exports + 256 props added, 0 removed; rc.3 → rc.4: 135 exports + 190 props added, 0 removed
+(`api/report-0.10.0-to-0.11.0-rc.4.json`; the report now also covers `./fields/code` and `./fields/map`). Full per-area notes:
+`docs/changes/rc4-RESPLIST.md`, `rc4-RESPLAYOUT.md`, `rc4-DSGAPS.md`, `rc4-SHOWCASE.md`.
+
+### Default changes (every consumer: Sayr Studio, ServeFast, Sada, CRM) — phones = below 768 px
+- **Phone lists are stacked cards** (`ListView layout="auto"` default; opt out `layout="table"`); phone list toolbar = search +
+  one Filters button opening a bottom sheet (filters, saved filters, sort, group-by, columns, secondary actions).
+- **Phone dialogs are bottom sheets** (opt out `phone="dialog"`); headers stay on one line (Back · title · primary · ⋯);
+  record pages: Back is icon-only (label kept as accessible name), the record rail opens from a Details button
+  (`RecordPage phoneAside="stack"` keeps rc.3); child tables are cards with a row editor; phone Kanban shows one column at a
+  time (drag off on touch, Move-to menu); phone Calendar is an agenda.
+- **Touch (coarse pointer, any width):** 44 px targets; popovers/menus keep 8 px from the screen edge.
+- **AppShell `<main>` no longer hides sideways overflow** (layouts that were cut now scroll; use `RecordToolbar`).
+- **Global saved filters** are removed by authorized administrators only.
+- Arabic «إنشاء {0}» for "New {0}"; Arabic plural forms in counts; Link fields offer "Advanced Search" where the session may
+  read the target (`FormServices.linkAdvancedSearch = false` turns it off).
+- An all-false `matchMedia` test stub reads as desktop.
+- Desktop (mouse, ≥ 1024 px): unchanged (desktop geometry regression vs rc.3: 0 elements moved).
+
+### Added (additive)
+- **Navigation contract** `src/navigation`: `NavigationAdapter`, `createBrowserNavigationAdapter`,
+  `createRouterNavigationAdapter`, `NavigationProvider`, `useBackAction` (one history step; safe in-app fallback), URL list
+  state (`FrappeListView/FrappeViews urlState`: filters, `_q`, `_sort`, `_page`, `_size`, `_view`).
+- **Responsive layer:** `BREAKPOINTS` / `useBreakpoint` / `useIsPhone` / `useIsCoarsePointer`, phone sheets, `RecordToolbar`,
+  header Back / primary / overflow pieces, `DateDisplayProvider` / `FrappeDateDisplay`, `FormServices.fieldControls` registry.
+- **List loading:** rows no longer wait for link-target metadata; per-phase retry timers (no resend of an in-flight request);
+  DocType meta and List View Settings cached between visits and revalidated (`cached_timestamp`); full names shared per
+  session; fixed the stall where rows were never requested when List View Settings answered after the metadata.
+- **FrappeViews `views?` allowlist; `FrappeKanbanView canMove?`**; Data Import stepper fits phones.
+- **Optional entries** `@solvfast/ui/fields/code` (CodeMirror 6, MIT) and `@solvfast/ui/fields/map` (Leaflet BSD-2 +
+  leaflet-draw MIT) — optional peer dependencies; the core never imports them.
+- `FrappeSidebarFollowers`, `FrappeSidebarSeenBy`, `websiteRoute`, `FrappeLinkSearchDialog`; `./sayr` display parts
+  `SlaStateBadge`, `SlaCountdown`, `PlaybookChecklist` (server values; Sayr rules stay in Sayr); `SlaTargetClock.at_risk /
+  used_percent`.
+- Shared app helpers lifted from Studio/ServeFast: `connectFrappeRealtime`, `createRefusalDialogs` (host `show`, per-call
+  title, 403 "Not permitted"), `createUserPrefs` / `saveUserLanguage` / `saveUserTheme` / `bootThemePreference`;
+  `FrappeRecordMenu onError`, `FrappeForm onSaveError`, `FrappeErrorState doctypeNames`, `tracebackRoleCheck`.
+- Consumer guides `docs/guides/` (incl. "build a new app"), `docs/responsive/`; Showcase "Build an app" reference sections and
+  a viewport switcher (simulated backend — not real-backend verification).
+
+### Deprecated
+- `lifecycleHref` stays deprecated; removal moved to 0.12.0 (no consumer uses it).
+
 ## 0.11.0-rc.3 — Sayr UI parity round 2 (release candidate, not published)
 
 Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 50 props added,

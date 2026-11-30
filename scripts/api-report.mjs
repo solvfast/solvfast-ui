@@ -22,6 +22,8 @@ const ENTRIES = {
   "./form": "src/form/index.ts",
   "./lifecycle-diagram": "src/lifecycle-diagram/index.ts",
   "./sayr": "src/sayr/index.ts",
+  "./fields/code": "src/fields/code/index.ts",
+  "./fields/map": "src/fields/map/index.ts",
 };
 
 function report() {
