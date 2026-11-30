@@ -31,6 +31,7 @@ import { FrappeKanbanView, type FrappeKanbanViewProps } from "./FrappeKanbanView
 import { FrappeCalendarView, type FrappeCalendarViewProps } from "./FrappeCalendarView";
 import { useAdapterOrBrowser, useNavigationLocation } from "../../navigation/NavigationProvider";
 import { listStateToSearch, parseUrlListState } from "../../navigation/urlListState";
+import { useFrappeUrlListState } from "../list/urlListState";
 
 type Row = Record<string, unknown>;
 
@@ -93,7 +94,20 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
   // never render a view that is not available (e.g. a stored choice the DocType no longer allows)
   const current: ListViewType = views.find((v) => v.view === wanted)?.available ? wanted : "list";
   const carried = React.useRef<ListQueryState | null>(null);
-  const remember = (s: ListQueryState) => { carried.current = s; };
+  // rc.4 (COMPAT, real bundles): with `urlState` EVERY view starts from the URL's list state (filters, `_q`, `_sort`,
+  // `_page` where a view pages) and writes it back (replace) — before, only the List view read it, so after List → Report
+  // `_q` stayed in the URL while the Report's search box was empty and its rows unfiltered. The List view keeps its own
+  // reader / writer (FrappeListView urlState).
+  const metaQ = useFrappeMeta(doctype, { client });
+  const urlApi = useFrappeUrlListState(urlState ? metaQ.meta : undefined, { enabled: !!urlState });
+  const fromUrl = urlState ? urlApi.state : undefined;
+  const remember = (s: ListQueryState) => {
+    carried.current = s;
+    if (urlState && current !== "list" && metaQ.meta) {
+      const pages = current === "report" || current === "image";
+      urlApi.write({ query: s.query, search: s.search, sort: current === "calendar" ? undefined : (s.sort.key ? s.sort : null), page: pages ? s.page : 0 });
+    }
+  };
   const change = (v: ListViewType) => {
     setOwn(v); onViewChange?.(v);
     if (urlState && nav && controlled === undefined) {
@@ -103,19 +117,25 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
     }
   };
   const switcher = <ViewSwitcher views={views} value={current} onChange={change} showUnavailable={showUnavailable} />;
-  const shared = { initialQuery: carried.current?.query, onQueryStateChange: remember };
-  const sort = carried.current?.sort;
+  // the state a view starts with: the URL's (urlState), else what the previous view had (filters, search, sort)
+  const start = fromUrl
+    ? { query: fromUrl.query.conditions.length ? fromUrl.query : undefined, search: fromUrl.search || undefined, sort: fromUrl.sort ?? undefined, page: fromUrl.page || undefined }
+    : { query: carried.current?.query, search: carried.current?.search || undefined, sort: carried.current?.sort, page: undefined };
+  const shared = { initialQuery: start.query, initialSearch: start.search, onQueryStateChange: remember };
+  const sort = start.sort;
+  // with urlState a view (re)starts once the meta is known (to read the URL's filters) and after Back / Forward
+  const vkey = urlState ? `${metaQ.meta ? "m" : "-"}${urlApi.generation}` : "";
   const listUrl = urlState ? { urlState: true } : {};
   switch (current) {
     case "report":
-      return <FrappeReportView key="report" doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
+      return <FrappeReportView key={`report${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} initialPage={start.page} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
     case "image":
-      return <FrappeImageView key="image" doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} {...image} toolbarLeading={<>{switcher}{image?.toolbarLeading}</>} />;
+      return <FrappeImageView key={`image${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} initialPage={start.page} {...image} toolbarLeading={<>{switcher}{image?.toolbarLeading}</>} />;
     case "kanban":
-      return <FrappeKanbanView key="kanban" doctype={doctype} client={client} defaultSort={sort} {...shared} {...kanban} toolbarLeading={<>{switcher}{kanban?.toolbarLeading}</>} />;
+      return <FrappeKanbanView key={`kanban${vkey}`} doctype={doctype} client={client} defaultSort={sort} {...shared} {...kanban} toolbarLeading={<>{switcher}{kanban?.toolbarLeading}</>} />;
     case "calendar":
-      return <FrappeCalendarView key="calendar" doctype={doctype} client={client} fieldMap={calendar || undefined} {...shared} {...calendarView} toolbarLeading={<>{switcher}{calendarView?.toolbarLeading}</>} />;
+      return <FrappeCalendarView key={`calendar${vkey}`} doctype={doctype} client={client} fieldMap={calendar || undefined} {...shared} {...calendarView} toolbarLeading={<>{switcher}{calendarView?.toolbarLeading}</>} />;
     default:
-      return <FrappeListView<Row> key="list" doctype={doctype} client={client} initialQuery={carried.current?.query} defaultSort={sort} bulk={bulk} {...listUrl} {...list} onQueryStateChange={(st) => { remember(st); list?.onQueryStateChange?.(st); }} toolbarLeading={<>{switcher}{list?.toolbarLeading}</>} />;
+      return <FrappeListView<Row> key="list" doctype={doctype} client={client} initialQuery={urlState ? undefined : start.query} initialSearch={urlState ? undefined : start.search} defaultSort={sort} bulk={bulk} {...listUrl} {...list} onQueryStateChange={(st) => { remember(st); list?.onQueryStateChange?.(st); }} toolbarLeading={<>{switcher}{list?.toolbarLeading}</>} />;
   }
 }

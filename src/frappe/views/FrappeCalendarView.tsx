@@ -54,6 +54,8 @@ export interface FrappeCalendarViewProps {
   toolbarLeading?: React.ReactNode;
   storage?: UseListStateOptions<Row>["storage"];
   initialQuery?: FilterQuery;
+  /** rc.4: search text to start with (e.g. from the URL / the previous view). */
+  initialSearch?: string;
   onQueryStateChange?: (state: ListQueryState) => void;
   className?: string;
 }
@@ -121,7 +123,7 @@ function Body(p: FrappeCalendarViewProps & { client: FrappeClient; map: Calendar
 function Calendar({ v, map, ...p }: FrappeCalendarViewProps & { client: FrappeClient; map: CalendarFieldMap; month: string; setMonth: (m: string) => void; v: ReturnType<typeof useFrappeViewList> }) {
   const onState = v.listProps.onStateChange;
   const onStateChange = React.useCallback((s: ListQueryState) => { onState(s); p.onQueryStateChange?.(s); }, [onState, p.onQueryStateChange]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:calendar`, storage: p.storage, initialQuery: p.initialQuery });
+  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:calendar`, storage: p.storage, initialQuery: p.initialQuery, initialSearch: p.initialSearch });
   const events = React.useMemo(() => v.rows.map((r) => rowToEvent(r, map)).filter((e): e is CalendarEvent => !!e), [v.rows, map]);
   return (
     <div className={p.className ? `space-y-3 ${p.className}` : "space-y-3"}>
