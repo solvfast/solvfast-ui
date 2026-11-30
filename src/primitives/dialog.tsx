@@ -9,6 +9,7 @@ import { X } from "lucide-react"
 import { cn } from "../lib/cn"
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider"
 import { StatusDot } from "./status-dot"
+import { compose, usePhoneSheet, type PhonePresentation } from "./phone-sheet"
 
 const Dialog = DialogPrimitive.Root
 
@@ -53,9 +54,14 @@ const DialogContent = React.forwardRef<
     hideClose?: boolean
     /** Run 1 (A-51, Desk dialog.js size small / large / extra-large): the width. Default "md" (max-w-lg, unchanged). */
     size?: "sm" | "md" | "lg" | "xl" | "full"
+    /** 0.11.0-rc.4 (R3): the presentation below 768 px. "sheet" (default): a bottom sheet — drag handle, rounded top,
+     *  safe-area padding, scrolls inside, stays above the virtual keyboard, drag down to close (when dismissible).
+     *  "fullscreen": the whole screen. "dialog": the centred dialog of rc.3 (opt-out). Desktop is the same for all. */
+    phone?: PhonePresentation
   }
->(({ className, children, returnFocus, onOpenAutoFocus, onCloseAutoFocus, dismissible = true, hideClose = false, size = "md", onEscapeKeyDown, onPointerDownOutside, onInteractOutside, ...props }, ref) => {
+>(({ className, children, returnFocus, onOpenAutoFocus, onCloseAutoFocus, dismissible = true, hideClose = false, size = "md", phone = "sheet", onEscapeKeyDown, onPointerDownOutside, onInteractOutside, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onFocus, ...props }, ref) => {
   const focus = useReturnFocus({ returnFocus, onOpenAutoFocus, onCloseAutoFocus })
+  const sheet = usePhoneSheet({ presentation: phone, draggable: dismissible })
   const { t } = useLocale()
   const keep = (e: Event) => { if (!dismissible) e.preventDefault() }
   return (
@@ -68,6 +74,12 @@ const DialogContent = React.forwardRef<
       onPointerDownOutside={(e) => { onPointerDownOutside?.(e); keep(e) }}
       onInteractOutside={(e) => { onInteractOutside?.(e); keep(e) }}
       data-size={size === "md" ? undefined : size}
+      data-sf-phone={phone === "sheet" ? undefined : phone}
+      onPointerDown={compose(onPointerDown, sheet.onPointerDown)}
+      onPointerMove={compose(onPointerMove, sheet.onPointerMove)}
+      onPointerUp={compose(onPointerUp, sheet.onPointerUp)}
+      onPointerCancel={compose(onPointerCancel, sheet.onPointerCancel)}
+      onFocus={compose(onFocus, sheet.onFocus)}
       className={cn(
         "fixed start-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] rtl:-translate-x-[-50%] translate-y-[-50%] gap-4 sf-aurora-bar sf-lg-surface sf-glass-dialog p-6 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-2xl",
         DIALOG_SIZE[size],
@@ -76,7 +88,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      {hideClose || !dismissible ? null : <DialogPrimitive.Close className="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      {hideClose || !dismissible ? null : <DialogPrimitive.Close className="sf-dialog-close absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-4 w-4" />
         {/* Run 1 A-51: the close button's name from the catalogue (was the English "Close" in every language) */}
         <span className="sr-only">{t("close")}</span>

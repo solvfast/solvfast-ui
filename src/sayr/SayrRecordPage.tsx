@@ -68,7 +68,7 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
   typeLabel?: string;
   /** Where "View full lifecycle" opens, in a new tab (0.9.0's behaviour). Without it the lifecycle diagram opens in
    *  place (`LifecycleGraphDialog`).
-   *  @deprecated since 0.10.0 — removed in 0.11.0. The first use warns once in development. */
+   *  @deprecated since 0.10.0 — to be removed in 0.12.0. The first use warns once in development. */
   lifecycleHref?: (lifecycle: string) => string;
   /** Where the hidden cards are kept (localStorage). Default `sf-record-rail:<doctype>`. */
   railStorageKey?: string;
@@ -532,9 +532,15 @@ function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: Reco
     const left = Number.isNaN(due) ? null : due - nowMs;
     const overdue = left != null && (left <= 0 || !!clockTarget?.breached);
     const ratio = countdown?.atRiskRatio;
-    const atRisk = left != null && !overdue && (
+    // R-DS-4 (ARCH): Sayr measures WORKING minutes; when the server sends its verdict (`at_risk`) or the share used
+    // (`used_percent`, 0–100), it wins over the browser's wall-clock ratio, which stays only as the fallback.
+    // Optional fields (DSGAPS adds them to SlaTargetClock); read loosely so either shape compiles.
+    const server = clockTarget as (SlaTargetClock & { at_risk?: boolean | number | null; used_percent?: number | null }) | undefined;
+    const serverRisk = server?.at_risk != null ? !!server.at_risk
+      : server?.used_percent != null && ratio != null ? server.used_percent / 100 >= ratio : null;
+    const atRisk = left != null && !overdue && (serverRisk ?? (
       (countdown?.atRiskSeconds != null && left <= countdown.atRiskSeconds * 1000)
-      || (ratio != null && !!seconds && 1 - left / (seconds * 1000) >= ratio));
+      || (ratio != null && !!seconds && 1 - left / (seconds * 1000) >= ratio)));
     return (
       <div className="flex items-start justify-between gap-2" data-sla-target={label}>
         <span className="text-muted-foreground">{label}</span>
