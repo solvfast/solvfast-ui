@@ -110,7 +110,7 @@ describe("selectionMode='header' (Desk)", () => {
   it("Arabic: '{n} عنصر محدد' and 'الإجراءات'", () => {
     renderList({ selectable: true, selectionMode: "header", bulkActions: [{ key: "x", label: { en: "Export", ar: "تصدير" }, run: () => {} }] }, "ar");
     fireEvent.click(rowBox("Task 1"));
-    expect(headerTexts().join(" ")).toContain("1 عنصر محدد");
+    expect(headerTexts().join(" ")).toContain("عنصر واحد محدد") // rc.4 R-L5: Arabic plural form;
     expect(screen.getByTestId("sf-list-actions").textContent).toContain("الإجراءات");
   });
 
@@ -140,7 +140,7 @@ describe("LV.F16 / LV.F17 Desk's header selection is the default", () => {
     expect(screen.queryByTestId("sf-list-actions")).toBeNull();
     fireEvent.click(rowBox("Task 3"));
     expect(screen.queryByRole("region")).toBeNull();
-    expect(thead().textContent).toContain("1 items selected");
+    expect(thead().textContent).toContain("1 item selected"); // rc.4 R-L5
     expect(screen.queryByRole("button", { name: "New" })).toBeNull();
     // the Actions trigger takes the primary action's slot: the last control of the toolbar group
     const trigger = screen.getByTestId("sf-list-actions");

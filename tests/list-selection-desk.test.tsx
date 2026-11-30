@@ -61,7 +61,7 @@ function mountList(roles: string[] | undefined, meta: Record<string, unknown> = 
 }
 const check = (...idx: number[]) => { for (const i of idx) fireEvent.click(screen.getAllByRole("checkbox")[i]); };
 const thead = () => document.querySelector("thead")!;
-const selectedText = (n: number) => en("listItemsSelected").replace("{n}", String(n));
+const selectedText = (n: number) => (n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))); // rc.4 R-L5 plural
 const isSelected = (n: number) => thead().textContent!.includes(selectedText(n));
 const addButton = () => screen.queryByTestId("sf-list-add");
 const openActions = async () => fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" });

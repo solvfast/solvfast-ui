@@ -177,7 +177,7 @@ describe("G1 phone card layout (D-crm G1)", () => {
     fireEvent.click(within(cards[0]).getByRole("checkbox"));
     expect(cards[0].getAttribute("data-selected")).toBe("true");
     expect(onRowClick).toHaveBeenCalledTimes(1);
-    expect(document.querySelector("[data-selection-header]")!.textContent).toContain(t("listItemsSelected").replace("{n}", "1"));
+    expect(document.querySelector("[data-selection-header]")!.textContent).toContain("1 item selected" /* rc.4 R-L5: plural form */);
   });
 
   it("G1 negative control: the default layout is the table; 'auto' stays a table where no phone media query matches", () => {
