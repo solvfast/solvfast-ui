@@ -4,7 +4,6 @@
  * jsdom with real CodeMirror / Leaflet modules, no server, no tiles (L3).
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import * as React from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@codemirror/language";
