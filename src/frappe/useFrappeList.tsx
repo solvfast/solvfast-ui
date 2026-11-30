@@ -617,6 +617,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     translate: m.translate,
     /** URL filters read at mount (`urlFilters`): what was applied and which keys were ignored. */
     urlFilters: urlRead,
+    /** rc.4: the filter query the list has applied (its last reported state), or undefined before it reported one. */
+    appliedQuery: state?.query,
     /** rc.4: changes when the URL changed under the list (Back / Forward) — the list restarts from the URL (FrappeListView keys on it). */
     urlGeneration: urlGen,
     /** rc.4: the in-app URL of this list in another state (a shareable link), or undefined without `urlState` / `urlFilters`. */
