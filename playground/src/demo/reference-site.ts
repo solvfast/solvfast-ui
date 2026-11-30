@@ -19,7 +19,7 @@ const VIEWER: DocPerm = { role: "Support Viewer", permlevel: 0, read: 1, report:
 /** Service Request — authored to exercise a complete Desk form. */
 export const SERVICE_REQUEST: DocTypeMeta = {
   name: SR, autoname: "SR-.####", title_field: "subject", image_field: "photo", is_submittable: 1, track_changes: 1, track_seen: 1,
-  allow_rename: 1, allow_import: 1, max_attachments: 5, sort_field: "modified", sort_order: "DESC",
+  allow_rename: 1, allow_import: 1, has_web_view: 1, is_published_field: "published", max_attachments: 5, sort_field: "modified", sort_order: "DESC",
   permissions: [SM, { ...SM, permlevel: 1, submit: 0, cancel: 0, amend: 0, create: 0, delete: 0 }, SUPPORT, VIEWER],
   __print_formats: [{ name: "Service Report", print_format_type: "Jinja" }],
   __dashboard: { fieldname: "reference_name", dynamic_links: { reference_name: [SR, "reference_type"] }, non_standard_fieldnames: {}, internal_links: {}, transactions: [{ label: "Follow-up", items: ["ToDo"] }] },
@@ -85,6 +85,8 @@ export const SERVICE_REQUEST: DocTypeMeta = {
     { fieldname: "links_section", fieldtype: "Section Break", label: "Reference" },
     { fieldname: "reference_doctype", fieldtype: "Select", label: "Reference type", options: "\nContact\nUser\nToDo" },
     { fieldname: "reference_docname", fieldtype: "Dynamic Link", label: "Reference", options: "reference_doctype", description: "Dynamic Link: follows Reference type." },
+    { fieldname: "published", fieldtype: "Check", label: "Show on the customer portal", description: "With a route, the record is a published web page (See on Website)." },
+    { fieldname: "route", fieldtype: "Data", label: "Route", hidden: 1, no_copy: 1 },
     { fieldname: "workflow_state", fieldtype: "Link", label: "Workflow State", options: "Workflow State", hidden: 1, no_copy: 1 },
     { fieldname: "amended_from", fieldtype: "Link", label: "Amended From", options: SR, read_only: 1, no_copy: 1, print_hide: 1 },
   ],
@@ -169,6 +171,7 @@ export function serviceRequests(): FrappeDoc[] {
       _comments: JSON.stringify(i % 2 === 0 ? [{ comment: "Customer called again", by: "sara@example.com", name: `c-${n}` }] : []), _seen: JSON.stringify(["Administrator", eng]),
       owner: ENGINEERS[(i + 2) % 4], modified_by: eng, creation: stamp(10 + i, 9), modified: stamp(18 + (i % 10), 8 + (i % 9)), docstatus, idx: 0,
       ...(n === 1 ? { config: "{\n  \"model\": \"CH-300\",\n  \"setpoint\": 7.5\n}", script: "console.log(readSensor('T3'));", checklist_md: "- [x] Isolate power\n- [ ] Check refrigerant", asset_tag: "AST-778812", label_color: "#7c3aed", reference_doctype: "Contact", reference_docname: "Faisal Al-Harbi", duration: 5400, site_url: "https://najd.example/site/3", contact_phone: "+966 55 010 2030" } : {}),
+      ...(n === 1 ? { published: 1, route: "service/sr-0001", _seen: JSON.stringify(["Administrator", "sara@example.com", "khaled@example.com", "omar@example.com"]) } : {}),
       ...(n === 3 ? { status: "Closed" } : {}),
     } as FrappeDoc;
     return doc;
@@ -209,10 +212,13 @@ export function createReferenceSite(o: RefSiteOptions = {}): RefSite {
     { doctype: "Notification Log", name: "NL-2", subject: "<b>Sara Q</b> mentioned you in SR-0001", document_type: SR, document_name: "SR-0001", type: "Mention", read: 0, creation: "2026-11-29 11:40:00.000000", from_user: "sara@example.com", for_user: "Administrator" },
     { doctype: "Notification Log", name: "NL-1", subject: "SR-0002 was submitted", document_type: SR, document_name: "SR-0002", type: "Alert", read: 1, creation: "2026-11-28 09:00:00.000000", from_user: "omar@example.com", for_user: "Administrator" },
   ] as FrappeDoc[];
+  const followers = new Set<string>(["sara@example.com"]);
   const notifHandlers: Record<string, FixtureHandler> = {
     "frappe.desk.doctype.notification_log.notification_log.get_notification_logs": () => ({ message: { notification_logs: JSON.parse(JSON.stringify(logs)), user_info: {} } }),
     "frappe.desk.doctype.notification_log.notification_log.mark_as_read": (a) => { const l = logs.find((x) => x.name === a.docname); if (l) l.read = 1; return { message: null }; },
     "frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": () => { for (const l of logs) l.read = 1; return { message: null }; },
+    "frappe.desk.form.document_follow.get_follow_users": () => ({ message: [...followers].map((user) => ({ user, full_name: `${user.split("@")[0].replace(/^./, (c) => c.toUpperCase())} Q` })) }),
+    "frappe.desk.form.document_follow.update_follow": (a) => { if (Number(a.following)) followers.add(String(a.user ?? "Administrator")); else followers.delete(String(a.user ?? "Administrator")); return { message: Number(a.following) ? { name: "DF-1" } : null }; },
     "showcase.demo.session_check": () => { throw toFrappeError(401, { session_expired: 1, exc_type: "SessionExpired", _server_messages: JSON.stringify([JSON.stringify({ message: "Session Expired" })]) }); },
   };
   const base = createFixtureTransport({

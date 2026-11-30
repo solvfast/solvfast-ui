@@ -739,6 +739,48 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     if (Math.round((await page.getByTestId("viewport-frame").boundingBox()).width) !== 768) throw new Error("frame not 768 px");
     if (await overflow(page) > 0) throw new Error("the switcher page scrolls sideways");
   });
+  await check("ref-form-linksearch: Advanced search sets Customer", async () => {
+    const sec = await go(page, "ref-form");
+    await sec.getByTestId("ref-form").getByText("Chiller not cooling on floor 3").first().waitFor({ timeout: 15_000 });
+    await sec.getByTestId("link-search-open").click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByText("Mona Haddad").first().click({ timeout: 10_000 });
+    await sec.getByText(/Advanced search → customer = Mona Haddad/).waitFor({ timeout: 5000 });
+  });
+  await check("ref-record-social: Followed By, Seen By, See on Website", async () => {
+    const sec = await go(page, "ref-record");
+    const side = sec.getByTestId("ref-sidebar");
+    await side.getByTestId("see-on-website").waitFor({ timeout: 15_000 });
+    await side.getByText("Omar Q").first().waitFor();
+    if ((await side.getByText("Sara Q").count()) < 2) throw new Error("Followed By (Sara Q) missing");
+  });
+  await check("ref-list-url: search and view go to the URL; Back restores", async () => {
+    const sec = await go(page, "ref-list");
+    await sec.locator("tbody tr").first().waitFor({ timeout: 15_000 });
+    await sec.getByRole("searchbox").or(sec.getByPlaceholder(/Search|بحث/)).first().fill("chiller");
+    await sec.getByTestId("address").getByText(/_q=chiller/).waitFor({ timeout: 5000 });
+    await sec.getByRole("button", { name: /Switch view|تبديل العرض/ }).click();
+    await page.locator('[role="menuitem"],[role="menuitemradio"],[role="option"]').nth(1).click();
+    await sec.getByTestId("address").getByText(/_view=report/).waitFor({ timeout: 5000 });
+    await sec.getByTestId("address-bar").getByRole("button").click();
+    await page.waitForTimeout(500);
+    if ((await sec.getByTestId("address").innerText()).includes("_view=")) throw new Error("Back did not restore the list view");
+  });
+  await check("ref-optional-fields: CodeEditor and GeolocationMap with a local tile", async () => {
+    const sec = await go(page, "ref-optional-fields");
+    await sec.getByTestId("code-editor").locator(".cm-editor").waitFor({ timeout: 15_000 });
+    await sec.getByTestId("geo-map").locator(".leaflet-container").waitFor({ timeout: 15_000 });
+    const tiles = await sec.locator(".leaflet-tile").evaluateAll((els) => els.map((e) => e.getAttribute("src") ?? ""));
+    if (!tiles.length || tiles.some((t) => !t.startsWith("data:"))) throw new Error(`non-local tile: ${tiles.find((t) => !t.startsWith("data:"))}`);
+  });
+  await check("ref-sayr-parts: SLA badges, My Work countdowns, standalone checklist", async () => {
+    const sec = await go(page, "ref-sayr");
+    if ((await sec.getByTestId("sla-badges").locator("> *").count()) !== 5) throw new Error("SLA badges");
+    await sec.getByTestId("my-work").locator("li").nth(3).waitFor();
+    const pb = sec.getByTestId("playbook-standalone");
+    await pb.getByRole("checkbox").nth(1).click();
+    await pb.getByText(/2 of 3|2 من 3/).waitFor({ timeout: 5000 });
+  });
   await check("theme + language toggles", async () => {
     await go(page, "button");
     await page.getByRole("button", { name: T("Toggle theme", "تبديل السمة") }).click();
@@ -786,6 +828,14 @@ for (const [theme, lang] of [["dark", "en"], ["light", "en"], ["dark", "ar"]]) {
       await go(page, id);
       const over = await overflow(page);
       if (over > 0) fail(`phone-${theme}-${lang} #${id}`, `horizontal overflow ${over}px`);
+      if (id === "ref-list") {
+        const sec = page.locator("#ref-list");
+        await sec.locator("[data-card]").first().waitFor({ timeout: 15_000 });
+        if (await sec.getByTestId("ref-list").locator("table").count()) throw new Error("a table on a phone list");
+        await sec.getByTestId("sf-list-controls").click();
+        await page.getByRole("dialog").waitFor({ timeout: 5000 });
+        await page.keyboard.press("Escape");
+      }
     } catch (e) { fail(`phone-${theme}-${lang} #${id}`, e.message.split("\n")[0]); }
     for (const e of errors) fail(`phone-${theme}-${lang} #${id}`, e);
   }

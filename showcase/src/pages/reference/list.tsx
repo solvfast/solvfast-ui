@@ -7,17 +7,20 @@
  */
 import * as React from "react";
 import { RadioTower } from "lucide-react";
-import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, type ListViewType } from "@ui";
+import { Button, NavigationProvider, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, type ListViewType } from "@ui";
 import { FrappeForm, FrappeViews, type FrappeDoc } from "@ui/frappe";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
-import { Covers, RefProvider, RequestLog, SimulatedBackend, useLog, useRefSite } from "./shared";
+import { AddressBar, Covers, RefProvider, RequestLog, SimulatedBackend, createMemoryNavigation, useLog, useRefSite } from "./shared";
+import { PAGES } from "../../routes";
 
 const CODE = `import { FrappeViews } from "@solvfast/ui/frappe";
 
-<FrappeViews doctype="Service Request" view={view} onViewChange={setView}   // List · Report · Kanban · Calendar · Image (from the meta)
+<NavigationProvider adapter={createBrowserNavigationAdapter()}>      // or createRouterNavigationAdapter(...) — once, at the app root
+<FrappeViews doctype="Service Request" urlState                    // filters, _q, _sort, _page, _size, _view in the URL
+  // List · Report · Kanban · Calendar · Image (from the meta); phones: stacked cards + Filters bottom sheet
   list={{
     sidebar: true, groupByFields: ["status", "priority", "category", "_assign", "owner"],  // group-by sidebar with counts
     rowMeta: true,                                // indicator, assignees, tags, like + comment counts
@@ -33,7 +36,8 @@ export function RefListPage() {
   const tr = useTr();
   const [session, setSession] = React.useState<"admin" | "viewer">("admin");
   const site = useRefSite({ permissions: session === "viewer" ? { user: "lina@example.com", fullName: "Lina Q", roles: ["Support Viewer"], clientRoles: "known" } : undefined }, [session]);
-  const [view, setView] = React.useState<ListViewType>("list");
+  const nav = React.useMemo(() => createMemoryNavigation(), [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  const respPage = PAGES.find((p) => p.id.startsWith("responsive-list"));
   const [open, setOpen] = React.useState<string | null>(null);
   const { log, push } = useLog();
   const user = session === "viewer" ? "lina@example.com" : "Administrator";
@@ -55,7 +59,15 @@ export function RefListPage() {
           ]} />
           <Button size="sm" variant="outline" className="gap-1.5" onClick={serverEvent}><RadioTower className="size-4" aria-hidden />{tr(l("Simulate a server event", "محاكاة حدث من الخادم"))}</Button>
         </div>
+        <p className="text-xs text-muted-foreground" data-testid="phone-note">
+          {tr(l("On a phone (below 768 px) the same list shows stacked cards and one Filters button that opens a bottom sheet (filters, saved filters, sort, group-by, columns). See it at ", "على الهاتف (أقل من 768 بكسل) تعرض القائمة نفسها بطاقات مكدّسة وزر «المرشحات» واحداً يفتح لوحة سفلية. شاهدها على "))}
+          <a className="font-medium text-primary hover:underline" href="#/viewport/ref-list?w=390">390 px</a>
+          {respPage ? <> · <a className="font-medium text-primary hover:underline" href={`#${respPage.id}`}>{tr(respPage.title)}</a></> : null}.
+          {" "}{tr(l("The address bar above the list is the list's URL state (urlState): filters, search, sort, page, size and view; refinements replace, a new view pushes, Back restores.", "شريط العنوان فوق القائمة هو حالة القائمة في الرابط (urlState): المرشحات والبحث والترتيب والصفحة والحجم والعرض؛ التحسينات تستبدل، والعرض الجديد يضيف، والرجوع يستعيد."))}
+        </p>
         <Covers items={[
+          ["C-03 (rc.4)", l("URL state: filter / search / sort → the address updates (replace); switch view → a new entry; Back restores", "حالة الرابط: المرشح والبحث والترتيب ← يتحدّث العنوان؛ تبديل العرض ← إدخال جديد؛ الرجوع يستعيد")],
+          ["mobile", l("390 px: stacked cards, Filters bottom sheet, no sideways scroll", "390 بكسل: بطاقات مكدّسة ولوحة مرشحات سفلية")],
           ["C-01", l("Columns from in_list_view; ⋯ → List Settings", "الأعمدة من in_list_view؛ ⋯ ← إعدادات القائمة")],
           ["C-02", l("Standard filter bar from in_standard_filter", "شريط المرشحات القياسية")],
           ["C-03", l("Filter builder, sort, Saved filters (save, apply, delete)", "منشئ المرشحات والترتيب والمرشحات المحفوظة")],
@@ -71,7 +83,10 @@ export function RefListPage() {
         <Example title={l("FrappeViews → FrappeListView — Service Request", "FrappeViews ← FrappeListView — طلب الخدمة")} code={CODE} className="p-2 sm:p-4">
           <RefProvider site={site} key={session} user={user}>
             <div data-testid="ref-list">
-              <FrappeViews doctype={SR} view={view} onViewChange={(v) => { setView(v); push(`view → ${v}`); }} showUnavailable
+              <NavigationProvider adapter={nav}>
+              <AddressBar nav={nav} />
+              <div className="mt-3" />
+              <FrappeViews doctype={SR} urlState onViewChange={(v: ListViewType) => push(`view → ${v}`)} showUnavailable
                 calendarView={{ initialMonth: "2026-11-01", today: "2026-11-24" }}
                 bulk={{ onDone: (kind, outcome, names) => push(`bulk ${kind}: ${names.length} row(s)${outcome.failed.length ? `, failed ${outcome.failed.join(", ")}` : ""}`), onError: (e, kind) => push(`bulk ${kind} refused: ${e instanceof Error ? e.message : String(e)}`) }}
                 list={{
@@ -82,6 +97,7 @@ export function RefListPage() {
                   onRowClick: (row) => { setOpen(String((row as FrappeDoc).name)); push(`onRowClick → ${String((row as FrappeDoc).name)}`); },
                   onNavigate: (url, entry) => push(`onNavigate (${entry}) → ${url}`),
                 }} />
+              </NavigationProvider>
             </div>
             <Sheet open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
               <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">

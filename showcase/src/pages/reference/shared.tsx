@@ -81,3 +81,43 @@ export function useLog(max = 8) {
   const push = React.useCallback((s: string) => setLog((x) => [s, ...x].slice(0, max)), [max]);
   return { log, push, clear: () => setLog([]) };
 }
+
+/**
+ * A NavigationAdapter over an in-memory history (the Showcase itself uses `#section` addresses, which a list's URL state
+ * must not overwrite). It behaves like the browser adapter: push / replace / back, an in-app depth for canGoBack. An app
+ * uses `createBrowserNavigationAdapter()` or `createRouterNavigationAdapter(...)` instead.
+ */
+export function createMemoryNavigation(start = "/app/service-request") {
+  const entries: string[] = [start];
+  let index = 0;
+  const subs = new Set<() => void>();
+  const emit = () => { for (const f of [...subs]) f(); };
+  const split = (href: string) => { const u = new URL(href, "http://showcase.local"); return { pathname: u.pathname, search: u.search, hash: u.hash }; };
+  return {
+    entries: () => entries.slice(0, index + 1),
+    getLocation: () => split(entries[index]),
+    navigate(href: string, opts?: { replace?: boolean }) {
+      if (opts?.replace) entries[index] = href; else { entries.splice(index + 1); entries.push(href); index += 1; }
+      emit();
+    },
+    back() { if (index > 0) { index -= 1; emit(); } },
+    canGoBack: () => index > 0,
+    subscribe(l: () => void) { subs.add(l); return () => { subs.delete(l); }; },
+  };
+}
+export type MemoryNavigation = ReturnType<typeof createMemoryNavigation>;
+
+/** A fake address bar over a memory navigation: the current URL and Back. */
+export function AddressBar({ nav }: { nav: MemoryNavigation }) {
+  const tr = useTr();
+  const [, tick] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => nav.subscribe(tick), [nav]);
+  const loc = nav.getLocation();
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5" data-testid="address-bar">
+      <button type="button" disabled={!nav.canGoBack()} onClick={() => nav.back()} className="rounded-md border border-border px-2 py-0.5 text-xs disabled:opacity-40" aria-label={tr(l("Back", "رجوع"))}>←</button>
+      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground" dir="ltr" data-testid="address">{decodeURIComponent(`${loc.pathname}${loc.search}`)}</span>
+      <span className="shrink-0 text-[10px] text-muted-foreground">{nav.entries().length} {tr(l("entries", "إدخالات"))}</span>
+    </div>
+  );
+}
