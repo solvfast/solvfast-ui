@@ -67,7 +67,7 @@ const isPageVariant = (v: RecordHeaderCardVariant | undefined) => v === "page" |
 
 function DefaultRecordHeader({ title, name, avatar, status, facts, chips, nameAction, subtitle, actions, children, className }: RecordHeaderCardProps) {
   return (
-    <div className={cn("relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-r from-primary/10 via-card to-accent/10 p-5 shadow-sm max-md:p-4", className)} data-record-header>
+    <div className={cn("relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-r from-primary/10 via-card to-accent/10 p-5 shadow-sm", className)} data-record-header>
       {/* R3: on phones the actions take their own full-width row under the title (one row, scrolling sideways inside the
           card when there are many) instead of squeezing the title and being cut at the card's edge */}
       <div className="flex items-start gap-4 max-md:flex-wrap max-md:gap-3">
