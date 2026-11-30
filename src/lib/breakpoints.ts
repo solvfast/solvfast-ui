@@ -32,8 +32,12 @@ export const MEDIA_QUERIES = {
   reducedMotion: "(prefers-reduced-motion: reduce)",
 } as const;
 
-/** The phone query as a single string (`not all and (min-width: 768px)`), for code that needs one query. */
+/** Below 768 px (`not all and (min-width: 768px)`): the negation of Tailwind's `md:`, so JS flips exactly where CSS does.
+ *  Phone / below-desktop are ASKED as negated queries (not derived by negating a min-width answer): a test or SSR stub
+ *  whose matchMedia answers `false` to everything then reads as desktop, not as a phone. */
 export const PHONE_QUERY = `not all and ${MEDIA_QUERIES.tablet}`;
+/** Below 1024 px (`not all and (min-width: 1024px)`). */
+export const BELOW_DESKTOP_QUERY = `not all and ${MEDIA_QUERIES.desktop}`;
 
 interface Entry { mql: MediaQueryList | null; listeners: Set<() => void>; onChange: () => void }
 const entries = new Map<string, Entry>();
@@ -85,7 +89,7 @@ export function breakpointForWidth(width: number): Breakpoint {
 /** The current breakpoint from the media queries (`fallback` without `matchMedia`; default "desktop", the SSR answer). */
 export function currentBreakpoint(fallback: Breakpoint = "desktop"): Breakpoint {
   if (!canMatch()) return fallback;
-  return matchesMedia(MEDIA_QUERIES.desktop) ? "desktop" : matchesMedia(MEDIA_QUERIES.tablet) ? "tablet" : "phone";
+  return matchesMedia(PHONE_QUERY) ? "phone" : matchesMedia(BELOW_DESKTOP_QUERY) ? "tablet" : "desktop";
 }
 
 /** For tests: how many queries have a live listener. */

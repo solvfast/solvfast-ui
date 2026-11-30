@@ -1,0 +1,120 @@
+/**
+ * Header building blocks for phones (0.11.0-rc.4, R3 TASK-2026-03241): the Back button (through the navigation contract,
+ * `useBackAction`), structured header actions (one primary kept visible, the rest in an overflow ⋯ menu), and the
+ * overflow menu itself. Used by PageHeader, RecordPage, Navbar / AppShell and FrappeFormView; exported for apps that
+ * draw their own headers. Router-free: navigation goes through `@solvfast/ui`'s NavigationProvider (src/navigation).
+ */
+import * as React from "react";
+import { ArrowLeft, ArrowRight, MoreHorizontal } from "lucide-react";
+import { useBackAction, useNavigation } from "../navigation";
+import { useLocale } from "../theme/ThemeProvider";
+import { cn } from "../lib/cn";
+import { Button } from "./button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
+
+type IconType = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+
+/** One header action. The host decides what it does (routing, permissions). */
+export interface HeaderAction {
+  /** Stable key (default: the label). */
+  id?: string;
+  label: string;
+  onSelect: () => void;
+  icon?: IconType;
+  disabled?: boolean;
+  /** Shown in the destructive colour (e.g. Delete). */
+  destructive?: boolean;
+  /** Start a new group in the overflow menu (a separator before it). */
+  separatorBefore?: boolean;
+}
+
+/** Where the header's Back goes. `fallbackHref`: where Back leads when the app has no previous entry of its own
+ *  (e.g. the list a record belongs to). */
+export interface HeaderBack {
+  fallbackHref?: string;
+  /** The button's name (default "Back" / "رجوع"). */
+  label?: string;
+}
+
+/**
+ * Whether the header shows Back, and what it does:
+ *  - `onBack` (the host navigates itself) → always shown;
+ *  - else, under a NavigationProvider: shown when an in-app entry is behind this one (one history step) or a
+ *    `fallbackHref` is given (replace to it);
+ *  - without a provider: only with a `fallbackHref` (browser history adapter; never leaves the app's origin);
+ *  - nothing → hidden.
+ */
+export function useHeaderBack({ onBack, back }: { onBack?: () => void; back?: HeaderBack | false }): { show: boolean; onClick: () => void; label?: string } {
+  const nav = useNavigation();
+  const fallbackHref = back ? back.fallbackHref : undefined;
+  const action = useBackAction({ fallbackHref });
+  if (onBack) return { show: true, onClick: onBack, label: back ? back.label : undefined };
+  if (back === false || back === undefined) return { show: false, onClick: action.goBack };
+  const show = (!!nav && action.canGoBack) || !!fallbackHref;
+  return { show, onClick: action.goBack, label: back.label };
+}
+
+/** The Back arrow button (points the reading direction's way back). 44 × 44 on a coarse pointer. */
+export function BackButton({ onClick, label, className }: { onClick: () => void; label?: string; className?: string }) {
+  const { t, isRTL } = useLocale();
+  const Icon = isRTL ? ArrowRight : ArrowLeft;
+  const name = label ?? t("back");
+  return (
+    <Button type="button" variant="ghost" size="icon-sm" className={cn("shrink-0", className)} onClick={onClick} aria-label={name} title={name} data-header-back="">
+      <Icon className="h-4 w-4" aria-hidden />
+    </Button>
+  );
+}
+
+/** The ⋯ overflow menu of a header: its actions as menu items (nothing rendered when there are none). */
+export function HeaderOverflowMenu({ actions, label, className, align = "end" }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end" }) {
+  const { t } = useLocale();
+  if (!actions.length) return null;
+  const name = label ?? t("rlMoreActions");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" className={cn("shrink-0", className)} aria-label={name} title={name} data-header-overflow="">
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className="min-w-[12rem]">
+        {actions.map((a, i) => (
+          <React.Fragment key={a.id ?? a.label}>
+            {a.separatorBefore && i > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem disabled={a.disabled} onSelect={() => a.onSelect()} className={a.destructive ? "text-destructive focus:text-destructive" : undefined} data-header-action={a.id ?? a.label}>
+              {a.icon ? <a.icon className="me-2 h-4 w-4" aria-hidden /> : null}{a.label}
+            </DropdownMenuItem>
+          </React.Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A header's primary action as a button. `compact` (phones): icon only when it has an icon (the label is its name). */
+export function HeaderPrimaryButton({ action, compact }: { action: HeaderAction; compact?: boolean }) {
+  const Icon = action.icon;
+  const iconOnly = compact && !!Icon;
+  return (
+    <Button type="button" size={iconOnly ? "icon-sm" : "sm"} variant={action.destructive ? "destructive" : "default"} disabled={action.disabled}
+      onClick={() => action.onSelect()} aria-label={iconOnly ? action.label : undefined} title={iconOnly ? action.label : undefined}
+      className={cn("shrink-0", !iconOnly && compact && "max-w-[9rem]")} data-header-primary="">
+      {Icon ? <Icon className="h-4 w-4" aria-hidden /> : null}
+      {iconOnly ? null : <span className="truncate">{action.label}</span>}
+    </Button>
+  );
+}
+
+/** Desktop: the secondary actions as outline buttons (the layout of earlier versions). */
+export function HeaderSecondaryButtons({ actions }: { actions: readonly HeaderAction[] }) {
+  return (
+    <>
+      {actions.map((a) => (
+        <Button key={a.id ?? a.label} type="button" size="sm" variant={a.destructive ? "destructive" : "outline"} disabled={a.disabled} onClick={() => a.onSelect()} data-header-action={a.id ?? a.label}>
+          {a.icon ? <a.icon className="h-4 w-4" aria-hidden /> : null}{a.label}
+        </Button>
+      ))}
+    </>
+  );
+}

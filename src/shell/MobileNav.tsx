@@ -79,14 +79,14 @@ export function MobileNav({ items, currentPath, onNavigate, isActive = defaultIs
               <NavTarget key={item.id} href={hrefOf(item)} onGo={() => go(item)} aria-current={active ? "page" : undefined}
                 className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors ${active ? "text-brand-flame font-medium" : "text-muted-foreground"}`}>
                 {Icon && <Icon className="h-5 w-5 shrink-0" />}
-                <span className="max-w-full truncate text-[10px] leading-none">{loc(item.label, language)}</span>
+                <span className="max-w-full truncate text-[11px] leading-none">{loc(item.label, language)}</span>
               </NavTarget>
             );
           })}
           <button onClick={() => setMoreOpen(true)} aria-expanded={moreOpen} aria-haspopup="dialog" aria-controls={moreOpen ? sheetId : undefined}
             className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors ${overflowActive ? "text-brand-flame font-medium" : "text-muted-foreground"}`}>
             <MoreHorizontal className="h-5 w-5 shrink-0" />
-            <span className="text-[10px] leading-none">{t("more")}</span>
+            <span className="text-[11px] leading-none">{t("more")}</span>
           </button>
         </div>
       </nav>

@@ -136,7 +136,7 @@ describe("P36B.sidebar — native structure", () => {
     fireEvent.click(screen.getByRole("button", { name: "Comments: 3" }));
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Comment box");
     unmount();
-    expect(FORM_SIDEBAR_SECTIONS).toEqual(["userActions", "assign", "attachments", "tags", "share", "stats", "meta", "comments"]);
+    expect(FORM_SIDEBAR_SECTIONS).toEqual(["userActions", "assign", "attachments", "tags", "share", "followers", "stats", "seenBy", "meta", "comments"]); // rc.4 R-Y9: followers / seenBy slots (drawn only when given)
     const c = render(<ThemeProvider storageKeys={null}><FormSidebar commentCount={3} commentCountSlot={<span data-testid="count-slot">3</span>} likes={<span>♥</span>} /></ThemeProvider>);
     expect(c.getByTestId("count-slot")).toBeTruthy(); // the host's count replaces the built-in one (D2 `FrappeComments variant="count"`)
     expect(c.queryByRole("button", { name: "Comments: 3" })).toBeNull();

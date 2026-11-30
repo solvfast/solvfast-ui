@@ -9,10 +9,11 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
-  BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, breakpointForWidth, currentBreakpoint, matchesMedia, subscribeMedia,
+  BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, BELOW_DESKTOP_QUERY, breakpointForWidth, currentBreakpoint, matchesMedia, subscribeMedia,
   useBreakpoint, useIsPhone, useMediaQuery, ThemeProvider,
   Dialog, DialogContent, DialogTitle, DialogDescription, AlertDialog, AlertDialogContent, AlertDialogTitle,
   AlertDialogDescription, AlertDialogCancel, Sheet, SheetContent, SheetTitle, SheetDescription, trackVisualViewport,
+  useLocale as useLocaleHook,
 } from "../src";
 import { __mediaListenerCount } from "../src/lib/breakpoints";
 
@@ -101,10 +102,17 @@ describe("hooks", () => {
     const mm = installMatchMedia(375);
     const before = __mediaListenerCount();
     const { unmount } = render(<>{Array.from({ length: 10 }, (_, i) => <Probe key={i} />)}</>);
-    expect(mm.stats(MEDIA_QUERIES.tablet).adds).toBe(1);
-    expect(mm.stats(MEDIA_QUERIES.desktop).adds).toBe(1);
+    expect(mm.stats(PHONE_QUERY).adds).toBe(1);
+    expect(mm.stats(BELOW_DESKTOP_QUERY).adds).toBe(1);
     unmount();
     expect(__mediaListenerCount()).toBe(before);
+  });
+
+  it("a matchMedia stub that answers false to everything (common test boilerplate) reads as desktop", () => {
+    window.matchMedia = ((q: string) => ({ media: q, matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    render(<Probe />);
+    expect(screen.getByTestId("p").textContent).toBe("desktop|false|false");
+    expect(currentBreakpoint()).toBe("desktop");
   });
 
   it("server rendering uses the server snapshot (desktop, not a phone)", () => {
@@ -218,4 +226,21 @@ describe("phone presentation — behaviour", () => {
     drag(screen.getByRole("dialog"), 200);
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+});
+
+describe("R-Y2 Arabic plurals and gender-neutral New", () => {
+  function T({ k, n }: { k: Parameters<ReturnType<typeof import("../src").useLocale>["tn"]>[0]; n: number }) {
+    const { tn } = useLocaleHook();
+    return <span data-testid={`${k}-${n}`}>{tn(k, n)}</span>;
+  }
+  it("tn picks the CLDR form and fills {n}; formNewDoc is gender-neutral in ar", () => {
+    render(<ThemeProvider storageKeys={null} defaultLanguage="ar">{[1, 2, 5, 11, 100].map((n) => <T key={n} k="listItemsSelected" n={n} />)}<NewDoc /></ThemeProvider>);
+    expect([1, 2, 5, 11, 100].map((n) => screen.getByTestId(`listItemsSelected-${n}`).textContent)).toEqual(["عنصر واحد محدد", "عنصران محددان", "5 عناصر محددة", "11 عنصرًا محددًا", "100 عنصر محدد"]);
+    expect(screen.getByTestId("new").textContent).toBe("إنشاء ملاحظة");
+    cleanup();
+    render(<ThemeProvider storageKeys={null} defaultLanguage="en"><T k="listItemsSelected" n={1} /><T k="listItemsSelected" n={3} /></ThemeProvider>);
+    expect(screen.getByTestId("listItemsSelected-1").textContent).toBe("1 item selected");
+    expect(screen.getByTestId("listItemsSelected-3").textContent).toBe("3 items selected");
+  });
+  function NewDoc() { const { t } = useLocaleHook(); return <span data-testid="new">{t("formNewDoc").replace("{doctype}", "ملاحظة")}</span>; }
 });

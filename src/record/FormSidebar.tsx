@@ -23,9 +23,10 @@ import { Skeleton } from "../primitives/skeleton";
 import { useLocale } from "../theme/ThemeProvider";
 import { fmt } from "./format";
 
-export type FormSidebarSectionId = "userActions" | "assign" | "attachments" | "tags" | "share" | "stats" | "meta" | "comments";
-/** Desk's order (form_sidebar.html). Reviews, Followed by, auto-repeat and page views are not part of the DS sidebar. */
-export const FORM_SIDEBAR_SECTIONS: readonly FormSidebarSectionId[] = ["userActions", "assign", "attachments", "tags", "share", "stats", "meta", "comments"];
+export type FormSidebarSectionId = "userActions" | "assign" | "attachments" | "tags" | "share" | "followers" | "stats" | "seenBy" | "meta" | "comments";
+/** Desk's order (form_sidebar.html). 0.11.0-rc.4 (R-Y9): "Followed by" after Share and "Seen by" after the stats row, drawn
+ *  only when the host passes them (`followers` / `seenBy`). Reviews, auto-repeat and page views are not part of the DS sidebar. */
+export const FORM_SIDEBAR_SECTIONS: readonly FormSidebarSectionId[] = ["userActions", "assign", "attachments", "tags", "share", "followers", "stats", "seenBy", "meta", "comments"];
 
 export interface FormSidebarUserAction { label: string; onClick: () => void }
 /** "{who} created / last edited this · {when}". `isYou` → "You …" (Desk `get_user_message`). */
@@ -36,6 +37,10 @@ export interface FormSidebarProps {
   attachments?: React.ReactNode;
   tags?: React.ReactNode;
   share?: React.ReactNode;
+  /** 0.11.0-rc.4 (R-Y9): "Followed by" (e.g. FrappeSidebarFollowers). */
+  followers?: React.ReactNode;
+  /** 0.11.0-rc.4 (R-Y9): "Seen by" (e.g. FrappeSidebarSeenBy). */
+  seenBy?: React.ReactNode;
   /** Shown first in the stats row (Desk: the heart and the like count). */
   likes?: React.ReactNode;
   /** The comments panel, drawn last (anchor of the comment count). */
@@ -63,7 +68,7 @@ export interface FormSidebarProps {
 }
 
 export function FormSidebar({
-  assign, attachments, tags, share, likes, comments, commentCount, commentCountSlot, onCommentsClick, userActions, created, modified, sections = FORM_SIDEBAR_SECTIONS,
+  assign, attachments, tags, share, followers, seenBy, likes, comments, commentCount, commentCountSlot, onCommentsClick, userActions, created, modified, sections = FORM_SIDEBAR_SECTIONS,
   hidden, loading, error, onRetry, now, className,
 }: FormSidebarProps) {
   const { t, isRTL } = useLocale();
@@ -113,6 +118,8 @@ export function FormSidebar({
     ) : null,
     assign, attachments, tags,
     share: share ? <div data-sidebar-slot="share">{share}</div> : null,
+    followers: followers ? <div data-sidebar-slot="followers">{followers}</div> : null,
+    seenBy: seenBy ? <div data-sidebar-slot="seenBy">{seenBy}</div> : null,
     stats: likes || commentCount !== undefined || commentCountSlot ? (
       <div data-sidebar-section="stats" className="flex items-center gap-2 text-xs text-muted-foreground">
         {likes}

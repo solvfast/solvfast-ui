@@ -225,6 +225,7 @@ export function createLocalFormServices(source: LocalLinkSource, opts: LocalForm
     validateLink: async (doctype, value, fetch) => localValidateLink(target(doctype), value, fetch),
     getLinkTitle: async (doctype, name) => { const t = source(doctype); return t ? localLinkTitle(t, name) : null; },
     canCreate: () => false,
+    linkAdvancedSearch: false, // rc.4 R-Y7: the link selector dialog needs a server
     linkHref: opts.linkHref ?? (() => undefined),
     ...(opts.onOpenLink ? { onOpenLink: opts.onOpenLink } : {}),
   };

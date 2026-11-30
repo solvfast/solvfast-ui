@@ -378,8 +378,15 @@ export type { PluralCategory } from "./lib/plural";
 export * from "./navigation";
 
 // 0.11.0-rc.4 (R3 RESPLAYOUT): breakpoints (one set for the package) and the phone presentation of dialogs / sheets
-export { BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, matchesMedia, subscribeMedia, breakpointForWidth, currentBreakpoint } from "./lib/breakpoints";
+export { BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, BELOW_DESKTOP_QUERY, matchesMedia, subscribeMedia, breakpointForWidth, currentBreakpoint } from "./lib/breakpoints";
 export type { Breakpoint } from "./lib/breakpoints";
 export { useMediaQuery, useBreakpoint, useIsPhone, useIsCoarsePointer } from "./theme/breakpoints";
 export { trackVisualViewport } from "./primitives/phone-sheet";
 export type { PhonePresentation } from "./primitives/phone-sheet";
+// 0.11.0-rc.4 (R-Y5): subtree-wide display formats for the date / time fields
+export { DateDisplayProvider, useDateDisplay } from "./primitives/date-time-field";
+export type { DateDisplay } from "./primitives/date-time-field";
+// 0.11.0-rc.4 (R3 RESPLAYOUT): phone headers — Back through the navigation contract, primary + overflow actions
+export { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack } from "./primitives/header-actions";
+export type { HeaderAction, HeaderBack } from "./primitives/header-actions";
+export { RecordAsideButton, RecordAsideSheet } from "./record";
