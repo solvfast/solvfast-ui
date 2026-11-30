@@ -130,3 +130,12 @@ describe("RecordPage on a phone", () => {
     expect(document.querySelector(".lg\\:grid-cols-4")).not.toBeNull();
   });
 });
+
+describe("R-Y9 FormSidebar followers / seen-by slots", () => {
+  it("drawn in Desk's order only when given", async () => {
+    const { FormSidebar } = await import("../src/record");
+    render(wrap(<FormSidebar share={<p>S</p>} followers={<p>F</p>} seenBy={<p>V</p>} likes={<span>L</span>} />));
+    const order = [...document.querySelectorAll("[data-sidebar-slot], [data-sidebar-section]")].map((e) => e.getAttribute("data-sidebar-slot") ?? e.getAttribute("data-sidebar-section"));
+    expect(order).toEqual(["share", "followers", "stats", "seenBy"]);
+  });
+});

@@ -31,7 +31,7 @@
  *    `linkHref` override decides alone.
  */
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Plus, Search as SearchIcon } from "lucide-react";
 import { useLocale } from "../../theme/ThemeProvider";
 import { LinkInput } from "../../fields/LinkInput";
 import { ReadOnlyValue } from "../../fields/ReadOnlyValue";
@@ -48,6 +48,7 @@ import { useFrappeSettings } from "../FrappeProvider";
 import { useMetaBundle } from "../hooks/useDoc";
 import { isAdministrator, rolePermissions } from "../services/permissions";
 import { quickEntryFields } from "./model/quickEntry";
+import { FrappeLinkSearchDialog } from "../search/FrappeLinkSearchDialog";
 
 
 type FilterDict = Record<string, unknown>;
@@ -139,6 +140,7 @@ export function FrappeLinkField({
   const { session, translatedDoctypes } = useFrappeSettings();
   const target = options ?? (df?.fieldtype === "Link" ? df.options : undefined) ?? "";
   const [busy, setBusy] = React.useState(false);
+  const [advancedOpen, setAdvanced] = React.useState<{ text: string } | null>(null);
   const req = React.useRef(0);
   const latest = React.useRef({ doc, parent, value });
   latest.current = { doc, parent, value };
@@ -235,13 +237,23 @@ export function FrappeLinkField({
   }
   const createWith = s.onCreateNew ?? (quickEntryOk ? s.quickEntry : undefined);
   const canCreate = wantsCreate && mayCreate && !!createWith;
-  const actions = canCreate
-    ? (typed: string): SuggestionAction[] => [{
-      key: "create",
-      icon: <Plus className="size-4" aria-hidden />,
-      label: interpolate(t("formCreateNew"), { doctype: s.translate(undefined, target) }),
-      onSelect: (txt) => createWith!({ doctype: target, typed: txt || typed, df: df ?? { fieldname: "", fieldtype: "Link", options: target }, doc, setValue: (name) => void commit(name) }),
-    }]
+  // rc.4 (R-Y7, Desk link_selector.js): "Advanced Search" — the link selector dialog with the field's get_query and the typed text
+  const advanced = !!target && !df?.only_select;
+  const actions = canCreate || advanced
+    ? (typed: string): SuggestionAction[] => [
+      ...(canCreate ? [{
+        key: "create",
+        icon: <Plus className="size-4" aria-hidden />,
+        label: interpolate(t("formCreateNew"), { doctype: s.translate(undefined, target) }),
+        onSelect: (txt: string) => createWith!({ doctype: target, typed: txt || typed, df: df ?? { fieldname: "", fieldtype: "Link", options: target }, doc, setValue: (name) => void commit(name) }),
+      }] : []),
+      ...(advanced ? [{
+        key: "advanced-search",
+        icon: <SearchIcon className="size-4" aria-hidden />,
+        label: t("rlAdvancedSearch"),
+        onSelect: (txt: string) => setAdvanced({ text: txt || typed }),
+      }] : []),
+    ]
     : undefined;
 
   return (
@@ -265,6 +277,10 @@ export function FrappeLinkField({
       maxLength={maxLength}
       onPaste={onPaste}
     />
+    {advancedOpen ? (
+      <FrappeLinkSearchDialog doctype={target} open onOpenChange={(o) => { if (!o) setAdvanced(null); }} initialText={advancedOpen.text}
+        searchOptions={searchOptions()} onSelect={(v, row) => { if (row?.label) titles.remember(target, v, row.label); void commit(v); setAdvanced(null); }} />
+    ) : null}
     </div>
   );
 }

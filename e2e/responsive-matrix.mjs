@@ -6,7 +6,7 @@
 // Per target × width × language × theme (phones/tablet with a touch pointer, desktop with a mouse):
 //   A  no document overflow (scrollWidth ≤ viewport)
 //   B  no element beyond the viewport, and none cut off by an overflow:hidden ancestor (masked)
-//   C  headers stay one line: every [data-sf-header] row has its children on one line and is ≤ 64 px tall
+//   C  headers stay one line: every [data-sf-header] row has its children on one line and is ≤ 72 px tall (a 44 px control row; a title with a one-line sub-line)
 //   D  touch targets ≥ 44 × 44 on a coarse pointer, for the package's controls (inside headers, dialogs / sheets, record
 //      pages, child-table cards, the R3 demos) — a ::after hit area counts
 //   O  overlay targets: the opened dialog / sheet / menu is inside the viewport; a phone dialog is a bottom sheet
@@ -97,7 +97,7 @@ async function check(page, scope, coarse) {
       if (!visible(row) || !(root.contains(row) || row.closest("[data-sf-header=shell]"))) continue;
       const kids = [...row.children].filter(visible).map((k) => k.getBoundingClientRect());
       const hr = row.getBoundingClientRect();
-      if (kids.some((k) => k.top >= kids[0].bottom - 2) || hr.height > 64) fails.push(`C header ${row.getAttribute("data-sf-header")} wraps (h ${Math.round(hr.height)})`);
+      if (kids.some((k) => k.top >= kids[0].bottom - 2) || hr.height > 72) fails.push(`C header ${row.getAttribute("data-sf-header")} wraps (h ${Math.round(hr.height)})`);
     }
     if (coarse) {
       for (const el of document.querySelectorAll("button, a[href], [role=button], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=switch], [role=radio], [role=combobox], input:not([type=hidden]), select, textarea")) {

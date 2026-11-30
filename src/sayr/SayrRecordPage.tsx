@@ -374,7 +374,7 @@ export function SayrRecordPage({
       <RailCard id="assignment" icon={ShieldCheck} title={t("rpAssignment")}>
         {doc && session?.user ? (
           <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
-            canWrite={canWrite} comment={data?.assignment.todo_description ?? undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
+            canWrite={canWrite} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
         ) : <Skeleton className="h-8" />}
       </RailCard>
     ),

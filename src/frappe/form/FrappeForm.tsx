@@ -42,7 +42,9 @@ import { useLocale } from "../../theme/ThemeProvider";
  *  wiring of that entry (e.g. `onDuplicate` / `onNew` to route instead of opening the document in this form). */
 export interface FrappeFormMenuOptions extends Partial<Pick<FrappeRecordMenuProps,
   "exclude" | "extra" | "printSettings" | "onDuplicate" | "onRenamed" | "onDeleted" | "onNew" | "onPrint" | "onEmail" | "onRemind" | "onCustomize"
-  | "deskUrl" | "onCopied" | "writeClipboard" | "printProps" | "emailProps" | "onReminderCreated" | "className" | "shortcuts" | "menuTargets">> {
+  | "deskUrl" | "onCopied" | "writeClipboard" | "printProps" | "emailProps" | "onReminderCreated" | "className" | "shortcuts" | "menuTargets"
+  // rc.4 (R-Y8): a failed menu action the host shows itself (true = claimed, no inline copy)
+  | "onError">> {
   /** The built-in Duplicate / New opened this unsaved document in the form (route to it if the app routes by name). */
   onOpened?: (doc: FrappeDoc, via: "duplicate" | "new") => void;
 }

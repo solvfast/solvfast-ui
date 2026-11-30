@@ -177,3 +177,17 @@ describe("F6 Link 'Create a new X' opens Quick Entry and writes the new name bac
     expect(within(dialog).queryByRole("button", { name: "Edit Full Form" })).toBeNull();
   });
 });
+
+describe("R-Y7 Link 'Advanced Search' (Desk link_selector.js)", () => {
+  it("the dropdown offers Advanced Search; it opens FrappeLinkSearchDialog with the typed text", async () => {
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />);
+    const box = await screen.findByRole("combobox", { name: /Contact/ });
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box, { target: { value: "Ann" } });
+    await tick(600);
+    fireEvent.click(await screen.findByRole("option", { name: "Advanced Search" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Search Contact" })).toBeTruthy();
+    expect([...dialog.querySelectorAll("input")].some((i) => i.value === "Ann")).toBe(true);
+  });
+});

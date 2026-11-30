@@ -9,6 +9,7 @@ export const r4layoutEn = {
   rlRowN: "Row {0}",
   rlNoRows: "No rows",
   rlAddRow: "Add row",
+  rlAdvancedSearch: "Advanced Search",
 };
 export const r4layoutAr: { [K in keyof typeof r4layoutEn]: string } = {
   rlDetails: "التفاصيل",
@@ -19,4 +20,5 @@ export const r4layoutAr: { [K in keyof typeof r4layoutEn]: string } = {
   rlRowN: "الصف {0}",
   rlNoRows: "لا توجد صفوف",
   rlAddRow: "إضافة صف",
+  rlAdvancedSearch: "بحث متقدم",
 };
