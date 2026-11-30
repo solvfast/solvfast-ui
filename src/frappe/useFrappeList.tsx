@@ -27,7 +27,7 @@ import type { DocPerm, MetaBundle } from "./contract";
 import { rolePermissions } from "./services/permissions";
 import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
-import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields } from "./list/settings";
+import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields, type ListViewSettings } from "./list/settings";
 import { parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
 import { useFrappeUrlListState } from "./list/urlListState";
 import { reportExportFields } from "./list/reportExport";
@@ -237,7 +237,17 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const { t, language } = useLocale();
   const m = useFrappeMeta(o.doctype, { client, treeDoctypes: o.treeDoctypes, metaCache: o.metaCache });
   const meta = m.meta;
-  const settingsQ = useQuery({ queryKey: ["sf-frappe", "list-settings", o.doctype], queryFn: () => fetchListSettings(client, o.doctype), enabled: o.listSettings !== false, staleTime: 5 * 60_000 });
+  // rc.4 (R3 loading, cause 3 — measured on a repeat visit): List View Settings are kept with the meta and revalidated,
+  // so a repeat visit does not wait one more round trip for them before asking for the rows
+  const providerSettings = useFrappeSettings();
+  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, o.doctype)}:list-settings`;
+  const storedSettings = React.useMemo(() => (o.metaCache !== false && o.listSettings !== false ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settingsQ = useQuery({
+    queryKey: ["sf-frappe", "list-settings", o.doctype],
+    queryFn: async () => { const v = await fetchListSettings(client, o.doctype); if (o.metaCache !== false) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
+    enabled: o.listSettings !== false, staleTime: 5 * 60_000,
+    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
+  });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
   // DS-C1: link titles (Desk list_view.js:227-245) — the targets' metas, then `<link>.<title_field>` per Link field
