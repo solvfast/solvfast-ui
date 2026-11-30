@@ -251,7 +251,9 @@ export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType:
 
   const body = (
     <div className="space-y-4">
-      <Stepper steps={steps} ariaLabel={L.steps} />
+      {/* rc.4 (COMPAT request): on phones only the current step keeps its visible label (the others keep theirs for screen
+          readers) and the connectors are shorter, so the four steps fit at 360 px without the strip scrolling sideways */}
+      <Stepper steps={steps} ariaLabel={L.steps} className="max-md:[&_li:not([aria-current])_span.min-w-0]:sr-only max-md:[&_li>span[aria-hidden]]:mx-1 max-md:p-2" />
 
       {phase === "setup" && (
         <div className="space-y-4" data-import-step="upload">

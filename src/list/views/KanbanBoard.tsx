@@ -50,6 +50,10 @@ export interface KanbanBoardProps<T> {
   onMove?: (move: KanbanMove<T>) => void | Promise<unknown>;
   /** Per card (e.g. a submitted document cannot move). Default: every card when `onMove` is given. */
   canMove?: (row: T) => boolean;
+  /** 0.11.0-rc.4: per card AND target column (e.g. a lifecycle's allowed transitions): `false` or a reason (string) refuses
+   *  that move — the Move-to item is disabled with the reason, a drop there is not sent and the reason is announced.
+   *  Combined with `canMove`; the host's server stays authoritative. */
+  canMoveTo?: (row: T, to: string) => boolean | string | undefined;
   onOpen?: (row: T) => void;
   /** Shows an "Add card" button under each column. */
   onAddCard?: (columnKey: string) => void;
@@ -95,10 +99,20 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
     return m;
   }, [columns, rows, rowKey, columnOf, order, pending]);
 
+  const refusal = (row: T, to: string): string | null => {
+    if (to === columnOf(row)) return null;
+    const v = p.canMoveTo?.(row, to);
+    return v === false ? "" : typeof v === "string" ? v : null;
+  };
   const move = (row: T, to: string, toIndex?: number) => {
     if (!onMove || !canMove(row)) return;
     const key = rowKey(row);
     const from = columnOf(row);
+    const refused = refusal(row, to);
+    if (refused !== null) {
+      setAnnounce(refused || t("kanbanMoveFailed").replace("{title}", title(row) || key).replace("{column}", colLabel(to)));
+      return;
+    }
     const fromIndex = (byColumn.get(from) ?? []).findIndex((r) => rowKey(r) === key);
     const target = (byColumn.get(to) ?? []).filter((r) => rowKey(r) !== key);
     const index = toIndex === undefined ? target.length : Math.max(0, Math.min(target.length, toIndex));
@@ -228,9 +242,15 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuLabel>{t("kanbanMoveTo")}</DropdownMenuLabel>
                                   <DropdownMenuSeparator />
-                                  {columns.filter((c) => c.key !== columnOf(row)).map((c) => (
-                                    <DropdownMenuItem key={c.key} data-move-to={c.key} onSelect={() => move(row, c.key)}>{loc(c.label, language)}</DropdownMenuItem>
-                                  ))}
+                                  {columns.filter((c) => c.key !== columnOf(row)).map((c) => {
+                                    const no = refusal(row, c.key);
+                                    return (
+                                      <DropdownMenuItem key={c.key} data-move-to={c.key} disabled={no !== null} title={no || undefined} onSelect={() => move(row, c.key)}>
+                                        <span className="truncate">{loc(c.label, language)}</span>
+                                        {no ? <span className="ms-2 truncate text-xs text-muted-foreground">{no}</span> : null}
+                                      </DropdownMenuItem>
+                                    );
+                                  })}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             )}

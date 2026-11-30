@@ -71,6 +71,9 @@ export interface FrappeViewsProps {
    * controlled `view` wins. Default off.
    */
   urlState?: boolean;
+  /** 0.11.0-rc.4 (COMPAT request): the views this app offers (e.g. no Kanban). Absent: every view the DocType supports.
+   *  "list" is always available as the fallback. */
+  views?: readonly ListViewType[];
 }
 
 export function FrappeViews(props: FrappeViewsProps) {
@@ -78,8 +81,10 @@ export function FrappeViews(props: FrappeViewsProps) {
   return hasQueryClient ? <Inner {...props} /> : <FrappeProvider client={props.client}><Inner {...props} /></FrappeProvider>;
 }
 
-function Inner({ doctype, client, view: controlled, defaultView = "list", onViewChange, showUnavailable, calendar, bulk, list, report, image, kanban, calendarView, urlState }: FrappeViewsProps) {
-  const { views } = useFrappeAvailableViews(doctype, { client, calendar });
+function Inner({ doctype, client, view: controlled, defaultView = "list", onViewChange, showUnavailable, calendar, bulk, list, report, image, kanban, calendarView, urlState, views: allow }: FrappeViewsProps) {
+  const { views: all } = useFrappeAvailableViews(doctype, { client, calendar });
+  const allowKey = allow?.join(",");
+  const views = React.useMemo(() => (allow ? all.filter((v) => v.view === "list" || allow.includes(v.view)) : all), [all, allowKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [own, setOwn] = React.useState<ListViewType>(defaultView);
   const loc = useNavigationLocation();
   const nav = useAdapterOrBrowser().adapter;
