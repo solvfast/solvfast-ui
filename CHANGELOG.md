@@ -6,6 +6,18 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-rc.5 — fixes found by the apps' real-bundle check of rc.4 (release candidate, not published)
+
+API vs rc.4: additive only (`FrappeKanbanView` / `FrappeCalendarView` `initialSearch`); 0 removed
+(`api/report-0.10.0-to-0.11.0-rc.5.json`).
+- **Fixed — views keep the URL list state:** with `urlState`, Report, Image, Kanban and Calendar now start from the URL's
+  filters, search (`_q`), sort (and page for Report/Image) and write their own changes back (replace); before, only the List
+  view did, so List → Report showed an empty search and unfiltered rows. Without `urlState` the search text now carries
+  over between views too.
+- **Fixed — record header quick actions on phones:** `RecordHeaderCard variant="default"` (used by `SayrRecordPage`) gives
+  the quick actions their own full-width row under the title on phones, scrolling inside the card when there are many;
+  before, they were cut off by the card. Desktop unchanged.
+
 ## 0.11.0-rc.4 — Sayr UI parity round 3 + mobile experience (release candidate, not published)
 
 Owner instruction of 2026-11-30 (round 3, incl. ERP TASK-2026-03241 "Design System fully responsive"). API vs 0.10.0:
