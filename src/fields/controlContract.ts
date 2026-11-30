@@ -26,4 +26,8 @@ export interface FieldControlProps {
   "aria-describedby"?: string;
   "aria-labelledby"?: string;
   className?: string;
+  /** The DocField as the form layer passes it (`FormServices.fieldControls`, R-Y3): `fieldtype` / `options` / `label`
+   *  are read from here when the flat props are not given, so a control registers as is. */
+  df?: { fieldtype?: string; options?: string | null; label?: string | null; fieldname?: string };
+  placeholder?: string;
 }

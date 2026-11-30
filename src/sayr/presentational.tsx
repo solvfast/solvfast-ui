@@ -92,8 +92,12 @@ export function SlaCountdown({ target, running = true, systemTimeZone, atRiskRat
   if (Number.isNaN(due)) return null;
   const left = due - nowMs;
   const overdue = left <= 0 || !!target.breached;
-  const atRisk = !overdue && (target.at_risk !== undefined ? target.at_risk
-    : (atRiskSeconds != null && left <= atRiskSeconds * 1000) || (atRiskRatio != null && !!totalSeconds && 1 - left / (totalSeconds * 1000) >= atRiskRatio));
+  // the same rule as SayrRecordPage's SLA card (R-DS-4): the server's verdict (`at_risk`), else its share used
+  // (`used_percent`, working minutes) against the host's ratio, else the browser's wall-clock fallback
+  const server = target.at_risk != null ? !!target.at_risk
+    : target.used_percent != null && atRiskRatio != null ? target.used_percent / 100 >= atRiskRatio : null;
+  const atRisk = !overdue && (server ?? (
+    (atRiskSeconds != null && left <= atRiskSeconds * 1000) || (atRiskRatio != null && !!totalSeconds && 1 - left / (totalSeconds * 1000) >= atRiskRatio)));
   return (
     <span className={cn("text-[11px]", overdue ? "text-destructive" : atRisk ? "text-warning" : "text-muted-foreground", className)}
       data-sla-countdown={overdue ? "overdue" : atRisk ? "at-risk" : "ok"} data-sla-at-risk={atRisk || undefined} aria-live="off">

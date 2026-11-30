@@ -100,6 +100,9 @@ describe("R4H.3 SLA badge / countdown, playbook checklist (display only)", () =>
     const b = theme(<SlaCountdown target={{ due, met_on: null, breached: false }} systemTimeZone="UTC" atRiskRatio={0.5} totalSeconds={7200} now={now} />);
     expect(document.querySelector("[data-sla-countdown]")?.getAttribute("data-sla-countdown")).toBe("at-risk");
     b.unmount();
+    const u = theme(<SlaCountdown target={{ due, met_on: null, breached: false, used_percent: 85 }} systemTimeZone="UTC" atRiskRatio={0.8} totalSeconds={360000} now={now} />);
+    expect(document.querySelector("[data-sla-countdown]")?.getAttribute("data-sla-countdown")).toBe("at-risk"); // server used_percent ≥ ratio
+    u.unmount();
     const c = theme(<SlaCountdown target={{ due: "2026-11-30 09:00:00", met_on: null, breached: false }} systemTimeZone="UTC" now={now} />);
     expect(document.querySelector("[data-sla-countdown]")?.getAttribute("data-sla-countdown")).toBe("overdue");
     c.unmount();
