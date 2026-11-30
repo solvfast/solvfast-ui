@@ -16,11 +16,16 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
   // followed by `Component: from(` with no other `id:` in between (a group's id is followed by its first page's)
   .matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
 const HERO = "overview";
+// ONLY=<regex> limits the per-section passes and the interactive checks to matching section ids (quick local runs);
+// CHROME=<path> picks the browser binary when playwright-core's own build is not installed.
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
+if (ONLY) PAGES.splice(0, PAGES.length, ...PAGES.filter((id) => ONLY.test(id)));
+const wanted = (id) => !ONLY || ONLY.test(id);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 const failures = [];
 const fail = (where, what) => failures.push(`${where}: ${what}`);
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 
 async function open(theme, lang, viewport = { width: 1440, height: 900 }) {
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
@@ -88,6 +93,8 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   const T = (en, a) => (ar ? a : en);
   const { ctx, page, errors } = await open(theme, lang);
   const check = async (name, fn) => {
+    if (ONLY && !ONLY.test(name.split(/[ :]/)[0])) return;
+    if (process.env.VERBOSE) console.log(`check ${theme}-${lang} ${name}`);
     errors.length = 0;
     try { await fn(); } catch (e) { fail(`${theme}-${lang} ${name}`, e.message.split("\n")[0]); }
     for (const e of errors) fail(`${theme}-${lang} ${name}`, e);
@@ -606,6 +613,65 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     const themes = await panes.evaluateAll((els) => els.map((e) => e.getAttribute("data-theme")));
     if (themes.join(",") !== "light,dark") throw new Error(`panes: ${themes.join(",")}`);
     if ((await page.evaluate(() => document.documentElement.classList.contains("dark"))) !== (theme === "dark")) throw new Error("html theme changed");
+  });
+  // 0.11.0 R3 — "Build an app": outcomes on the complete Form View, Record page and List View (SIMULATED backend)
+  await check("ref-coverage: 89 rows; the DS-gap filter narrows them", async () => {
+    const sec = await go(page, "ref-coverage");
+    const rows = sec.getByTestId("coverage-rows").locator("> li");
+    if ((await rows.count()) !== 89) throw new Error(`${await rows.count()} rows`);
+    await sec.getByRole("radio", { name: T("DS gaps", "فجوات") }).click();
+    const n = await rows.count();
+    if (!(n > 0 && n < 89)) throw new Error(`gap filter: ${n} rows`);
+  });
+  await check("ref-form: depends_on, Submit → Submitted, workflow replaces Submit", async () => {
+    const sec = await go(page, "ref-form");
+    if (!(await sec.getByTestId("simulated-backend").count())) throw new Error("no Simulated backend badge");
+    const form = sec.getByTestId("ref-form");
+    await form.getByText("Chiller not cooling on floor 3").first().waitFor({ timeout: 15_000 });
+    await form.getByText("Escalation reason").first().waitFor();
+    await form.getByRole("checkbox", { name: "Escalated" }).click();
+    await form.getByText("Escalation reason").first().waitFor({ state: "detached", timeout: 5000 });
+    await form.getByRole("checkbox", { name: "Escalated" }).click();
+    await form.getByText("Escalation reason").first().waitFor({ timeout: 5000 });
+    await form.getByRole("button", { name: T("Save", "حفظ"), exact: true }).click();
+    await form.getByRole("button", { name: T("Submit", "اعتماد"), exact: true }).click({ timeout: 10_000 });
+    await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: T("Yes", "نعم"), exact: true }).click();
+    await form.getByText(T("Submitted", "معتمد"), { exact: true }).first().waitFor({ timeout: 10_000 });
+    if (await form.getByRole("button", { name: T("Submit", "اعتماد"), exact: true }).count()) throw new Error("Submit still offered after submit");
+    await sec.getByRole("radio", { name: /SR-0004/ }).click();
+    await form.getByText("Pending Approval").first().waitFor({ timeout: 15_000 });
+    if (await form.getByRole("button", { name: T("Submit", "اعتماد"), exact: true }).count()) throw new Error("Submit shown on a workflow document");
+  });
+  await check("ref-record: sidebar, seeded timeline, a new comment", async () => {
+    const sec = await go(page, "ref-record");
+    const rec = sec.getByTestId("ref-record");
+    await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
+    await rec.getByText("quote-SR-0001.pdf").first().waitFor();
+    await rec.getByText("Re: Chiller not cooling on floor 3").first().waitFor();
+    const act = sec.getByTestId("ref-activity");
+    await act.getByRole("textbox").first().fill("Smoke test comment");
+    await act.getByRole("button", { name: T("Comment", "تعليق"), exact: true }).click();
+    await act.getByText("Smoke test comment").first().waitFor({ timeout: 10_000 });
+  });
+  await check("ref-list: 12 rows, realtime adds a row, select → Actions, a row opens the form, read-only role has no + Add", async () => {
+    const sec = await go(page, "ref-list");
+    const list = sec.getByTestId("ref-list");
+    await list.locator("tbody tr").first().waitFor({ timeout: 15_000 });
+    const before = await list.locator("tbody tr").count();
+    if (before !== 12) throw new Error(`${before} rows`);
+    await sec.getByRole("button", { name: /Simulate a server event|محاكاة حدث/ }).click();
+    await list.getByText("Pushed by another user #1").first().waitFor({ timeout: 10_000 });
+    await list.locator("tbody tr").first().getByRole("checkbox").click();
+    await list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
+    await page.getByRole("menuitem", { name: T("Delete", "حذف"), exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await list.locator("tbody tr").filter({ hasText: "Annual HVAC maintenance" }).getByText("Annual HVAC maintenance").click();
+    await page.getByRole("dialog").getByText("SR-0002").first().waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    // read-only role: no + Add, no Delete in Actions
+    await sec.getByRole("radio", { name: /Support Viewer|مشاهد الدعم/ }).click();
+    await list.locator("tbody tr").first().waitFor({ timeout: 15_000 });
+    if (await list.getByRole("button", { name: /Add Service Request|إضافة/ }).count()) throw new Error("+ Add offered to a read-only role");
   });
   await check("theme + language toggles", async () => {
     await go(page, "button");
