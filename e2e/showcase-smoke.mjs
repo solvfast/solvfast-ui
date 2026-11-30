@@ -777,6 +777,21 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   await ctx.close();
 }
 
+// 4. The "Build an app" and responsive sections at phone width in the other combinations too (dark-en, light-en, dark-ar).
+for (const [theme, lang] of [["dark", "en"], ["light", "en"], ["dark", "ar"]]) {
+  const { ctx, page, errors } = await open(theme, lang, { width: 390, height: 844 });
+  for (const id of PAGES.filter((x) => /^(ref|responsive)-/.test(x))) {
+    errors.length = 0;
+    try {
+      await go(page, id);
+      const over = await overflow(page);
+      if (over > 0) fail(`phone-${theme}-${lang} #${id}`, `horizontal overflow ${over}px`);
+    } catch (e) { fail(`phone-${theme}-${lang} #${id}`, e.message.split("\n")[0]); }
+    for (const e of errors) fail(`phone-${theme}-${lang} #${id}`, e);
+  }
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`${PAGES.length} sections × 4 combinations + browsing + interactions + phone`);
 if (failures.length) { console.log(`FAIL (${failures.length})\n` + failures.join("\n")); process.exit(1); }
