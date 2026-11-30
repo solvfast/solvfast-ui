@@ -404,7 +404,8 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.frameLocator("#app-shell iframe").getByText("currentPath:").waitFor({ timeout: 15_000 });
     await page.goto(`${BASE}#/demo/app-shell`);
     await page.getByText("currentPath:").waitFor();
-    await page.getByRole("button", { name: T("Field Library", "مكتبة الحقول") }).first().click();
+    // the shell's nav items are links since 0.8 (NavTarget); the host's onNavigate handles the click
+    await page.getByRole("link", { name: T("Field Library", "مكتبة الحقول") }).or(page.getByRole("button", { name: T("Field Library", "مكتبة الحقول") })).first().click();
     await page.getByText(/currentPath: .*field_library/).waitFor();
   });
   // Phase 26 — the Frappe layer group (simulated site). Each section: open, drive its main controls, read the outcome.
