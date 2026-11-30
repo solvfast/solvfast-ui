@@ -28,7 +28,8 @@ import { rolePermissions } from "./services/permissions";
 import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
 import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields } from "./list/settings";
-import { filtersToUrl, parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
+import { parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
+import { useFrappeUrlListState } from "./list/urlListState";
 import { reportExportFields } from "./list/reportExport";
 import { deskSlug } from "./search/awesomebar";
 import { DefaultCell } from "../list/parts/ListTable";
@@ -166,6 +167,14 @@ export interface FrappeListOptions<T> {
    */
   urlFilters?: boolean | { read: boolean; write: boolean; routeOptions?: Record<string, unknown> };
   /**
+   * 0.11.0-rc.4 (R3): the whole list state in the URL — Desk's filter pairs plus `_q` search, `_sort` "field asc|desc",
+   * `_page` (1-based), `_size` page length (`src/navigation/urlListState.ts`). Refresh restores it, Back / Forward restore
+   * it exactly (the list restarts from the URL), refinements REPLACE the history entry, a shared URL reproduces the list.
+   * Through the `NavigationProvider`'s adapter (else the History API). Keys that are not fields are ignored, never sent.
+   * Implies `urlFilters`. Default off.
+   */
+  urlState?: boolean;
+  /**
    * 0.11.0-rc.3 (P36 DS-C1): Desk's `frappe.boot.link_title_doctypes` — Link targets whose DocType has
    * `show_title_field_in_link`. A Link column to one of them shows the linked record's title, as Desk's list
    * (list_view.js:227-245, 203-210, 814-817): the target's meta is read once, the rows ask `<link>.<title_field> as
@@ -286,7 +295,11 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     const indicatorShown = !!extra.indicator && !extra.indicator.hidden;
     const statusless = indicatorShown && !curated ? merged.map((c) => (fieldOf(c) === "status" ? { ...c, hidden: true } : c)) : merged;
     const withIndicator = extra.indicator ? [statusless[0], extra.indicator as unknown as ColumnDef<T>, ...statusless.slice(1)].filter(Boolean) : statusless;
-    const all = [...withIndicator, ...(extra.trailing as unknown as ColumnDef<T>[])];
+    // rc.4 (R3 cards): without a shown indicator, the DocType's status field (`status`, else the workflow state field) is the
+    // card's status badge — an app's own `mobile` choice wins
+    const statusField = indicatorShown ? undefined : (meta?.hasField("status") ? "status" : workflow?.stateField);
+    const withStatusRole = statusField ? withIndicator.map((c) => (fieldOf(c) === statusField && c.mobile === undefined ? { ...c, mobile: "status" as const } : c)) : withIndicator;
+    const all = [...withStatusRole, ...(extra.trailing as unknown as ColumnDef<T>[])];
     // cell display = Desk's formatter (docs 12 §9): numbers, currency, dates by the site's formats
     const FORMATTED = new Set(["Int", "Float", "Percent", "Currency", "Date", "Datetime", "Time"]);
     const formatted = all.map((c) => {
@@ -333,23 +346,27 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
 
   const [state, setState] = React.useState<ListQueryState | null>(null);
 
-  // URL filters (opt-in): read once the meta is known (validated against it), written back on every applied change
+  // URL state (opt-in), through the NavigationAdapter (src/navigation): `urlFilters` = Desk's filter pairs only;
+  // `urlState` = filters + search + sort + page + page length. Read when the list starts and again when the URL changes
+  // under it (Back / Forward / a link: `generation`), written back with REPLACE on every applied change (no history spam).
   const urlCfg = o.urlFilters === true ? { read: true, write: true } : o.urlFilters || null;
+  const urlStateOn = !!o.urlState;
+  const urlApi = useFrappeUrlListState(meta, { enabled: !!urlCfg || urlStateOn });
+  const urlGen = urlApi.generation;
   const urlRead = React.useMemo<ParsedUrlFilters | undefined>(() => {
-    if (!urlCfg?.read || !meta || typeof window === "undefined") return undefined;
+    if (!(urlCfg?.read || urlStateOn) || !meta || typeof window === "undefined") return undefined;
     const search = window.location.search;
-    const source = search && search !== "?" ? search : urlCfg.routeOptions;
+    const source = search && search !== "?" ? search : urlCfg?.routeOptions;
     return source ? parseUrlFilters(source, meta) : undefined;
-  }, [meta]); // eslint-disable-line react-hooks/exhaustive-deps -- the URL at the time the list starts, not after our own write-back
-  const urlWrite = !!urlCfg?.write;
-  const appliedQuery = state?.query;
+  }, [meta, urlGen]); // eslint-disable-line react-hooks/exhaustive-deps -- the URL when the list (re)starts, not after our own write-back
+  const urlFull = React.useMemo(() => (urlStateOn && meta ? urlApi.state : undefined), [meta, urlGen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const urlWrite = !!urlCfg?.write || urlStateOn;
+  const defaultPageSize = o.pageSize ?? 20;
   React.useEffect(() => {
-    if (!urlWrite || !meta || !appliedQuery || typeof window === "undefined") return;
-    const { pathname, search, hash } = window.location;
-    const next = filtersToUrl(appliedQuery, meta, search);
-    if (next === search || (next === "" && search === "?")) return;
-    window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
-  }, [urlWrite, meta, appliedQuery]);
+    if (!urlWrite || !meta || !state) return;
+    if (urlStateOn) urlApi.write({ query: state.query, search: state.search, sort: state.sort.key ? state.sort : null, page: state.page, pageSize: state.pageSize === defaultPageSize ? null : state.pageSize });
+    else urlApi.write({ query: state.query });
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only the list built from the DocType reports state: the placeholder shown while the meta loads has no columns, and
   // its state would fetch rows with `name` only before the real request.
   const metaRef = React.useRef(meta);
@@ -525,9 +542,18 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     translate: m.translate,
     /** URL filters read at mount (`urlFilters`): what was applied and which keys were ignored. */
     urlFilters: urlRead,
+    /** rc.4: changes when the URL changed under the list (Back / Forward) — the list restarts from the URL (FrappeListView keys on it). */
+    urlGeneration: urlGen,
+    /** rc.4: the in-app URL of this list in another state (a shareable link), or undefined without `urlState` / `urlFilters`. */
+    urlHref: urlWrite ? urlApi.hrefFor : undefined,
     listProps: {
       // only when the URL had usable filters (Desk replaces the restored ones only then, list_view.js:565-570)
       ...(urlRead?.query.conditions.length ? { initialQuery: urlRead.query as FilterQuery } : {}),
+      // rc.4 `urlState`: what the URL says wins over stored prefs; after Back / Forward the list restarts from it
+      ...(urlFull ? {
+        ...(urlFull.search ? { initialSearch: urlFull.search } : {}), ...(urlFull.sort ? { initialSort: urlFull.sort } : {}),
+        ...(urlFull.page ? { initialPage: urlFull.page } : {}), ...(urlFull.pageSize ? { initialPageSize: urlFull.pageSize } : {}),
+      } : {}),
       mode: "server" as const,
       rows,
       total: count.data?.count ?? rows.length,

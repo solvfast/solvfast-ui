@@ -67,7 +67,11 @@ describe("P36 F3 saved filters: never another user's personal filter", () => {
     await expect(store.remove("SFUI Lead", "LF-3")).rejects.toThrow(/only your own/);
     expect(deletes).toEqual([]);
     await store.remove("SFUI Lead", "LF-1");
-    await store.remove("SFUI Lead", "LF-2");
+    // rc.4 (owner decision R3): a global filter is removed by authorized administrators only
+    await expect(store.remove("SFUI Lead", "LF-2")).rejects.toThrow(/administrator/);
+    const admin = createFrappeSavedFilters(client, { user: "u@x.com", meta: () => undefined, doctype: "SFUI Lead", canDeleteGlobal: true });
+    await admin.list("SFUI Lead");
+    await admin.remove("SFUI Lead", "LF-2");
     expect(deletes).toEqual(["LF-1", "LF-2"]);
   });
 });
