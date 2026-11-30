@@ -516,5 +516,10 @@
     transform: translate(-50%, -50%);
   }
   :where(.sf-theme) .sf-calendar { --cell-size: 2.75rem; }
+  :where(.sf-theme) [data-sf-hit] { position: relative; }
+  :where(.sf-theme) [data-sf-hit]::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
 }
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }

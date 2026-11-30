@@ -11,7 +11,7 @@
 import * as React from "react";
 import {
   ArrowLeft, ArrowRight, BellRing, CheckSquare, Eye, FileText, GitBranch, Heart, History, ListChecks, Paperclip, Share2, ShieldCheck, Tag,
-  StickyNote, Timer, UsersRound,
+  StickyNote, Timer, UsersRound, ExternalLink,
 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { relativeTime } from "../lib/relative-time";
@@ -47,7 +47,7 @@ import {
   OPEN_CHECKLIST_METHOD, RECORD_PAGE_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD,
   type ChecklistData, type RecordPageData, type SlaTargetClock,
 } from "./recordPage";
-import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
+import { FollowersBody, HeaderImageMenu, SeenByBody, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
 import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
@@ -310,7 +310,13 @@ export function SayrRecordPage({
         <>
           {typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : null}
           {headerImage}
-          {webRoute ? <WebsiteLink route={webRoute} t={t} /> : null}
+          {/* R3: on phones "See on Website" is in the form toolbar's ⋯ menu (FrappeFormView); on touch tablets / desktops the
+              link keeps its size and gets a 44 px hit area (data-sf-hit) so the header does not grow (A-19 stays visible) */}
+          {webRoute && !phone ? (
+            <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" data-sf-hit="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
+              <ExternalLink className="h-3 w-3" aria-hidden />{t("rxSeeOnWebsite")}
+            </a>
+          ) : null}
         </>
       ) : undefined}
       subtitle={typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine}
