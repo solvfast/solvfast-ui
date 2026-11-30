@@ -374,3 +374,5 @@ export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";
 export { pluralCategory, pluralMessage } from "./lib/plural";
 export type { PluralCategory } from "./lib/plural";
+// 0.11.0-rc.4 (round 3, RESPLIST M1): NavigationAdapter, Back and URL list state (src/navigation)
+export * from "./navigation";
