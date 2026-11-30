@@ -21,6 +21,7 @@ import type { FrappeErrorKind } from "../contract";
 import { ServerHtml } from "./ServerHtml";
 import { FrappeTracebackDialog } from "./FrappeTracebackDialog";
 import { useFrappeSettings } from "../FrappeProvider";
+import { useDoctypeNameSwap } from "./doctypeNames";
 
 const TITLE: Record<FrappeErrorKind, keyof Messages> = {
   permission: "feErrPermission", not_found: "feErrNotFound", duplicate: "feErrDuplicate", timestamp: "feErrTimestamp",
@@ -67,12 +68,17 @@ export interface FrappeErrorStateProps {
   /** 0.11.0-rc.3: the viewer may see a traceback (required with `developerMode`). Default: the provider's
    *  `canSeeTraceback` (no one unless the host said so). */
   canSeeTraceback?: boolean;
+  /** 0.11.0-rc.4 (GAP-24 / G-13): DocType names shown by their business name in the server's sentences — a list
+   *  (translated through the provider's translations) or an explicit map. Default: the nearest `FrappeDoctypeNames`
+   *  (none → the server's text as sent, as before). Text nodes only; links keep working. */
+  doctypeNames?: readonly string[] | Readonly<Record<string, string>>;
 }
 
 const RETRYABLE = new Set<FrappeErrorKind>(["network", "server", "rate_limited", "unavailable"]);
 
-export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className, developerMode, canSeeTraceback }: FrappeErrorStateProps) {
+export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, className, developerMode, canSeeTraceback, doctypeNames }: FrappeErrorStateProps) {
   const { t } = useLocale();
+  const swapNames = useDoctypeNameSwap(doctypeNames);
   const settings = useFrappeSettings();
   const [showTrace, setShowTrace] = React.useState(false);
   // owner decision (rc.3): developer mode AND an authorized viewer (host's role check) — never developer mode alone
@@ -84,7 +90,7 @@ export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, 
   const hint = HINT[kind] ? t(HINT[kind]!) : undefined;
   const login = loginUrl ?? (typeof window !== "undefined" ? `/login?redirect-to=${encodeURIComponent(window.location.pathname + window.location.search)}` : "/login");
   // timestamp: the server's sentence and our hint say the same — say it once (the localized hint)
-  const showBodies = kind === "timestamp" ? [] : bodies.filter((b) => b && b !== title);
+  const showBodies = kind === "timestamp" ? [] : bodies.filter((b) => b && b !== title).map(swapNames);
   const reload = onReload ?? onRetry;
   const action =
     kind === "session_expired" ? <Button asChild size="sm" variant="outline"><a href={login}>{t("feLogIn")}</a></Button>
