@@ -23,6 +23,7 @@ import { cn } from "../../lib/cn";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useIsPhone } from "../../theme/breakpoints";
+import { pluralText } from "../model/pluralText";
 
 /** Kanban Board Column `indicator` options (kanban_board_column.json) → a dot colour. */
 export const KANBAN_INDICATOR_COLORS: Record<string, string> = {
@@ -197,7 +198,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
               <header className="flex items-center gap-2 px-1 pb-2">
                 {dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}
                 <h3 className="truncate text-sm font-semibold">{label}</h3>
-                <Badge variant="secondary" className="ms-auto font-normal" aria-label={t("kanbanCardCount").replace("{n}", String(cards.length))}>{cards.length}</Badge>
+                <Badge variant="secondary" className="ms-auto font-normal" aria-label={pluralText(t as never, "kanbanCardCount", cards.length, language)}>{cards.length}</Badge>
               </header>
               <ul className="flex min-h-[3rem] flex-col gap-2" aria-label={label}>
                 {loading && !rows.length

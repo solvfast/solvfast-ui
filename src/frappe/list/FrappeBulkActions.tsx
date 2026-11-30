@@ -11,6 +11,7 @@
  * says "N requested — the server reports failures in its messages", never a success count; `queued` says so.
  */
 import * as React from "react";
+import { pluralText } from "../../list/model/pluralText";
 import { useFrappeTranslate } from "../services/useTranslate";
 import { Ban, ChevronDown, Download, Pencil, Printer, Send, Shuffle, Tags, Trash2, UserMinus, UserPlus, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -104,6 +105,12 @@ export interface FrappeBulkOptions {
    * lifecycle's state field out there (the guard decides per document, not per field).
    */
   rowGuard?: (kind: ListActionKind, row: Record<string, unknown> | undefined, name: string) => string | boolean | null | undefined;
+  /**
+   * 0.11.0-rc.4 (DSGAPS R-L1): an ASYNC check before an action (every kind but Export) — awaited before its confirmation
+   * or form opens. Return a refusal sentence per checked name (null = allowed), same meaning as `rowGuard`'s string;
+   * names not in the answer are allowed. A rejection fails CLOSED: the action does not open and `onError` is told.
+   */
+  prepare?: (kind: ListActionKind, names: string[]) => Promise<Record<string, string | null>>;
   /** 0.11.0-rc.3, opt-in: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
    *  checked rows whose docstatus is loaded; the others are skipped and named (Frappe's bulk method would pass over them
    *  without a word, bulk_update.py). Default: off (Desk sends every checked name). */
@@ -200,8 +207,12 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const [wf, setWf] = React.useState<{ loading: boolean; actions: string[] }>({ loading: false, actions: [] });
   // rc.3: the host's row guard and the opt-in docstatus rule decide which checked documents an action is sent for
   const rowByName = React.useMemo(() => new Map(((rows ?? []) as unknown[]).map((r) => [String((r as { name?: unknown })?.name ?? ""), r as Record<string, unknown>])), [rows]);
+  // R-L1: the host's async verdicts for the action being opened (kind + the checked names they were asked for)
+  const prepared = React.useRef<{ kind: ListActionKind; sig: string; veto: Record<string, string | null> } | null>(null);
+  const preparedVeto = (kind: ListActionKind) => (prepared.current && prepared.current.kind === kind && prepared.current.sig === keys.join("\u0001") ? prepared.current.veto : null);
   const targetsFor = (kind: ListActionKind): { names: string[]; skipped: { name: string; reason?: string }[] } => {
-    if (kind === "export" || (!options.rowGuard && !options.docstatusAware)) return { names: keys, skipped: [] };
+    const pv = kind === "export" ? null : preparedVeto(kind);
+    if (kind === "export" || (!options.rowGuard && !options.docstatusAware && !pv)) return { names: keys, skipped: [] };
     const names: string[] = [];
     const skipped: { name: string; reason?: string }[] = [];
     for (const name of keys) {
@@ -211,7 +222,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         skipped.push({ name, reason: t(kind === "submit" ? "listBulkSkipNotDraft" : "listBulkSkipNotSubmitted") });
         continue;
       }
-      const veto = options.rowGuard?.(kind, row, name);
+      const veto = pv?.[name] || options.rowGuard?.(kind, row, name);
       if (veto) skipped.push({ name, reason: typeof veto === "string" ? veto : undefined });
       else names.push(name);
     }
@@ -282,7 +293,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     if (!printable.length) { setMessage(skippedLine(skipped)); return; }
     const check = checkPrintable(printable, (rows ?? []) as Array<{ name?: unknown; docstatus?: unknown }>, { isSubmittable: meta.isSubmittable, settings: options.print?.settings, roles: roles ?? session?.roles });
     if (!check.ok) {
-      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : t("listPrintTooMany").replace("{n}", String(MAX_PRINT_LIMIT)));
+      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : pluralText(t as never, "listPrintTooMany", MAX_PRINT_LIMIT, language));
       return;
     }
     setMessage(skippedLine(skipped));
@@ -309,6 +320,13 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const assignTo = (users: UserOption[], d: Parameters<typeof bulkAssign>[4]) => run("assign", (ns) => bulkAssign(client, doctype, ns, users.map((u) => u.id), d));
   // the same click for a bar button and a menu item (Assign To: the bar keeps its popover; the menu opens Desk's dialog)
   const trigger = (k: ListActionKind) => {
+    if (!options.prepare || k === "export" || k === "workflow") { open(k); return; }
+    const sig = keys.join("\u0001");
+    setBusy(k);
+    options.prepare(k, [...keys]).then((veto) => { prepared.current = { kind: k, sig, veto: veto ?? {} }; setBusy(null); open(k); },
+      (e) => { prepared.current = null; setBusy(null); options.onError?.(e, k); setMessage(e instanceof Error ? e.message : String(e)); });
+  };
+  const open = (k: ListActionKind) => {
     if (k === "edit" || k === "add_tags") setForm(k);
     else if (k === "export") onExport?.();
     else if (k === "print") startPrint();
@@ -398,7 +416,13 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
         onAssign={(users, d) => assignTo(users, d)} />
     </>
   );
-  const runWorkflow = (a: string) => void run("workflow", (ns) => bulkWorkflowApproval(client, doctype, ns, a), a);
+  const runWorkflow = (a: string) => {
+    const go = () => void run("workflow", (ns) => bulkWorkflowApproval(client, doctype, ns, a), a);
+    if (!options.prepare) { go(); return; }
+    const sig = keys.join("\u0001");
+    options.prepare("workflow", [...keys]).then((veto) => { prepared.current = { kind: "workflow", sig, veto: veto ?? {} }; go(); },
+      (e) => { prepared.current = null; options.onError?.(e, "workflow"); setMessage(e instanceof Error ? e.message : String(e)); });
+  };
   return { kinds, actions, workflowMenu, onMenuOpenChange, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow };
 }
 

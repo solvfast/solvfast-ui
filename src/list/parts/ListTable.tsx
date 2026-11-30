@@ -21,6 +21,7 @@ import { cn } from "../../lib/cn";
 import { loc } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useIsPhone } from "../../theme/breakpoints";
+import { pluralText } from "../model/pluralText";
 import { LikeToggle } from "../../record/LikeToggle";
 import { fieldOf, type ColumnDef } from "../model/columns";
 import type { SortState } from "../model/sort";
@@ -156,12 +157,12 @@ export interface SelectionMatching {
 /** "{n} items selected" / "All {n} matching records selected", the "Select all {n} matching" offer, and Clear. Exported
  *  (P36c views) so the non-table views (Image) show the same selection header. */
 export function SelectionHeaderContent({ count, onClear, matching, allShownSelected }: { count: number; onClear: () => void; matching?: SelectionMatching; allShownSelected: boolean }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const n = matching?.label ?? String(matching?.total ?? "");
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className="text-sm text-foreground" aria-live="polite">
-        {matching?.active ? t("listAllMatchingSelected").replace("{n}", n) : t("listItemsSelected").replace("{n}", String(count))}
+        {matching?.active ? pluralText(t as never, "listAllMatchingSelected", matching.total, language, n) : pluralText(t as never, "listItemsSelected", count, language)}
       </span>
       {matching && !matching.active && allShownSelected && matching.total > count && (
         <Button type="button" variant="text" size="sm" className="h-7 px-1 text-xs" onClick={matching.onSelect} data-select-all-matching="">

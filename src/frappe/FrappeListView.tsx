@@ -151,6 +151,9 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
 
 export interface FrappeListCreate {
   label?: string;
+  /** 0.11.0-rc.4 (DSGAPS R-L2): replaces the list DocType's create right when given (e.g. a family list that creates
+   *  records in child DocTypes). Default: the level-0 `create` right from `session.roles`. */
+  canCreate?: boolean;
   onCreate?: () => void;
   /** The create dialog. Default (P35 integration, when neither `render` nor `onCreate` / the `onCreate` prop is given):
    *  `FrappeQuickEntry` for a Quick Entry eligible DocType (`quickEntryFields(meta).eligible`); for any other DocType
@@ -316,7 +319,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   ) : null;
 
   // Create: Desk shows "Add {DocType}" and the empty-state create only with `frappe.model.can_create` (list_view.js:279-296, 497-537)
-  const mayCreate = create !== false && perms.can("create");
+  const mayCreate = create !== false && (typeof create === "object" && typeof create.canCreate === "boolean" ? create.canCreate : perms.can("create"));
   // Run 1 B-61: the DocType's name in the session language (Desk __(doctype)) wherever the list says it
   const doctypeLabel = f.translate(doctype, null);
   const [creating, setCreating] = React.useState(false);
