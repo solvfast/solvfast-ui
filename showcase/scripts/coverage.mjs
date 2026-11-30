@@ -64,7 +64,7 @@ const routes = fs.readFileSync(path.join(root, "showcase/src/routes.ts"), "utf8"
 const anchors = new Set([...routes.matchAll(/\bid: "([a-z0-9-]+)"/g)].map((m) => m[1]));
 for (const f of fs.readdirSync(path.join(root, "showcase/src/pages"))) {
   const m = /^responsive-(.+)\.tsx$/.exec(f);
-  if (m) anchors.add(`responsive-${m[1]}`);
+  if (m && m[1] !== "layout") anchors.add(`responsive-${m[1]}`);
 }
 
 const problems = [];

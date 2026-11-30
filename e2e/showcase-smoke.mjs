@@ -16,7 +16,8 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
   // followed by `Component: from(` with no other `id:` in between (a group's id is followed by its first page's)
   .matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
 // responsive pages (RESPLIST / RESPLAYOUT files, wired by import.meta.glob in routes.ts): their ids come from the file names
-PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter(Boolean));
+// (responsive-layout.tsx's three sections are listed in routes.ts with their ids and found by the regex above)
+PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && !PAGES.includes(id)));
 const HERO = "overview";
 // ONLY=<regex> limits the per-section passes and the interactive checks to matching section ids (quick local runs);
 // CHROME=<path> picks the browser binary when playwright-core's own build is not installed.
