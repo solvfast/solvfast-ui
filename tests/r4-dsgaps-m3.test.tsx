@@ -121,4 +121,16 @@ describe("R4I.4 GeolocationMap", () => {
     expect(document.querySelector("[role=alert]")?.textContent).toMatch(/not valid GeoJSON/);
     expect(onChange).not.toHaveBeenCalled();
   });
+  it("a value that arrives while Leaflet loads is the one drawn (and edited on)", { timeout: 30000 }, async () => {
+    const onChange = vi.fn();
+    let map: LMap | null = null;
+    const ui = (v: string | null) => <ThemeProvider><GeolocationMap value={v} onChange={onChange} draw={false} tileUrl="about:blank#{z}/{x}/{y}" attribution="t" locate={false} onReady={(m) => { map = m; }} /></ThemeProvider>;
+    const r = render(ui(null));
+    r.rerender(ui(JSON.stringify({ type: "FeatureCollection", features: [pointFeature(5, 6)] })));
+    await waitFor(() => expect(map).toBeTruthy(), { timeout: 10000 });
+    const L = await import("leaflet");
+    act(() => { map!.fire("click", { latlng: L.latLng(7, 8) }); });
+    const written = JSON.parse(onChange.mock.calls.at(-1)![0]);
+    expect(written.features.map((f: { geometry: { coordinates: number[] } }) => f.geometry.coordinates)).toEqual([[6, 5], [8, 7]]);
+  });
 });

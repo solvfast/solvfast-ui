@@ -169,6 +169,23 @@ Exact strings from `src/frappe/client.ts` and the `*_METHOD` constants in `src/f
 `FrappeDocTags` (`addMethod` / `removeMethod`) and `FrappeSidebarShare` (`methods`) accept your own whitelisted
 wrappers with the same arguments.
 
+## Followed by, Seen by, See on Website (rc.4)
+Frappe's own social parts for any form, not only Sayr pages (`src/frappe/record/followSeen.tsx`, exported from
+`@solvfast/ui/frappe`):
+```tsx
+<FrappeSidebarFollowers doctype={doctype} name={doc.name} meta={bundle.meta} doc={doc} docinfo={docinfo} />
+<FrappeSidebarSeenBy doc={doc} meta={bundle.meta} docinfo={docinfo} />
+```
+- Followed by: `frappe.desk.form.document_follow.get_follow_users` / `update_follow`; only with `track_changes`
+  (and never for Communication, ToDo, File, Comment, …); the Administrator gets no Follow button; a Follow the server
+  did not take (the user's document-follow notifications are off) says so.
+- Seen by: the document's `_seen` (`track_seen`) and the view count (docinfo `views`, `track_views`).
+- Each hides itself when the DocType lacks the feature or the doc is new. `FrappeFormSidebar` has no slot for them yet
+  (request R-Y9); place them in your own rail / sidebar column. The bodies (`FrappeFollowersBody`, `FrappeSeenByBody`)
+  render without the section chrome.
+- `websiteRoute(doc, meta)`: the "See on Website" path of a published website generator (`FrappeFormView`'s header
+  already shows the link).
+
 ## Arabic / RTL and mobile
 
 - Strings come from the `ThemeProvider` language (en / ar). `RecordPage`'s back arrow flips in RTL.
@@ -189,5 +206,5 @@ wrappers with the same arguments.
 - [docs/components/record.md](../components/record.md): every record piece, section by section (§3 wrappers, §5 menu /
   print / connections / e-mail / reminders, §6 form sidebar, §7 history, §9 lifecycle, §10 RecordRail, §11 RecordPage).
 - [docs/components/family.md](../components/family.md): record pages for a family of types.
-- [docs/changes/rc4-DSGAPS.md](../changes/rc4-DSGAPS.md): rc.4 additions (`onError`, translated "New {0}").
+- [CHANGELOG.md](../../CHANGELOG.md) (0.11.0-rc.4 section): rc.4 additions (`onError`, translated "New {0}").
 - [errors-and-feedback.md](errors-and-feedback.md), [form.md](form.md), [sayr-record-page.md](sayr-record-page.md).

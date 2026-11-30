@@ -43,10 +43,15 @@ All additive; no export removed, no prop removed. Defaults unchanged unless list
     `parseGeolocation`, `serializeGeolocation`, `pointFeature`: Desk's stored GeoJSON (circles as `point_type` +
     `radius`); tile URL + attribution are required host props (nothing hard-coded); leaflet-draw's area readout off
     (it throws under strict-mode bundling); fallback point editing if leaflet-draw cannot load.
+  - "Optional" is per entry: an app that imports `./fields/code` must let its bundler resolve all seven language packs
+    (install or alias), and `./fields/map` needs both `leaflet` and `leaflet-draw`.
   - `FieldControlProps` (core) — the value-in / value-out contract of pluggable field controls.
   - package.json: the CodeMirror packages, `leaflet` and `leaflet-draw` as optional peerDependencies; exports
     `./fields/code`, `./fields/map`; `docs/guides` shipped. check-boundaries: only `src/fields/code|map/**` may import
     them; the core and ./frappe dist never reach those entries.
+
+- `FrappeLinkSearchDialog`: each opening starts from `initialText` with no filters (a host keeping it mounted).
+- `GeolocationMap`: a value that arrives while Leaflet loads is the one drawn.
 
 ## Fixed
 - The form sidebar's "Assigned to" showed a ToDo's Text Editor description as raw HTML (`<p>…`); it is plain text now.

@@ -150,4 +150,29 @@ describe("R4H.4 FrappeLinkSearchDialog", () => {
     expect(onSelect).toHaveBeenCalledWith("T-23", expect.objectContaining({ value: "T-23" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+  it("a reopened dialog searches with the new text and no leftover filters (kept mounted by its host)", async () => {
+    const meta = createFixtureTransport({ meta: { "Task Item": [TASK] }, docs: {} });
+    const searches: Record<string, unknown>[] = [];
+    const transport: FrappeTransport = async (method, args) => {
+      if (method === "frappe.desk.search.search_link") { searches.push(args); return { message: [{ value: "T-1" }] }; }
+      return meta(method, args);
+    };
+    const client = createFrappeClient({ transport });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean, initialText: string) => (
+      <QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} serverMessages={false}><ThemeProvider>
+        <FrappeLinkSearchDialog doctype="Task Item" open={open} onOpenChange={() => {}} onSelect={() => {}} initialText={initialText} />
+      </ThemeProvider></FrappeProvider></QueryClientProvider>
+    );
+    const r = render(ui(true, "Ab"));
+    await waitFor(() => expect(searches.length).toBe(1));
+    fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Jed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(searches.length).toBe(2));
+    r.rerender(ui(false, "Ab"));
+    r.rerender(ui(true, "Zed"));
+    await waitFor(() => expect(searches.length).toBe(3));
+    expect(searches[2]).toMatchObject({ txt: "Zed" });
+    expect(JSON.parse(String(searches[2].filters))).toEqual([]);
+  });
 });

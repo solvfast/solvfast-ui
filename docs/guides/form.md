@@ -161,6 +161,21 @@ Exact strings from `src/frappe/client.ts`, `src/frappe/form/**` and `src/frappe/
 
 The "⋯" menu and Connections tab call more methods; see [record-page.md](./record-page.md).
 
+## Link Advanced Search and optional controls (rc.4)
+- `FrappeLinkSearchDialog` (`src/frappe/search/FrappeLinkSearchDialog.tsx`): Desk's link selector — search text, the
+  target's standard filters (`in_standard_filter` Data / Link / Select fields), More (+20 rows), pick → `onSelect(value)`.
+  It calls `frappe.desk.search.search_link` through the client, so pass the field's `get_query` result and reference
+  DocType as `searchOptions` to get the same results as the dropdown. Each opening starts from `initialText` with no
+  filters. Labels are inline en/ar (`labels` overrides). The Link field's dropdown does not offer it yet (request R-Y7):
+  open it from your own button.
+  ```tsx
+  <FrappeLinkSearchDialog doctype="Customer" open={open} onOpenChange={setOpen} initialText={typed}
+    searchOptions={{ filters: { disabled: 0 }, referenceDoctype: "Sales Order" }} onSelect={(v) => set("customer", v)} />
+  ```
+- Code highlighting and a Geolocation map are separate optional entries (`@solvfast/ui/fields/code`,
+  `@solvfast/ui/fields/map`) — see [optional-fields.md](./optional-fields.md). FrappeField keeps its built-in controls
+  until the field-control registry (request R-Y3) lands.
+
 ## Arabic / RTL and mobile
 - Labels are translated with the bundle's `__messages`, then the provider's `translations`
   (`FormServices.translate`). Direction comes from `ThemeProvider` (`useLocale().isRTL`).

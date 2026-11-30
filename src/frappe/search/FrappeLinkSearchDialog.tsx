@@ -87,17 +87,16 @@ export function FrappeLinkSearchDialog({ doctype, open, onOpenChange, onSelect, 
   const [error, setError] = React.useState<string | null>(null);
   const seq = React.useRef(0);
 
-  React.useEffect(() => { if (open) { setText(initialText); setValues({}); setRows(null); setPageLength(PAGE); setError(null); } }, [open, initialText]);
-
-  const run = React.useCallback(async (length: number) => {
+  const run = React.useCallback(async (length: number, given?: { text: string; values: Record<string, string> }) => {
+    const q = given ?? { text, values };
     const id = ++seq.current;
     setBusy(true); setError(null);
-    const own: FrappeFilter[] = Object.entries(values).filter(([, v]) => v !== "").map(([k, v]) => {
+    const own: FrappeFilter[] = Object.entries(q.values).filter(([, v]) => v !== "").map(([k, v]) => {
       const df = fields.find((f) => f.fieldname === k);
       return (df?.fieldtype === "Select" ? [k, "=", v] : [k, "like", `%${v}%`]) as FrappeFilter;
     });
     try {
-      const res = await api.searchLink(doctype, text, { ...searchOptions, filters: [...baseFilters(searchOptions?.filters), ...own], pageLength: length });
+      const res = await api.searchLink(doctype, q.text, { ...searchOptions, filters: [...baseFilters(searchOptions?.filters), ...own], pageLength: length });
       if (id === seq.current) { setRows(res); setPageLength(length); }
     } catch (e) {
       if (id === seq.current) setError(e instanceof Error ? e.message : String(e));
@@ -106,9 +105,15 @@ export function FrappeLinkSearchDialog({ doctype, open, onOpenChange, onSelect, 
     }
   }, [api, doctype, text, values, fields, searchOptions]);
 
-  // first search when opened (Desk searches at once)
-  const ran = React.useRef(false);
-  React.useEffect(() => { if (!open) { ran.current = false; return; } if (!ran.current) { ran.current = true; void run(PAGE); } }, [open, run]);
+  // each opening starts fresh (the text the field had, no filters) and searches at once, as Desk does — with the fresh
+  // values passed explicitly (state set here is not visible to this run yet)
+  const runRef = React.useRef(run);
+  runRef.current = run;
+  React.useEffect(() => {
+    if (!open) return;
+    setText(initialText); setValues({}); setRows(null); setPageLength(PAGE); setError(null);
+    void runRef.current(PAGE, { text: initialText, values: {} });
+  }, [open, initialText]);
 
   const pick = (r: SearchResult) => { onSelect(r.value, r); onOpenChange(false); };
   const name = tr(doctype, null);

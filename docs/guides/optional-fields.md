@@ -27,8 +27,11 @@ npm i @codemirror/state@6.7.6 @codemirror/view@6.43.15 @codemirror/commands@6.11
 # Geolocation map
 npm i leaflet@1.9.4 leaflet-draw@1.0.4
 ```
-Your bundler must accept a dynamic import of a language pack you did not install. Vite reports it at build time; if
-you leave a pack out, alias it to an empty module.
+**"Optional" is per entry, not per package inside an entry.** The built entry keeps bare `import()`s of all seven
+language packs and of `leaflet-draw`, so a bundler that builds an app importing `@solvfast/ui/fields/code` must resolve
+every pack (install them, or alias the ones you leave out to an empty module); `@solvfast/ui/fields/map` needs `leaflet`
+and `leaflet-draw` installed even with `draw={false}`. TypeScript users of the map entry also want `@types/leaflet`
+(1.9.22) and `@types/leaflet-draw` (1.0.13) as devDependencies.
 
 ## CodeEditor
 ```tsx

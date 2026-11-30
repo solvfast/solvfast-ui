@@ -50,7 +50,8 @@ for (const [a, rule] of Object.entries(RULES)) if (a !== "lifecycle-diagram") ru
 // 0.11.0-rc.4 optional field entries: only src/fields/code/** and src/fields/map/** may import CodeMirror / Lezer /
 // Leaflet, and nothing else imports those two folders (they ship only as @solvfast/ui/fields/code and /fields/map).
 RULES["fields/optional"] = { deny: [...RULES.fields.deny] };
-for (const [a, rule] of Object.entries(RULES)) if (a !== "fields/optional") rule.deny.push(/^@codemirror\//, /^@lezer\//, /^leaflet(-draw)?(\/|$)/, /(^|\/)fields\/(code|map)(\/|$)/, /^\.\/(code|map)(\/|$)/);
+for (const [a, rule] of Object.entries(RULES)) if (a !== "fields/optional") rule.deny.push(/^@codemirror\//, /^@lezer\//, /^leaflet(-draw)?(\/|$)/, /(^|\/)fields\/(code|map)(\/|$)/);
+RULES.fields.deny.push(/^\.\/(code|map)(\/|$)/); // src/fields/* (e.g. fields/index.ts) never pulls the optional entries in
 // Nothing outside src/sayr may import it: core, ./frappe and the other entries stay free of Sayr's methods.
 for (const [a, rule] of Object.entries(RULES)) if (a !== "sayr") rule.deny.push(/^(\.\.\/)+sayr/, /^\.\/sayr/);
 for (const file of walk(path.join(root, "src")).filter((f) => /\.(ts|tsx)$/.test(f))) {

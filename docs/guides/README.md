@@ -52,6 +52,6 @@ Start with [new-app.md](./new-app.md).
   - [p35-core.md](../components/p35-core.md)
   - [scheduling-calendar.md](../components/scheduling-calendar.md)
 - [CHANGELOG.md](../../CHANGELOG.md): 0.11.0-rc.1 to rc.3.
-- [changes/rc4-DSGAPS.md](../changes/rc4-DSGAPS.md): what rc.4 adds.
+- [CHANGELOG.md](../../CHANGELOG.md) (0.11.0-rc.4 section): what rc.4 adds.
 
 When a deep doc and the source disagree, trust the source.

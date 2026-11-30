@@ -168,4 +168,4 @@ not real-site proof. See [LIMITATIONS.md](../LIMITATIONS.md).
 ## Links to deep docs
 - [foundation.md](../components/foundation.md), for feedback and the error contract.
 - [CHANGELOG.md](../../CHANGELOG.md) 0.11.0-rc.1 "Errors (GAP-03)" and "Traceback (GAP-16)".
-- [rc4-DSGAPS.md](../changes/rc4-DSGAPS.md).
+- [CHANGELOG.md](../../CHANGELOG.md) (0.11.0-rc.4 section).

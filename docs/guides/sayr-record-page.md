@@ -112,11 +112,23 @@ other form prop goes to the form.
 **rc.4 (R-DS-4):** each SLA target may carry `at_risk` (the server's verdict) and `used_percent` (0–100, computed by
 the server with business hours and pauses). Both are optional; older servers omit them. The type comment says the page
 falls back to its wall-clock ratio when they are absent. In this branch's `SlaBody` (`src/sayr/SayrRecordPage.tsx`) the
-At risk badge is still computed from `slaCountdown` only; check that file before relying on the server fields being
-displayed. The target type itself is not exported; use `RecordPageData["sla"]` if you need it.
+At risk badge is still computed from `slaCountdown` only (request R-Y4); `SlaCountdown` (below) already prefers the
+server's `at_risk`. The target type is exported as `SlaTargetClock` (rc.4).
 
 Other shapes: `ChecklistData` (playbook), `TypePreviewData` (new record preview), `TreeStep` (decision tree),
 `LifecycleGraphData` (diagram). All in `src/sayr/recordPage.ts`.
+
+## Display-only parts for other pages (rc.4)
+For My Work lists, dashboards or any page that already has the server's data (`src/sayr/presentational.tsx`,
+`@solvfast/ui/sayr`):
+- `SlaStateBadge({ status, breached, atRisk })` — Breached › At risk › Running / Paused / Fulfilled.
+- `SlaCountdown({ target, running, systemTimeZone, atRiskRatio?, atRiskSeconds?, totalSeconds? })` — time left / overdue
+  on one open target, ticking; **the server's `target.at_risk` wins**; the ratio / seconds are only a fallback for servers
+  that do not send it.
+- `PlaybookChecklist({ checklist, onTick, busy, error })` — the `open_checklist` shape (`ChecklistData`); a tick is handed
+  back to the host, which calls Sayr's `tick_step` and passes the new data in. Ticking only when `can_tick`.
+These decide nothing: SLA rules, thresholds and playbooks stay in Sayr's engines. SayrRecordPage's own rail still uses
+its built-in SLA / playbook bodies (switching them to these parts is request R-Y8).
 
 ## Required DocType metadata
 
@@ -186,6 +198,6 @@ Assignment, comments, attachments, timeline, tags, share and likes use the stock
 
 - [docs/components/family.md](../components/family.md) §12 `SayrRecordPage`, §13 `SayrNewRecordPage`, §16 type finder.
 - [docs/components/record.md](../components/record.md) §9 lifecycle rail and diagram, §10 `RecordRail`.
-- [docs/changes/rc4-DSGAPS.md](../changes/rc4-DSGAPS.md): `SlaTargetClock.at_risk` / `used_percent`, `lifecycleHref`
+- [CHANGELOG.md](../../CHANGELOG.md) (0.11.0-rc.4 section): `SlaTargetClock.at_risk` / `used_percent`, `lifecycleHref`
   removal moved to 0.12.0.
 - [record-page.md](record-page.md), [family-and-type-config.md](family-and-type-config.md), [new-app.md](new-app.md).

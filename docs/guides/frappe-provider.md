@@ -178,5 +178,5 @@ All of this is simulated or stub-transport evidence (level 3). None of it has be
 - [FRAPPE.md](../FRAPPE.md), the Frappe layer overview. Its version header is older, so trust the source.
 - [foundation.md](../components/foundation.md), for hooks, services, permissions and formatting.
 - [CHANGELOG.md](../../CHANGELOG.md) 0.11.0-rc.1 "Realtime" and "Traceback", rc.3 "Traceback for authorized viewers only".
-- [rc4-DSGAPS.md](../changes/rc4-DSGAPS.md).
+- [CHANGELOG.md](../../CHANGELOG.md) (0.11.0-rc.4 section).
 - [errors-and-feedback.md](./errors-and-feedback.md) and [new-app.md](./new-app.md).

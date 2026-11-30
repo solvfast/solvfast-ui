@@ -110,8 +110,8 @@ export function GeolocationMap({
   const host = React.useRef<HTMLDivElement>(null);
   const state = React.useRef<{ L: LeafletNS; map: import("leaflet").Map; group: import("leaflet").FeatureGroup; mode: "draw" | "fallback" | "read" } | null>(null);
   const lastWritten = React.useRef<string | null | undefined>(undefined);
-  const latest = React.useRef({ onChange });
-  latest.current = { onChange };
+  const latest = React.useRef({ onChange, value });
+  latest.current = { onChange, value };
   const [mode, setMode] = React.useState<"loading" | "draw" | "fallback" | "read">("loading");
   const [note, setNote] = React.useState<string | null>(null);
   const parsed = React.useMemo(() => parseGeolocation(value), [value]);
@@ -134,8 +134,9 @@ export function GeolocationMap({
       const group = new L.FeatureGroup().addTo(map);
       const m: "draw" | "fallback" | "read" = readOnly ? "read" : hasDraw ? "draw" : "fallback";
       state.current = { L, map, group, mode: m };
-      toLayers(L, parsed.collection, group);
-      lastWritten.current = value ?? null;
+      // the value as it is NOW (it may have changed while Leaflet loaded)
+      toLayers(L, parseGeolocation(latest.current.value).collection, group);
+      lastWritten.current = latest.current.value ?? null;
       if (group.getLayers().length) { try { map.fitBounds(group.getBounds(), { maxZoom: 16 }); } catch { /* a zero-size container (tests) */ } }
       if (m === "draw") {
         const Ld = L as unknown as { Control: { Draw: new (o: unknown) => import("leaflet").Control }; Draw: { Event: Record<string, string> } };
