@@ -41,6 +41,10 @@ export interface FrappeSavedFiltersOptions {
   /** Text after the name of a filter kept in this browser (e.g. "(this browser)"). Default none. */
   localLabel?: string;
   onFallback?: (reason: "unreadable" | "refused" | "no-user", error?: unknown) => void;
+  /** 0.11.0-rc.4 (owner decision R3): whether this user may remove a GLOBAL saved filter (authorized administrators only).
+   *  A function is read on every call. Default false — a global filter is then refused before any request.
+   *  `FrappeListView` passes `actsAsSystemManagerFor(session)` (Desk offers "Is Global" to the same users). */
+  canDeleteGlobal?: boolean | (() => boolean);
 }
 
 /** `List Filter` rows as `SavedFiltersStorage`. `viewKey` is the DocType (or `o.doctype`). */
@@ -129,6 +133,8 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
       if (!listedOwner.has(id)) await serverList(dt(viewKey));
       const owner = listedOwner.get(id);
       if (owner === undefined || (owner && owner !== (userOf() ?? ""))) throw new Error("You can remove only your own or shared saved filters.");
+      const mayDeleteGlobal = typeof o.canDeleteGlobal === "function" ? o.canDeleteGlobal() : !!o.canDeleteGlobal;
+      if (!owner && !mayDeleteGlobal) throw new Error("Only an administrator can remove a global saved filter.");
       await client.call("frappe.client.delete", { doctype: "List Filter", name: id });
       return list(viewKey);
     },

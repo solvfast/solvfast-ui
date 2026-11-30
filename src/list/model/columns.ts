@@ -43,9 +43,11 @@ export interface ColumnDef<T> {
   options?: { value: string; label: string }[];
   /** Field names this column already represents (dedupes generated columns — PMO `metaFields`). */
   metaFields?: string[];
-  /** Card layout (`ListTable layout="cards"`, phones): `"primary"` = the card's title (default: the first column),
-   *  `false` = not shown on the card. */
-  mobile?: "primary" | false;
+  /** Card layout (`ListTable layout="cards"` / `"auto"` on phones): `"primary"` = the card's title (default: the first
+   *  column); `"status"` = the badge beside the title (default: a column with `status`, or the `__indicator` column);
+   *  `"secondary"` = shown first among the card's label / value lines; `false` = not shown on the card. Other columns
+   *  follow in their order, up to the list's `cardFields` (default 4). 0.11.0-rc.4: "status" and "secondary". */
+  mobile?: "primary" | "status" | "secondary" | false;
   /** P35 (G17): a status column — the default cell is a `StatusBadge` with the row's configured `color` (any CSS colour
    *  or palette token, e.g. a lifecycle stage's colour) and/or semantic `tone`; empty values keep the "—" cell. A custom
    *  `render` still wins. */
