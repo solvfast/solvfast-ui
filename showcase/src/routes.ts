@@ -370,26 +370,25 @@ const p36bSocial = () => import("./pages/p36b-social");
 }
 
 // 0.11.0 R3 — responsive pages created by RESPLIST / RESPLAYOUT as `pages/responsive-*.tsx` (they own the files; this file
-// wires them). Each module's `default` export (else its first exported component) is the section body (it should render
-// `Section` blocks, as the other pages); the title comes from the file name. A new file appears without editing this block.
+// wires them). RESPLAYOUT's `responsive-layout.tsx` has three sections with fixed ids (e2e/responsive-matrix.mjs finds
+// them); any other `responsive-*.tsx` is picked up by file name: its `default` export (else its first exported component)
+// is the section body, the title comes from the file name — a new file appears without editing this block.
 {
-  const mods = import.meta.glob<Record<string, unknown>>("./pages/responsive-*.tsx");
-  const entries = Object.entries(mods).sort(([a], [b]) => a.localeCompare(b));
-  if (entries.length) {
-    const group: Group = { id: "responsive", title: l("Responsive", "التجاوب"), icon: Component, pages: [] };
-    for (const [file, load] of entries) {
-      const id = file.replace(/^.*\/(responsive-[a-z0-9-]+)\.tsx$/, "$1");
-      const words = id.replace(/^responsive-/, "").replace(/-/g, " ");
-      const page: Page = {
-        id, title: l(`Responsive: ${words}`, `التجاوب: ${words}`), description: l("A responsive-layout page (phones, tablets, desktop).", "صفحة تخطيط متجاوب (هاتف، جهاز لوحي، سطح مكتب)."),
-        Component: lazy(() => load().then((m) => {
-          const C = (m.default ?? Object.values(m).find((v) => typeof v === "function")) as ComponentType;
-          return { default: C };
-        })),
-      };
-      group.pages.push(page);
-    }
-    GROUPS.splice(2, 0, group);
-    PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
+  const layout = () => import("./pages/responsive-layout");
+  const group: Group = { id: "responsive", title: l("Responsive", "التجاوب"), icon: Component, pages: [
+    { id: "responsive-headers", title: l("Phone headers", "رؤوس الهاتف"), description: l("One-line page headers on phones: Back · title · the primary action · ⋯ (the rest), from 360 px up.", "رؤوس الصفحات في سطر واحد على الهاتف: رجوع · العنوان · الإجراء الأساسي · ⋯."), Component: from(layout, "ResponsiveHeadersPage") },
+    { id: "responsive-overlays", title: l("Phone overlays", "النوافذ على الهاتف"), description: l("Dialogs and alerts as bottom sheets below 768 px, full-screen dialogs, the opt-out, side sheets, menus, selects and date pickers on phones.", "الحوارات والتنبيهات كلوحات سفلية تحت 768 بكسل، وحوارات ملء الشاشة، والاستثناء، واللوحات الجانبية والقوائم ومنتقيات التاريخ."), Component: from(layout, "ResponsiveOverlaysPage") },
+    { id: "responsive-dashboard", title: l("Phone dashboard", "لوحة المؤشرات على الهاتف"), description: l("Stat cards and charts at phone widths.", "بطاقات الإحصاء والرسوم البيانية بعرض الهاتف."), Component: from(layout, "ResponsiveDashboardPage") },
+  ] };
+  const mods = import.meta.glob<Record<string, unknown>>(["./pages/responsive-*.tsx", "!./pages/responsive-layout.tsx"]);
+  for (const [file, load] of Object.entries(mods).sort(([a], [b]) => a.localeCompare(b))) {
+    const id = file.replace(/^.*\/(responsive-[a-z0-9-]+)\.tsx$/, "$1");
+    const words = id.replace(/^responsive-/, "").replace(/-/g, " ");
+    group.pages.push({
+      id, title: l(`Responsive: ${words}`, `التجاوب: ${words}`), description: l("A responsive-layout page (phones, tablets, desktop).", "صفحة تخطيط متجاوب (هاتف، جهاز لوحي، سطح مكتب)."),
+      Component: lazy(() => load().then((m) => ({ default: (m.default ?? Object.values(m).find((v) => typeof v === "function")) as ComponentType }))),
+    });
   }
+  GROUPS.splice(2, 0, group);
+  PAGES.splice(0, PAGES.length, ...GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g }))));
 }
