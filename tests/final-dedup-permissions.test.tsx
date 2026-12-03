@@ -104,32 +104,32 @@ describe("usePermissions: unknown ⇒ no mutation", () => {
   it("meta not loaded yet: known false, permitted false (even with roles)", () => {
     const { result } = renderHook(() => usePermissions(undefined, doc, undefined), { wrapper: wrap({ user: "u@x", roles: ["Sales User"] }) });
     expect(result.current.known).toBe(false);
-    expect(result.current.permitted("read")).toBe(false);
+    expect(result.current.permitted?.("read")).toBe(false);
     expect(permitted(result.current, "write")).toBe(false);
   });
   it("meta loaded with roles: known, permitted follows the rights", () => {
     const { result } = renderHook(() => usePermissions(bundle, doc, { permissions: { read: 1, write: 1 } } as never), { wrapper: wrap({ user: "u@x", roles: ["Sales User"] }) });
     expect(result.current.known).toBe(true);
-    expect(result.current.permitted("write")).toBe(true);
-    expect(result.current.permitted("delete")).toBe(false);
+    expect(result.current.permitted?.("write")).toBe(true);
+    expect(result.current.permitted?.("delete")).toBe(false);
     expect(permitted(result.current, "write")).toBe(true);
   });
   it("no roles and no docinfo: rule-9 denial, permitted false", () => {
     const { result } = renderHook(() => usePermissions(bundle, doc, undefined), { wrapper: wrap({ user: "u@x" }) });
     expect(result.current.known).toBe(false);
-    expect(result.current.permitted("read")).toBe(false);
+    expect(result.current.permitted?.("read")).toBe(false);
   });
   it("another record's docinfo is never reused: rights follow the doc/docinfo passed", () => {
     const w = wrap({ user: "u@x" });
     const a = renderHook(({ d, i }) => usePermissions(bundle, d, i), { wrapper: w, initialProps: { d: doc, i: { permissions: { read: 1, write: 1 } } as never } });
-    expect(a.result.current.permitted("write")).toBe(true);
+    expect(a.result.current.permitted?.("write")).toBe(true);
     a.rerender({ d: { ...doc, name: "D-2" }, i: undefined as never });
-    expect(a.result.current.permitted("write")).toBe(false);
+    expect(a.result.current.permitted?.("write")).toBe(false);
   });
   it("the Administrator is known without meta (server grants everything) but has only read until the meta loads", () => {
     const { result } = renderHook(() => usePermissions(undefined, doc, undefined), { wrapper: wrap({ user: "Administrator" }) });
     expect(result.current.known).toBe(true);
-    expect(result.current.permitted("write")).toBe(false);
+    expect(result.current.permitted?.("write")).toBe(false);
   });
 });
 
@@ -161,5 +161,55 @@ describe("fieldDisplayStatus without rights (security compatibility change)", ()
     expect(fieldDisplayStatus({ fieldname: "amount", fieldtype: "Currency" }, undefined, undefined)).toBe("Read");
     expect(fieldDisplayStatus({ fieldname: "amount", fieldtype: "Currency", hidden: 1 }, undefined, undefined)).toBe("None");
     expect(fieldDisplayStatus({ fieldname: "amount", fieldtype: "Currency" }, undefined, [{ write: true, read: true }])).toBe("Write");
+  });
+});
+
+import { act, waitFor } from "@testing-library/react";
+import { useDocInfo } from "../src/frappe/hooks";
+import { invalidateListAndCount } from "../src/frappe/services/cache";
+describe("FrappeProvider: a MOUNTED docinfo query after a user change", () => {
+  it("never shows the previous user's docinfo; refetches for the new user", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let user = "a@x";
+    let calls = 0;
+    const seen: (string | undefined)[] = [];
+    function Probe() {
+      const q = useDocInfo("Deal", "D-1");
+      const owner = (q.data?.permissions as Record<string, unknown> | undefined)?.who as string | undefined;
+      seen.push(owner);
+      return <span data-testid="who">{owner ?? "-"}</span>;
+    }
+    function App({ u }: { u: string }) {
+      const client = React.useMemo(() => createFrappeClient({ transport: async () => { calls++; return { docinfo: { permissions: { who: user, write: user === "a@x" ? 1 : 0 } } }; } }), []);
+      return (
+        <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+          <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: u, roles: ["All"] }}><Probe /></FrappeProvider></QueryClientProvider>
+        </ThemeProvider>
+      );
+    }
+    const r = render(<App u="a@x" />);
+    await waitFor(() => expect(r.getByTestId("who").textContent).toBe("a@x"));
+    const before = calls;
+    user = "b@x";
+    seen.length = 0;
+    await act(async () => { r.rerender(<App u="b@x" />); });
+    await waitFor(() => expect(r.getByTestId("who").textContent).toBe("b@x"));
+    expect(calls).toBeGreaterThan(before);
+    // after the effect ran, a@x's docinfo is never rendered again (at most the render that triggered the reset)
+    const firstReset = seen.findIndex((s) => s !== "a@x");
+    expect(seen.slice(firstReset).includes("a@x")).toBe(false);
+  });
+});
+
+describe("invalidateListAndCount (the one list/count invalidation rule)", () => {
+  it("with a doctype: that DocType's list and count only; without: every Frappe list and count", async () => {
+    const qc = new QueryClient();
+    const keys = [frappeKeys.list("A"), frappeKeys.count("A"), frappeKeys.list("B"), frappeKeys.count("B"), frappeKeys.doc("A", "1")];
+    for (const k of keys) qc.setQueryData(k, 1);
+    const stale = () => keys.map((k) => qc.getQueryState(k)?.isInvalidated);
+    await invalidateListAndCount(qc, "A");
+    expect(stale()).toEqual([true, true, false, false, false]);
+    await invalidateListAndCount(qc);
+    expect(stale()).toEqual([true, true, true, true, false]);
   });
 });
