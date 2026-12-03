@@ -158,13 +158,14 @@ function ClientRights({ sc }: { sc: PermissionScenario }) {
   if (bundle.isLoading || (q.isLoading && !q.error)) return <Skeleton className="h-40 w-full" />;
   const yes = (v: boolean) => <Badge variant={v ? "success" : "outline"}>{v ? tr(l("yes", "نعم")) : tr(l("no", "لا"))}</Badge>;
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <h4 className="text-sm font-semibold text-foreground">{tr(l(`The client on ${sc.focus.name}: usePermissions(bundle, doc, docinfo)`, `العميل على ${sc.focus.name}: usePermissions(bundle, doc, docinfo)`))}</h4>
       {q.error ? (
         <p className="rounded-xl border border-border px-3 py-2 text-xs text-muted-foreground" dir="ltr">getdoc → {(q.error as FrappeError).status} {(q.error as FrappeError).excType}: {(q.error as Error).message}</p>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl border border-border">
-        <table className="w-full text-sm">
+      {/* a data table: scrolls inside its card on a phone (no page overflow) */}
+      <div className="min-w-0 max-w-full overflow-x-auto rounded-2xl border border-border">
+        <table className="w-full whitespace-nowrap text-sm">
           <tbody>
             {RIGHTS.map((r) => <tr key={r} className="border-t border-border first:border-t-0"><td className="px-3 py-1.5 font-mono text-xs" dir="ltr">can("{r}")</td><td className="px-3 py-1.5">{yes(perms.can(r))}</td></tr>)}
             <tr className="border-t border-border"><td className="px-3 py-1.5 font-mono text-xs" dir="ltr">can("read", 1) — Internal notes</td><td className="px-3 py-1.5">{yes(perms.can("read", 1))}</td></tr>
