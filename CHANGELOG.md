@@ -6,6 +6,15 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.10 — Every list refreshes on its own
+
+New, additive. `FrappeProvider realtime={port}`: give the site's realtime connection once and every list below refreshes
+when a record of its DocType is saved (Desk's `list_update`, after a quiet 2 s; 15 s for large tables) —
+`FrappeListView`, pages built from `useFrappeList` + `ListView`, and the Report, Kanban, Calendar and Image views. A
+list's own `realtime` still wins; `realtime={false}` opts one out. `useDoctypeRealtime({ doctypes, onChange })` does the
+same for an app's own list (its own query). As before: paused while rows are selected or a bulk action runs, off with
+List View Settings "Disable Auto Refresh". `tests/realtime-everywhere.test.tsx`.
+
 ## 0.11.0-dev.9 — The assistant floats on every page
 
 Fix. `glass.css`, loaded after the Tailwind stylesheet as the package asks, gives its glass classes

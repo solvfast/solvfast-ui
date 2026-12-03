@@ -12,7 +12,7 @@ import * as React from "react";
 import { useLocale } from "../theme/ThemeProvider";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import { createFrappeClient, FrappeError, withFrappeApi, type FrappeApi, type FrappeClient } from "./client";
-import type { FrappeMessage } from "./contract";
+import type { FrappeMessage, RealtimePort } from "./contract";
 import { FrappeMessagesProvider } from "./feedback/messages";
 import type { FrappeBoot } from "./services/boot";
 import type { FormatContext } from "./services/format";
@@ -42,6 +42,8 @@ export interface FrappeSettings {
   /** New-document user defaults (Desk `frappe.defaults.get_user_defaults`, from boot — `userDefaultsFromBoot`). P35:
    *  FrappeForm, FrappeQuickEntry and FrappeListView's default create apply them unless they are given their own. */
   userDefaults?: Record<string, string | string[]>;
+  /** The site's realtime connection: every list below refreshes on `list_update` (FrappeListView, `useFrappeList`, the views). */
+  realtime?: RealtimePort;
 }
 const SettingsContext = React.createContext<FrappeSettings>({});
 const EMPTY: FormatContext = {};
@@ -109,6 +111,9 @@ export interface FrappeProviderProps {
    * per burst (several failing requests → one call). Omitted: nothing global (each error state still offers Log in).
    */
   onSessionExpired?: "redirect" | ((error: FrappeError) => void);
+  /** The site's realtime connection (`createSocketRealtime(socket)`): every list below refreshes when a record of its
+   *  DocType is saved (Desk's `list_update`). Default: an outer provider's; none → lists refresh only when reloaded. */
+  realtime?: RealtimePort;
   children: React.ReactNode;
 }
 
@@ -122,7 +127,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, realtime, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -148,8 +153,9 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       translatedDoctypes: translatedDoctypes ?? boot?.translatedDoctypes ?? outer.translatedDoctypes,
       formatContext: formatContext ?? boot?.formatContext ?? outer.formatContext,
       userDefaults: userDefaults === false ? undefined : userDefaults ?? boot?.userDefaults ?? outer.userDefaults,
+      realtime: realtime ?? outer.realtime,
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, realtime],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;

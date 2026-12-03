@@ -415,13 +415,26 @@ server orchestration (every step a server request); `DataImportDialog` orchestra
 
 ## 7. Realtime refresh
 
+Since 0.11.0-dev.10, give the site's connection once, to the provider: every list below refreshes —
+`FrappeListView`, a page built from `useFrappeList` + `ListView`, and the views (Report, Kanban, Calendar, Image).
+
 ```tsx
-<FrappeListView doctype="ToDo" realtime={port} />   // port: RealtimePort (contract.ts) — your Socket.IO adapter
+import { io } from "socket.io-client";
+const port = createSocketRealtime(io(`${location.origin}/${site}`, { withCredentials: true })); // site = frappe.local.site
+<FrappeProvider realtime={port}>…</FrappeProvider>
+<FrappeListView doctype="ToDo" realtime={false} />   // one list that should not follow
+```
+
+An app's own list (its own query, not the package's) follows with `useDoctypeRealtime`:
+
+```tsx
+useDoctypeRealtime({ doctypes: ["Sear Team"], onChange: () => refetch() });
 ```
 
 On `list_update` for this DocType the list (and count) reload after a quiet period: **2 s, 15 s for `is_large_table`** (`realtimeDebounceMs` overrides). Events are **ignored while rows are selected**
 or a bulk action is running, and nothing is replayed afterwards. **No "refresh" prompt** (Desk 15.110 has none). Off when List View Settings `disable_auto_refresh` is set.
-UNVERIFIED: Desk re-requests only the changed names and leaves the count alone.
+Desk re-requests only the changed names and leaves the count alone; the package refetches the list and its count
+(Sayr's events carry no record name, so a by-name refresh would miss them).
 
 ---
 

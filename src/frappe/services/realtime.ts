@@ -1,5 +1,6 @@
 /**
- * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). SKELETON — not exercised against a site.
+ * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). Matches Frappe 15.117's room protocol; the
+ * package's own tests run it over a fake socket only.
  *
  * The package does not depend on socket.io-client: the app creates the socket (same origin, namespace `/<site>`,
  * `withCredentials: true` — the Node service authenticates with the `sid` cookie) and passes it in. This adapter only

@@ -44,7 +44,7 @@ cross-origin) plugs in as a custom `transport` (`createFrappeClient({ transport 
 | Area | Main exports | Component docs |
 |---|---|---|
 | Client, provider, errors | `createFrappeClient`, `FrappeProvider`, `useFrappeClient`, `FrappeError`, `FrappeErrorState`, `readFrappeBoot`, `userDefaultsFromBoot` | `docs/components/foundation.md` |
-| Data hooks and services | `useMetaBundle`, `useDoc`, `useDocInfo`, `useSaveDoc`, `useDocAction`, `usePermissions`, `formatValue`, `resolveIndicator`, realtime (`useListRealtime`; `createSocketRealtime` is a skeleton) | `foundation.md` |
+| Data hooks and services | `useMetaBundle`, `useDoc`, `useDocInfo`, `useSaveDoc`, `useDocAction`, `usePermissions`, `formatValue`, `resolveIndicator`, realtime (`FrappeProvider realtime`, `useListRealtime`, `useDoctypeRealtime`, `createSocketRealtime`) | `foundation.md` |
 | List View | `FrappeListView`, `useFrappeList`, bulk actions (`useFrappeSelectionActions`, shared with the Report view), print, Import / Export, saved filters and user settings (`createFrappeSavedFilters`, `createFrappeUserSettings`), the group-by sidebar (`FrappeGroupBySidebar`), `FrappeListSettingsDialog` | `docs/components/list.md` |
 | Other list views | `FrappeViews` (switcher host; `bulk`), `FrappeReportView` (`bulk`: Desk's Actions incl. Submit / Cancel), `FrappeImageView`, `FrappeKanbanView`, `FrappeCalendarView`, `availableViews` | `docs/components/views.md` (repository only — not in the npm tarball) |
 | Form View | `FrappeForm`, `FrappeFormView`, `FrappeField`, `FrappeLinkField`, `FrappeChildTable`, `FrappeQuickEntry`, Attach / Attach Image (`FrappeAttachField`, `useFrappeAttach`, `FrappeAttachHost` / `useAttachHost` / `attachSaveAction`, `FrappeFormImage`; 0.7.0-dev.3), `useUnsavedChangesBlocker`, the behaviour engine (`depends_on`, defaults, mandatory, `fetch_from`, undo / redo), `formEvents` (Desk's form events instead of Client Scripts) | `docs/components/forms.md` |
@@ -101,7 +101,7 @@ Frappe drops arguments a whitelisted function doesn't declare, so "Match any" to
   "Match all" → `filters`, "Match any" → `or_filters` (search then narrows to the title field and says so). Child-table
   filters become 4-tuples with a distinct count; conditions on fields the DocType no longer has are dropped. Grouping is
   client-side over loaded chunks (opt-in `groupByFields`); the opt-in `sidebar` shows Desk's server group counts.
-  Realtime `list_update` refreshes the list (a full reload) when the app supplies a realtime port.
+  Realtime `list_update` refreshes every list (a full reload) when the app gives the provider a realtime port.
 - **Selection (since 0.7.0-dev.2).** Desk's header actions by default: with rows selected the header shows "{n} items
   selected" + Clear and the "Add {DocType}" primary action is replaced in place by the Actions menu (Desk's order and
   gates); `selectionMode="bar"` is an opt-in bulk bar that is not Desk's layout. After an action the selection follows

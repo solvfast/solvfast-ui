@@ -16,7 +16,6 @@ import { invalidateFrappeList, useFrappeList, type FrappeListOptions } from "./u
 import { sortOptionsFromMeta } from "./meta";
 import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import { useFrappeSelectionActions } from "./list/useFrappeSelectionActions";
-import { useListRealtime } from "./list/realtime";
 import type { RealtimePort } from "./contract";
 import { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
 import { Download, FileSpreadsheet, MoreHorizontal, PanelLeft, Plus, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
@@ -91,8 +90,9 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * "Toggle Sidebar" to the list menu. Off by default (no extra requests); `true` = open, `{ open: false }` = closed.
    */
   sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean };
-  /** Reload on the server's `list_update` (debounced 2 s, 15 s for large tables; not while rows are selected). */
-  realtime?: RealtimePort;
+  /** Reload on the server's `list_update` (debounced 2 s, 15 s for large tables; not while rows are selected). Default:
+   *  the FrappeProvider's `realtime`; `false`: off. */
+  realtime?: RealtimePort | false;
   /** Override the realtime quiet period (ms). Default 2000, 15000 for large tables. */
   realtimeDebounceMs?: number;
   serverStorage?: boolean | { user?: string; savedFilters?: boolean; userSettings?: boolean; global?: boolean };
@@ -180,7 +180,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     () => (likeUser && likedByMe ? [...(baseFilters ?? []), ["_liked_by", "like", `%${likeUser}%`]] : baseFilters),
     [baseFilters, likeUser, likedByMe],
   );
-  const f = useFrappeList<T>({ doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref });
+  // Known only once the selection exists, below; the realtime refresh reads it when a change arrives.
+  const realtimePaused = React.useRef(false);
+  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;
@@ -255,7 +257,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const selectedCount = sa.selectedCount;
   const bulkBusy = sa.busy;
   const bulkMessage = sa.message;
-  useListRealtime({ port: realtime, doctype, enabled: !f.settings?.disable_auto_refresh, isLargeTable: f.meta?.isLargeTable, suppressed: selectedCount > 0 || bulkBusy, debounceMs: realtimeDebounceMs });
+  realtimePaused.current = selectedCount > 0 || bulkBusy;
   // Desk: frappe.set_route("list", "data-import", { reference_doctype }) — the Data Import LIST (list_view.js:1703-1712)
   const doImport = onImport ?? (() => navigate(dataImportListUrl(doctype), "import"));
   // Desk's sidebar (opt-in) and its "Toggle Sidebar" menu entry (list_view.js:1756-1762)

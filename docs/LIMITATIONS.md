@@ -66,7 +66,8 @@ SQL or every permission rule. These behaviours have **only** simulator (or stub)
   `_link_titles` and the MandatoryError body (both shaped in the tests from Frappe's source), `download_template` and
   `export_query` (unapproved read / writes an Access Log).
 - **Not simulated at all:** `frappe.utils.print_format.download_pdf` (form PDF — only the URL shape is tested).
-- **Realtime:** a fake port only; `createSocketRealtime` is a skeleton, no socket.io session has been run.
+- **Realtime:** the tests use a fake port. `createSocketRealtime` follows Frappe 15.117's room protocol
+  (`realtime/handlers/frappe_handlers.js`); a live session on a site has not been run by the package's tests.
 - **Permissions with restricted users, User Permissions and sharing:** simulator and recorded role lists only.
 
 ## Not implemented

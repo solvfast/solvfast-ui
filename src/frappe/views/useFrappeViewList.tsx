@@ -28,6 +28,8 @@ import { STANDARD_FIELDNAMES } from "../meta";
 import { buildListRequest, type FrappeFilter, type ListRequest } from "../query";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet } from "../list/reportview";
 import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
+import type { RealtimePort } from "../contract";
+import { useListRealtime } from "../list/realtime";
 
 type Row = Record<string, unknown>;
 
@@ -57,6 +59,8 @@ export interface FrappeViewListOptions {
   /** Default true. */
   enabled?: boolean;
   treeDoctypes?: string[];
+  /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`: off. */
+  realtime?: RealtimePort | false;
 }
 
 const strip = (k: string) => k.replace(/^['"`](.*)['"`]$/, "$1");
@@ -87,6 +91,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
   const m = useFrappeMeta(o.doctype, { client, treeDoctypes: o.treeDoctypes });
   const meta = m.meta;
   const pageSize = o.pageSize ?? 20;
+  useListRealtime({ port: o.realtime, doctype: o.doctype, enabled: o.enabled !== false, isLargeTable: meta?.isLargeTable });
 
   // child-table columns: the composite filter fields `Child.field` (permlevel-restricted already) as `Child:field`
   const childCols = React.useMemo<ColumnDef<Row>[]>(() => {
