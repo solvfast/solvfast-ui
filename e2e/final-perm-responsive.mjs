@@ -153,7 +153,8 @@ async function runOne(target, token, lang, theme) {
         const split = (v) => (v ? v.split("|").map((x) => x.trim()).filter(Boolean) : []);
         return { absent: split(w?.getAttribute("data-perm-absent")), present: split(w?.getAttribute("data-perm-present")) };
       }, scope);
-      if (demoProfile && !spec.absent.length && !spec.present.length) spec = await playgroundSpec(demoProfile, token, lang, theme);
+      // the demo app shows other surfaces than the Playground: only its absent list applies (present names may not exist there)
+      if (demoProfile && !spec.absent.length && !spec.present.length) spec = { ...(await playgroundSpec(demoProfile, token, lang, theme)), present: [] };
       // a restricted profile with nothing declared absent would pass vacuously
       if (profile !== "default" && profile !== "full" && profile !== "admin" && profile !== "developer" && !spec.absent.length) fails.push(`P0 profile ${profile} declares no absent actions (vacuous)`);
       const r = await check(page, scope.startsWith("demo-") ? null : scope, coarse, false, width < 768);
