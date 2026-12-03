@@ -174,7 +174,7 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
 /** The names each profile must not / must offer (EN|AR as the DS labels them: messages.ts). */
 const NAMES: Record<ProfileId, { absent: string[]; present: string[] }> = {
   full: { absent: [], present: ["Submit", "اعتماد"] },
-  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل", "Attach a file", "Add a tag", "Remove tag onsite", "Add to ToDo", "Share this document"], present: [] },
+  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل", "Attach a file", "Add a tag", "Remove tag onsite", "Add to ToDo", "Share this document", "إرفاق ملف", "إضافة وسم", "إزالة الوسم onsite", "إضافة إلى المهام", "مشاركة هذا المستند"], present: [] },
   "restricted-actions": { absent: ["Submit", "اعتماد", "Delete", "حذف", "Export", "تصدير", "Amend"], present: [] },
   "zero-transitions": { absent: ["Submit", "اعتماد"], present: [] },
   "limited-fields": { absent: [], present: ["Submit", "اعتماد"] },
