@@ -30,7 +30,7 @@ import {
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
-import { RefProvider, RequestLog, useLog, useRefSite } from "./shared";
+import { RefProvider, RequestLog, simRights, useLog, useRefSite } from "./shared";
 
 const TRACE = "Traceback (most recent call last):\n  File \"apps/frappe/frappe/app.py\", line 114, in application\n    response = frappe.api.handle(request)\n  File \"apps/service_desk/service_desk/doctype/service_request/service_request.py\", line 42, in validate\n    frappe.throw(_(\"Estimated cost exceeds the approval limit\"))\nfrappe.exceptions.ValidationError: Estimated cost exceeds the approval limit";
 const refusals = createRefusalDialogs();
@@ -196,7 +196,7 @@ export function RefPermissionsPage() {
               <refusals.RefusalBridge />
               <div className="space-y-3" data-testid="perm-form">
                 <ForcedSave name={record} onLog={push} />
-                <FrappeForm key={record} doctype={SR} name={record} guardUnload={false} onSaved={(d: FrappeDoc, a) => push(`saved ${a} → ${d.name}`)} aside={<Rail name={record} />} />
+                <FrappeForm key={record} doctype={SR} name={record} guardUnload={false} connections={{ hideWhenEmpty: true, ...simRights(site.transport) }} onSaved={(d: FrappeDoc, a) => push(`saved ${a} → ${d.name}`)} aside={<Rail name={record} />} />
               </div>
             </RefProvider>
           </Example>

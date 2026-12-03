@@ -14,7 +14,7 @@ import { AppShell, Badge, GlobalSearchBar, NavigationProvider, useLocale, useShe
 import { FrappeErrorState, FrappeForm, FrappeListView, FrappeViews, toFrappeError, tracebackRoleCheck, useFrappeGlobalSearch, type DeskSearchBoot, type FrappeDoc } from "@ui/frappe";
 import { createReferenceSite, SR } from "../../../playground/src/demo/reference-site";
 import { PLAYGROUND_SR, PLAYGROUND_USERS, PROFILES, readProfile, type PlaygroundProfile } from "../../../playground/src/demo/permission-profiles";
-import { RefProvider, createMemoryNavigation } from "../pages/reference/shared";
+import { RefProvider, createMemoryNavigation, simRights } from "../pages/reference/shared";
 
 const BASE = "/desk";
 const T = (isRTL: boolean, en: string, ar: string) => (isRTL ? ar : en);
@@ -49,11 +49,11 @@ export function navFor(boot: Boot, developer: boolean): NavItem[] {
   return items;
 }
 
-function RecordPage({ name, onDone }: { name: string; onDone: () => void }) {
+function RecordPage({ name, onDone, rights }: { name: string; onDone: () => void; rights: ReturnType<typeof simRights> }) {
   useShellCrumb(name);
   return (
     <div className="px-3 py-4 md:px-8" data-perm-app-record="">
-      <FrappeForm doctype={SR} name={name} guardUnload={false} menu={{ onDeleted: onDone }} />
+      <FrappeForm doctype={SR} name={name} guardUnload={false} menu={{ onDeleted: onDone }} connections={{ hideWhenEmpty: true, ...rights }} />
     </div>
   );
 }
@@ -63,9 +63,9 @@ function Search({ boot, onNavigate }: { boot: DeskSearchBoot; onNavigate: (url: 
   return <GlobalSearchBar {...search} />;
 }
 
-function Body({ path, profile, go, isRTL }: { path: string; profile: PlaygroundProfile; go: (href: string) => void; isRTL: boolean }) {
+function Body({ path, profile, go, isRTL, rights }: { path: string; profile: PlaygroundProfile; go: (href: string) => void; isRTL: boolean; rights: ReturnType<typeof simRights> }) {
   const rec = /^\/desk\/requests\/(.+)$/.exec(path);
-  if (rec) return <RecordPage name={decodeURIComponent(rec[1])} onDone={() => go(`${BASE}/requests`)} />;
+  if (rec) return <RecordPage name={decodeURIComponent(rec[1])} onDone={() => go(`${BASE}/requests`)} rights={rights} />;
   if (path === `${BASE}/requests`) return (
     <div className="px-3 py-4 md:px-8" data-perm-app-list="">
       <FrappeViews doctype={SR} urlState showUnavailable calendarView={{ initialMonth: "2026-11-01", today: "2026-11-24" }}
@@ -113,7 +113,7 @@ export default function PermAppDemo() {
               <Badge variant="warning" className="h-auto max-w-full whitespace-normal text-start">{T(isRTL, "Simulated user · simulated permissions · simulated backend", "مستخدم محاكى · أذونات محاكاة · خلفية محاكاة")}</Badge>
               <span className="font-mono" dir="ltr">{profile.user} · {profile.roles.join(", ")}</span>
             </div>
-            <Body path={path} profile={profile} go={go} isRTL={isRTL} />
+            <Body path={path} profile={profile} go={go} isRTL={isRTL} rights={simRights(site.transport)} />
           </AppShell>
         </div>
       </NavigationProvider>

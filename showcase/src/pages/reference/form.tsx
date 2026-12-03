@@ -15,7 +15,7 @@ import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
-import { Covers, RefProvider, RequestLog, SimulatedBackend, useLog, useRefSite } from "./shared";
+import { Covers, RefProvider, RequestLog, SimulatedBackend, simRights, useLog, useRefSite } from "./shared";
 
 type DocKey = "new" | "draft" | "submitted" | "cancelled" | "workflow";
 const DOCS: Record<DocKey, { name?: string; workflow?: boolean }> = {
@@ -64,7 +64,7 @@ const CODE = `import { FrappeProvider, FrappeForm } from "@solvfast/ui/frappe";
     gridBulkEdit gridParity liveCollapsible fieldTypeParity   // rc.3 opt-ins: CSV (allow_bulk_edit), paste + reorder, live collapsible_depends_on, field parity
     toolbarExtra={<><Button>Schedule visit</Button><CreateMenu /></>}
     menu={{ onOpened, onRenamed, onDeleted, onCustomize }}  // the ⋯ menu: Print, Email, Duplicate, Copy, Rename, Delete, Reload, Links, Remind Me, Undo/Redo, New
-    connections={{ hideWhenEmpty: true, onOpenList, onNew }} // Connections tab from the DocType dashboard
+    connections={{ hideWhenEmpty: true, canRead, canCreate, onOpenList, onNew }} // from boot user.can_read / can_create (fail closed without)
     onSaved={(doc, action) => toast(\`\${action}: \${doc.name}\`)}
   />
 </FrappeProvider>`;
@@ -126,7 +126,7 @@ export function RefFormPage() {
                   emailProps: { onSent: (r) => push(`email.make → Communication ${r.name} recorded (SIMULATED — nothing sent)`) },
                   onReminderCreated: (r) => push(`Reminder at ${r.remindAt} (SIMULATED)`),
                 }}
-                connections={{ hideWhenEmpty: true, onOpenList: (d, f) => push(`Connections → open ${d} list ${JSON.stringify(f)}`), onNew: (d, f) => push(`Connections → new ${d} ${JSON.stringify(f)}`) }}
+                connections={{ hideWhenEmpty: true, ...simRights(site.transport), onOpenList: (d, f) => push(`Connections → open ${d} list ${JSON.stringify(f)}`), onNew: (d, f) => push(`Connections → new ${d} ${JSON.stringify(f)}`) }}
                 onSaved={(d, a) => { push(`onSaved: ${a} → ${d.name} (docstatus ${String(d.docstatus)})`); if (d.name !== opened) setOpened(String(d.name)); }}
                 onAmended={(d) => { push(`onAmended → ${d.name}`); setOpened(String(d.name)); }}
               />
@@ -149,7 +149,7 @@ export function RefFormPage() {
         <Props rows={[
           ["doctype / name", "string", l("The DocType and document; no name = new document with Desk defaults (newDocDefaults for route options).", "نوع المستند والمستند؛ دون اسم = مستند جديد بقيم ديسك الافتراضية.")],
           ["menu", "boolean | FrappeFormMenuOptions", l("The ⋯ menu (default on); host callbacks replace built-in wiring (route on Duplicate / New / Rename / Delete).", "قائمة ⋯ (مفعّلة افتراضياً)؛ استدعاءات المضيف تستبدل السلوك المدمج.")],
-          ["connections", "boolean | { hideWhenEmpty, onOpenList, onNew }", l("Connections tab from the DocType dashboard; hideWhenEmpty (rc.3) hides it with no linked records.", "تبويب الارتباطات من لوحة نوع المستند.")],
+          ["connections", "boolean | { hideWhenEmpty, canRead, canCreate, onOpenList, onNew }", l("Connections tab from the DocType dashboard; hideWhenEmpty (rc.3) hides it with no linked records.", "تبويب الارتباطات من لوحة نوع المستند.")],
           ["toolbarExtra / header / aside", "ReactNode", l("Custom buttons, your own header, a side column (e.g. FrappeFormSidebar).", "أزرار مخصّصة ورأس خاص وعمود جانبي.")],
           ["gridBulkEdit · gridParity · liveCollapsible · fieldTypeParity", "boolean", l("rc.3 opt-ins: CSV for allow_bulk_edit tables, paste + drag reorder, collapsible_depends_on while editing, field-control parity.", "خيارات rc.3: CSV والجداول، اللصق وإعادة الترتيب، الطي الحي، تكافؤ الحقول.")],
           ["sectionEdit · editScope", "boolean · \"section\" | \"record\"", l("Read-first forms: each section (or the whole record) reads until Edit.", "نماذج للقراءة أولاً: كل قسم يُقرأ حتى «تعديل».")],

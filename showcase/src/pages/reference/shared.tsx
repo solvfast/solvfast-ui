@@ -121,3 +121,16 @@ export function AddressBar({ nav }: { nav: MemoryNavigation }) {
     </div>
   );
 }
+
+/**
+ * Per-DocType rights as the app's boot would give them (`user.can_read` / `can_create`), computed by the SIMULATED server
+ * for the session (`transport.permissions`); a simulator without the permission model grants every right. Hosts pass
+ * these to components that fail closed without them (e.g. FrappeForm `connections.canRead` / `canCreate`).
+ */
+export function simRights(transport: { permissions: { hasPermission(doctype: string, ptype?: "read" | "create"): boolean } | null }) {
+  const engine = transport.permissions;
+  return {
+    canRead: (doctype: string) => (engine ? engine.hasPermission(doctype, "read") : true),
+    canCreate: (doctype: string) => (engine ? engine.hasPermission(doctype, "create") : true),
+  };
+}
