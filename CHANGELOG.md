@@ -6,6 +6,18 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.7 — The site's assistant on every page (AssistantLauncher)
+
+New, additive. `AssistantLauncher`: a floating button at the bottom-end corner (above the mobile bar) that opens a side
+panel showing the assistant's own page in a frame; Ctrl/Cmd+J toggles it. The frame loads on the first open and stays
+loaded, so a conversation survives closing the panel. The page in the frame may post
+`{ source: "sf-assistant", action: "close" }` or `{ …, action: "navigate", url }` (same-origin paths only); messages
+from another origin or another window are ignored. `readShellAssistant(boot.assistant)` checks what the server sent.
+`AppShell` shows it by itself when the page boot announces one (`window.__sf_boot.assistant`), so every app on the site
+gets it while the assistant is installed and loses it when it is removed; `assistant` overrides it, `false` hides it.
+New messages `assistantOpen`, `assistantPanel` (en, ar). Docs: `docs/components/assistant.md`. Tests:
+`tests/assistant-launcher.test.tsx`.
+
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 
 Fix. `FrappeListView` (`useFrappeList`) asks for rows only once the list has reported its state (filters, sort, page,

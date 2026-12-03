@@ -18,6 +18,7 @@ import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
 import { deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
 
 export interface AppShellProps
   extends Pick<NavbarProps, "help" | "search" | "notifications" | "showLanguageToggle" | "showThemeToggle" | "actions" | "companyLogo" | "user"> {
@@ -46,6 +47,10 @@ export interface AppShellProps
    *  page.js:747-764 / toolbar.js:71-74 set it per page); a function builds it; `false` leaves `document.title` alone.
    *  The previous title is restored when the shell unmounts. */
   documentTitle?: boolean | ((pageTitle: string, brand: string) => string);
+  /** 0.11.0-dev.7: the site's assistant (floating button + side panel, `AssistantLauncher`). Default: the one the page
+   *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
+   *  `false` hides it. */
+  assistant?: ShellAssistant | false;
   children: React.ReactNode;
 }
 
@@ -62,7 +67,7 @@ function readBool(key: string | null | undefined): boolean | undefined {
 export function AppShell({
   brand, items, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
-  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, children,
+  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, assistant: assistantProp, children,
 }: AppShellProps) {
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();
@@ -78,6 +83,10 @@ export function AppShell({
     onCollapsedChange?.(next);
   };
 
+  const assistant = React.useMemo(
+    () => (assistantProp === false ? undefined : assistantProp ?? readShellAssistant((globalThis as { __sf_boot?: { assistant?: unknown } | null }).__sf_boot?.assistant)),
+    [assistantProp],
+  );
   const brandName = loc(brand.name, language);
   const active = deepestActive(items, currentPath);
   const [publishedTitle, titleApiBase] = useShellTitleHost();
@@ -144,6 +153,7 @@ export function AppShell({
         items={items} currentPath={currentPath} onNavigate={onNavigate} isActive={isActive}
         brand={{ name: brand.name, logoSrc: brand.logoSrc }} exit={mobile?.exit} maxItems={mobile?.maxItems} primary={mobile?.primary}
       />
+      {assistant && <AssistantLauncher assistant={assistant} />}
     </div>
   );
 }
