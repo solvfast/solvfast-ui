@@ -13,6 +13,8 @@ const shell = (props: Partial<Parameters<typeof AppShell>[0]> = {}) => render(
 );
 const launcher = () => document.querySelector("[data-assistant-launcher]") as HTMLButtonElement | null;
 const panel = () => document.querySelector("[data-assistant-panel]") as HTMLElement | null;
+// The `hidden` attribute alone loses to a display utility in the browser: the display class must follow it.
+const shown = () => { const el = panel()!; expect(el.classList.contains("hidden")).toBe(el.hidden); expect(el.classList.contains("flex")).toBe(!el.hidden); return !el.hidden; };
 
 describe("readShellAssistant", () => {
   it("keeps a same-origin url, label and icon; refuses anything else", () => {
@@ -49,23 +51,23 @@ describe("AssistantLauncher", () => {
     mount();
     expect(panel()).toBeNull();
     fireEvent.click(launcher()!);
-    expect(panel()?.hidden).toBe(false);
+    expect(shown()).toBe(true);
     expect(panel()?.querySelector("iframe")?.getAttribute("src")).toBe("/ai-copilot/panel");
     expect(launcher()).toBeNull();
     fireEvent.keyDown(window, { code: "KeyJ", ctrlKey: true });
-    expect(panel()?.hidden).toBe(true);
+    expect(shown()).toBe(false);
     expect(launcher()).not.toBeNull();
   });
 
   it("Ctrl+J toggles; messages from the frame close it, other origins are ignored", () => {
     mount();
     fireEvent.keyDown(window, { code: "KeyJ", ctrlKey: true });
-    expect(panel()?.hidden).toBe(false);
+    expect(shown()).toBe(true);
     const frame = panel()!.querySelector("iframe")!;
     act(() => { window.dispatchEvent(new MessageEvent("message", { data: { source: "sf-assistant", action: "close" }, origin: "https://evil.example", source: frame.contentWindow })); });
-    expect(panel()?.hidden).toBe(false);
+    expect(shown()).toBe(true);
     act(() => { window.dispatchEvent(new MessageEvent("message", { data: { source: "sf-assistant", action: "close" }, origin: window.location.origin, source: frame.contentWindow })); });
-    expect(panel()?.hidden).toBe(true);
+    expect(shown()).toBe(false);
   });
 
   it("names the button in Arabic", () => {

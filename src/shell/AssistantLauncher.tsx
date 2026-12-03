@@ -112,7 +112,8 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
           aria-label={panelName}
           hidden={!open}
           data-assistant-panel=""
-          className="sf-glass-pane fixed inset-y-0 end-0 z-[60] flex w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 shadow-2xl dark:border-white/10"
+          // `hidden` alone loses to the `flex` display utility, so the display class follows `open` too.
+          className={`sf-glass-pane fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 shadow-2xl dark:border-white/10`}
         >
           <iframe ref={frameRef} src={assistant.url} title={panelName} className="size-full flex-1 border-0 bg-transparent" />
         </aside>

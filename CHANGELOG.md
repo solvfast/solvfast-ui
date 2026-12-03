@@ -6,6 +6,13 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.8 — A closed assistant panel is hidden
+
+Fix. `AssistantLauncher` (0.11.0-dev.7) hid its panel with the `hidden` attribute only, which the panel's `flex` display
+utility overrides in the browser: after closing, the panel stayed on screen. The display class now follows the state.
+Checked in a real browser (Chromium: open, close from the frame, Ctrl+J, RTL, 390 px); `tests/assistant-launcher.test.tsx`
+now asserts the display class.
+
 ## 0.11.0-dev.7 — The site's assistant on every page (AssistantLauncher)
 
 New, additive. `AssistantLauncher`: a floating button at the bottom-end corner (above the mobile bar) that opens a side
