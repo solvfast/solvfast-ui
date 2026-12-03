@@ -182,7 +182,8 @@ for (const t of TARGETS) {
     });
   }
 }
-await pool(jobs, JOBS);
+// --e-only: only Scenario E (desktop regression)
+if (!process.argv.includes("--e-only")) await pool(jobs, JOBS);
 
 // Scenario E — desktop regression against each baseline build ("label=url,label=url"; a bare url is labelled "baseline")
 const scenarioE = [];
