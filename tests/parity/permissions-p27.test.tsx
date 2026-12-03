@@ -27,7 +27,7 @@ import { defaultMessages } from "../../src/theme/messages";
 import { createFrappeClient, FrappeError, normalizeDocInfo, toMetaBundle, type FrappeResponse, type FrappeTransport } from "../../src/frappe/client";
 import realSada from "../fixtures/real-15.110-sada/sada-real-responses.json";
 import { FrappeProvider } from "../../src/frappe/FrappeProvider";
-import { frappeKeys, type DocInfo, type DocPerm, type DocTypeMeta, type FrappeDoc, type MetaBundle, type WorkflowInfo, type WorkflowTransition } from "../../src/frappe/contract";
+import { frappeKeys, type DocInfo, type DocPerm, type DocTypeMeta, type FrappeDoc, type MetaBundle, type PermType, type WorkflowInfo, type WorkflowTransition } from "../../src/frappe/contract";
 import { useDocAction, usePermissions } from "../../src/frappe/hooks";
 import { FrappeForm, canCancelDoctype } from "../../src/frappe/form/FrappeForm";
 import { FrappeFormView, type FormPermissions, type LinkedDoc } from "../../src/frappe/form/FrappeFormView";
