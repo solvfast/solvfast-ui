@@ -45,11 +45,11 @@ describe("A-09 NotificationPanel", () => {
     wrap(<NotificationPanel items={items} />);
     const bell = screen.getByRole("button", { name: /Notifications/ });
     bell.focus(); fireEvent.click(bell);
-    const panel = screen.getByRole("complementary", { name: "Notifications" });
+    const panel = screen.getByRole("dialog", { name: "Notifications" });
     expect(bell.getAttribute("aria-controls")).toBe(panel.id);
     await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
     await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });
-    expect(screen.queryByRole("complementary", { name: "Notifications" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(bell));
   });
 
@@ -58,10 +58,10 @@ describe("A-09 NotificationPanel", () => {
     wrap(<NotificationPanel items={items} onItemClick={(n) => opened.push(n.id)} />);
     const bell = screen.getByRole("button", { name: /Notifications/ });
     fireEvent.click(bell);
-    fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name: "Close" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Notifications" })).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(document.activeElement).toBe(bell));
     fireEvent.click(bell);
-    fireEvent.click(within(screen.getByRole("complementary")).getByText("Deal D-1 assigned to you"));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Notifications" })).getByText("Deal D-1 assigned to you"));
     expect(opened).toEqual(["a"]);
     await waitFor(() => expect(document.activeElement).toBe(bell));
   });
@@ -70,13 +70,13 @@ describe("A-09 NotificationPanel", () => {
     const opened: string[] = []; const marked: string[] = [];
     wrap(<NotificationPanel items={items} onItemClick={(n) => opened.push(n.id)} onMarkRead={(n) => marked.push(n.id)} />);
     fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
-    const panel = screen.getByRole("complementary");
+    const panel = screen.getByRole("dialog", { name: "Notifications" });
     const marks = within(panel).getAllByRole("button", { name: /^Mark as read:/ });
     expect(marks).toHaveLength(2);
     fireEvent.click(within(panel).getByRole("button", { name: "Mark as read: Deal D-1 assigned to you" }));
     expect(marked).toEqual(["a"]);
     expect(opened).toEqual([]);
-    expect(screen.getByRole("complementary")).toBeTruthy(); // still open
+    expect(screen.getByRole("dialog", { name: "Notifications" })).toBeTruthy(); // still open
   });
 
   it("NEGATIVE: without onMarkRead there is no per-row button (0.7 markup); loading shows a status, not the empty state", () => {

@@ -1,6 +1,7 @@
 /** Navigation model shared by the Sidebar, Navbar title and MobileNav. Pure TS; routing is the consumer's. */
 import type { ComponentType } from "react";
 import type { Localized } from "../lib/localized";
+import { isActionAllowed } from "../lib/actions";
 export { loc, type Localized } from "../lib/localized";
 
 export interface NavItem {
@@ -17,6 +18,29 @@ export interface NavItem {
   /** Run 1 (A-23): a section — the Sidebar shows its label as a (collapsible) heading over its `children` instead of an
    *  accordion row. MobileNav lists the children under it. */
   section?: boolean;
+  /** 0.11.0 final acceptance (owner task §5.7 Global UI): not shown. */
+  hidden?: boolean;
+  /** 0.11.0 final acceptance: the effective visibility the host's boot gave (app / module / workspace access). With the
+   *  key present only `true` shows the item (false / unknown ⇒ not in the Sidebar, MobileNav or page title); without it,
+   *  unchanged. Hiding is UX only — the route must still be authorized by the server. */
+  permitted?: boolean | null | "unknown";
+}
+
+/**
+ * 0.11.0 final acceptance: the navigation tree as it may be drawn — hidden / unpermitted items removed (canonical rule,
+ * src/lib/actions.ts), and a group or section left with no child and no own `href` removed (no empty heading or dead
+ * row). Used by the Sidebar and MobileNav (desktop and phone draw the same tree).
+ */
+export function visibleNavItems(items: readonly NavItem[] | undefined): NavItem[] {
+  const out: NavItem[] = [];
+  for (const item of items ?? []) {
+    if (!isActionAllowed(item)) continue;
+    if (!item.children) { out.push(item); continue; }
+    const children = visibleNavItems(item.children);
+    if (!children.length && (!item.href || item.section)) continue;
+    out.push(children.length === item.children.length && children.every((c, i) => c === item.children![i]) ? item : { ...item, children });
+  }
+  return out;
 }
 
 /** Exact match or nested under (`/a` is active for `/a/b`, not for `/ab`). */

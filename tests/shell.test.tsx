@@ -139,7 +139,7 @@ describe("NotificationPanel", () => {
     const bell = screen.getByRole("button", { name: "Notifications, 10 unread" });
     expect(within(bell).getByText("9+")).toBeTruthy();
     fireEvent.click(bell);
-    const panel = screen.getByRole("complementary", { name: "Notifications" });
+    const panel = screen.getByRole("dialog", { name: "Notifications" });
     expect(within(panel).getByText("Today")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Unread" }));
     expect(within(panel).queryByText("Item 10")).toBeNull(); // read item hidden
@@ -147,7 +147,7 @@ describe("NotificationPanel", () => {
     expect(markAll).toHaveBeenCalled();
     fireEvent.click(within(panel).getByText("Item 3"));
     expect(opened).toEqual(["n3"]);
-    expect(screen.queryByRole("complementary", { name: "Notifications" })).toBeNull(); // closed on open
+    expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull(); // closed on open
   });
 
   it("empty states", () => {

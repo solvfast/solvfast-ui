@@ -13,7 +13,7 @@ import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useLocale } from "../theme/ThemeProvider";
 import { NavTarget } from "./NavTarget";
-import { deepestActive, defaultIsActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { deepestActive, defaultIsActive, loc, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
 
 export interface MobileNavProps {
   items: NavItem[];
@@ -34,8 +34,12 @@ export interface MobileNavProps {
   ariaLabel?: string;
 }
 
-export function MobileNav({ items, currentPath, onNavigate, isActive = defaultIsActive, brand, exit, maxItems = 4, primary: chosen, ariaLabel }: MobileNavProps) {
+export function MobileNav({ items: givenItems, currentPath, onNavigate, isActive = defaultIsActive, brand, exit, maxItems = 4, primary: givenPrimary, ariaLabel }: MobileNavProps) {
   const { language, t } = useLocale();
+  // 0.11.0 final acceptance (owner task §6.14): the same visible tree as the Sidebar — hidden / unpermitted items and empty
+  // groups never reach the bottom bar or the "More" sheet
+  const items = React.useMemo(() => visibleNavItems(givenItems), [givenItems]);
+  const chosen = React.useMemo(() => (givenPrimary ? visibleNavItems(givenPrimary) : undefined), [givenPrimary]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const sheetId = React.useId();
   if (!items.length) return null;

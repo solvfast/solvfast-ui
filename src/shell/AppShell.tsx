@@ -17,7 +17,7 @@ import { Navbar, type NavbarProps } from "./Navbar";
 import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
-import { chainTo, deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { chainTo, deepestActive, loc, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
 import { useIsPhone } from "../theme/breakpoints";
 import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
 import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
@@ -107,7 +107,9 @@ export function AppShell({
     [assistantProp],
   );
   const brandName = loc(brand.name, language);
-  const active = deepestActive(items, currentPath);
+  // 0.11.0 final acceptance: the page title / breadcrumb trail come from the VISIBLE tree only (no hidden module named)
+  const shown = React.useMemo(() => visibleNavItems(items), [items]);
+  const active = deepestActive(shown, currentPath);
   const [publishedTitle, titleApiBase] = useShellTitleHost();
   // Run 1 G19: a PageHeader's node title (titleInShell) is portalled into the top bar's <h1>; while claimed, the
   // shell's own text is not shown (one title)
@@ -125,7 +127,7 @@ export function AppShell({
     : publishedTitle ? loc(publishedTitle, language)
     : active ? loc(active.label, language) : brandName;
   // The menu path to the page; the page's own item is a step only when the title is something else (a record).
-  const chain = breadcrumbs ? chainTo(items, active) : [];
+  const chain = breadcrumbs ? chainTo(shown, active) : [];
   const trail = (active && pageTitle !== loc(active.label, language) ? chain : chain.slice(0, -1)).map((item) => ({
     id: item.id, label: loc(item.label, language), onClick: item.href ? () => onNavigate(item.href!, item) : undefined,
   }));

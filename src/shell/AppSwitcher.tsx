@@ -16,6 +16,7 @@ import {
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "../primitives/dropdown-menu";
 import { cn } from "../lib/cn";
+import { isActionAllowed } from "../lib/actions";
 import { useLocale } from "../theme/ThemeProvider";
 import { ThemeChoiceItems } from "./ThemeChoice";
 import { loc, type Localized } from "./nav";
@@ -25,6 +26,10 @@ export interface SwitcherApp {
   name: Localized;
   href: string;
   logoSrc?: string;
+  /** 0.11.0 final acceptance: the boot's app access; with the key present only `true` lists the app (false / unknown ⇒
+   *  not listed). Hiding is UX only — the app's routes stay server-authorized. */
+  permitted?: boolean | null | "unknown";
+  hidden?: boolean;
 }
 export interface SwitcherSection {
   title: Localized;
@@ -44,9 +49,17 @@ export interface AppSwitcherProps {
   onNavigate: (href: string) => void;
 }
 
-export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggle = true, onNavigate }: AppSwitcherProps) {
+export function AppSwitcher({ sections: givenSections, currentAppId, home, exit, showThemeToggle = true, onNavigate }: AppSwitcherProps) {
   const { language, t } = useLocale();
+  // 0.11.0 final acceptance: unpermitted / hidden apps are not listed, and a group or section left empty is not drawn
+  // (no heading over nothing); with no app left there is no "My Workspace" sub-menu
+  const sections = React.useMemo(() => givenSections.map((sec) => {
+    const groups = sec.groups?.map((g) => ({ ...g, items: g.items.filter(isActionAllowed) })).filter((g) => g.items.length > 0);
+    return { ...sec, items: sec.items?.filter(isActionAllowed), groups };
+  }).filter((sec) => (sec.groups ? sec.groups.length > 0 : (sec.items?.length ?? 0) > 0)), [givenSections]);
 
+  // nothing to offer at all: no trigger (no empty menu)
+  const anything = sections.length > 0 || !!home || showThemeToggle || !!exit;
   // Run 1 A-25: each app is a link; a modified / middle click is the browser's (new tab), a plain one the app's
   const browserClick = React.useRef(false);
   const row = (app: SwitcherApp) => {
@@ -62,6 +75,7 @@ export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggl
     );
   };
 
+  if (!anything) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -71,7 +85,7 @@ export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggl
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuSub>
+        {(sections.length > 0 || home) && <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2">
             <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
             {t("myWorkspace")}
@@ -109,10 +123,10 @@ export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggl
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
-        </DropdownMenuSub>
+        </DropdownMenuSub>}
 
         {/* 0.11.0 final acceptance (DEDUP L5): the Navbar's Light / Dark / Auto choice, not a second on/off toggle */}
-        {showThemeToggle && <><DropdownMenuSeparator /><ThemeChoiceItems /></>}
+        {showThemeToggle && <>{(sections.length > 0 || home) && <DropdownMenuSeparator />}<ThemeChoiceItems /></>}
 
         {exit && (
           <>

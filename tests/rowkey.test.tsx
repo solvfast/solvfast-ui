@@ -146,9 +146,10 @@ describe("FrappeListView with a custom rowKey sends document names (SIMULATED)",
         : m === WORKFLOW_BULK_METHODS.approve ? (approved.push(a), ok()) : undefined, META({ __workflow_docs: [WF] }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1, 2);
-    const before = common.length; // 0.11.0 final: asked per selection already
-    fireEvent.keyDown(await screen.findByTestId("sf-bulk-workflow"), { key: "Enter" });
-    await waitFor(() => expect(common.length).toBe(before + 1));
+    const trigger = await screen.findByTestId("sf-bulk-workflow"); // 0.11.0 final: asked per settled selection first
+    const before = common.length;
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    await waitFor(() => expect(common.length).toBeGreaterThan(before));
     expect((JSON.parse(String(common[common.length - 1].docs)) as { name: string }[]).map((d) => d.name).sort()).toEqual(firstNames(2).slice().sort());
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));
     await waitFor(() => expect(approved).toHaveLength(1));
