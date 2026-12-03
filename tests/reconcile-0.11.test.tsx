@@ -89,6 +89,21 @@ describe("refused actions: one decision path", () => {
     expect(refusals.shownInDialog(e2)).toBe(true);
   });
 
+  it("showError: a bare 403 in Arabic reads the Arabic title and fallback sentence (as createRefusalDialogs)", async () => {
+    let api: ReturnType<typeof useFrappeMessages> | null = null;
+    function Probe() { api = useFrappeMessages(); return null; }
+    render(
+      <ThemeProvider storageKeys={null} defaultLanguage="ar">
+        <QueryClientProvider client={new QueryClient()}><FrappeProvider client={client()}><Probe /></FrappeProvider></QueryClientProvider>
+      </ThemeProvider>,
+    );
+    const e = toFrappeError(403, {});
+    Object.assign(e, { message: "" });
+    act(() => api!.showError!(e));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("غير مسموح لك بهذا الإجراء.");
+  });
+
   it("showError uses the provider's business DocType names", async () => {
     let api: ReturnType<typeof useFrappeMessages> | null = null;
     function Probe() { api = useFrappeMessages(); return null; }

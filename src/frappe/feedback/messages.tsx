@@ -112,7 +112,7 @@ export interface FrappeMessagesProviderProps {
 }
 
 export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceback = false, children }: FrappeMessagesProviderProps) {
-  const { t } = useLocale();
+  const { t, isRTL } = useLocale();
   const [dialog, setDialog] = React.useState<FrappeMessage[]>([]);
   const [serverError, setServerError] = React.useState<FrappeError | null>(null);
   const [traceOpen, setTraceOpen] = React.useState(false);
@@ -122,6 +122,8 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
   labelsRef.current = labels;
   const tRef = React.useRef(t);
   tRef.current = t;
+  const rtlRef = React.useRef(isRTL);
+  rtlRef.current = isRTL;
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
   const nextId = React.useRef(0);
   const onAlertRef = React.useRef(onAlert);
@@ -152,7 +154,12 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
     },
     showError(error) {
       if (wasErrorShown(error)) return;
-      const messages = errorMessages(error, { labels: labelsRef.current ?? undefined, notPermittedTitle: tRef.current("feErrPermission") });
+      const rtl = rtlRef.current;
+      const messages = errorMessages(error, {
+        labels: labelsRef.current ?? undefined, notPermittedTitle: tRef.current("feErrPermission"),
+        // the same fallback sentence as createRefusalDialogs (no key of its own in rc.4)
+        notPermittedMessage: rtl ? "غير مسموح لك بهذا الإجراء." : "You are not permitted to do this.",
+      });
       if (!messages) return;
       self.show(messages, { replace: true });
       markErrorShown(error);

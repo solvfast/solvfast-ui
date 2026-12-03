@@ -231,7 +231,7 @@ function DesktopNavbar({
         ))}
         {/* 0.11.0-dev.13 AppShell breadcrumbs, desktop / tablet only (phones: one line — the trail is the Back target) */}
         {breadcrumbs?.length ? (
-          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%]"
+          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
             items={breadcrumbs.map((c) => ({ id: c.id, label: c.label, onSelect: c.onClick }))} />
         ) : null}
         <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
