@@ -62,5 +62,11 @@ export interface LifecycleActionItem {
   tone?: Tone;
   /** `true` = default confirmation text; a string = the confirmation body. Omit for no confirmation. */
   confirm?: boolean | string;
+  /** Authorized but unavailable right now (a business prerequisite): shown disabled. */
   disabled?: boolean;
+  /** 0.11.0: the effective permission for this action (`visibleActions`): only `true` shows it; leave the key out when
+   *  the list is already the server's permitted answer. An unpermitted action is never drawn (no item, no empty menu). */
+  permitted?: boolean | null;
+  /** 0.11.0: not drawn. */
+  hidden?: boolean;
 }

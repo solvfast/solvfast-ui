@@ -21,9 +21,8 @@ import { useListState, type UseListStateOptions } from "../useListState";
 import { EMPTY_QUERY, type FiscalYear } from "../model/filters";
 import { Button } from "../../primitives/button";
 import { Checkbox } from "../../primitives/checkbox";
-import { DropdownMenuItem } from "../../primitives/dropdown-menu";
 import type { ListViewProps } from "../ListView";
-import { BulkActionBar, ListActionsMenu, resolveBulkActions, type BulkActionContext } from "../parts/ListFooter";
+import { BulkActionBar, ListActionsMenu, selectionActionsMenu, type BulkActionContext } from "../parts/ListFooter";
 import { SelectionHeaderContent } from "../parts/ListTable";
 import { ImageGrid, type ImageGridProps } from "./ImageGrid";
 import { ViewToolbar, type ViewToolbarControls } from "./ViewToolbar";
@@ -60,30 +59,32 @@ export function ImageView<T>(props: ImageViewProps<T>) {
   React.useEffect(() => { onSelectionChange?.([...s.selected]); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const filtered = s.activeCount > 0 || !!s.search.trim();
   // the List view's header mode (ListView.tsx): the Actions menu replaces `primaryAction` while ANY card is selected (Desk
-  // swaps on the selection alone, list_view.js:1634) — an empty menu says so instead of bringing the primary action back
+  // swaps on the selection, list_view.js:1634) — 0.11.0 final acceptance: no trigger when nothing is offered
   // backward compatible: a plain `selectable` ImageView (no actions given) keeps its 0.7.0-dev cards-only selection
   const surface = props.selectionMode !== undefined || bulkActions !== undefined || !!renderActionsMenu || !!renderBulkActions;
   const header = !!selectable && selectionMode === "header" && surface;
-  const hasActions = header && selectedKeys.length > 0;
-  const actionCtx: BulkActionContext<T> = { keys: selectedKeys, rows: hasActions ? s.selectedRows() : [], clear: s.clearSelection };
-  const noActions = hasActions && resolveBulkActions(bulkActions, actionCtx).length === 0 && !renderActionsMenu;
+  const selecting = header && selectedKeys.length > 0;
+  const actionCtx: BulkActionContext<T> = { keys: selectedKeys, rows: selecting ? s.selectedRows() : [], clear: s.clearSelection };
+  // 0.11.0 final acceptance (owner task §5.2): the Actions trigger only when the menu holds something (ListView's rule)
+  const menu = header ? selectionActionsMenu(bulkActions, actionCtx, renderActionsMenu) : { show: false, extra: null };
+  const hasActions = menu.show;
   const shown = s.rows;
   const onPage = shown.filter((r) => s.isSelected(r)).length;
   const allOn = shown.length > 0 && onPage === shown.length;
   const actions = (
     <>
       {toolbarActions}
-      {hasActions && renderBulkActions?.(actionCtx)}
+      {selecting && renderBulkActions?.(actionCtx)}
       {hasActions
         ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
-            extra={noActions ? <DropdownMenuItem disabled data-no-actions="">{t("listNoActions")}</DropdownMenuItem> : renderActionsMenu?.(actionCtx)} />
+            extra={menu.extra} />
         : primaryAction}
     </>
   );
   return (
     <div className={cn("space-y-3 sf-datagrid", className)}>
       <ViewToolbar state={s} controls={controls} loadOptions={loadOptions} fiscalYears={props.fiscalYears} loadFiscalYears={loadFiscalYears} leading={toolbarLeading} actions={actions} />
-      {hasActions && (
+      {selecting && (
         // the List view's selection header (select all on this page, "{n} items selected", Clear) above the cards
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-1.5" data-testid="sf-image-selection">
           <Checkbox checked={allOn ? true : onPage > 0 ? "indeterminate" : false} onCheckedChange={(c) => s.setRowsSelected(shown, c === true)} aria-label={t("selectAll")} />

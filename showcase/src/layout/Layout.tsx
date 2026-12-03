@@ -146,7 +146,7 @@ export function Layout({ active, onNavigate, children }: { active: string; onNav
             <div className="flex items-center gap-2">
               {!framed && (
                 <Button variant="outline" size="sm" className="gap-1.5" asChild>
-                  <a href={`#/viewport/${active}?w=390`} aria-label={tr({ en: "View at phone / tablet widths", ar: "العرض بعرض الهاتف / الجهاز اللوحي" })} data-testid="viewport-switcher">
+                  <a href={`#vp390-${active}`} aria-label={tr({ en: "View at phone / tablet widths", ar: "العرض بعرض الهاتف / الجهاز اللوحي" })} data-testid="viewport-switcher">
                     <Smartphone className="h-4 w-4" /><span className="hidden sm:inline">{tr({ en: "Viewports", ar: "أحجام الشاشة" })}</span>
                   </a>
                 </Button>

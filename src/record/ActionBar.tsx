@@ -8,8 +8,9 @@ import {
 import { useLocale } from "../theme/ThemeProvider";
 import { errorText, fmt } from "./format";
 import type { LifecycleActionItem } from "./types";
+import { hasVisibleActions, visibleActions } from "../lib/actions";
 
-export interface ActionBarLabels { actions?: string; none?: string; confirmTitle?: string; confirmBody?: string; confirm?: string; cancel?: string; working?: string }
+export interface ActionBarLabels { actions?: string; /** @deprecated 0.11.0 — no longer shown: with no permitted action the bar renders nothing. */ none?: string; confirmTitle?: string; confirmBody?: string; confirm?: string; cancel?: string; working?: string }
 
 export interface ActionBarProps {
   actions: LifecycleActionItem[];
@@ -26,11 +27,14 @@ export interface ActionBarProps {
   className?: string;
 }
 
-/** The transition actions of a record. `confirm` actions ask first. Hidden entirely when there are no actions and `hideWhenEmpty`. */
-export function ActionBar({ actions, onAction, variant = "menu", busy, disabled, disabledReason, labels, className }: ActionBarProps) {
+/** The transition actions of a record. `confirm` actions ask first. 0.11.0 (owner task §5.2): unpermitted / hidden
+ *  actions are dropped (`visibleActions`), and with none left the bar renders NOTHING — no trigger, no "No actions"
+ *  menu, no reserved space (a pending error of the last action is still shown). Disabled actions (authorized but
+ *  blocked) stay visible. */
+export function ActionBar({ actions: given, onAction, variant = "menu", busy, disabled, disabledReason, labels, className }: ActionBarProps) {
   const { t } = useLocale();
   const L = {
-    actions: labels?.actions ?? t("recActions"), none: labels?.none ?? t("recNoActions"), confirmTitle: labels?.confirmTitle ?? t("recConfirmTitle"),
+    actions: labels?.actions ?? t("recActions"), confirmTitle: labels?.confirmTitle ?? t("recConfirmTitle"),
     confirmBody: labels?.confirmBody ?? t("recConfirmBody"), confirm: labels?.confirm ?? t("recConfirm"), cancel: labels?.cancel ?? t("recCancel"),
     working: labels?.working ?? t("recWorking"),
   };
@@ -41,6 +45,7 @@ export function ActionBar({ actions, onAction, variant = "menu", busy, disabled,
   React.useEffect(() => () => { mounted.current = false; }, []);
   const isBusy = busy || running;
   const off = disabled || isBusy;
+  const actions = React.useMemo(() => visibleActions(given), [given]);
 
   const run = async (a: LifecycleActionItem) => {
     setError(""); setRunning(true);
@@ -49,6 +54,9 @@ export function ActionBar({ actions, onAction, variant = "menu", busy, disabled,
   };
   const choose = (a: LifecycleActionItem) => { if (a.confirm) setPending(a); else void run(a); };
 
+  if (!hasVisibleActions(actions) && !pending) {
+    return error ? <div className={className}><p role="alert" className="text-xs text-destructive">{error}</p></div> : null;
+  }
   return (
     <div className={className} data-busy={isBusy || undefined}>
       <div className="flex flex-wrap items-center gap-2">
@@ -62,9 +70,7 @@ export function ActionBar({ actions, onAction, variant = "menu", busy, disabled,
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {actions.length === 0 ? (
-                <div className="px-2 py-2 text-xs text-muted-foreground">{L.none}</div>
-              ) : actions.map((a) => (
+              {actions.map((a) => (
                 <DropdownMenuItem key={a.id} disabled={a.disabled} onSelect={() => choose(a)}>{a.label}</DropdownMenuItem>
               ))}
             </DropdownMenuContent>

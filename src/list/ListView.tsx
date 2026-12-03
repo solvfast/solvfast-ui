@@ -11,14 +11,14 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useIsPhone } from "../theme/breakpoints";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../primitives/alert-dialog";
 import { Button } from "../primitives/button";
-import { DropdownMenuItem } from "../primitives/dropdown-menu";
 import { Input } from "../primitives/input";
 import { cn } from "../lib/cn";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
 import type { ColumnDef } from "./model/columns";
 import { FilterBuilder, type LoadOptions } from "./parts/FilterBuilder";
-import { BulkActionBar, ListActionsMenu, ListPagination, resolveBulkActions, type BulkAction, type BulkActionContext } from "./parts/ListFooter";
+import { BulkActionBar, ListActionsMenu, ListPagination, selectionActionsMenu, type BulkAction, type BulkActionContext } from "./parts/ListFooter";
+import { isActionAllowed } from "../lib/actions";
 import { GroupedListTable, ListTable, type ListLikeConfig } from "./parts/ListTable";
 import { ColumnManager, GroupByMenu, QuickFilters, SavedFilters, SortMenu } from "./parts/Toolbar";
 import { useListState, type UseListStateOptions } from "./useListState";
@@ -36,6 +36,15 @@ export interface RowAction<T> {
   /** Ask first (AlertDialog). */
   confirm?: { title: Localized; description?: Localized; confirmLabel?: Localized };
   hidden?: (row: T) => boolean;
+  /** 0.11.0 final acceptance (owner task §5.2): the effective permission. With the key present only `true` shows the
+   *  action (unknown / loading / false ⇒ not drawn — in the row cell and on phone cards); without it, unchanged. When no
+   *  action is left for any shown row, the actions column itself is not drawn. */
+  permitted?: boolean | null | "unknown";
+}
+
+/** The row actions offered for `row` (canonical rule, src/lib/actions.ts): not hidden for it, permitted when gated. */
+export function rowActionsFor<T>(actions: readonly RowAction<T>[] | undefined, row: T): RowAction<T>[] {
+  return (actions ?? []).filter((a) => isActionAllowed({ hidden: !!a.hidden?.(row), ...("permitted" in a ? { permitted: a.permitted } : {}) }));
 }
 
 export interface ListViewControls {
@@ -82,8 +91,11 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
    * - `"header"` (default since 0.7.0 — Frappe Desk's own layout, owner decision P36): no extra row. While rows are
    *   selected the table header shows "{n} items selected" + Clear instead of the column titles, and the toolbar's
    *   `primaryAction` is replaced, in the same place, by an **Actions** menu of `bulkActions` (+ `renderActionsMenu`);
-   *   with nothing to offer the menu says so (a disabled item) rather than bringing the primary action back.
+   *   with nothing to offer no menu is drawn (0.11.0 final acceptance; before, a disabled "No actions available" item).
    *   `renderBulkActions` content stays in the toolbar next to it. Clearing the selection restores `primaryAction`.
+   *   0.11.0 final acceptance (owner task §5.2): when NOTHING may be done with the selection (no visible / permitted
+   *   action and no `renderActionsMenu` content) no Actions trigger is drawn — no "No actions available" item — and
+   *   `primaryAction` stays in its place.
    * - `"bar"` (explicit opt-in, NOT Desk; the 0.4.x–0.6.x default): a bulk bar above the table with one button per action;
    *   the header and `primaryAction` never change.
    */
@@ -171,7 +183,7 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
   const [asking, setAsking] = React.useState<RowAction<T> | null>(null);
   return (
     <div className="flex items-center justify-start gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {actions.filter((a) => !a.hidden?.(row)).map((a) => {
+      {rowActionsFor(actions, row).map((a) => {
         const Icon = a.icon;
         return (
           <Button key={a.key} aria-label={loc(a.label, language)} variant="outline" size="icon-sm"
@@ -219,9 +231,11 @@ export function ListView<T>(props: ListViewProps<T>) {
 
   // Row actions stay the last column and are not offered in the column manager, filters or sort (Sear's Field Library
   // modelled them as an `actions` field, so it could be hidden, moved, filtered and sorted — docs/FEATURES.md, fixes).
-  const columns: ColumnDef<T>[] = React.useMemo(() => rowActions?.length
+  // 0.11.0 final acceptance: no actions column (desktop) / card action row (phone) when no shown row has an action
+  const anyRowAction = !!rowActions?.length && s.rows.some((r) => rowActionsFor(rowActions, r).length > 0);
+  const columns: ColumnDef<T>[] = React.useMemo(() => anyRowAction && rowActions
     ? [...s.visibleColumns, { key: "__actions", label: t("actions"), sortable: false, filterable: false, hideable: false, render: (row: T) => <RowActionsCell row={row} actions={rowActions} /> }]
-    : s.visibleColumns, [s.visibleColumns, rowActions, t]);
+    : s.visibleColumns, [s.visibleColumns, rowActions, anyRowAction, t]);
 
   const filtered = s.activeCount > 0 || !!s.search.trim();
   const tableProps = {
@@ -265,10 +279,11 @@ export function ListView<T>(props: ListViewProps<T>) {
     keys: selectedKeys, rows: header && selectedKeys.length ? s.selectedRows() : [], clear: s.clearSelection,
     ...(header && selectAllMatching && s.allMatching ? { allMatching: { total: s.total } } : {}),
   };
-  // Desk swaps on the selection alone (on_row_checked → toggle_actions_menu_button(checked > 0), list_view.js:1634), never on
-  // what the menu would hold: an empty menu says so instead of bringing the primary action back under a selection
-  const hasActions = header && selectedKeys.length > 0;
-  const noActions = hasActions && resolveBulkActions(bulkActions, actionCtx).length === 0 && !renderActionsMenu;
+  // Desk swaps on the selection (on_row_checked → toggle_actions_menu_button(checked > 0), list_view.js:1634). 0.11.0 final
+  // acceptance (owner task §5.2): only when the menu holds something — no trigger opening onto "No actions available";
+  // with nothing permitted for this selection the primary action stays.
+  const menu = header ? selectionActionsMenu(bulkActions, actionCtx, renderActionsMenu) : { show: false, extra: null };
+  const hasActions = menu.show;
   const actions = React.useMemo(() => ({
     applyCondition: (field: string, operator: Operator, value: string) =>
       s.setQuery({ ...s.query, conditions: [...s.query.conditions.filter((c) => c.field !== field), { id: `c${Date.now()}`, field, operator, value }] }),
@@ -302,7 +317,7 @@ export function ListView<T>(props: ListViewProps<T>) {
             {header && selectedKeys.length > 0 && renderBulkActions?.(actionCtx)}
             {hasActions
               ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
-                  extra={noActions ? <DropdownMenuItem disabled data-no-actions="">{t("listNoActions")}</DropdownMenuItem> : renderActionsMenu?.(actionCtx)} />
+                  extra={menu.extra} />
               : primaryAction ? <div className="shrink-0 [&_button]:min-h-11" data-list-primary="">{primaryAction}</div> : null}
           </div>
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
@@ -367,7 +382,7 @@ export function ListView<T>(props: ListViewProps<T>) {
           {header && selectedKeys.length > 0 && renderBulkActions?.(actionCtx)}
           {hasActions
             ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
-                extra={noActions ? <DropdownMenuItem disabled data-no-actions="">{t("listNoActions")}</DropdownMenuItem> : renderActionsMenu?.(actionCtx)} />
+                extra={menu.extra} />
             : primaryAction}
         </div>
       </div>

@@ -50,7 +50,7 @@ export default function AppShellDemo() {
       collapsedStorageKey={null}
       {...(crumbs ? {
         breadcrumbs: true,
-        assistant: { url: `${location.pathname}#/demo/assistant-panel`, label: { en: "Assistant (demo)", ar: "المساعد (تجريبي)" } },
+        assistant: { url: `${location.pathname}#demo-assistant-panel`, label: { en: "Assistant (demo)", ar: "المساعد (تجريبي)" } },
       } : {})}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-6 py-2 text-xs text-muted-foreground md:px-8">

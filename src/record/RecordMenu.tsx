@@ -18,6 +18,7 @@ import {
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { errorText, fmt } from "./format";
+import { visibleActions } from "../lib/actions";
 
 export interface RecordMenuConfirm { title?: string; body?: string; confirmLabel?: string }
 
@@ -34,6 +35,9 @@ export interface RecordMenuItem {
   /** Why the item is disabled (the item's title). */
   disabledReason?: string;
   hidden?: boolean;
+  /** 0.11.0: the effective permission for this item — only `true` draws it (`visibleActions`); leave it out when the
+   *  host already resolved it. A menu whose every item is unpermitted renders no trigger. */
+  permitted?: boolean | null;
   /** Ask first: true (generic text), a body string, or a title / body / button label. */
   confirm?: boolean | string | RecordMenuConfirm;
   icon?: React.ReactNode;
@@ -116,8 +120,7 @@ const boundMenus: object[] = [];
 export function groupMenuItems(items: RecordMenuItem[]): RecordMenuItem[][] {
   const order: string[] = [];
   const by = new Map<string, RecordMenuItem[]>();
-  for (const it of items) {
-    if (it.hidden) continue;
+  for (const it of visibleActions(items)) {
     const g = it.group ?? "";
     if (!by.has(g)) { by.set(g, []); order.push(g); }
     by.get(g)!.push(it);
@@ -164,7 +167,7 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
       const cur = latest.current;
       if (cur.blocked) return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
-      const it = cur.items.find((x) => { if (x.hidden) return false; const s = parseShortcut(x.shortcut); return !!s && shortcutMatches(s, e); });
+      const it = visibleActions(cur.items).find((x) => { const s = parseShortcut(x.shortcut); return !!s && shortcutMatches(s, e); });
       if (!it || it.disabled || (!it.onSelect && !cur.hasDefault)) return;
       e.preventDefault();
       cur.choose(it);

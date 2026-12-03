@@ -185,6 +185,12 @@ export interface RefSiteOptions {
   permissions?: SimulatedPermissions;
   handlers?: Record<string, FixtureHandler>;
   latency?: number;
+  /** The Permissions Playground: Service Request with other DocPerm rows / permlevels (default SERVICE_REQUEST). */
+  srMeta?: DocTypeMeta;
+  /** The Permissions Playground: another workflow definition (used when `workflow` is true; default SR_WORKFLOW). */
+  workflowInfo?: WorkflowInfo;
+  /** More simulated users (User records) beyond the simulator's default four + Noor. */
+  extraUsers?: string[];
 }
 /** The host-fed realtime hub (`createManualRealtime`): `emit("list_update" | "progress" | "notification", data)`. */
 export type RefRealtime = ReturnType<typeof createManualRealtime>;
@@ -222,10 +228,10 @@ export function createReferenceSite(o: RefSiteOptions = {}): RefSite {
     "showcase.demo.session_check": () => { throw toFrappeError(401, { session_expired: 1, exc_type: "SessionExpired", _server_messages: JSON.stringify([JSON.stringify({ message: "Session Expired" })]) }); },
   };
   const base = createFixtureTransport({
-    meta: { ...REAL_META, [SR]: [SERVICE_REQUEST, SR_ITEM, SR_WATCHER], "Service Request Item": [SR_ITEM], "Service Request Watcher": [SR_WATCHER] },
-    workflows: o.workflow ? { [SR]: SR_WORKFLOW } : {},
+    meta: { ...REAL_META, [SR]: [o.srMeta ?? SERVICE_REQUEST, SR_ITEM, SR_WATCHER], "Service Request Item": [SR_ITEM], "Service Request Watcher": [SR_WATCHER] },
+    workflows: o.workflow ? { [SR]: o.workflowInfo ?? SR_WORKFLOW } : {},
     docs: {
-      User: userDocs, Contact: CUSTOMERS, [SR]: docs, ToDo: todos,
+      User: [...userDocs, ...(o.extraUsers ?? []).map((u) => ({ doctype: "User", name: u, email: u, full_name: `${u.split("@")[0].replace(/^./, (c) => c.toUpperCase())} Q`, first_name: u.split("@")[0], enabled: 1, user_type: "System User" }) as FrappeDoc)], Contact: CUSTOMERS, [SR]: docs, ToDo: todos,
       Communication: [
         { doctype: "Communication", name: "COMM-SR-1", communication_type: "Communication", communication_medium: "Email", sent_or_received: "Received", subject: "Re: Chiller not cooling on floor 3", content: "<p>The temperature is still 19 °C on floor 3. Can the engineer come before noon?</p>", sender: "faisal@najd.example", sender_full_name: "Faisal Al-Harbi", recipients: "support@example.com", reference_doctype: SR, reference_name: "SR-0001", communication_date: "2026-11-25 08:40:00.000000", creation: "2026-11-25 08:40:00.000000", modified: "2026-11-25 08:40:00.000000", owner: "Administrator", read_by_recipient: 1, delivery_status: "" },
       ] as FrappeDoc[],

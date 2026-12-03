@@ -36,6 +36,8 @@ import { FrappeForm, type FrappeFormProps } from "../frappe/form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../frappe/form/services";
 import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
 import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
+import { useFrappeMessages } from "../frappe/feedback/messages";
+import { isBlockingRefusalError } from "../frappe/feedback/refusalModel";
 import { systemTimeToEpoch } from "../frappe/services/format";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
@@ -148,24 +150,29 @@ export interface RecordPageTab {
 
 const noTabBreaks = (df: { fieldtype: string }) => df.fieldtype !== "Tab Break";
 
-/** One Sayr method's answer, read again when `key` changes or on `reload`. */
+/** One Sayr method's answer, read again when `key` changes or on `reload`. 0.11.0 (§5.5): the answer belongs to its
+ *  `key` (doctype + name [+ status]) — after navigating to another record the previous record's data (its lifecycle
+ *  actions, its checklist's `can_tick`) is never shown or acted on; a failed read of the NEW key shows the error, not
+ *  the old answer. A failed RE-read of the same key keeps the last good answer (the error is reported beside it). */
 export function useSayrCall<D>(method: string, args: Record<string, unknown>, key: string, enabled = true) {
   const api = useFrappeApi();
-  const [state, setState] = React.useState<{ data?: D; error?: Error; pending: boolean }>({ pending: enabled });
+  const [state, setState] = React.useState<{ key: string; data?: D; error?: Error; pending: boolean }>({ key, pending: enabled });
   const latest = React.useRef(0);
   const reload = React.useCallback(async () => {
     const run = ++latest.current;
-    setState((s) => ({ ...s, pending: s.data === undefined }));
+    setState((s) => (s.key === key ? { ...s, pending: s.data === undefined } : { key, pending: true }));
     try {
       const data = (await api.call(method, args)).message as D;
-      if (run === latest.current) setState({ data, pending: false });
+      if (run === latest.current) setState({ key, data, pending: false });
     } catch (error) {
-      if (run === latest.current) setState((s) => ({ ...s, error: error as Error, pending: false }));
+      if (run === latest.current) setState((s) => (s.key === key ? { ...s, error: error as Error, pending: false } : { key, error: error as Error, pending: false }));
     }
   }, [api, method, key]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { if (enabled) void reload(); }, [reload, enabled]);
-  const set = React.useCallback((data: D) => setState({ data, pending: false }), []);
-  return { ...state, reload, set };
+  const set = React.useCallback((data: D) => setState({ key, data, pending: false }), [key]);
+  // fail closed during the render before the effect: another key's answer is not this record's
+  const own = state.key === key ? state : { key, pending: enabled };
+  return { data: own.data, error: own.error, pending: own.pending, reload, set };
 }
 
 const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lcPhaseClosed" } as const;
@@ -233,6 +240,9 @@ export function SayrRecordPage({
   const [moving, setMoving] = React.useState(false);
   const [diagram, setDiagram] = React.useState(false);
   const [moveNote, setMoveNote] = React.useState<{ text: string; error: boolean } | null>(null);
+  const messages = useFrappeMessages();
+  // a note about another record is not shown on this one
+  React.useEffect(() => { setMoveNote(null); setDiagram(false); }, [doctype, name]);
 
   const runTransition = async (next: LifecycleRailNext) => {
     setMoving(true);
@@ -248,7 +258,13 @@ export function SayrRecordPage({
       setMoveNote({ text: fmt(t("rpMoved"), (isRTL && to?.name_ar) || to?.name_en || next.label), error: false });
       notify?.(t("formSaved"));
     } catch (e) {
-      setMoveNote({ text: (e as Error).message, error: true });
+      // §5.6 D/E: a refused transition (403, Transition Refused, a condition no longer met — e.g. a stale action after
+      // the user's rights changed) opens the one refusal dialog and the page is read again, so the stale action goes;
+      // a 500 / network error stays the card's own line
+      if (isBlockingRefusalError(e)) {
+        void page.reload();
+        if (messages.showError) messages.showError(e); else setMoveNote({ text: (e as Error).message, error: true });
+      } else setMoveNote({ text: (e as Error).message, error: true });
     } finally {
       setMoving(false);
     }
@@ -364,8 +380,12 @@ export function SayrRecordPage({
             disabled: dirty || moving,
             disabledReason: dirty ? t("rpSaveFirst") : undefined,
           }))}
-          ended={lc.actions.length === 0}
-          // The server lists only actions this user may take; a state's edit lock does not apply to a transition.
+          // End of lifecycle: no transition leaves the current state FOR ANYONE (the lifecycle's graph) — not "none for this
+          // user": a read-only viewer mid-lifecycle sees the path and nothing more (0.11.0, §5.6 A). Without the graph
+          // (an older server), a closed state.
+          ended={lc.transitions ? !lc.transitions.some((tr) => tr.from_state === lc.status) : sayrPhase(current?.phase ?? "") === "closed"}
+          // The server lists only actions this user may take (`record_state`: empty without write — `may_act`); a
+          // state's edit lock does not apply to a transition. Zero actions → no way forward is drawn.
           onSelectNext={(n) => void runTransition(n)}
           onViewAll={() => {
             if (!lifecycleHref) return setDiagram(true);
@@ -619,6 +639,7 @@ function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: Reco
 
 function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; name: string; status: string; t: T; onSaved: () => void }) {
   const api = useFrappeApi();
+  const messages = useFrappeMessages();
   const checklist = useSayrCall<ChecklistData | null>(OPEN_CHECKLIST_METHOD, { doctype, name }, `${doctype}\u0001${name}\u0001${status}`);
   const [ticking, setTicking] = React.useState(false);
   const [tickError, setTickError] = React.useState<string | null>(null);
@@ -629,7 +650,10 @@ function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; 
       checklist.set((await api.call(TICK_STEP_METHOD, { checklist: checklist.data!.name, step, done: done ? 1 : 0 })).message as ChecklistData);
       onSaved();
     } catch (e) {
-      setTickError((e as Error).message);
+      // a refused tick (rights changed: `tick_step` needs write) → the refusal dialog, and the checklist (its
+      // `can_tick`) is read again; anything else stays the card's line
+      if (isBlockingRefusalError(e) && messages.showError) { void checklist.reload(); messages.showError(e); }
+      else setTickError((e as Error).message);
     } finally {
       setTicking(false);
     }
