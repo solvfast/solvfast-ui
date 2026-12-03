@@ -1,3 +1,4 @@
+import { safeErrorText } from "../frappe/feedback/FrappeErrorState";
 import * as React from "react";
 /**
  * SayrNewRecordPage — a new family record laid out like SayrRecordPage: Back and Create on top, a header card holding the
@@ -88,7 +89,9 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
   return (
     <>
       {doctype ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : null}
-      {preview.error ? <p role="alert" className="text-xs text-destructive">{preview.error.message || t("rpLoadFailed")}</p> : null}
+      {/* 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
+          its own (no permission-reason placeholder); any other failure without the raw server text */}
+      {preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null}
       <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
         {!doctype ? choose : loading ? <Skeleton className="h-16" /> : !lc ? <Empty>{t("rpNoLifecycle")}</Empty> : (
           <div className="space-y-2">

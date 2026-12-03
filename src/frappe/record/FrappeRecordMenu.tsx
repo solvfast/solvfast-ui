@@ -118,7 +118,10 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const actions = useDocAction();
   const info = useRecordDocInfo(doc.__islocal ? undefined : doc.doctype, doc.name, props.docinfo);
   const own = usePermissions(bundle, doc, info.data);
-  const can = props.permissions?.can ?? own.can;
+  // 0.11.0 (§5.5, fail closed): a saved document's rights need its docinfo (ownership, user permissions, sharing) — while
+  // it loads or after it failed, the role rows alone grant nothing here
+  const docinfoKnown = !!doc.__islocal || !!info.data;
+  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && own.can(p, level));
   const [dialog, setDialog] = React.useState<null | "rename" | "print" | "email" | "remind">(null);
   const [notice, setNotice] = React.useState("");
   const messages = useFrappeMessages();
@@ -139,7 +142,14 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const onErrorRef = React.useRef(props.onError);
   onErrorRef.current = props.onError;
   const claimed = (id: string, action: () => void | Promise<unknown>): void | Promise<unknown> => {
-    const claim = (err: unknown) => { if (onErrorRef.current?.(err, { id }) === true) return; throw err; };
+    // 0.11.0 (canonical routing): a blocking refusal from a menu action (Delete refused: 403 / LinkExistsError …) opens the
+    // one refusal dialog — as the Delete shortcut already did — unless the host claimed it; anything else stays the
+    // menu's own line under the trigger
+    const claim = (err: unknown) => {
+      if (onErrorRef.current?.(err, { id }) === true) return;
+      if (messages.showError && isBlockingRefusalError(err)) { messages.showError(err); return; }
+      throw err;
+    };
     let result: void | Promise<unknown>;
     try { result = action(); } catch (err) { claim(err); return; }
     return result && typeof (result as Promise<unknown>).then === "function" ? (result as Promise<unknown>).catch(claim) : result;

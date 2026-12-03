@@ -241,7 +241,8 @@ export function FrappeLinkField({
   const createWith = s.onCreateNew ?? (quickEntryOk ? s.quickEntry : undefined);
   const canCreate = wantsCreate && mayCreate && !!createWith;
   // rc.4 (R-Y7, Desk link_selector.js): "Advanced Search" — the link selector dialog with the field's get_query and the typed text
-  const advanced = wantsAdvanced && (admin || !session?.roles || mayRead);
+  // 0.11.0 (fail closed): only with read on the target (unknown roles → not offered, as create and the open link)
+  const advanced = wantsAdvanced && (admin || mayRead);
   const actions = canCreate || advanced
     ? (typed: string): SuggestionAction[] => [
       ...(canCreate ? [{

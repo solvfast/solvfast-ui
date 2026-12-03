@@ -130,6 +130,9 @@ function SayrPart({ p }: { p: PlaygroundProfile }) {
 function AppFrame({ p }: { p: PlaygroundProfile }) {
   const tr = useTr();
   const [phone, setPhone] = React.useState(false);
+  // mounted on demand: an embedded AppShell scrolls its active sidebar item into view, which would scroll this page
+  const [shown, setShown] = React.useState(false);
+  if (!shown) return <Button size="sm" variant="outline" onClick={() => setShown(true)} data-testid="perm-app-open">{tr(l("Show the app frame", "اعرض إطار التطبيق"))}</Button>;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -166,8 +169,8 @@ export function RefPermissionsPage() {
   const extra = { developerMode: p.developerMode, canSeeTraceback: tracebackRoleCheck() };
   return (
     <div className="space-y-8">
-      <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
-        <Badge variant="warning">{tr(l("Simulated users · simulated permissions · simulated backend", "مستخدمون محاكَون · أذونات محاكاة · خلفية محاكاة"))}</Badge>
+      <div role="note" data-testid="simulated-backend" className="flex flex-wrap items-center gap-2 overflow-hidden rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+        <Badge variant="warning" className="h-auto max-w-full whitespace-normal text-start">{tr(l("Simulated users · simulated permissions · simulated backend", "مستخدمون محاكَون · أذونات محاكاة · خلفية محاكاة"))}</Badge>
         <span className="min-w-0 flex-1">{tr(l(
           "Real @solvfast/ui components. A profile changes only their inputs: the in-browser simulator's server-side session (DocPerm rows × roles → docinfo.permissions, permlevel stripping, if_owner, DocShare, 403s), the fake Sayr engine's actions / can_tick, developerMode + canSeeTraceback, and the boot. Evidence level L3 — never real-backend verification. Server evaluation in detail: #frappe-permissions.",
           "مكوّنات ‎@solvfast/ui‎ الحقيقية. يغيّر الملف مدخلاتها فقط: جلسة المحاكي على الخادم (صفوف DocPerm × الأدوار ← docinfo.permissions وحذف permlevel و if_owner والمشاركة و403)، وإجراءات محرّك صاير الوهمي و can_tick، ووضع المطوّر وإذن التتبّع، وبيانات الإقلاع. المستوى L3 — ليس تحققاً على خادم حقيقي. تقييم الخادم بالتفصيل: ‎#frappe-permissions‎."))}</span>

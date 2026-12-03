@@ -8,6 +8,7 @@
  * comments and attachments are Frappe's own (docinfo). A next action runs Sayr's `execute_transition`, then the form
  * is read again.
  */
+import { safeErrorText } from "../frappe/feedback/FrappeErrorState";
 import * as React from "react";
 import {
   ArrowLeft, ArrowRight, BellRing, CheckSquare, Eye, FileText, GitBranch, Heart, History, ListChecks, Paperclip, Share2, ShieldCheck, Tag,
@@ -241,6 +242,9 @@ export function SayrRecordPage({
   const [diagram, setDiagram] = React.useState(false);
   const [moveNote, setMoveNote] = React.useState<{ text: string; error: boolean } | null>(null);
   const messages = useFrappeMessages();
+  const settings = useFrappeSettings();
+  // 0.11.0: a raw server failure's text only for an authorised developer (FrappeErrorState's rule)
+  const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   // a note about another record is not shown on this one
   React.useEffect(() => { setMoveNote(null); setDiagram(false); }, [doctype, name]);
 
@@ -264,7 +268,7 @@ export function SayrRecordPage({
       if (isBlockingRefusalError(e)) {
         void page.reload();
         if (messages.showError) messages.showError(e); else setMoveNote({ text: (e as Error).message, error: true });
-      } else setMoveNote({ text: (e as Error).message, error: true });
+      } else setMoveNote({ text: safeErrorText(e, t("feErrServer"), rawOk), error: true });
     } finally {
       setMoving(false);
     }
@@ -460,7 +464,7 @@ export function SayrRecordPage({
   const railBody = (
     <>
         <CustomizeSections hidden={hidden} onToggle={toggle} extra={allExtra} />
-        {page.error ? <p role="alert" className="text-xs text-destructive">{page.error.message || t("rpLoadFailed")}</p> : null}
+        {page.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(page.error, t("rpLoadFailed"), rawOk)}</p> : null}
         {/* No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook to show. */}
         {noLifecycle ? null : lifecycleCard}
         {[...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
@@ -640,6 +644,8 @@ function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: Reco
 function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; name: string; status: string; t: T; onSaved: () => void }) {
   const api = useFrappeApi();
   const messages = useFrappeMessages();
+  const settings = useFrappeSettings();
+  const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   const checklist = useSayrCall<ChecklistData | null>(OPEN_CHECKLIST_METHOD, { doctype, name }, `${doctype}\u0001${name}\u0001${status}`);
   const [ticking, setTicking] = React.useState(false);
   const [tickError, setTickError] = React.useState<string | null>(null);
@@ -653,13 +659,13 @@ function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; 
       // a refused tick (rights changed: `tick_step` needs write) → the refusal dialog, and the checklist (its
       // `can_tick`) is read again; anything else stays the card's line
       if (isBlockingRefusalError(e) && messages.showError) { void checklist.reload(); messages.showError(e); }
-      else setTickError((e as Error).message);
+      else setTickError(safeErrorText(e, t("feErrServer"), rawOk));
     } finally {
       setTicking(false);
     }
   };
   if (checklist.pending) return <Skeleton className="h-12" />;
-  if (checklist.error) return <p role="alert" className="text-xs text-destructive">{checklist.error.message}</p>;
+  if (checklist.error) return <p role="alert" className="text-xs text-destructive">{safeErrorText(checklist.error, t("rpLoadFailed"), rawOk)}</p>;
   const c = checklist.data;
   if (!c) return <Empty>{t("rpNoPlaybook")}</Empty>;
   return <PlaybookChecklist checklist={c} onTick={(step, done) => void tick(step, done)} busy={ticking} error={tickError} />;

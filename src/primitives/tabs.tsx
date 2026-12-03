@@ -15,7 +15,7 @@ const TabsList = React.forwardRef<
     className={cn(
       // Sear's SegmentedTabs rail (sear_studio/components/SegmentedTabs.tsx): a liquid-glass pill.
       // Full width: className="flex w-full" here and "min-w-0 flex-1" on each trigger.
-      "sf-glass inline-flex gap-1 !rounded-full p-1",
+      "sf-glass inline-flex max-w-full gap-1 overflow-x-auto !rounded-full p-1", // 0.11.0 final: many / long tabs scroll inside the list, never the page
       className
     )}
     {...props}

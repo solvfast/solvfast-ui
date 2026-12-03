@@ -108,6 +108,8 @@ function PatientBody({ L, surface, phone, dentist }: { L: Tr; surface: "glass" |
       back={{ label: L("Back to Patients", "العودة للمرضى"), onClick: () => {} }}
       actions={<>
         <RecordSaveButton />
+        {/* 0.11.0 final: from a closed stage (Completed / Discontinued) no transition exists, so LifecycleActions renders
+            nothing — no trigger, no "No actions" placeholder (labels.none is kept for compatibility, no longer shown). */}
         <LifecycleActions actions={lifecycleTransitionsFrom(def, state).map((t) => ({ id: t.id, label: t.label ?? t.id }))} onAction={run}
           blockedReason={session?.dirty ? L("Save your changes first", "احفظ تغييراتك أولاً") : undefined} blockedIcon={Zap}
           labels={{ actions: L("Actions", "الإجراءات"), none: L("No actions from this stage", "لا توجد إجراءات من هذه المرحلة") }} />

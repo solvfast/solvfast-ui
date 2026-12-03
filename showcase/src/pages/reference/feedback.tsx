@@ -11,7 +11,7 @@ import {
 } from "@ui";
 import { toast } from "@ui/toast";
 import {
-  FrappeError, FrappeErrorState, FrappeForm, FrappeProgressDialog, createRefusalDialogs, toFrappeError, tracebackRoleCheck, useFrappeApi,
+  FrappeError, FrappeErrorState, FrappeForm, FrappeProgressDialog, createRefusalDialogs, toFrappeError, tracebackRoleCheck, useFrappeApi, useFrappeMessages,
 } from "@ui/frappe";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import { Example, Section } from "../../doc/Doc";
@@ -70,6 +70,8 @@ export function RefFeedbackPage() {
   const handlers = React.useMemo(() => Object.fromEntries([
     ...REFUSALS.map((r) => [`showcase.demo.refuse_${r.id.toLowerCase().replace("-", "_")}`, () => { throw toFrappeError(r.status, r.body); }]),
     ["showcase.demo.refuse_network", () => { throw toFrappeError(0, {}); }],
+    // a successful answer carrying Desk's alert (frappe.msgprint(..., alert=1) / show_alert): the provider shows it
+    ["showcase.demo.save_with_alert", () => ({ message: null, _server_messages: JSON.stringify([JSON.stringify({ message: "Saved — the customer was notified", alert: 1, indicator: "green" })]) })],
   ]), []);
   const site = useRefSite({ handlers }, []);
   const { log, push } = useLog();
@@ -139,6 +141,15 @@ const api2 = refusals.withRefusalDialogs(api);   // the package's own saves / de
               <FrappeProgressDialog />
             </Example>
           </Section>
+          <Section id="ref-feedback-save" title={l("Save feedback: the \"Saved\" alert", "تغذية الحفظ: تنبيه «تم الحفظ»")}
+            description={l("Desk shows a short green alert after a save. The provider's message host shows the alerts the server sends with a response (msgprint alert=1), and useFrappeMessages().alert() is the host app's own call — e.g. from FrappeForm's onSaved. Change a field and Save, or ask the server for an alert.",
+              "يعرض ديسك تنبيهاً أخضر قصيراً بعد الحفظ. يعرض مضيف الرسائل التنبيهات التي يرسلها الخادم مع الاستجابة، و useFrappeMessages().alert() هو استدعاء التطبيق نفسه — مثلاً من onSaved في FrappeForm. غيّر حقلاً واحفظ، أو اطلب تنبيهاً من الخادم.")}>
+            <Example code={`const messages = useFrappeMessages();
+<FrappeForm doctype="Service Request" name={name} onSaved={(doc) => messages.alert(\`Saved \${doc.name}\`)} />
+// a response with _server_messages [{ message, alert: 1 }] shows as the same alert (FrappeProvider's message host)`}>
+              <SaveFeedback onLog={push} />
+            </Example>
+          </Section>
           <Section id="ref-feedback-form" title={l("In a form: missing fields and a save conflict", "في النموذج: الحقول الناقصة وتعارض الحفظ")}
             description={l("Clear Subject and Save → the missing-fields dialog marks the field. Then pick \"Conflict\" and Save → the 417 keeps your edits and offers Reload.", "امسح الموضوع واحفظ ← حوار الحقول الناقصة. ثم اختر «تعارض» واحفظ ← يبقي 417 تعديلاتك ويعرض إعادة التحميل.")}>
             <ConflictForm />
@@ -166,6 +177,19 @@ const api2 = refusals.withRefusalDialogs(api);   // the package's own saves / de
         </DialogContent>
       </Dialog>
       <Readout label={tr(l("What happened:", "ما حدث:"))}>{log.length ? log.join("\n") : "—"}</Readout>
+    </div>
+  );
+}
+
+function SaveFeedback({ onLog }: { onLog: (s: string) => void }) {
+  const tr = useTr();
+  const messages = useFrappeMessages();
+  const api = useFrappeApi();
+  return (
+    <div className="space-y-3" data-testid="save-feedback">
+      <Button size="sm" variant="outline" onClick={() => void api.call("showcase.demo.save_with_alert", {}).then(() => onLog("server answered with an alert (msgprint alert=1) → the alert region"))}>{tr(l("Server sends a \"Saved\" alert", "الخادم يرسل تنبيه «تم الحفظ»"))}</Button>
+      <FrappeForm doctype={SR} name="SR-0007" guardUnload={false} menu={false}
+        onSaved={(d) => { messages.alert?.(tr(l(`Saved ${String(d.name)}`, `تم حفظ ${String(d.name)}`))); onLog(`onSaved → messages.alert("Saved ${String(d.name)}")`); }} />
     </div>
   );
 }

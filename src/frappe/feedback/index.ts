@@ -1,5 +1,6 @@
 /** Foundation feedback (contract §2-3). The Lead re-exports these from src/frappe/index.ts. */
 export { FrappeErrorState, describeError } from "./FrappeErrorState";
+export { isRawServerFailure, safeErrorText } from "./FrappeErrorState";
 export type { FrappeErrorStateProps } from "./FrappeErrorState";
 export { FrappeTracebackDialog } from "./FrappeTracebackDialog";
 export type { FrappeTracebackDialogProps } from "./FrappeTracebackDialog";

@@ -110,7 +110,7 @@ export default function PermAppDemo() {
             user={{ name: session?.user ?? profile.user, fullName: profile.fullName, onProfile: () => undefined, onLogout: () => undefined }}
             back={{ fallbackHref: path.startsWith(`${BASE}/requests/`) ? `${BASE}/requests` : undefined }}>
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] md:px-8" role="note" data-testid="perm-app-strip">
-              <Badge variant="warning">{T(isRTL, "Simulated user · simulated permissions · simulated backend", "مستخدم محاكى · أذونات محاكاة · خلفية محاكاة")}</Badge>
+              <Badge variant="warning" className="h-auto max-w-full whitespace-normal text-start">{T(isRTL, "Simulated user · simulated permissions · simulated backend", "مستخدم محاكى · أذونات محاكاة · خلفية محاكاة")}</Badge>
               <span className="font-mono" dir="ltr">{profile.user} · {profile.roles.join(", ")}</span>
             </div>
             <Body path={path} profile={profile} go={go} isRTL={isRTL} />

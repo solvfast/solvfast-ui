@@ -177,3 +177,21 @@
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }
+
+/* 0.11.0 final (CORE): a visually hidden label (Tailwind `sr-only`: position absolute, 1 px, clipped) inside a sideways
+   scrolling box whose ancestors are not positioned is laid out against the page, at its static position far past the
+   viewport — invisible page-level horizontal overflow (found: a table's "Actions" header at 360 px). Pin it to the start
+   of its containing block; vertical position, size, clipping and screen-reader output are unchanged. */
+:where(.sf-theme) .sr-only { left: 0; }
+
+/* 0.11.0 final (CORE): Leaflet / leaflet-draw controls of GeolocationMap (`@solvfast/ui/fields/map`) on a coarse pointer —
+   44 × 44 targets. The box grows by a 7 px padding; the sprite keeps its 30 px cell (background-origin: content-box) and
+   an inset white ring hides the neighbouring sprite cells in the padding. Doubled classes beat leaflet.css whatever the
+   order the host loads it in. */
+@media (pointer: coarse) {
+  :where(.sf-theme) .leaflet-touch .leaflet-bar.leaflet-bar a {
+    box-sizing: content-box; width: 30px; height: 30px; line-height: 30px; padding: 7px;
+    background-origin: content-box; box-shadow: inset 0 0 0 7px #fff;
+  }
+  :where(.sf-theme) .leaflet-touch .leaflet-draw-actions.leaflet-draw-actions a { height: auto; min-height: 2.75rem; line-height: 2.75rem; }
+}

@@ -133,11 +133,11 @@ describe("F6 FrappeQuickEntry — a Dialog over FrappeFormView (SIMULATED save)"
     expect(close).toHaveBeenCalledWith(false);
   });
 
-  it("FV.F6 negative: without the create right Save is disabled (rule 9)", async () => {
+  it("FV.F6 negative (0.11.0, §5.2): without the create right there is NO Save button (not a disabled one)", async () => {
     setup(<FrappeQuickEntry doctype="Note" open onOpenChange={() => {}} onCreated={() => {}} />, { session: { user: "u@x", roles: ["Guest"] } });
     const dialog = await screen.findByRole("dialog", { name: "New Note" });
     await tick(30);
-    expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
   });
 });
 

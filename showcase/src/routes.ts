@@ -305,7 +305,7 @@ const p36bSocial = () => import("./pages/p36b-social");
   const page: Page = {
     id: "record-page-dental",
     title: l("Record page (dental patient)", "صفحة السجل (مريض أسنان)"),
-    description: l("The record page parts for a dental clinic's patient: a patient journey (Actions menu + read-only rail), five tabs, an edit session, an app card, an app rail section and an embedded list — package components only.", "أجزاء صفحة السجل لمريض في عيادة أسنان: رحلة المريض (قائمة الإجراءات + شريط للقراءة فقط)، خمسة تبويبات، جلسة تعديل، بطاقة وقسم في الشريط من التطبيق وقائمة مضمّنة — مكوّنات الحزمة فقط."),
+    description: l("The record page parts for a dental clinic's patient: a patient journey (Actions menu + read-only rail; at a closed stage — Completed / Discontinued — the Actions menu is not rendered at all), five tabs, an edit session, an app card, an app rail section and an embedded list — package components only.", "أجزاء صفحة السجل لمريض في عيادة أسنان: رحلة المريض (قائمة الإجراءات + شريط للقراءة فقط؛ في مرحلة مغلقة لا تُعرض قائمة الإجراءات إطلاقاً)، خمسة تبويبات، جلسة تعديل، بطاقة وقسم في الشريط من التطبيق وقائمة مضمّنة — مكوّنات الحزمة فقط."),
     Component: from(recordPageDental, "RecordPageDentalPage"),
   };
   group.pages.push(page);
@@ -380,9 +380,11 @@ const p36bSocial = () => import("./pages/p36b-social");
   const group: Group = { id: "responsive", title: l("Responsive", "التجاوب"), icon: Component, pages: [
     { id: "responsive-headers", title: l("Phone headers", "رؤوس الهاتف"), description: l("One-line page headers on phones: Back · title · the primary action · ⋯ (the rest), from 360 px up.", "رؤوس الصفحات في سطر واحد على الهاتف: رجوع · العنوان · الإجراء الأساسي · ⋯."), Component: from(layout, "ResponsiveHeadersPage") },
     { id: "responsive-overlays", title: l("Phone overlays", "النوافذ على الهاتف"), description: l("Dialogs and alerts as bottom sheets below 768 px, full-screen dialogs, the opt-out, side sheets, menus, selects and date pickers on phones.", "الحوارات والتنبيهات كلوحات سفلية تحت 768 بكسل، وحوارات ملء الشاشة، والاستثناء، واللوحات الجانبية والقوائم ومنتقيات التاريخ."), Component: from(layout, "ResponsiveOverlaysPage") },
+    // TASK-2026-03241 criterion 5 evidence page (RESPLIST): explicit id so tools reading this file find it
+    { id: "responsive-list", title: l("Phone list: List → Record → Linked record → Back", "قائمة الهاتف: القائمة ← السجل ← السجل المرتبط ← رجوع"), description: l("A filtered list as stacked cards with the Filters sheet; open a record, then a linked record; Back returns one step at a time with the filters kept in the URL.", "قائمة مرشّحة كبطاقات مع لوحة المرشحات؛ افتح سجلاً ثم سجلاً مرتبطاً؛ الرجوع يعود خطوة واحدة مع بقاء المرشحات في الرابط."), Component: from(() => import("./pages/responsive-list"), "ResponsiveListPage") },
     { id: "responsive-dashboard", title: l("Phone dashboard", "لوحة المؤشرات على الهاتف"), description: l("Stat cards and charts at phone widths.", "بطاقات الإحصاء والرسوم البيانية بعرض الهاتف."), Component: from(layout, "ResponsiveDashboardPage") },
   ] };
-  const mods = import.meta.glob<Record<string, unknown>>(["./pages/responsive-*.tsx", "!./pages/responsive-layout.tsx"]);
+  const mods = import.meta.glob<Record<string, unknown>>(["./pages/responsive-*.tsx", "!./pages/responsive-layout.tsx", "!./pages/responsive-list.tsx"]);
   for (const [file, load] of Object.entries(mods).sort(([a], [b]) => a.localeCompare(b))) {
     const id = file.replace(/^.*\/(responsive-[a-z0-9-]+)\.tsx$/, "$1");
     const words = id.replace(/^responsive-/, "").replace(/-/g, " ");

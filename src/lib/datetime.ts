@@ -18,16 +18,6 @@ export function formatDate(d: Date, isAr: boolean): string {
   return `${d.getDate()} ${month} ${d.getFullYear()}`;
 }
 
-/**
- * `Sat, 18 Aug 2026` / `السبت، 18 أغسطس 2026`.
- * Not a DS formatter — the DS has no weekday form — but built to the same rules
- * (localized names, Latin digits) for the one surface that shows a weekday.
- */
-export function formatDateWithWeekday(d: Date, isAr: boolean): string {
-  const weekday = d.toLocaleString(isAr ? "ar" : "en-US", { weekday: "short" });
-  return `${weekday}${isAr ? "، " : ", "}${formatDate(d, isAr)}`;
-}
-
 /** DS canonical: `10:30 AM` / `10:30 ص`. */
 export function formatTime(d: Date, isAr: boolean): string {
   let h = d.getHours();
@@ -83,17 +73,4 @@ export function parseDateTimeValue(v: string | undefined | null): Date | undefin
 
 export function toDateTimeValue(d: Date): string {
   return `${toDateValue(d)}T${toTimeValue(d.getHours(), d.getMinutes())}`;
-}
-
-/** Display a stored value without constructing a Date at the call site. */
-export function displayDate(v: string | undefined | null, isAr: boolean): string {
-  const d = parseDateValue(v);
-  return d ? formatDate(d, isAr) : "";
-}
-
-export function displayTime(v: string | undefined | null, isAr: boolean): string {
-  const t = parseTimeValue(v);
-  if (!t) return "";
-  const d = new Date(2000, 0, 1, t.h, t.m);
-  return formatTime(d, isAr);
 }

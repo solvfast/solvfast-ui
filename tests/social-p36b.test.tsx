@@ -166,11 +166,13 @@ describe("P36b social — Share (frappe/share.py, form/sidebar/share.js)", () =>
     expect(await screen.findByRole("button", { name: "Shared with everyone" })).toBeTruthy();
   });
 
-  it("P36B.social.5 negative: without the share right the dialog is read-only (no add row) and the server refuses a direct add", async () => {
+  it("P36B.social.5 negative: without the share right there is no \"Share this document\" (0.11.0, §5.2); who it is shared with stays viewable (the avatars open a read-only list) and the server refuses a direct add", async () => {
     const t = site(as("viewer@x", ["Viewer"]));
     seedShare(t, { user: "bob@x" });
     const { client } = mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" />);
-    const dialog = await openShare();
+    fireEvent.click(await screen.findByRole("button", { name: /Shared with/ }));
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
+    const dialog = await screen.findByTestId("sf-share-dialog");
     await waitFor(() => expect(dialog.querySelector('[data-share-row="bob@x"]')).toBeTruthy());
     expect(within(dialog).getByText("You do not have permission to share this document.")).toBeTruthy();
     for (const c of within(dialog).getAllByRole("checkbox")) expect((c as HTMLButtonElement).disabled).toBe(true);
@@ -218,22 +220,20 @@ describe("P36b social — Share (frappe/share.py, form/sidebar/share.js)", () =>
   });
 
   it("P36B.social.8 sharingDisabled / readOnly make the dialog read-only on the client; the Administrator is exempt (model.js:462-473)", async () => {
+    // 0.11.0 (§5.2): sharing not possible here → no "Share this document" trigger at all (no read-only dialog to open)
     const t = site(as("me@x", ["Sales User"]));
-    mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" sharingDisabled />);
-    let dialog = await openShare();
-    await waitFor(() => expect(dialog.querySelector('[data-share-row="everyone"]')).toBeTruthy());
-    expect(within(dialog).queryByRole("button", { name: "Add" })).toBeNull();
-    expect(within(dialog).getByText("Document sharing is disabled on this site.")).toBeTruthy();
+    const a = mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" sharingDisabled />);
+    await waitFor(() => expect(a.container.querySelector("[data-sf-sidebar-share]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
     cleanup();
     mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" readOnly />);
-    dialog = await openShare();
-    await waitFor(() => expect(dialog.querySelector('[data-share-row="everyone"]')).toBeTruthy());
-    expect(within(dialog).queryByRole("button", { name: "Add" })).toBeNull();
-    expect(within(dialog).getByText("Sharing cannot be changed on this page.")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
     cleanup();
     const admin = site({ user: "Administrator", roles: [] });
     mount(admin, <FrappeSidebarShare doctype="Deal" name="D-1" sharingDisabled />);
-    dialog = await openShare();
+    const dialog = await openShare();
     expect(await within(dialog).findByRole("button", { name: "Add" })).toBeTruthy();
   });
 
