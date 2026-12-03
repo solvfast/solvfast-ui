@@ -1128,6 +1128,9 @@
   "ActionBarProps": {
    "kind": "type"
   },
+  "ActionVisibility": {
+   "kind": "type"
+  },
   "activeConditionCount": {
    "kind": "value"
   },
@@ -23888,6 +23891,9 @@
   "hasMandatoryValue": {
    "kind": "value"
   },
+  "hasVisibleActions": {
+   "kind": "value"
+  },
   "HeaderAction": {
    "kind": "type"
   },
@@ -25067,6 +25073,12 @@
    ]
   },
   "INSPECTED_PROPERTIES": {
+   "kind": "value"
+  },
+  "isActionAllowed": {
+   "kind": "value"
+  },
+  "isActionSeparator": {
    "kind": "value"
   },
   "IsActive": {
@@ -49872,6 +49884,12 @@
   "ViewUnavailableReason": {
    "kind": "type"
   },
+  "visibleActions": {
+   "kind": "value"
+  },
+  "visitedLifecyclePath": {
+   "kind": "value"
+  },
   "WizardToggle": {
    "kind": "value",
    "props": [
@@ -51894,6 +51912,7 @@
    "props": [
     "aside",
     "backLabel",
+    "canCreate",
     "className",
     "createClassName",
     "defaultType",
@@ -52567,6 +52586,9 @@
   "hasIndicator": {
    "kind": "value"
   },
+  "hasPermittedActions": {
+   "kind": "value"
+  },
   "hasRealtimeEvents": {
    "kind": "value"
   },
@@ -52679,6 +52701,9 @@
    "kind": "value"
   },
   "isNullValue": {
+   "kind": "value"
+  },
+  "isRawServerFailure": {
    "kind": "value"
   },
   "isReadOnlyByFetch": {
@@ -52945,6 +52970,9 @@
   "numberFormatPrecision": {
    "kind": "value"
   },
+  "onlyPermitted": {
+   "kind": "value"
+  },
   "OPEN_COUNT_METHOD": {
    "kind": "value"
   },
@@ -53002,11 +53030,17 @@
   "PERM_TYPES": {
    "kind": "value"
   },
+  "PermissionGatedAction": {
+   "kind": "type"
+  },
   "permissionsKnown": {
    "kind": "value"
   },
   "PermissionsResult": {
    "kind": "type"
+  },
+  "permitted": {
+   "kind": "value"
   },
   "PermType": {
    "kind": "type"
@@ -53212,6 +53246,9 @@
   "restrictMetaToReadable": {
    "kind": "value"
   },
+  "RightsInput": {
+   "kind": "type"
+  },
   "rolePermissions": {
    "kind": "value"
   },
@@ -53250,6 +53287,9 @@
   },
   "RunMethodVars": {
    "kind": "type"
+  },
+  "safeErrorText": {
+   "kind": "value"
   },
   "sanitizeTag": {
    "kind": "value"
@@ -56362,6 +56402,7 @@
    "kind": "value",
    "props": [
     "backLabel",
+    "canCreate",
     "className",
     "createClassName",
     "decisionTree",

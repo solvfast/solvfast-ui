@@ -6,7 +6,51 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
-## 0.11.0 — 2026-12-03
+## 0.11.0 — 2026-12-03 (final acceptance pass, pre-publication)
+
+The 0.11.0 code below plus the final acceptance pass: permissions fail closed across the package, no empty or placeholder
+action menus, touch-target and overflow fixes, duplicate logic consolidated, the Showcase Permissions Playground. API vs
+0.10.0: **208 exports + 269 props added, 0 removed**; nothing removed against rc.5 (4a99cea), dev.14 (2464d86) or the first
+0.11.0 cut (19cd16e; +13 exports, +2 props).
+
+### Permissions (fail closed)
+- **An unauthorized action is not rendered** — no button, menu item, separator, group, trigger, bar, row/card action or keyboard
+  shortcut — on desktop, phone sheets and overflow menus. No "No actions available" placeholders for a permission reason.
+  New: `visibleActions`, `hasVisibleActions`, `isActionAllowed`, `isActionSeparator` (`@solvfast/ui`); `permitted`,
+  `onlyPermitted`, `hasPermittedActions`, `usePermissions().permitted` (`@solvfast/ui/frappe`); optional `permitted` / `hidden`
+  on `HeaderAction`, `NavItem`, `BulkAction`, `RowAction`, `LifecycleActionItem`, `LifecycleRailNext`, `RecordMenuItem`.
+- **Lifecycle / workflow:** `LifecycleActions`, `ActionBar`, `FrappeWorkflowActions` render nothing when no transition is
+  permitted; "End of lifecycle" only for a truly final status; a refused transition opens the refusal dialog and re-reads.
+- Fixed: stale record state after navigating; amend Clear deleting the original's file; `mandatory_depends_on` with `fn:`
+  conditions now checked like it is shown; child-table paste/CSV only into writable cells; per-type create in the new-record
+  picker; Kanban Move-to only authorized targets; partly refused bulk Delete names the refused records; navigation, MobileNav
+  and App Switcher drop unpermitted entries and empty groups.
+
+### Security-related compatibility changes (read before upgrading)
+- `FrappeConnections` / Form Connections: without `canRead` no linked DocType is listed (no tab, no ⋯ Links); without `canCreate`
+  no "+". Remedy: `connections={{ canRead, canCreate }}`.
+- `FrappeFormPrint`: omitted `canPrint` follows the print right (was allowed). `FrappeAssignTo`: omitted `canAssign` needs known
+  read (was true). `FrappeAttachments` / `FrappeDocTags`: add/remove need write (was every reader). Share needs the share right.
+- `FrappeErrorState`: raw 5xx exception text only with `developerMode && canSeeTraceback`.
+- Lists: Export needs the export right (opt-out `bulk.exportNeedsRight: false`); bulk Assign / Clear Assignment / Apply
+  Assignment Rule / Add Tags need write; the export field picker offers permlevel-0 fields when rights are unknown; selection
+  checkboxes only when a selection can lead to an action.
+- `usePermissions().known` is false while the DocType meta is missing (Administrator excepted); `fieldDisplayStatus` without
+  rights returns "Read"; the Frappe query cache is reset when the session user changes. Query keys are not site-scoped — use
+  one QueryClient per site.
+- Kept for Desk parity (owner decision pending): group-by `assigned_to` counts come from Frappe's unfiltered
+  `get_group_by_count`; drop with `sidebar.assignedTo: false`.
+
+### Responsive / touch
+- 44 px coarse-pointer hit areas without overlap (check boxes in a 44×44 cell, playbook steps, radio rows, pagination, tags,
+  colour swatch, map controls); popovers capped to the viewport height; long URLs/e-mails/labels no longer widen pages; desktop
+  geometry unchanged (0 elements moved vs rc.5 and 19cd16e).
+
+### Consolidated
+- One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict
+  rule for forms; one list/count invalidation; route history for global search; Back buttons via `BackButton`; panel focus traps.
+
+## 0.11.0 — 2026-12-03 (first cut 19cd16e, superseded locally)
 
 Stable release of the 0.11.0 line: Sayr UI parity (rounds 1–3), the mobile experience, and the parallel
 0.11.0-dev.7 … dev.14 line (AssistantLauncher, realtime row refresh, Desk feedback, shell breadcrumbs, no Frappe terms)
