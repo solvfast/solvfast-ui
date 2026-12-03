@@ -114,14 +114,15 @@ async function overlayGeometry(page) {
   return page.evaluate(() => {
     const el = [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[id$=-content]")).pop();
     if (!el) return [];
-    return [el, ...el.querySelectorAll("*")].map((e, i) => { const r = e.getBoundingClientRect(); return { i, tag: e.tagName, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+    return [el, ...el.querySelectorAll("*")].filter((e) => !e.closest(".sr-only")).map((e, i) => { const r = e.getBoundingClientRect(); return { i, tag: e.tagName, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
   });
 }
 async function geometry(page, scope) {
   return page.evaluate((scope) => {
     const root = document.getElementById(scope + "-content") || document.getElementById(scope) || document.body;
     const top = root.getBoundingClientRect();
-    return [...root.querySelectorAll("*")].map((el, i) => {
+    // visually hidden text (.sr-only, 1 × 1 px, clipped) is not geometry a user sees: 0.11.0 pins it to the start of its box
+    return [...root.querySelectorAll("*")].filter((el) => !el.closest(".sr-only")).map((el, i) => {
       const r = el.getBoundingClientRect();
       return { i, tag: el.tagName, x: Math.round(r.left - top.left), y: Math.round(r.top - top.top), w: Math.round(r.width), h: Math.round(r.height) };
     });
@@ -202,6 +203,7 @@ for (const bl of baselines) {
       const n = Math.min(ga.length, gb.length);
       for (let i = 0; i < n; i++) {
         const p = ga[i], q = gb[i];
+        if (p.tag === q.tag && !p.w && !p.h && !q.w && !q.h) continue; // not rendered in either (hidden tab panels)
         if (p.tag !== q.tag || Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1 || Math.abs(p.w - q.w) > 1 || Math.abs(p.h - q.h) > 1) moved++;
       }
       const delta = { baseline: bl.label, id: t.key ?? t.id, lang, elements: [ga.length, gb.length], moved };
