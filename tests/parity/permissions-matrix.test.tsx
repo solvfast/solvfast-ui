@@ -111,7 +111,8 @@ describe("SIMULATED permission matrix: six DocPerm scenarios × rolePermissions 
       const menu = bulkMenu({ permissions: result.current.levels[0], isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
       expect(menu.includes("delete")).toBe(s.expect.delete);
       expect(menu.includes("edit")).toBe(s.expect.write);
-      expect(menu.includes("assign")).toBe(s.expect.read || s.expect.write); // assign_to.py:67-68: read on each document
+      // 0.11.0 final acceptance: the assignment / tag group needs write (the server's assign_to.add asks only read, assign_to.py:67-68)
+      expect(menu.includes("assign")).toBe(s.expect.write);
       expect(menu).not.toContain("submit"); expect(menu).not.toContain("cancel"); // not submittable
     });
   }
@@ -248,9 +249,9 @@ describe("SIMULATED permission-denied responses: FrappeError kind 'permission' s
     const client = createFrappeClient({ transport: async (method) => (method.endsWith("submit_cancel_or_update_docs") ? { message: ["B", "D"] } : {}) });
     const out = await bulkSubmitCancelOrUpdate(client, "Deal", ["A", "B", "C", "D"], "submit");
     expect(out).toEqual({ failed: ["B", "D"], queued: false });
-    // delete_items answers nothing (reportview.py:575-620: failures arrive as a realtime msgprint), so failed is [] by contract
-    const del = await bulkDelete(createFrappeClient({ transport: async () => ({ message: null }) }), "Deal", ["A", "B"]);
-    expect(del).toEqual({ failed: [], queued: false });
+    // 0.11.0 final acceptance: an inline delete_items answers the undeleted names (reportview.py:586, 589-624) → checked
+    const del = await bulkDelete(createFrappeClient({ transport: async () => ({ message: ["B"] }) }), "Deal", ["A", "B"]);
+    expect(del).toEqual({ failed: ["B"], queued: false, checked: true });
   });
 });
 

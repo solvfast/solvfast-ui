@@ -126,7 +126,8 @@ describe("list call sites (A2)", () => {
 
   it("bulk: delete_items, submit_cancel_or_update_docs (submit / update), add_multiple", async () => {
     const { client } = setup();
-    expect(await bulkDelete(client, "ToDo", ["TD-5"])).toEqual({ failed: [], queued: false });
+    // 0.11.0 final acceptance: inline deletes are checked (the server's undeleted list, or a read-back)
+    expect(await bulkDelete(client, "ToDo", ["TD-5"])).toEqual({ failed: [], queued: false, checked: true });
     expect(await client.getDoc("ToDo", "TD-5").catch((e) => e.kind)).toBe("not_found");
     expect(await bulkSubmitCancelOrUpdate(client, "CRM Deal", ["D-1", "D-2"], "submit")).toEqual({ failed: [], queued: false });
     expect((await client.getDoc("CRM Deal", "D-1")).doc.docstatus).toBe(1);
