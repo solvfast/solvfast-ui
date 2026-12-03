@@ -305,7 +305,7 @@ const p36bSocial = () => import("./pages/p36b-social");
   const page: Page = {
     id: "record-page-dental",
     title: l("Record page (dental patient)", "صفحة السجل (مريض أسنان)"),
-    description: l("The record page parts for a dental clinic's patient: a patient journey (Actions menu + read-only rail), five tabs, an edit session, an app card, an app rail section and an embedded list — package components only.", "أجزاء صفحة السجل لمريض في عيادة أسنان: رحلة المريض (قائمة الإجراءات + شريط للقراءة فقط)، خمسة تبويبات، جلسة تعديل، بطاقة وقسم في الشريط من التطبيق وقائمة مضمّنة — مكوّنات الحزمة فقط."),
+    description: l("The record page parts for a dental clinic's patient: a patient journey (Actions menu + read-only rail; at a closed stage — Completed / Discontinued — the Actions menu is not rendered at all), five tabs, an edit session, an app card, an app rail section and an embedded list — package components only.", "أجزاء صفحة السجل لمريض في عيادة أسنان: رحلة المريض (قائمة الإجراءات + شريط للقراءة فقط؛ في مرحلة مغلقة لا تُعرض قائمة الإجراءات إطلاقاً)، خمسة تبويبات، جلسة تعديل، بطاقة وقسم في الشريط من التطبيق وقائمة مضمّنة — مكوّنات الحزمة فقط."),
     Component: from(recordPageDental, "RecordPageDentalPage"),
   };
   group.pages.push(page);

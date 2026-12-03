@@ -145,7 +145,8 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
     id: "mixed-records", label: l("Mixed record permissions", "صلاحيات مختلطة بين السجلات"), user: "khaled@example.com", fullName: "Khaled Q", roles: ["Support Viewer", "Support Owner"],
     blurb: l("Khaled — reads every request; writes / deletes / submits only his own (if_owner: SR-0004, SR-0008, SR-0012) plus SR-0001 shared with him for write.", "خالد — يقرأ كل الطلبات؛ ويكتب ويحذف ويعتمد طلباته فقط (if_owner: SR-0004 و SR-0008 و SR-0012) و SR-0001 المشارَك معه للكتابة."),
     permissions: sim("khaled@example.com", "Khaled Q", ["Support Viewer", "Support Owner"], { shares: [{ share_doctype: SR, share_name: "SR-0001", user: "khaled@example.com", read: 1, write: 1, owner: "Administrator" }] }),
-    sayr: { canAct: true, canTick: true }, developerMode: true, record: "SR-0004",
+    // RT-0001 (the Sayr record) is not his: the fake engine offers him no transition and no tick there
+    sayr: { canAct: false, canTick: false }, developerMode: true, record: "SR-0004",
     expect: [
       l("Record picker: SR-0004 (his) editable with Save; SR-0005 (not his) read-only — each record's own docinfo, never another's", "منتقي السجل: SR-0004 (له) قابل للتعديل؛ SR-0005 (ليس له) للقراءة فقط — صلاحيات كل سجل من docinfo الخاص به"),
       l("List: select SR-0004 and SR-0005 → Delete → the server refuses SR-0005; the bar reports it as failed and keeps it", "القائمة: حدّد SR-0004 و SR-0005 ← حذف ← يرفض الخادم SR-0005 ويُبلَّغ عنه كفاشل"),
@@ -173,7 +174,7 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
 /** The names each profile must not / must offer (EN|AR as the DS labels them: messages.ts). */
 const NAMES: Record<ProfileId, { absent: string[]; present: string[] }> = {
   full: { absent: [], present: ["Submit", "اعتماد"] },
-  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل"], present: [] },
+  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل", "Attach a file", "Add a tag", "Remove tag onsite", "Add to ToDo", "Share this document"], present: [] },
   "restricted-actions": { absent: ["Submit", "اعتماد", "Delete", "حذف", "Export", "تصدير", "Amend"], present: [] },
   "zero-transitions": { absent: ["Submit", "اعتماد"], present: [] },
   "limited-fields": { absent: [], present: ["Submit", "اعتماد"] },
