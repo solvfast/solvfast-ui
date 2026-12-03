@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../src";
 import { FrappeProvider } from "../src/frappe";
 import { FrappeWorkflowActions } from "../src/frappe/record";
-import type { FrappeApi } from "../src/frappe/client";
+import { toFrappeError, type FrappeApi } from "../src/frappe/client";
 type RecordClient = Partial<FrappeApi>;
 import type { DocInfo, FrappeDoc, MetaBundle } from "../src/frappe/contract";
 
@@ -100,12 +100,23 @@ describe("FrappeWorkflowActions rail", () => {
   });
 
   it("applyFromRail: confirm asks first; a server refusal is shown", async () => {
-    stub({ applyWorkflow: vi.fn(async () => { throw new Error("Not a valid Workflow Action"); }) as never });
+    // reconciled 0.11.0: the server's refusal as it arrives (workflow.py frappe.throw → ValidationError, 417) — only a
+    // blocking refusal opens the dialog (rc.4 classifier); a plain Error / a 500 stays the rail's own line
+    stub({ applyWorkflow: vi.fn(async () => { throw toFrappeError(417, { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "Not a valid Workflow Action", raise_exception: 1 })]) }); }) as never });
     mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail confirm />);
     fireEvent.click(await screen.findByRole("button", { name: "Approved" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
     // Desk's message dialog (0.11.0-dev.11), not a line under the rail
     expect((await screen.findByRole("dialog")).textContent).toContain("Not a valid Workflow Action");
+  });
+
+  it("applyFromRail (reconciled 0.11.0): a non-refusal failure stays the rail's own line, no dialog", async () => {
+    stub({ applyWorkflow: vi.fn(async () => { throw new Error("Network down"); }) as never });
+    mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail confirm />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approved" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Network down");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("applyFromRail: an unsaved document: no way forward is offered (no transitions are asked for) and the reason is said", async () => {
