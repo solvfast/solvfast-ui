@@ -16,7 +16,8 @@
  * `window.__sf_boot.assistant` by itself; a page without AppShell mounts `<AssistantLauncher assistant={…} />`.
  */
 import * as React from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
+import { useFocusTrap } from "./focusTrap";
 import { useLocale } from "../theme/ThemeProvider";
 import { loc, type Localized } from "./nav";
 
@@ -53,6 +54,8 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
   const [loaded, setLoaded] = React.useState(false);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const panelRef = React.useRef<HTMLElement>(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
   const label = assistant.label ? loc(assistant.label, language) : t("assistantOpen");
   const panelName = assistant.label ? loc(assistant.label, language) : t("assistantPanel");
 
@@ -75,6 +78,18 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcut, open, show, hide]);
+
+  // 0.11.0 final acceptance (L7, §6.10): an open panel holds focus (Tab cycles Close ↔ frame; focus leaving the frame
+  // comes back), Esc closes it (when focus is on the page — keys inside the frame belong to the assistant, whose own
+  // "close" message also closes), focus moves to the panel on open and back to the button on close
+  useFocusTrap(panelRef, open);
+  React.useEffect(() => {
+    if (!open) return;
+    requestAnimationFrame(() => closeRef.current?.focus());
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); hide(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, hide]);
 
   React.useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -116,6 +131,9 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
       )}
       {loaded && (
         <aside
+          ref={panelRef}
+          role="dialog"
+          aria-modal={open ? "true" : undefined}
           aria-label={panelName}
           hidden={!open}
           data-assistant-panel=""
@@ -123,6 +141,12 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
           // glass.css, loaded after Tailwind, gives the glass classes `position: relative` (as NotificationPanel).
           className={`sf-glass-pane !fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 pb-[env(safe-area-inset-bottom,0px)] pt-[env(safe-area-inset-top,0px)] shadow-2xl dark:border-white/10`}
         >
+          <div className="flex shrink-0 items-center justify-end px-2 pt-2">
+            <button ref={closeRef} type="button" onClick={hide} aria-label={t("close")} data-assistant-close=""
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
           <iframe ref={frameRef} src={assistant.url} title={panelName} className="size-full flex-1 border-0 bg-transparent" />
         </aside>
       )}
