@@ -509,7 +509,9 @@ describe("P36C.views decision 3: Report view — a document on several rows is s
     await confirm();
     await waitFor(() => expect(s.calls("frappe.desk.reportview.delete_items")).toHaveLength(1));
     expect(sentNames(s, "frappe.desk.reportview.delete_items", "items")).toEqual(["INV-1", "INV-2"]);
-    await waitFor(() => expect(status()).toContain(en("listBulkRequested").replace("{action}", en("listBulkDelete")).replace("{n}", "2")));
+    // 0.11.0 final acceptance (§5.9 item 12): an inline delete (≤ 10) is CHECKED — the server's undeleted list, or (as
+    // here: the simulator answers nothing) a read-back of the names that still exist — so the line is a real count
+    await waitFor(() => expect(status()).toContain(en("listBulkResult").replace("{ok}", "2").replace("{failed}", "0")));
   });
 
   it("P36C.views.25 Edit (update): docnames once; selection kept", async () => {

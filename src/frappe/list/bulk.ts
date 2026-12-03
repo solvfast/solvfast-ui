@@ -151,12 +151,24 @@ export async function bulkSubmitCancelOrUpdateChunked(client: FrappeClient, doct
 }
 
 /** `delete_items`: more than 10 are enqueued by the server; it answers nothing either way — failures arrive as a REALTIME
- *  msgprint ("Failed to delete {0} documents: {1}", reportview.py:608-616), so `failed: []` here means "not reported in the
- *  response", never "none failed". `FrappeBulkActions` says so instead of counting successes. */
+ *  msgprint ("Failed to delete {0} documents: {1}", reportview.py:608-616). Up to 10 (inline) the names still present
+ *  afterwards are read back as `failed` (`checked`, 0.11.0 final acceptance); queued ones stay "requested". */
 export async function bulkDelete(client: FrappeClient, doctype: string, names: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(names) });
-  // unchanged shape since dev.26 (no `silent`): the UI treats "delete" as silent by kind
-  return { failed: [], queued: names.length > 10 };
+  const res = await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(names) });
+  // more than 10: the server queues the job — the outcome arrives by realtime only
+  if (names.length > 10) return { failed: [], queued: true };
+  // 0.11.0 final acceptance (§5.9 item 12, mixed permissions): up to 10 run inline (`delete_bulk`) and the server refuses
+  // per document (e.g. an if_owner delete right on a record the user does not own: delete_doc → PermissionError, caught
+  // per name, reportview.py:589-624) — its answer is the list of undeleted names (`return undeleted_items` / `[]`). Use it
+  // when present; otherwise read back which names still exist (those were refused). `checked`: a real count, named in the
+  // outcome line. A failing read-back keeps the old "requested" outcome.
+  if (Array.isArray(res.message)) return { failed: res.message.map(String), queued: false, checked: true };
+  try {
+    const left = await client.getList<{ name: string }>(doctype, { fields: ["name"], filters: [["name", "in", names]], limit_page_length: names.length });
+    return { failed: left.map((r) => String(r.name)), queued: false, checked: true };
+  } catch {
+    return { failed: [], queued: false };
+  }
 }
 
 /**

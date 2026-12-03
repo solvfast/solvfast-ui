@@ -327,3 +327,27 @@ describe("FINAL-LIST G-2: the host can drop the Assigned To counts (Frappe-core 
     expect(asked).not.toContain("assigned_to");
   });
 });
+
+describe("FINAL-LIST backend refusal of part of a bulk Delete (§5.9 item 12; SHOWCASE #perm-mixed-records)", () => {
+  it("if_owner delete: the server deletes the owned record and refuses the other — the outcome names the refused one, the list reloads", async () => {
+    let refused = "";
+    const outcomes: unknown[] = [];
+    const { sortedNames, calls } = mountList({
+      roles: ["Agent"], props: { bulk: { onDone: (_k, out) => outcomes.push(out) } },
+      // delete_bulk's answer is the undeleted names (reportview.py:586, 589-624)
+      extra: (m, a) => (m === "frappe.desk.reportview.delete_items" ? ok((JSON.parse(String(a.items)) as string[]).filter((n) => n === refused)) : undefined),
+    });
+    await ready();
+    const names = sortedNames();
+    refused = names[1];
+    check(1, 2);
+    const before = calls("frappe.desk.reportview.get").length;
+    openMenu(await screen.findByTestId("sf-list-actions"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: en("confirm") }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain(refused));
+    expect(screen.getByRole("status").textContent).toContain(en("listBulkResult").replace("{ok}", "1").replace("{failed}", "1"));
+    expect(outcomes[0]).toMatchObject({ failed: [refused], checked: true });
+    await waitFor(() => expect(calls("frappe.desk.reportview.get").length).toBeGreaterThan(before));
+  });
+});

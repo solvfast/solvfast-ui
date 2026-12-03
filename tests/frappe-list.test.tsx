@@ -392,9 +392,11 @@ describe("bulk server contracts", () => {
     const calls: { method: string; args: Record<string, unknown> }[] = [];
     return { calls, client: createFrappeClient({ transport: async (method, args) => { calls.push({ method, args }); return { message }; } }) };
   };
-  it("delete_items: items JSON; more than 10 are queued", async () => {
+  it("delete_items: items JSON; more than 10 are queued; inline the server's undeleted names are the failed ones (checked)", async () => {
+    expect(await bulkDelete(rec([]).client, "ToDo", ["a", "b"])).toEqual({ failed: [], queued: false, checked: true });
+    expect(await bulkDelete(rec(["b"]).client, "ToDo", ["a", "b"])).toEqual({ failed: ["b"], queued: false, checked: true }); // mixed rights: b refused
     const r = rec();
-    expect(await bulkDelete(r.client, "ToDo", ["a", "b"])).toEqual({ failed: [], queued: false });
+    await bulkDelete(r.client, "ToDo", ["a", "b"]); // no list in the answer → read back (getList) instead
     expect(r.calls[0]).toEqual({ method: "frappe.desk.reportview.delete_items", args: { doctype: "ToDo", items: '["a","b"]' } });
     expect((await bulkDelete(r.client, "ToDo", Array.from({ length: 11 }, (_, i) => `n${i}`))).queued).toBe(true);
   });
@@ -418,7 +420,7 @@ describe("bulk bar in the list", () => {
     const mock = createMockFrappe();
     const del: string[][] = [];
     const transport: FrappeTransport = async (method, args) => {
-      if (method === "frappe.desk.reportview.delete_items") { del.push(JSON.parse(String(args.items))); return { message: null }; }
+      if (method === "frappe.desk.reportview.delete_items") { del.push(JSON.parse(String(args.items))); return { message: [] }; }
       return mock.transport(method, args);
     };
     const { unmount } = mount(transport, { selectionMode: "bar", bulk: { permissions: { read: true } } });
@@ -439,9 +441,8 @@ describe("bulk bar in the list", () => {
     await waitFor(() => expect(del).toHaveLength(1));
     expect(del[0]).toHaveLength(2);
     await waitFor(() => expect(mock.calls.filter((c) => c.method === "frappe.desk.reportview.get").length).toBeGreaterThan(before));
-    // delete_items answers nothing (reportview.py:608-616): the bar never claims "0 failed" for a delete
-    expect(await screen.findByText(/2 requested — the server reports failures/)).toBeTruthy();
-    expect(screen.queryByText(/succeeded/)).toBeNull();
+    // 0.11.0 final: an inline delete_items answers the undeleted names (reportview.py:586, 589-624) — a real count
+    expect(await screen.findByText(en("listBulkResult").replace("{ok}", "2").replace("{failed}", "0"))).toBeTruthy();
   });
 
   it("assign: AssignPicker over the user search, then add_multiple", async () => {
@@ -490,7 +491,8 @@ describe("realtime refresh", () => {
 
   it("is suppressed while rows are selected, resumes after the selection is cleared, and unsubscribes on unmount", async () => {
     const mock = createMockFrappe(); const rt = port();
-    const { unmount } = mount(mock.transport, { realtime: rt.p, realtimeDebounceMs: 100, selectable: true });
+    // 0.11.0 final: selection needs a purpose (an action or the host's onSelectionChange)
+    const { unmount } = mount(mock.transport, { realtime: rt.p, realtimeDebounceMs: 100, selectable: true, onSelectionChange: () => {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     const before = rowCalls(mock);

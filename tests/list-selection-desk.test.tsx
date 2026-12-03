@@ -119,7 +119,8 @@ describe("LV.F12 permissions filter the Actions menu (list_view.js:2088-2128), d
 describe("LV.F per action: what happens to the selection and the list (Desk's done callbacks)", () => {
   it("LV.F10 Delete: dismissing the confirmation keeps the selection; confirming clears it and reloads", async () => {
     const del: Record<string, unknown>[] = [];
-    const { gets } = mountList(["System Manager"], META(), (m, a) => (m === "frappe.desk.reportview.delete_items" ? (del.push(a), ok()) : undefined));
+    // delete_bulk answers the undeleted names — [] when all went (reportview.py:586, 589-624)
+    const { gets } = mountList(["System Manager"], META(), (m, a) => (m === "frappe.desk.reportview.delete_items" ? (del.push(a), ok([])) : undefined));
     await ready();
     check(1, 2);
     await runAction("Delete");
