@@ -23,7 +23,8 @@ import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
 import { formatValue, type FormatContext } from "./services/format";
 import { useFormatContext } from "./FrappeProvider";
-import type { DocPerm, MetaBundle } from "./contract";
+import type { DocPerm, MetaBundle, RealtimePort } from "./contract";
+import { useListRealtime } from "./list/realtime";
 import { rolePermissions } from "./services/permissions";
 import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
@@ -208,6 +209,13 @@ export interface FrappeListOptions<T> {
    * filters and sorting use). Default: the provider's `linkTitleDoctypes` (FrappeProvider), else none — names, as before.
    */
   linkTitleDoctypes?: readonly string[];
+  /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`:
+   *  off. List View Settings "Disable Auto Refresh" turns it off too (Desk list_view.js:1479). */
+  realtime?: RealtimePort | false;
+  /** Changes arriving while this is true are dropped (FrappeListView: rows selected or a bulk operation running). */
+  realtimePaused?: React.RefObject<boolean>;
+  /** Quiet period before the refresh (ms). Default 2000, 15000 for large tables. */
+  realtimeDebounceMs?: number;
 }
 
 type Row = Record<string, unknown>;
@@ -250,6 +258,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
+  useListRealtime({ port: o.realtime, doctype: o.doctype, enabled: !settings?.disable_auto_refresh, isLargeTable: meta?.isLargeTable, suppressed: o.realtimePaused, debounceMs: o.realtimeDebounceMs });
   // DS-C1: link titles (Desk list_view.js:227-245) — the targets' metas, then `<link>.<title_field>` per Link field
   const providerLinkTitles = useFrappeSettings().linkTitleDoctypes;
   const linkTitleDoctypes = o.linkTitleDoctypes ?? providerLinkTitles;

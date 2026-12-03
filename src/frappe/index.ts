@@ -34,7 +34,7 @@ export { bulkMenu, bulkDelete, bulkSubmitCancelOrUpdate, bulkAssign, bulkDeleteC
 export type { BulkKind, BulkPermissions, BulkOutcome } from "./list/bulk";
 export { FrappeBulkActions, useFrappeBulkActions, printTaskSubscriberOf } from "./list/FrappeBulkActions";
 export type { FrappeBulkOptions, FrappeBulkActionsProps, BulkLabel } from "./list/FrappeBulkActions";
-export { useListRealtime } from "./list/realtime";
+export { useDoctypeRealtime, useListRealtime, type DoctypeRealtimeOptions } from "./list/realtime";
 
 // 0.4.0 — record (A4): workflow actions, assignment, timeline, status. docs/CONTRACT-0.4.md
 // `Indicator` from ./record is exported as `RecordIndicator` (the list layer's `Indicator` keeps the name). Debt: one

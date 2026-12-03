@@ -47,7 +47,9 @@ export class FrappeError extends Error implements FrappeErrorInfo {
    *  (`FrappeErrorState`); `message` stays English for logs. `{0}`… are `messageArgs`. */
   readonly messageKey?: string;
   readonly messageArgs?: string[];
-  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string; messageKey?: string; messageArgs?: string[] } = {}) {
+  /** 0.11.0-dev.11: Desk's "Possible source of error" (`_exc_source`). */
+  readonly excSource?: string;
+  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string; excSource?: string; messageKey?: string; messageArgs?: string[] } = {}) {
     super(message);
     this.name = "FrappeError";
     this.status = status;
@@ -58,6 +60,7 @@ export class FrappeError extends Error implements FrappeErrorInfo {
     this.traceback = info.traceback;
     this.messageKey = info.messageKey;
     this.messageArgs = info.messageArgs;
+    this.excSource = info.excSource;
   }
 }
 
@@ -149,7 +152,8 @@ export function toFrappeError(status: number, data: Record<string, unknown>): Fr
   const message = (status === 403 ? errorMessage ?? fromMessages : fromMessages ?? errorMessage) ?? fromException ?? fromMessage ?? excType ?? `HTTP ${status}`;
   // `session_expired: 1` means "log in again" whatever the HTTP status (request.js cleanup checks it first)
   return new FrappeError(message, sessionExpired ? 401 : status, excType, {
-    kind: frappeErrorKind(status, excType, data), messages, exception: exceptionLine, traceback: tracebackOf(data.exc),
+    kind: frappeErrorKind(status, excType, data), messages, exception: exceptionLine,
+    traceback: tracebackOf(data.exc), excSource: typeof data._exc_source === "string" && data._exc_source ? data._exc_source : undefined,
   });
 }
 
@@ -278,12 +282,16 @@ export interface FrappeClient {
 /** Listener for the messages of SUCCESSFUL responses (`_server_messages`: the "Saved" alert, validate_link's "Cannot
  *  Fetch Values", assign_to's "Already in … ToDo list" …). Errors carry theirs in `FrappeError.messages`. */
 export type ServerMessagesListener = (messages: FrappeMessage[], method: string) => void;
+/** Listener for failed calls (the message host shows Desk's "Server Error" dialog for a 500 with a traceback). */
+export type ServerErrorListener = (error: FrappeError, method: string) => void;
 
 /** What `createFrappeClient` returns: the 0.3 client + the 0.4.0 DocumentApi and RecordApi (contract.ts). */
 export interface FrappeApi extends FrappeClient, DocumentApi, RecordApi {
   /** Cancel; `workflow` sets the state field first, as Desk does for a workflow doctype (save.py cancel). */
   cancelDoc(doctype: string, name: string, opts?: { workflowStateField?: string; workflowState?: string }): Promise<FrappeDoc>;
   subscribeMessages(listener: ServerMessagesListener): () => void;
+  /** Failed calls made through this client. */
+  subscribeErrors(listener: ServerErrorListener): () => void;
   /** A whitelisted method that answers with a file (Data Export template, print PDF …): Desk's `open_url_post`, without
    *  leaving the page. The server authorises; a refusal arrives as a FrappeError like any call. */
   download(method: string, args: Record<string, unknown>): Promise<DownloadedFile>;
@@ -538,8 +546,15 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
     ? { download: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); }, upload: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); } }
     : fetchFilesTransport(opts));
   const listeners = new Set<ServerMessagesListener>();
+  const errorListeners = new Set<ServerErrorListener>();
   const call: FrappeTransport = async (method, args) => {
-    const res = await transport(method, args);
+    let res: FrappeResponse;
+    try {
+      res = await transport(method, args);
+    } catch (e) {
+      if (e instanceof FrappeError) for (const l of [...errorListeners]) l(e, method);
+      throw e;
+    }
     if (listeners.size && res && res._server_messages) {
       const messages = parseServerMessages(res._server_messages);
       if (messages.length) for (const l of [...listeners]) l(messages, method);
@@ -583,6 +598,10 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
     subscribeMessages(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
+    },
+    subscribeErrors(listener) {
+      errorListeners.add(listener);
+      return () => { errorListeners.delete(listener); };
     },
     download: (method, args) => files.download(method, args),
     uploadFile: (file, filename, o = {}) => files.upload(file, filename, o),

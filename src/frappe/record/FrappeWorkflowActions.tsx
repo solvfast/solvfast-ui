@@ -12,6 +12,7 @@ import {
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
+import { useFrappeMessages } from "../feedback/messages";
 import { useRecordDocInfo } from "./data";
 import { stateEntries } from "./stateHistory";
 import { useWorkflow } from "./useWorkflow";
@@ -247,11 +248,15 @@ function RailActions({ path, next, ended, actions, onRun, note, viewAll, labels,
   const [pending, setPending] = React.useState<LifecycleActionItem | null>(null);
   const [running, setRunning] = React.useState(false);
   const [error, setError] = React.useState("");
+  const messages = useFrappeMessages();
   const mounted = React.useRef(true);
   React.useEffect(() => () => { mounted.current = false; }, []);
   const run = async (a: LifecycleActionItem) => {
     setError(""); setRunning(true);
-    try { await onRun(a.id); } catch (e) { if (mounted.current) setError(errorText(e) || "Error"); }
+    try { await onRun(a.id); } catch (e) {
+      if (!mounted.current) return;
+      if (messages.showError) messages.showError(e); else setError(errorText(e) || "Error");
+    }
     finally { if (mounted.current) setRunning(false); }
   };
   const choose = (n: LifecycleRailNext) => {

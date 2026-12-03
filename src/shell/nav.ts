@@ -40,3 +40,14 @@ export function deepestActive(items: NavItem[], currentPath: string): NavItem | 
     .filter((i) => pathMatches(currentPath, i.href))
     .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
 }
+
+/** The items from the top of the tree down to `target` (inclusive); empty when it is not in the tree. */
+export function chainTo(items: NavItem[], target: NavItem | undefined): NavItem[] {
+  if (!target) return [];
+  for (const item of items) {
+    if (item === target) return [item];
+    const below = item.children ? chainTo(item.children, target) : [];
+    if (below.length) return [item, ...below];
+  }
+  return [];
+}

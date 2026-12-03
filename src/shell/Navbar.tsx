@@ -18,6 +18,7 @@ import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { useLocale, useTheme, type ThemePreference } from "../theme/ThemeProvider";
+import { Breadcrumbs } from "./Breadcrumbs";
 import { NotificationPanel, type NotificationPanelProps } from "./NotificationPanel";
 import { CompanyLogo, type CompanyLogoProps } from "./CompanyLogo";
 import { UserMenu, type ShellUser } from "./UserMenu";
@@ -41,6 +42,8 @@ export interface NavbarSearchSlot {
 
 export interface NavbarProps {
   title: React.ReactNode;
+  /** 0.11.0-dev.13: the steps before the title (AppShell `breadcrumbs`); a step with `onClick` is a link. */
+  breadcrumbs?: { id: string; label: string; onClick?: () => void }[];
   /** Shown next to the title (Sear: the page's "ⓘ Need help" affordance). */
   help?: React.ReactNode;
   /** Mobile-only brand logo (desktop shows it in the sidebar). */
@@ -174,7 +177,7 @@ function PhoneNavbar({
 }
 
 function DesktopNavbar({
-  title, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions,
+  title, breadcrumbs, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions,
   companyLogo, user,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
@@ -226,6 +229,11 @@ function DesktopNavbar({
         ) : (
           <CompanyLogo {...companyLogo} className={["hidden md:block shrink-0", companyLogo.className ?? "h-7 max-w-[120px] me-1"].join(" ")} />
         ))}
+        {/* 0.11.0-dev.13 AppShell breadcrumbs, desktop / tablet only (phones: one line — the trail is the Back target) */}
+        {breadcrumbs?.length ? (
+          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%]"
+            items={breadcrumbs.map((c) => ({ id: c.id, label: c.label, onSelect: c.onClick }))} />
+        ) : null}
         <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
         {help}
       </div>

@@ -47,5 +47,9 @@ import { r4dsgapsEn, r4dsgapsAr } from "./r4dsgaps";
 // 0.11.0-rc.4 R3 mobile layout
 import { r4layoutEn, r4layoutAr } from "./r4layout";
 
-export const wsEn = { ...formEn, ...recordEn, ...listEn, ...viewsEn, ...coreEn, ...searchEn, ...sidebarEn, ...socialEn, ...fieldsEn, ...historyEn, ...ftypesEn, ...printEn, ...submitEn, ...lifecycleEn, ...familyEn, ...designerEn, ...recordPageEn, ...recordRailEn, ...recordEditSessionEn, ...recordAboutEn, ...run1En, ...parityEn, ...typeConfigEn, ...formBuilderEn, ...scheduleEn, ...parityAGEn, ...round2En, ...r4dsgapsEn, ...r4layoutEn };
-export const wsAr: { [K in keyof typeof wsEn]: string } = { ...formAr, ...recordAr, ...listAr, ...viewsAr, ...coreAr, ...searchAr, ...sidebarAr, ...socialAr, ...fieldsAr, ...historyAr, ...ftypesAr, ...printAr, ...submitAr, ...lifecycleAr, ...familyAr, ...designerAr, ...recordPageAr, ...recordRailAr, ...recordEditSessionAr, ...recordAboutAr, ...run1Ar, ...parityAr, ...typeConfigAr, ...formBuilderAr, ...scheduleAr, ...parityAGAr, ...round2Ar, ...r4dsgapsAr, ...r4layoutAr };
+// 0.11.0-dev.7 AssistantLauncher; 0.11.0-dev.11 Desk feedback (merged from the dev.7 … dev.14 line)
+import { assistantEn, assistantAr } from "./assistant";
+import { feedbackEn, feedbackAr } from "./feedback";
+
+export const wsEn = { ...formEn, ...recordEn, ...listEn, ...viewsEn, ...coreEn, ...searchEn, ...sidebarEn, ...socialEn, ...fieldsEn, ...historyEn, ...ftypesEn, ...printEn, ...submitEn, ...lifecycleEn, ...familyEn, ...designerEn, ...recordPageEn, ...recordRailEn, ...recordEditSessionEn, ...recordAboutEn, ...run1En, ...parityEn, ...typeConfigEn, ...formBuilderEn, ...scheduleEn, ...parityAGEn, ...round2En, ...r4dsgapsEn, ...r4layoutEn, ...assistantEn, ...feedbackEn };
+export const wsAr: { [K in keyof typeof wsEn]: string } = { ...formAr, ...recordAr, ...listAr, ...viewsAr, ...coreAr, ...searchAr, ...sidebarAr, ...socialAr, ...fieldsAr, ...historyAr, ...ftypesAr, ...printAr, ...submitAr, ...lifecycleAr, ...familyAr, ...designerAr, ...recordPageAr, ...recordRailAr, ...recordEditSessionAr, ...recordAboutAr, ...run1Ar, ...parityAr, ...typeConfigAr, ...formBuilderAr, ...scheduleAr, ...parityAGAr, ...round2Ar, ...r4dsgapsAr, ...r4layoutAr, ...assistantAr, ...feedbackAr };

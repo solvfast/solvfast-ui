@@ -210,8 +210,12 @@ export interface FrappeErrorInfo {
   /** Last line of the server traceback, when the site allows tracebacks. */
   exception?: string;
   /** 0.11.0-rc.1 (GAP-16 / D-08): the full server traceback(s) (`exc`, sent only when System Settings allow tracebacks
-   *  — utils/response.py `_make_logs_v1`). Plain text; shown only in developer mode (`FrappeProvider developerMode`). */
+   *  — utils/response.py `_make_logs_v1`). Plain text; shown only to a viewer the host authorised (`FrappeProvider
+   *  developerMode` AND `canSeeTraceback`). */
   traceback?: string;
+  /** 0.11.0-dev.11: Desk's "Possible source of error" (`_exc_source`: the app or the Server Script) — shown with the
+   *  traceback, under the same right. */
+  excSource?: string;
 }
 
 // ---- Client surface (0.4.0). `createFrappeClient` returns an object implementing all of these. -----------------------
@@ -311,6 +315,10 @@ export interface RealtimeEvent {
 export interface RealtimePort {
   subscribeDoc(doctype: string, name: string, onEvent: (e: RealtimeEvent) => void): () => void;
   subscribeDoctype(doctype: string, onEvent: (e: RealtimeEvent) => void): () => void;
+  /** Any event the socket receives in the rooms it is in — the user's own room included (Desk `frappe.realtime.on`):
+   *  `progress` (publish_progress), `notification` (a new Notification Log), … Optional: a port without it gets
+   *  no progress dialog. */
+  subscribeEvent?(event: string, onEvent: (data: unknown) => void): () => void;
 }
 
 // ---- Simulated backend (development fixtures; NEVER evidence of Frappe parity) ---------------------------------------

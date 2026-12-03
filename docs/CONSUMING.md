@@ -171,6 +171,14 @@ const location = useLocation(); const navigate = useNavigate();      // e.g. rea
     …
   </AppShell>
   ```
+- **Breadcrumbs (0.11.0-dev.13).** `breadcrumbs` puts Desk's trail before the top bar's title: the menu path to the
+  page (`Sales ›` on Leads), each step a link through `onNavigate`. A record page adds its own title as the last step
+  with `useShellCrumb(title)`, so the page's list becomes a step (`Sales › Leads › Acme Corp`); `SayrRecordPage` does
+  this itself. Desktop / tablet only — it renders the `Breadcrumbs` component (`trailing`); on phones the bar stays one
+  line and the trail's last step is Back's target when no in-app history entry is behind the page (0.11.0 reconciliation);
+  off by default, and `useShellCrumb` does nothing without it.
+  An app with its own shell (0.11.0-dev.14) collects the same crumbs: `const [crumb, api] = useShellCrumbHost()`,
+  then `<ShellCrumbContext.Provider value={api}>` around the pages; `crumb` is the last one published (`Localized`).
 - **Brand, background, company logo and user menu (0.7.0-dev.7).** For apps that follow a customer's brand (Sayr:
   System Settings › Appearance). All optional; without them the shell is unchanged.
   ```tsx

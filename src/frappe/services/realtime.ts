@@ -1,6 +1,7 @@
 /**
- * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). Not exercised against a site (fake socket tests only);
- * 0.11.0-rc.1 adds named events, task rooms and a host-fed hub (`createManualRealtime`).
+ * RealtimePort over an app-injected Socket.IO client (docs 10 §C7). Matches Frappe 15.117's room protocol; the
+ * package's own tests run it over a fake socket only. 0.11.0-rc.1 adds named events, task rooms and a host-fed hub
+ * (`createManualRealtime`); 0.11.0-dev.10's `subscribeEvent` is the same named-event channel (one relay per event).
  *
  * The package does not depend on socket.io-client: the app creates the socket (same origin, namespace `/<site>`,
  * `withCredentials: true` — the Node service authenticates with the `sid` cookie) and passes it in. This adapter only
@@ -43,6 +44,17 @@ export type RealtimeHub = RealtimePort & RealtimeEventsPort;
 export const hasRealtimeEvents = (port: RealtimePort | undefined): port is RealtimeHub =>
   !!port && typeof (port as Partial<RealtimeEventsPort>).on === "function";
 
+/**
+ * The one way the package listens to a named event (merged 0.11.0-rc.5 + dev.10): a hub's `on`, else a port's
+ * contract-level `subscribeEvent` (an app's own port may carry only that). Undefined: the port has no named events.
+ */
+export function realtimeEventsOf(port: RealtimePort | undefined): ((event: string, listener: (data: unknown) => void) => () => void) | undefined {
+  if (!port) return undefined;
+  if (hasRealtimeEvents(port)) return (event, listener) => port.on(event, listener);
+  if (typeof port.subscribeEvent === "function") return (event, listener) => port.subscribeEvent!(event, listener);
+  return undefined;
+}
+
 export function createSocketRealtime(socket: SocketLike): RealtimeHub & { dispose(): void } {
   const docRooms = new Map<string, { doctype: string; name: string; listeners: Set<Listener> }>();
   const doctypeRooms = new Map<string, Set<Listener>>();
@@ -64,6 +76,23 @@ export function createSocketRealtime(socket: SocketLike): RealtimeHub & { dispos
   };
   const tasks = new Map<string, number>();
   const named = new Map<string, { set: Set<(data: unknown) => void>; relay: (data: unknown) => void }>();
+  const onNamed = (event: string, listener: (data: unknown) => void): (() => void) => {
+    let entry = named.get(event);
+    if (!entry) {
+      const set = new Set<(data: unknown) => void>();
+      const relay = (data: unknown) => { for (const l of [...set]) l(data); };
+      entry = { set, relay };
+      named.set(event, entry);
+      socket.on(event, relay);
+    }
+    entry.set.add(listener);
+    return () => {
+      const e = named.get(event);
+      if (!e) return;
+      e.set.delete(listener);
+      if (!e.set.size) { named.delete(event); socket.off(event, e.relay); }
+    };
+  };
   const resubscribe = () => {
     for (const r of docRooms.values()) socket.emit("doc_subscribe", r.doctype, r.name);
     for (const dt of doctypeRooms.keys()) socket.emit("doctype_subscribe", dt);
@@ -100,23 +129,7 @@ export function createSocketRealtime(socket: SocketLike): RealtimeHub & { dispos
         if (!s.size) { doctypeRooms.delete(doctype); socket.emit("doctype_unsubscribe", doctype); }
       };
     },
-    on(event, listener) {
-      let entry = named.get(event);
-      if (!entry) {
-        const set = new Set<(data: unknown) => void>();
-        const relay = (data: unknown) => { for (const l of [...set]) l(data); };
-        entry = { set, relay };
-        named.set(event, entry);
-        socket.on(event, relay);
-      }
-      entry.set.add(listener);
-      return () => {
-        const e = named.get(event);
-        if (!e) return;
-        e.set.delete(listener);
-        if (!e.set.size) { named.delete(event); socket.off(event, e.relay); }
-      };
-    },
+    on: onNamed,
     subscribeTask(taskId) {
       const n = tasks.get(taskId) ?? 0;
       tasks.set(taskId, n + 1);
@@ -127,6 +140,10 @@ export function createSocketRealtime(socket: SocketLike): RealtimeHub & { dispos
         tasks.delete(taskId);
         socket.emit("task_unsubscribe", taskId);
       };
+    },
+    // 0.11.0-dev.10 (merged): the contract's optional `subscribeEvent` — the same ref-counted relay as `on`
+    subscribeEvent(event, onEvent) {
+      return onNamed(event, onEvent);
     },
     dispose() {
       for (const [event, e] of named) socket.off(event, e.relay);

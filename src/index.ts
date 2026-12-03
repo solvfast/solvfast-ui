@@ -123,6 +123,9 @@ export type { StatCardProps, IconStatCardProps } from "./cards/StatCard";
 // App shell (Sear's StudioShell, made configurable — increment 5.2)
 export { AppShell } from "./shell/AppShell";
 export type { AppShellProps } from "./shell/AppShell";
+export { useShellCrumb, ShellCrumbContext, useShellCrumbHost } from "./primitives/shell-crumb";
+export { AssistantLauncher, readShellAssistant } from "./shell/AssistantLauncher";
+export type { AssistantLauncherProps, ShellAssistant } from "./shell/AssistantLauncher";
 export { Navbar } from "./shell/Navbar";
 export type { NavbarProps, NavbarSearch } from "./shell/Navbar";
 export { Sidebar } from "./shell/Sidebar";

@@ -6,6 +6,109 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## Merged from 0.11.0-dev.7 … dev.14 (the parallel `main` line, reconciled into 0.11.0)
+
+The eight dev releases below were made on `main` (from 0.11.0-dev.6) while rc.1–rc.5 were made on the release line.
+Both are in 0.11.0; nothing either line exports was removed (API report: the merge is a superset of rc.5 and dev.14).
+Where the two lines did the same thing, one implementation remains:
+- **Realtime — one hub.** `FrappeProvider realtime` (both lines added it, same meaning) feeds every list (now through
+  `useFrappeList`, so FrappeListView, `useFrappeList` pages and the views subscribe once each — FrappeListView no longer
+  subscribes a second time), forms, progress and the bell. The contract's optional `RealtimePort.subscribeEvent`
+  (dev.10) and the hub's `on` (rc.1) are the same ref-counted relay in `createSocketRealtime` / `createManualRealtime`;
+  `connectFrappeRealtime` / `useFrappeSocketRealtime` (rc.4) remain the way to build the port.
+- **Progress — one dialog.** The message host's site-wide `publish_progress` dialog (dev.11) and `FrappeProgressDialog`
+  / `useFrappeProgress` (rc.1) share one parser, one state hook and one dialog (`realtime/progress.tsx`); while an app
+  mounts its own `FrappeProgressDialog`, the provider's dialog stands down (never two dialogs for one event).
+- **Refused actions — one decision path.** `useFrappeMessages().showError` (dev.11) builds its dialog with the refusal
+  policy's builder (`createRefusalDialogs`, rc.4): "Not permitted" for a 403, business DocType names from
+  `FrappeProvider doctypeLabels / doctypeNames`; an error shown by either is not shown again by the other.
+  `FrappeForm onSaveError` and `FrappeRecordMenu onError` (rc.4/rc.5) still run first.
+- **Server Error — traceback under the owner's rule.** The Server Error dialog (dev.11) shows the traceback, its
+  possible source and "Copy error" only to a viewer the host authorised (`developerMode` AND `canSeeTraceback`,
+  owner decision D-D2, rc.3/rc.4); anyone else sees the dialog with the generic sentence only. **Behaviour change vs
+  dev.11**, where any viewer saw the traceback the site sent.
+- **Breadcrumbs — one component.** `AppShell breadcrumbs` (dev.13) renders the rc.3 `Breadcrumbs` component (new
+  `trailing` prop: a trail that leads to the title). Desktop / tablet only; on phones the bar stays one line and the
+  trail's last step is Back's target when no in-app history entry is behind the page.
+- **AssistantLauncher on phones:** a 48 px button (≥ 44 px) above the mobile bar and the safe areas; fixed, so it never
+  widens the page; the panel keeps clear of the safe areas.
+- **Words:** dev.11's `feShowTraceback` / `feCopied` duplicated rc.1's keys — rc.1's wording is kept (one definition);
+  dev.12's "no Frappe terms" view reasons keep rc.4's G-13 wording where both changed the same key.
+- `<main>` keeps rc.4's "no overflow mask" (the dev line still carried `overflow-x-hidden` from dev.6).
+
+### 0.11.0-dev.14 — crumbs for an app's own shell
+
+New, additive:
+- `ShellCrumbContext` and `useShellCrumbHost()` are exported, so a shell that is not `AppShell` can collect the
+  crumbs pages publish with `useShellCrumb` (a `SayrRecordPage`'s record title) and show them in its own top bar.
+
+### 0.11.0-dev.13 — breadcrumbs in the shell
+
+New, additive (off unless asked for):
+- `AppShell breadcrumbs`: the menu path to the page before the top bar's title, each step a link (`onNavigate`), built
+  from the `Breadcrumb` primitives. Desktop only.
+- `useShellCrumb(title)`: a record page's own last step; its list becomes a step. `SayrRecordPage` publishes the
+  record's title once it is read.
+
+### 0.11.0-dev.12 — the phase in words, no Frappe terms on screen
+
+- `SayrRecordPage`: the record's phase (Open / On Hold / Closed) shows as text next to the type, beside the status
+  badge that said it only by colour (`data-record-phase`).
+- The view switcher's reasons and the field inspector's hints no longer name Frappe or DocTypes ("This record type has
+  no image field", "The format is checked on entry.").
+
+### 0.11.0-dev.11 — Desk's messages, errors and progress
+
+New, additive. Desk's feedback, through the message host every `FrappeProvider` renders:
+- A refused action — save, submit, cancel, delete, a workflow action — shows Desk's message dialog with the server's
+  title and text (`frappe.throw`, "Cannot delete or cancel because … is linked with …"), instead of a line on the page.
+  The field marks stay. "Modified after you opened it" keeps its inline box with Reload, and an expired session its
+  Log in. `useFrappeMessages().showError(error)` does the same for an app's own action.
+- "Server Error": a 500 whose response carries the traceback (`exc`, System Settings "Allow Error Traceback") shows
+  its last line, the possible source and the whole traceback as text, with "Copy error to clipboard".
+  `FrappeError.traceback` / `.excSource`; `FrappeApi.subscribeErrors`.
+- A save / submit / cancel says "Saved" / "Submitted" / "Cancelled" as Desk's alert (the alert region, or `onAlert`
+  — route it to the app's toaster); `useFrappeMessages().alert(text)`.
+- `frappe.publish_progress` shows a progress dialog (closes at 100 %, closable), when the provider's `realtime` port has
+  the new optional `subscribeEvent(event, handler)` — `createSocketRealtime` has it.
+- A nested `FrappeProvider` passes its alerts to the outer one (the app's toaster) unless it has its own `onAlert`.
+Changed tests: `frappe-form-p35` A43 and `frappe-lifecycle-rail` now read the refusal in the dialog.
+`tests/feedback-desk.test.tsx`.
+
+### 0.11.0-dev.10 — Every list refreshes on its own
+
+New, additive. `FrappeProvider realtime={port}`: give the site's realtime connection once and every list below refreshes
+when a record of its DocType is saved (Desk's `list_update`, after a quiet 2 s; 15 s for large tables) —
+`FrappeListView`, pages built from `useFrappeList` + `ListView`, and the Report, Kanban, Calendar and Image views. A
+list's own `realtime` still wins; `realtime={false}` opts one out. `useDoctypeRealtime({ doctypes, onChange })` does the
+same for an app's own list (its own query). As before: paused while rows are selected or a bulk action runs, off with
+List View Settings "Disable Auto Refresh". `tests/realtime-everywhere.test.tsx`.
+
+### 0.11.0-dev.9 — The assistant floats on every page
+
+Fix. `glass.css`, loaded after the Tailwind stylesheet as the package asks, gives its glass classes
+`position: relative`, which beat `fixed`: on Sayr's home page the assistant's panel opened at the bottom of the page
+instead of at the side. The button and the panel are now `!fixed`, as `NotificationPanel` is. Checked on a production
+build of the playground (the stylesheets in the order apps load them).
+
+### 0.11.0-dev.8 — A closed assistant panel is hidden
+
+Fix. `AssistantLauncher` (0.11.0-dev.7) hid its panel with the `hidden` attribute only, which the panel's `flex` display
+utility overrides in the browser: after closing, the panel stayed on screen. The display class now follows the state.
+Checked in a real browser (Chromium: open, close from the frame, Ctrl+J, RTL, 390 px); `tests/assistant-launcher.test.tsx`
+now asserts the display class.
+
+### 0.11.0-dev.7 — The site's assistant on every page (AssistantLauncher)
+
+New, additive. `AssistantLauncher`: a floating button at the bottom-end corner (above the mobile bar) that opens a side
+panel showing the assistant's own page in a frame; Ctrl/Cmd+J toggles it. The frame loads on the first open and stays
+loaded, so a conversation survives closing the panel. The page in the frame may post
+`{ source: "sf-assistant", action: "close" }` or `{ …, action: "navigate", url }` (same-origin paths only); messages
+from another origin or another window are ignored. `readShellAssistant(boot.assistant)` checks what the server sent.
+`AppShell` shows it by itself when the page boot announces one (`window.__sf_boot.assistant`), so every app on the site
+gets it while the assistant is installed and loses it when it is removed; `assistant` overrides it, `false` hides it.
+New messages `assistantOpen`, `assistantPanel` (en, ar). Docs: `docs/components/assistant.md`. Tests:
+`tests/assistant-launcher.test.tsx`.
 ## 0.11.0-rc.5 — fixes found by the apps' real-bundle check of rc.4 (release candidate, not published)
 
 API vs rc.4: additive only (`FrappeKanbanView` / `FrappeCalendarView` `initialSearch`); 0 removed

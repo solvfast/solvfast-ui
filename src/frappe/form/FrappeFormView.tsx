@@ -53,6 +53,7 @@ import {
 import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
+import { useFrappeMessages } from "../feedback/messages";
 import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
 import { resolveIndicator } from "../services/indicator";
@@ -292,6 +293,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [saving, setSaving] = React.useState<FormAction | null>(null);
   const [error, setError] = React.useState<unknown>(null);
+  const messages = useFrappeMessages();
+  // A refused action shows Desk's message dialog; the inline box stays for what carries its own action (Reload after
+  // "modified after you opened it", Log in after an expired session) and when no message host is above.
+  const refused = (e: unknown) => {
+    if (messages.showError && !(e instanceof FrappeError && (e.kind === "timestamp" || e.kind === "session_expired"))) { setError(null); messages.showError(e); }
+    else setError(e);
+  };
   // P35 (A43): a MandatoryError / LinkValidationError from the server is also shown on the fields it names
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -734,13 +742,14 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       setVersion((v) => v + 1);
       setOpenSections(new Set());
       if (also?.dirty) await also.save();
-      flash(t(action === "Submit" ? "formSubmitted" : "formSaved"));
+      const done = t(action === "Submit" ? "formSubmitted" : "formSaved");
+      if (messages.alert) messages.alert(done); else flash(done);
       await trigger("after_save");
       latestProps.current.onSaved?.(saved, action);
       if (action === "Submit") await trigger("on_submit");
       return true;
     } catch (e) {
-      if (latestProps.current.onSaveError?.(e, action) !== true) setError(e);
+      if (latestProps.current.onSaveError?.(e, action) !== true) refused(e);
       const fe = fieldErrorsFromFrappeError(e, bundle, (l) => s.translate(bundle, l));
       setFieldErrors(fe);
       const first = Object.keys(fe)[0];
@@ -763,9 +772,10 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       store.replace(saved);
       setVersion((v) => v + 1);
       latestProps.current.onSaved?.(saved, "Cancel");
+      messages.alert?.(t("feCancelled"));
       await trigger("after_cancel");
     } catch (e) {
-      if (latestProps.current.onSaveError?.(e, "Cancel") !== true) setError(e);
+      if (latestProps.current.onSaveError?.(e, "Cancel") !== true) refused(e);
     } finally {
       savingRef.current = false;
       setSaving(null);
@@ -793,7 +803,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         setLinked(r.docs);
       } else setConfirm("Cancel");
     } catch (e) {
-      setError(e);
+      refused(e);
     } finally {
       setSaving(null);
     }
@@ -805,7 +815,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       await latestProps.current.cancelAllLinkedDocs?.(docs);
       await reload();
     } catch (e) {
-      setError(e);
+      refused(e);
       setSaving(null);
       return;
     }

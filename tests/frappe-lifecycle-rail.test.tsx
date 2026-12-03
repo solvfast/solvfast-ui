@@ -104,7 +104,8 @@ describe("FrappeWorkflowActions rail", () => {
     mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail confirm />);
     fireEvent.click(await screen.findByRole("button", { name: "Approved" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not a valid Workflow Action");
+    // Desk's message dialog (0.11.0-dev.11), not a line under the rail
+    expect((await screen.findByRole("dialog")).textContent).toContain("Not a valid Workflow Action");
   });
 
   it("applyFromRail: an unsaved document: no way forward is offered (no transitions are asked for) and the reason is said", async () => {

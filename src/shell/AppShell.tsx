@@ -17,9 +17,11 @@ import { Navbar, type NavbarProps } from "./Navbar";
 import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
-import { deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { chainTo, deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
 import { useIsPhone } from "../theme/breakpoints";
 import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
+import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
+import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
 
 export interface AppShellProps
   extends Pick<NavbarProps, "help" | "search" | "notifications" | "showLanguageToggle" | "showThemeToggle" | "actions" | "companyLogo" | "user"> {
@@ -56,6 +58,15 @@ export interface AppShellProps
   primaryAction?: HeaderAction;
   /** 0.11.0-rc.4 (R3), phones: actions for the top bar's ⋯ menu (with the language and theme switches). */
   overflowActions?: readonly HeaderAction[];
+  /** 0.11.0-dev.7: the site's assistant (floating button + side panel, `AssistantLauncher`). Default: the one the page
+   *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
+   *  `false` hides it. */
+  assistant?: ShellAssistant | false;
+  /** 0.11.0-dev.13: a breadcrumb trail before the top bar's title (Desk's breadcrumbs): the menu path to the page, each
+   *  step a link (`onNavigate`), and a record page's own title last (`useShellCrumb`, e.g. `SayrRecordPage`). Desktop
+   *  / tablet; phones keep their one-line bar — the trail's last step becomes the phone Back target when no in-app
+   *  history entry is behind the page (and `back` is not `false`). Off by default. */
+  breadcrumbs?: boolean;
   children: React.ReactNode;
 }
 
@@ -73,7 +84,7 @@ export function AppShell({
   brand, items, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
   mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
-  back = {}, primaryAction, overflowActions, children,
+  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, children,
 }: AppShellProps) {
   const phone = useIsPhone();
   const backNav = useHeaderBack({ back });
@@ -91,6 +102,10 @@ export function AppShell({
     onCollapsedChange?.(next);
   };
 
+  const assistant = React.useMemo(
+    () => (assistantProp === false ? undefined : assistantProp ?? readShellAssistant((globalThis as { __sf_boot?: { assistant?: unknown } | null }).__sf_boot?.assistant)),
+    [assistantProp],
+  );
   const brandName = loc(brand.name, language);
   const active = deepestActive(items, currentPath);
   const [publishedTitle, titleApiBase] = useShellTitleHost();
@@ -103,9 +118,20 @@ export function AppShell({
     claim: (id: string) => setClaims((c) => (c.includes(id) ? c : [...c, id])),
     release: (id: string) => setClaims((c) => c.filter((x) => x !== id)),
   }), [titleApiBase, titleSlot]);
+  const [publishedCrumb, crumbApi] = useShellCrumbHost();
+  const crumb = breadcrumbs && !title && publishedCrumb ? loc(publishedCrumb, language) : undefined;
   const pageTitle = title ? loc(title, language)
+    : crumb ? crumb
     : publishedTitle ? loc(publishedTitle, language)
     : active ? loc(active.label, language) : brandName;
+  // The menu path to the page; the page's own item is a step only when the title is something else (a record).
+  const chain = breadcrumbs ? chainTo(items, active) : [];
+  const trail = (active && pageTitle !== loc(active.label, language) ? chain : chain.slice(0, -1)).map((item) => ({
+    id: item.id, label: loc(item.label, language), onClick: item.href ? () => onNavigate(item.href!, item) : undefined,
+  }));
+  // Phones (merged rc.5 R3 + dev.13): no trail in the one-line bar; its last step (the page's parent) is Back's target
+  // when the navigation contract has no in-app entry behind this page.
+  const crumbBack = back !== false ? trail[trail.length - 1]?.onClick : undefined;
 
   // Run 1 A-29: the tab title follows the page; restored on unmount (the restore effect is declared first so it reads
   // the title from before the shell set it)
@@ -143,15 +169,18 @@ export function AppShell({
         <div className="absolute inset-x-0 top-0 z-50">
           <Navbar
             title={<><span ref={setTitleSlot} data-title-slot="" className="contents" />{claims.length ? null : pageTitle}</>} help={help} search={search} notifications={notifications}
+            breadcrumbs={trail}
             showLanguageToggle={showLanguageToggle} showThemeToggle={showThemeToggle} actions={actions}
             companyLogo={companyLogo} user={user}
-            back={phone && backNav.show ? { onClick: backNav.onClick, label: backNav.label } : undefined}
+            back={phone ? (backNav.show ? { onClick: backNav.onClick, label: backNav.label } : crumbBack ? { onClick: crumbBack, label: backNav.label } : undefined) : undefined}
             titleText={claims.length ? undefined : pageTitle} primaryAction={primaryAction} overflowActions={overflowActions}
             logo={brand.logoSrc ? { src: brand.logoSrc, alt: brandName, onClick: brand.href ? () => onNavigate(brand.href!) : undefined } : undefined}
           />
         </div>
         <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-16 md:pb-0">
-          <ShellTitleContext.Provider value={titleApi}>{children}</ShellTitleContext.Provider>
+          <ShellTitleContext.Provider value={titleApi}>
+            <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>{children}</ShellCrumbContext.Provider>
+          </ShellTitleContext.Provider>
         </main>
       </div>
 
@@ -159,6 +188,7 @@ export function AppShell({
         items={items} currentPath={currentPath} onNavigate={onNavigate} isActive={isActive}
         brand={{ name: brand.name, logoSrc: brand.logoSrc }} exit={mobile?.exit} maxItems={mobile?.maxItems} primary={mobile?.primary}
       />
+      {assistant && <AssistantLauncher assistant={assistant} />}
     </div>
   );
 }

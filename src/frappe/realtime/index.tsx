@@ -14,13 +14,11 @@
  */
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../primitives/dialog";
-import { Progress } from "../../primitives/progress";
-import { useLocale } from "../../theme/ThemeProvider";
 import type { NotificationItem, NotificationPanelProps } from "../../shell/NotificationPanel";
 import type { RealtimePort } from "../contract";
 import { useFrappeApi, useFrappeSettings } from "../FrappeProvider";
-import { hasRealtimeEvents } from "../services/realtime";
+import { realtimeEventsOf } from "../services/realtime";
+import { ProgressDialogView, useOwnProgressUi, useProgressState, type FrappeProgressState, type ProgressStateOptions } from "./progress";
 import { parseFrappeTime } from "../record/timeline";
 import { htmlToText } from "../feedback/ServerHtml";
 
@@ -36,65 +34,23 @@ export function useRealtimeEvent(event: string, handler: (data: unknown) => void
   const ref = React.useRef(handler);
   ref.current = handler;
   React.useEffect(() => {
-    if (!enabled || !hasRealtimeEvents(p)) return;
-    return p.on(event, (d) => ref.current(d));
+    const on = enabled ? realtimeEventsOf(p) : undefined;
+    if (!on) return;
+    return on(event, (d) => ref.current(d));
   }, [p, event, enabled]);
 }
 
-export interface FrappeProgressState { percent: number; title?: string; description?: string; taskId?: string; done: boolean }
+export { progressOf } from "./progress";
+export type { FrappeProgressState } from "./progress";
 
-/** `publish_progress` payload → state (Desk: `progress: [n, total]` → percent). Null when it carries no percent. */
-export function progressOf(data: unknown): FrappeProgressState | null {
-  const d = (data ?? {}) as { percent?: unknown; progress?: unknown; title?: unknown; description?: unknown; task_id?: unknown };
-  let percent = d.percent != null && d.percent !== "" ? Number(d.percent) : Number.NaN;
-  if (Array.isArray(d.progress) && d.progress.length >= 2 && Number(d.progress[1])) percent = (Number(d.progress[0]) / Number(d.progress[1])) * 100;
-  if (!Number.isFinite(percent)) return null;
-  const p = Math.max(0, Math.min(100, percent));
-  return {
-    percent: p, done: p >= 100,
-    ...(typeof d.title === "string" && d.title ? { title: d.title } : {}),
-    ...(typeof d.description === "string" && d.description ? { description: d.description } : {}),
-    ...(d.task_id ? { taskId: String(d.task_id) } : {}),
-  };
-}
-
-export interface UseFrappeProgressOptions {
+export interface UseFrappeProgressOptions extends ProgressStateOptions {
   port?: RealtimePort;
-  /** Also listen in this document's room (the server sends a document's progress there). */
-  doctype?: string;
-  name?: string;
-  /** Join this background task's room and keep only its events. */
-  taskId?: string;
-  /** Forget a finished progress after this many ms (default 1500; Desk hides on completion). */
-  clearAfterMs?: number;
-  enabled?: boolean;
 }
 
 /** The latest `progress` event for the user (or the document / task), or null. */
 export function useFrappeProgress(o: UseFrappeProgressOptions = {}): FrappeProgressState | null {
   const p = useFrappeRealtime(o.port);
-  const [state, setState] = React.useState<FrappeProgressState | null>(null);
-  const enabled = o.enabled !== false;
-  React.useEffect(() => {
-    if (!enabled || !hasRealtimeEvents(p)) return;
-    const offs: Array<() => void> = [];
-    const take = (data: unknown) => {
-      const s = progressOf(data);
-      if (!s) return;
-      if (o.taskId && s.taskId && s.taskId !== o.taskId) return;
-      setState(s);
-    };
-    offs.push(p.on("progress", take));
-    if (o.taskId) { offs.push(p.on("task_progress", take)); if (p.subscribeTask) offs.push(p.subscribeTask(o.taskId)); }
-    if (o.doctype && o.name) offs.push(p.subscribeDoc(o.doctype, o.name, () => {}));
-    return () => { for (const off of offs) off(); };
-  }, [p, enabled, o.taskId, o.doctype, o.name]);
-  React.useEffect(() => {
-    if (!state?.done) return;
-    const id = setTimeout(() => setState(null), o.clearAfterMs ?? 1500);
-    return () => clearTimeout(id);
-  }, [state, o.clearAfterMs]);
-  return state;
+  return useProgressState(p, o);
 }
 
 export interface FrappeProgressDialogProps extends UseFrappeProgressOptions {
@@ -102,22 +58,12 @@ export interface FrappeProgressDialogProps extends UseFrappeProgressOptions {
   title?: string;
 }
 
-/** Desk's progress dialog (`frappe.show_progress`): opens on a `progress` event, closes on completion. */
+/** Desk's progress dialog (`frappe.show_progress`): opens on a `progress` event, closes on completion. While mounted it
+ *  replaces the FrappeProvider's site-wide progress dialog (one dialog per event). */
 export function FrappeProgressDialog({ title, ...o }: FrappeProgressDialogProps) {
-  const { t } = useLocale();
+  useOwnProgressUi();
   const s = useFrappeProgress(o);
-  const [dismissed, setDismissed] = React.useState(false);
-  React.useEffect(() => { if (!s) setDismissed(false); }, [s]);
-  const open = !!s && !s.done && !dismissed;
-  return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) setDismissed(true); }}>
-      <DialogContent className="max-w-md" data-progress-dialog="">
-        <DialogTitle>{s?.title || title || t("rtProgress")}</DialogTitle>
-        <DialogDescription>{s?.description || `${Math.round(s?.percent ?? 0)}%`}</DialogDescription>
-        <Progress value={s?.percent ?? 0} aria-label={s?.title || title || t("rtProgress")} data-progress-percent={Math.round(s?.percent ?? 0)} />
-      </DialogContent>
-    </Dialog>
-  );
+  return <ProgressDialogView state={s} title={title} />;
 }
 
 /** One Notification Log row as `get_notification_logs` returns it (fields=["*"]). */

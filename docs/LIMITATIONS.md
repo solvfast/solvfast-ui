@@ -66,9 +66,11 @@ SQL or every permission rule. These behaviours have **only** simulator (or stub)
   `_link_titles` and the MandatoryError body (both shaped in the tests from Frappe's source), `download_template` and
   `export_query` (unapproved read / writes an Access Log).
 - **Not simulated at all:** `frappe.utils.print_format.download_pdf` (form PDF — only the URL shape is tested).
-- **Realtime:** a fake port only; `createSocketRealtime` is a skeleton, no socket.io session has been run. 0.11.0-rc.1 adds
-  named events (`on`, `subscribeTask`), `createManualRealtime`, `FrappeProvider realtime`, `FrappeProgressDialog` and
-  `useFrappeNotifications` — all exercised over a fake socket / host-fed hub only (no socket.io session, no nginx path).
+- **Realtime:** the tests use a fake port / host-fed hub. `createSocketRealtime` follows Frappe 15.117's room protocol
+  (`realtime/handlers/frappe_handlers.js`); a live socket.io session on a site has not been run by the package's tests.
+  0.11.0-rc.1 adds named events (`on` / `subscribeEvent`, `subscribeTask`), `createManualRealtime`, `FrappeProvider
+  realtime` (lists, views, forms, the provider's progress dialog), `FrappeProgressDialog` and `useFrappeNotifications`;
+  no nginx path has been exercised.
 - **Permissions with restricted users, User Permissions and sharing:** simulator and recorded role lists only.
 
 ## Not implemented
@@ -330,7 +332,12 @@ Documented with screenshots in docs/VALIDATION.md and docs/FEATURES.md.
   and on the first edit; no mentions / image upload / table editing in the editor.
 - C-24 Date `options` JSON is ignored; C-25 Datetime has no typed entry.
 - A-23: the collapsed rail has no flyout for a group's children; no loading skeleton.
-- A-61: the global session-expiry handler is opt-in (`onSessionExpired`), not a default redirect.
+- A-61: the global session-expiry handler is opt-in (`onSessionExpired`), not a default redirect (Desk 15 redirects to
+  `/login`; pass `"redirect"`, or the app's own handler for pages guests may open).
+- Feedback (0.11.0-dev.11): the message dialog shows refusals of the package's own actions (save, submit, cancel,
+  delete, workflow); a failed LOAD keeps its inline box with Retry, and an app's own calls show what the app shows.
+  The Server Error dialog has "Copy error to clipboard", not Desk's "Report" e-mail. The progress dialog needs a
+  realtime port with `subscribeEvent`; it has not been run against a live site by the package's tests.
 - E-14: the Report view keeps its own totals card (shipped views frozen); totals are not sent with exports.
 - E-19: no CSV preview; `FrappeReportView` has no `export_query` entry.
 - D-64: tint-pill text is mixed 45 % with the foreground (0.8.0-dev.7): ≥ 5.31:1 computed over white, Glass and a darker

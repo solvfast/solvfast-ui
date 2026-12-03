@@ -145,9 +145,11 @@ export interface FrappeProviderProps {
   linkTitleDoctypes?: readonly string[];
   /**
    * 0.11.0-rc.1 (GAP-04), opt-in: one realtime port for everything below — `createSocketRealtime(socket)` over the app's
-   * own Socket.IO client, or `createManualRealtime()` fed by the app. Lists (`list_update` → reload), forms
+   * own Socket.IO client (`connectFrappeRealtime` / `useFrappeSocketRealtime`), or `createManualRealtime()` fed by the
+   * app. Lists — FrappeListView, every `useFrappeList` page and the views (`list_update` → reload; merged dev.10), forms
    * (`doc_update` → refresh a clean form / "modified after you opened it" with Reload on a dirty one), progress
-   * (`useFrappeProgress`, `FrappeProgressDialog`) and the bell (`useFrappeNotifications`) use it when not given their own.
+   * (the message host's site-wide publish_progress dialog — dev.11 —, `useFrappeProgress`, `FrappeProgressDialog`) and the
+   * bell (`useFrappeNotifications`) use it when not given their own; `useDoctypeRealtime` for an app's own list.
    * Default: none (no realtime, as before). An outer provider's is inherited.
    */
   realtime?: RealtimePort;
@@ -241,9 +243,14 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
     return () => { offQ(); offM(); };
   }, [activeQc, !!onSessionExpired]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = serverMessages === "show" ? value : undefined;
-  const named = doctypeLabels || doctypeNames ? <FrappeDoctypeNames labels={doctypeLabels} doctypes={doctypeNames}>{children}</FrappeDoctypeNames> : children;
-  let inner = <SettingsContext.Provider value={settings}>{named}</SettingsContext.Provider>;
-  if (serverMessages) inner = <FrappeMessagesProvider source={source} onAlert={onAlert}>{inner}</FrappeMessagesProvider>;
+  // Merged rc.5 + dev.11: the message host sits INSIDE the settings and the DocType names, so its dialogs (showError,
+  // Server Error) use the same names and the same traceback right as the error states; it receives the provider's
+  // realtime port (site-wide publish_progress) and the resolved traceback right (developerMode AND canSeeTraceback).
+  let inner: React.ReactNode = serverMessages
+    ? <FrappeMessagesProvider source={source} onAlert={onAlert} realtime={settings.realtime} canSeeTraceback={!!(settings.developerMode && settings.canSeeTraceback)}>{children}</FrappeMessagesProvider>
+    : children;
+  if (doctypeLabels || doctypeNames) inner = <FrappeDoctypeNames labels={doctypeLabels} doctypes={doctypeNames}>{inner}</FrappeDoctypeNames>;
+  inner = <SettingsContext.Provider value={settings}>{inner}</SettingsContext.Provider>;
   inner = <FrappeContext.Provider value={value}>{inner}</FrappeContext.Provider>;
   return own ? <QueryClientProvider client={own}>{inner}</QueryClientProvider> : inner;
 }

@@ -10,6 +10,9 @@
  * - More than `maxItems` (default 4): the first item, a "More" menu with the hidden middle items, and the last
  *   `maxItems - 2` items.
  * - The separator points the reading way (RTL) and the nav's name is translated ("Breadcrumb" / "مسار التنقل").
+ * - `trailing` (merged 0.11.0-dev.13): the trail leads to a title shown after it (AppShell `breadcrumbs`, the top bar's
+ *   <h1>) — every item is a step, none is the current page, and a separator follows the last. AppShell's breadcrumbs
+ *   are this component (one breadcrumb implementation).
  */
 import * as React from "react";
 import {
@@ -39,11 +42,15 @@ export interface BreadcrumbsProps {
   className?: string;
   /** Overrides the translated nav name. */
   "aria-label"?: string;
+  /** Merged 0.11.0-dev.13: the items lead to a title rendered after the trail — no current item, a separator after the last. */
+  trailing?: boolean;
+  /** Data attributes for the nav (e.g. `data-shell-breadcrumbs`). */
+  [data: `data-${string}`]: string | undefined;
 }
 
 const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-label": ariaLabel }: BreadcrumbsProps) {
+export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-label": ariaLabel, trailing = false, ...data }: BreadcrumbsProps) {
   const { t } = useLocale();
   if (!items.length) return null;
   const max = Math.max(3, maxItems);
@@ -51,7 +58,7 @@ export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-
   const head = collapse ? items.slice(0, 1) : items;
   const hidden = collapse ? items.slice(1, items.length - (max - 2)) : [];
   const tail = collapse ? items.slice(items.length - (max - 2)) : [];
-  const last = items[items.length - 1];
+  const last = trailing ? undefined : items[items.length - 1];
   const keyOf = (it: BreadcrumbsItem, i: number) => it.id ?? `${i}:${typeof it.label === "string" ? it.label : ""}`;
 
   const crumb = (it: BreadcrumbsItem) => {
@@ -85,7 +92,7 @@ export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-
   ));
 
   return (
-    <Breadcrumb {...(ariaLabel ? { "aria-label": ariaLabel } : {})} className={cn("min-w-0", className)} data-breadcrumbs="">
+    <Breadcrumb {...data} {...(ariaLabel ? { "aria-label": ariaLabel } : {})} className={cn("min-w-0", className)} data-breadcrumbs="">
       <BreadcrumbList className="flex-nowrap overflow-hidden">
         {row(head, 0)}
         {collapse ? (
@@ -112,6 +119,7 @@ export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-
             {row(tail, items.length - tail.length)}
           </>
         ) : null}
+        {trailing ? <BreadcrumbSeparator /> : null}
       </BreadcrumbList>
     </Breadcrumb>
   );

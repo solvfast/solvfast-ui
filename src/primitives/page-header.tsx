@@ -16,7 +16,7 @@ import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryBut
 
 /* ---- The shell's page title: PageHeaders publish, AppShell shows it in its top bar ------------------------------ */
 
-interface ShellTitleApi {
+export interface ShellTitleApi {
   publish: (id: string, title: Localized) => void;
   unpublish: (id: string) => void;
   /** Run 1 (A-42 / G19): the top bar's title element, for a PageHeader whose node title (e.g. an EditableTitle) becomes
