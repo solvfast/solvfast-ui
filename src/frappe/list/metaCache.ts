@@ -33,9 +33,3 @@ export function writeMetaCache<B>(key: string, modified: string, bundle: B): voi
     s.setItem(INDEX, JSON.stringify(index));
   } catch { /* storage unavailable or full: no cache */ }
 }
-
-/** Forget every stored meta (e.g. on logout). */
-export function clearMetaCache(): void {
-  const s = store(); if (!s) return;
-  try { for (const k of JSON.parse(s.getItem(INDEX) ?? "[]") as string[]) s.removeItem(k); s.removeItem(INDEX); } catch { /* ignore */ }
-}

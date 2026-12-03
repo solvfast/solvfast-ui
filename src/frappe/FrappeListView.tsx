@@ -93,7 +93,12 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * plus the tag stats unless List View Settings `disable_sidebar_stats`; clicking a value filters the list. Adds
    * "Toggle Sidebar" to the list menu. Off by default (no extra requests); `true` = open, `{ open: false }` = closed.
    */
-  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean };
+  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean;
+    /** 0.11.0 final acceptance (INV G-2): `false` drops the "Assigned To" counts (as does a `fields` list without
+     *  `assigned_to`). Default on, as Desk's sidebar (parity C-04). Frappe's `get_group_by_count(field="assigned_to")`
+     *  counts ToDo rows over a sub-query built with `frappe.qb.get_query` (desk/listview.py:36-61), which applies no user
+     *  permission — the counts may cover records the user cannot read (a Frappe-core disclosure; Desk shows the same). */
+    assignedTo?: boolean };
   /** Reload on the server's `list_update` (debounced 2 s, 15 s for large tables; not while rows are selected). Default:
    *  the FrappeProvider's `realtime`; `false`: off. */
   realtime?: RealtimePort | false;
@@ -377,7 +382,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     if (!sidebarCfg || !f.meta) return undefined;
     const meta = f.meta;
     const own = Array.isArray(f.userSettings?.group_by_fields) ? (f.userSettings!.group_by_fields as unknown[]).map(String) : [];
-    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own])].filter((x) => x === "assigned_to" || meta.known.has(x));
+    // G-2: the host may drop "assigned_to" (`sidebar.assignedTo: false`); default kept for Desk parity
+    const optIn = (sidebarCfg as { assignedTo?: boolean }).assignedTo !== false;
+    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own].filter((x) => x !== "assigned_to" || optIn))].filter((x) => x === "assigned_to" || meta.known.has(x));
     const labelOf = (x: string) => (x === "assigned_to" ? t("listAssigned") : x === "owner" ? t("listOwner") : meta.filterFields.find((ff) => ff.name === x)?.label ?? x);
     const userFields = Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options === "User").map((d) => d.fieldname).concat(["owner", "modified_by"]);
     const checkFields = [...meta.fieldtypes.entries()].filter(([, ft]) => ft === "Check").map(([n]) => n);
@@ -385,7 +392,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       <FrappeGroupBySidebar doctype={doctype} client={c} fields={fields} filters={f.request?.filters} labelOf={labelOf} userName={f.userName}
         userFields={userFields} checkFields={checkFields} user={session?.user} tags={sidebarCfg.tags !== false && !f.settings?.disable_sidebar_stats} />
     );
-  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, (sidebarCfg as { assignedTo?: boolean } | null)?.assignedTo, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const server = typeof serverStorage === "object" ? serverStorage : serverStorage ? {} : null;
   const storage = React.useMemo(() => {
     if (rest.storage !== undefined || !server || !f.ready) return rest.storage;

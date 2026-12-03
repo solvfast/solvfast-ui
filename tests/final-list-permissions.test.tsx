@@ -312,3 +312,18 @@ describe("FINAL-LIST core: ListView / ImageView / row actions / Kanban", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 });
+
+describe("FINAL-LIST G-2: the host can drop the Assigned To counts (Frappe-core disclosure; default kept for Desk parity)", () => {
+  it("default asks assigned_to (as Desk); sidebar.assignedTo=false never asks it", async () => {
+    const asked: string[] = [];
+    const extra: Extra = (m, a) => (m === "frappe.desk.listview.get_group_by_count" ? (asked.push(String(a.field)), ok([])) : undefined);
+    mountList({ roles: ["System Manager"], props: { sidebar: true }, extra });
+    await ready();
+    await waitFor(() => expect(asked).toContain("assigned_to"));
+    cleanup(); asked.length = 0;
+    mountList({ roles: ["System Manager"], props: { sidebar: { assignedTo: false } }, extra });
+    await ready();
+    await waitFor(() => expect(asked).toContain("owner"));
+    expect(asked).not.toContain("assigned_to");
+  });
+});
