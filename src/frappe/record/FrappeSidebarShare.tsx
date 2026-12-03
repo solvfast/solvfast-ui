@@ -27,6 +27,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc, usePermissions } from "../hooks";
+import { permitted } from "../services/permissions";
 import { applyDocInfoChange } from "../services/cache";
 import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
 import {
@@ -71,8 +72,11 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
   const loaded = useDoc(unsaved ? undefined : doctype, unsaved ? undefined : name);
   const meta = useRecordMeta(doctype);
   const perms = usePermissions(meta.data, loaded.data?.doc, info.data);
-  const canShare = !readOnly && !unsaved && canShareDocument({ share: perms.can("share"), user: session?.user, sharingDisabled });
-  const canGrant = { write: perms.can("write"), submit: perms.can("submit") };
+  // 0.11.0 (owner task §5.2 / §5.5): the share right of THIS document, fail closed — only once the document and its docinfo
+  // are read (not the role rows alone while they load: an if_owner share right is not a grant on someone else's record)
+  const known = !!info.data && !!loaded.data;
+  const canShare = !readOnly && !unsaved && known && canShareDocument({ share: permitted(perms, "share"), user: session?.user, sharingDisabled });
+  const canGrant = { write: known && permitted(perms, "write"), submit: known && permitted(perms, "submit") };
 
   const [open, setOpen] = React.useState(false);
   const [rows, setRows] = React.useState<DocShareRow[]>([]);
@@ -129,7 +133,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       {heading ? (
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden />{headingText}</span>
-          {!unsaved ? (
+          {canShare ? (
             <button type="button" onClick={() => void show()} aria-label={labels?.open ?? t("socShareOpen")} title={labels?.open ?? t("socShareOpen")}
               className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -142,7 +146,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       )}
       {/* rc.3: without the heading row (a rail card) the "+" is gone — an explicit button keeps sharing reachable, also
           before anyone is shared with (the avatars are then empty) */}
-      {!heading && !unsaved ? (
+      {!heading && canShare ? (
         <button type="button" onClick={() => void show()} data-share-open=""
           className="inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Plus className="h-3 w-3" aria-hidden />{labels?.open ?? t("socShareOpen")}

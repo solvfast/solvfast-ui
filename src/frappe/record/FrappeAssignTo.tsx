@@ -54,7 +54,7 @@ export interface FrappeAssignToProps extends Pick<AssigneeGroupProps, "variant" 
  * ToDo-based assignment. List from `docinfo.assignments` (uncapped); after add / remove the docinfo is re-fetched — the
  * 5-row list `assign_to.add` returns is never used as the source of truth (docs 14 A2). Unsaved documents cannot be assigned.
  */
-export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign = true, canWrite: canWriteProp, searchUsers, onChanged, layout = "group", allowComplete, bundle, userGroups = true, comment, threePriorities, ...rest }: FrappeAssignToProps) {
+export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: canAssignProp, canWrite: canWriteProp, searchUsers, onChanged, layout = "group", allowComplete, bundle, userGroups = true, comment, threePriorities, ...rest }: FrappeAssignToProps) {
   const { t } = useLocale();
   const c = useRecordApi();
   const actions = useDocAction();
@@ -66,6 +66,12 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign = t
   const metaQ = useMetaBundle(canWriteProp === undefined && !bundle && !doc.__islocal ? doc.doctype : undefined);
   const perms = usePermissions(bundle ?? metaQ.data, doc, info);
   const canWrite = canWriteProp ?? (perms.known && !!perms.can?.("write"));
+  // 0.11.0 (owner task §5.1 / §5.2 — match the server, fail closed): Frappe's assign_to.add checks only READ on the record
+  // (frappe/desk/form/assign_to.py:67-68 `check_permission()`, default "read"; an assignee without access gets a share with
+  // ignore_share_permission) and Desk shows the "+" to every reader (form_sidebar.html:50). So "Add to ToDo" needs the read
+  // right as KNOWN for this record — unknown / loading / errored rights → hidden — unless the host decides (`canAssign`).
+  // Before: true by default, also while nothing was known.
+  const canAssign = canAssignProp ?? (canWriteProp === true || (perms.known && !!perms.can?.("read")));
   const assignees = React.useMemo(
     () => (info?.assignments ?? []).filter((a: AssignmentInfo) => !!a.owner).map((a) => ({
       id: a.owner, name: info?.user_info?.[a.owner]?.fullname ?? a.owner, image: info?.user_info?.[a.owner]?.image ?? null,

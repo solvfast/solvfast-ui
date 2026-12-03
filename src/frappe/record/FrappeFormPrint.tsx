@@ -12,6 +12,10 @@
  * P36e: the presentation is Core `PrintViewDialog` / `PrintView` (`variant="page"` renders Desk's print page in place,
  * with `onBack` as Desk's "Form" button); this component keeps the server integration.
  */
+import { usePermissions } from "../hooks/usePermissions";
+import { permitted } from "../services/permissions";
+import { useRecordDocInfo } from "./data";
+import type { MetaBundle } from "../contract";
 import * as React from "react";
 import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,7 +70,11 @@ export function FrappeFormPrint({ doc, meta, open, onOpenChange, settings, dirty
   const [pdfError, setPdfError] = React.useState<unknown>(null);
   const isNew = !!doc.__islocal;
   const statusOk = printAllowedForStatus(meta, doc, settings);
-  const allowed = !isNew && statusOk && canPrint !== false;
+  // 0.11.0 (owner task §5.2, fail closed): the host's decision, else the user's print right on THIS document (its meta's
+  // rows × the session's roles, overlaid with docinfo) — unknown → not allowed. Before: `canPrint !== false` (omitted = allowed).
+  const info = useRecordDocInfo(canPrint === undefined && !isNew ? doc.doctype : undefined, doc.name);
+  const derived = usePermissions(canPrint === undefined ? ({ doctype: meta.name, meta, children: {} } as unknown as MetaBundle) : undefined, doc, info.data);
+  const allowed = !isNew && statusOk && (canPrint ?? permitted(derived, "print"));
 
   React.useEffect(() => {
     if (!open || !allowed) return;
