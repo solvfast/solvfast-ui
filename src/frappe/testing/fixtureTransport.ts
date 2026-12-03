@@ -1134,16 +1134,19 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     },
     "frappe.desk.reportview.delete_items": (a) => {
       const items = (parse(a.items) as string[]) ?? [];
-      if (!P) { for (const n of items) handlers["frappe.client.delete"]({ doctype: a.doctype, name: n }, store, ctx); return {}; }
+      // reportview.py:586-624: up to 10 names run inline and the answer is `{message: <names not deleted>}`; more are
+      // queued (no answer — kept as `{}` here, the simulator has no queue)
+      const inline = items.length <= 10;
+      if (!P) { for (const n of items) handlers["frappe.client.delete"]({ doctype: a.doctype, name: n }, store, ctx); return inline ? { message: [] } : {}; }
       // P on: delete_bulk (reportview.py:588-616) — each item on its own, failures retried once, then reported by a
-      // REALTIME msgprint (kept in store.published); the HTTP answer is empty either way
+      // REALTIME msgprint (kept in store.published) and, inline, in the answer
       const attempt = (names: string[]) => names.filter((n) => { try { handlers["frappe.client.delete"]({ doctype: a.doctype, name: n }, store, ctx); return false; } catch { return true; } });
       let failed = attempt([...items].sort().reverse());
       if (failed.length && failed.length !== items.length) failed = attempt(failed);
       store.published.push(failed.length
         ? { event: "msgprint", title: "Bulk Operation Failed", message: `Failed to delete ${failed.length} documents: ${failed.join(", ")}` }
         : { event: "msgprint", title: "Bulk Operation Successful", message: "Deleted all documents successfully" });
-      return {};
+      return inline ? { message: failed } : {};
     },
     "frappe.rename_doc": (a) => {
       const doctype = String(a.doctype), old = String(a.old), next = String(a.new);

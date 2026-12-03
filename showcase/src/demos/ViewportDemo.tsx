@@ -9,6 +9,7 @@ import { ArrowLeft, ExternalLink, Languages, Monitor, Smartphone, Tablet } from 
 import { Button, cn, useLocale, useTheme } from "@ui";
 import { PAGES } from "../routes";
 import { useTr } from "../i18n";
+import { readProfile } from "../../../playground/src/demo/permission-profiles";
 
 export const VIEWPORT_WIDTHS = [360, 375, 390, 414, 430, 768, 1280] as const;
 const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896, 430: 932, 768: 1024, 1280: 900 };
@@ -29,7 +30,8 @@ export default function ViewportDemo() {
   const [{ section, width }, setState] = React.useState(parse);
   React.useEffect(() => { const on = () => setState(parse()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
   const go = (s: string, w: number) => { history.replaceState(null, "", `#vp${w}-${s}`); setState({ section: s, width: w }); };
-  const src = `${location.pathname}${location.search}#${section}`;
+  // the Permissions Playground carries the chosen profile into the frame (works without storage)
+  const src = `${location.pathname}${location.search}#${section === "ref-permissions" ? `perm-${readProfile()}` : section}`;
   const h = HEIGHT[width] ?? 900;
   return (
     <div className="sf-app min-h-screen bg-background text-foreground" data-testid="viewport-demo">

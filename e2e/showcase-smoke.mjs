@@ -472,7 +472,9 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await sec.getByRole("button", { name: T("Delete", "حذف") }).first().waitFor();          // bulk bar (System Manager)
     await sec.getByRole("radio", { name: /Sales User/ }).click();
     await sec.locator("tbody tr").first().waitFor({ timeout: 10_000 });
-    await sec.getByRole("checkbox").nth(1).click();
+    await page.waitForTimeout(500);
+    // 0.11.0 final (LIST M2): row checkboxes only when some action on the selection is authorized
+    if (await sec.getByRole("checkbox").count() > 1) await sec.getByRole("checkbox").nth(1).click();
     await page.waitForTimeout(300);
     if (await sec.getByRole("button", { name: T("Delete", "حذف") }).count()) throw new Error("bulk Delete offered without the right");
     const scenario = sec.locator(`[aria-label="${T("Scenario", "السيناريو")}"]`);
@@ -604,7 +606,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.waitForTimeout(400);
     if ((await sec.locator("text=canImport(meta, roles, level0)").locator("xpath=..").innerText()).includes(T("no", "لا"))) throw new Error("Data Entry cannot import");
   });
-  await check("frappe import/export: Export for everyone, Import → FrappeDataImport on the simulated server, 403s in the dialog", async () => {
+  await check("frappe import/export: Export with the export right, Import → FrappeDataImport on the simulated server, 403s in the dialog", async () => {
     const sec = await go(page, "frappe-import-export");
     // the Export dialog's button follows the page language (it was matched as /^Export$/ in both languages — stale)
     const EXPORT_BUTTON = new RegExp(`^${T("Export", "تصدير")}$`);
@@ -629,21 +631,28 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.getByRole("dialog").getByRole("button", { name: EXPORT_BUTTON }).click();
     await page.getByRole("dialog").getByText(/Not permitted|غير مسموح/).first().waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");
-    // Sales User: Export offered (Desk), Import not; exporting records → the simulated server's 403 in the dialog
+    // Sales User (read / report / print / email, no export): 0.11.0 final — Export follows canExport (no longer Desk's
+    // "Export for everyone"), Import needs the import right: neither in the ⋯ menu nor in the selection's Actions
     await sec.locator(`[aria-label="${T("Session", "الجلسة")}"]`).getByRole("radio", { name: /Sales User/ }).click();
     await list.locator("tbody tr").first().waitFor({ timeout: 10_000 });
-    await list.getByTestId("sf-list-menu").click();
-    const items = await page.getByRole("menuitem").allInnerTexts();
-    if (items.some((x) => /^(Import|استيراد)$/.test(x.trim()))) throw new Error("Import offered to Sales User");
-    if (!items.some((x) => x.trim() === T("Export", "تصدير"))) throw new Error(`Export missing for Sales User: ${items.join(", ")}`);
-    await page.keyboard.press("Escape");
-    await list.locator("tbody tr").first().getByRole("checkbox").click();
-    // P36: header mode is the default — the selection's Export is an item of the Actions menu (Desk), not a bar button
-    await sec.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
-    await page.getByRole("menuitem", { name: T("Export", "تصدير"), exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: EXPORT_BUTTON }).click();
-    await page.getByRole("dialog").getByText(/Not permitted|غير مسموح/).first().waitFor({ timeout: 5000 });
-    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    const menu = list.getByTestId("sf-list-menu");
+    if (await menu.count()) {
+      await menu.click();
+      const items = (await page.getByRole("menuitem").allInnerTexts()).map((x) => x.trim());
+      if (items.some((x) => /^(Import|استيراد|Export|تصدير)$/.test(x))) throw new Error(`Import / Export offered to Sales User: ${items.join(", ")}`);
+      await page.keyboard.press("Escape");
+    }
+    const box = list.locator("tbody tr").first().getByRole("checkbox");
+    if (await box.count()) {
+      await box.click();
+      const actions = sec.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true });
+      if (await actions.count()) {
+        await actions.first().click();
+        if (await page.getByRole("menuitem", { name: T("Export", "تصدير"), exact: true }).count()) throw new Error("selection Export offered to Sales User");
+        await page.keyboard.press("Escape");
+      }
+    }
   });
   await check("frappe rtl: two panes with their own dir/lang; html keeps the page's", async () => {
     const sec = await go(page, "frappe-rtl");
@@ -828,8 +837,14 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   // ---- Permissions Playground (#ref-permissions): per SIMULATED profile, what must be absent / present — opened menus
   // included (every [aria-haspopup=menu] trigger in the demo is opened: it must hold ≥ 1 item, never an empty menu).
   const PROFILE_IDS = ["full", "read-only", "restricted-actions", "zero-transitions", "limited-fields", "mixed-records", "admin", "developer"];
+  // accessible names, matched exactly: aria-label, else the text without a menu item's shortcut hint (Ctrl+P …)
   const permNames = async (root) => root.evaluate((el) => [...el.querySelectorAll("button,a,[role=menuitem],[role=tab],[role=menuitemcheckbox]")]
-    .filter((x) => x.getClientRects().length).map((x) => (x.getAttribute("aria-label") || x.textContent || "").trim().replace(/\s+/g, " ")).filter(Boolean));
+    .filter((x) => x.getClientRects().length).map((x) => {
+      if (x.getAttribute("aria-label")) return x.getAttribute("aria-label").trim();
+      const c = x.cloneNode(true);
+      c.querySelectorAll(".tracking-widest, kbd, [aria-hidden=true]").forEach((k) => k.remove());
+      return (c.textContent || "").trim().replace(/\s+/g, " ");
+    }).filter(Boolean));
   for (const pid of PROFILE_IDS) {
     await check(`ref-permissions: profile ${pid} — absent / present, no empty menu, lifecycle, fields, navigation`, async () => {
       await page.goto("about:blank");
@@ -847,6 +862,14 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
       const absent = (await w.getAttribute("data-perm-absent")).split("|").filter(Boolean);
       const present = (await w.getAttribute("data-perm-present")).split("|").filter(Boolean);
       const seen = new Set(await permNames(w));
+      // every form tab (the Parts table with Add Row is on Pricing, Internal notes on Notes)
+      const tabs = w.getByTestId("perm-form").getByRole("tab");
+      for (let i = 0; i < await tabs.count(); i++) {
+        await tabs.nth(i).click();
+        await page.waitForTimeout(250);
+        for (const n of await permNames(w.getByTestId("perm-form"))) seen.add(n);
+      }
+      await tabs.first().click();
       const triggers = w.locator('button[aria-haspopup="menu"]');
       for (let i = 0; i < await triggers.count(); i++) {
         const t = triggers.nth(i);
@@ -901,6 +924,17 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.getByRole("alertdialog").or(page.getByRole("dialog")).first().waitFor({ timeout: 10_000 });
     await page.keyboard.press("Escape");
   });
+  await check("ref-feedback-save: a server alert and the host's alert after a save", async () => {
+    await page.goto("about:blank"); await page.goto(`${BASE}#ref-feedback-save`);
+    const box = page.getByTestId("save-feedback");
+    await box.getByRole("tab").first().waitFor({ timeout: 20_000 });
+    await box.getByRole("button", { name: T("Server sends a \"Saved\" alert", "الخادم يرسل تنبيه «تم الحفظ»") }).click();
+    await page.getByText("Saved — the customer was notified").first().waitFor({ timeout: 10_000 });
+    const subject = box.getByRole("textbox").first();
+    await subject.fill("UPS battery replacement (checked)");
+    await box.getByRole("button", { name: T("Save", "حفظ"), exact: true }).first().click();
+    await page.getByText(T("Saved SR-0007", "تم حفظ SR-0007")).first().waitFor({ timeout: 10_000 });
+  });
   await check("ref-permissions: mixed records — bulk Delete over his own and another's: the server refuses the other", async () => {
     await page.goto("about:blank"); await page.goto(`${BASE}#perm-mixed-records`);
     const list = page.locator('[data-perm-profile="mixed-records"]').getByTestId("perm-list");
@@ -929,6 +963,12 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     if (y < -5 || y > 300) throw new Error(`inner section not scrolled to (top ${Math.round(y)})`);
     await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app`);
     await page.locator("[data-perm-app]").waitFor({ timeout: 20_000 });
+    // an inner section whose page id is not its prefix (override map)
+    await page.goto("about:blank"); await page.goto(`${BASE}#ref-sayr-new`);
+    await page.locator("#ref-sayr-create-content #ref-sayr-new").waitFor({ timeout: 20_000 });
+    // the frame carries its profile in the address (no storage needed)
+    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app-read-only`);
+    await page.locator('[data-perm-app="read-only"]').waitFor({ timeout: 20_000 });
   });
   await check("theme + language toggles", async () => {
     await go(page, "button");
@@ -1000,13 +1040,27 @@ for (const [pid, lang] of [["read-only", "en"], ["full", "ar"], ["read-only", "a
     await page.goto(`${BASE}#perm-${pid}`);
     await page.locator(`[data-perm-profile="${pid}"]`).waitFor({ timeout: 20_000 });
     if (await overflow(page) > 0) throw new Error("playground scrolls sideways");
-    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app`);
+    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app-${pid}`);
     await page.locator("[data-card]").first().waitFor({ timeout: 20_000 });
     if (await overflow(page) > 0) throw new Error("app frame scrolls sideways");
     const add = await page.getByRole("button", { name: lang === "ar" ? /إضافة/ : /^Add Service Request/ }).count();
     if ((pid === "full") !== !!add) throw new Error(`+ Add ${add}`);
     const cardActions = await page.locator("[data-card]").first().locator('button[aria-haspopup="menu"]').count();
     if (pid === "read-only" && cardActions) throw new Error("row action menu on a read-only card");
+    // a record's ⋯ actions open as a sheet on a phone: Delete only for the full profile
+    await page.locator("[data-card]").filter({ hasText: "Chiller not cooling" }).locator("a").first().click();
+    await page.locator("[data-perm-app-record]").getByRole("tab").first().waitFor({ timeout: 20_000 });
+    if (await overflow(page) > 0) throw new Error("record scrolls sideways");
+    const more = page.locator("[data-perm-app-record]").getByRole("button", { name: lang === "ar" ? "القائمة" : "Menu", exact: true });
+    await more.click();
+    const sheet = page.locator('[role="menu"], [role="dialog"]').last();
+    await sheet.waitFor({ timeout: 5000 });
+    const delName = new RegExp(`^${lang === "ar" ? "حذف" : "Delete"}`);
+    const del = await sheet.getByRole("menuitem", { name: delName }).or(sheet.getByRole("button", { name: delName })).count();
+    if ((pid === "full") !== !!del) throw new Error(`Delete in the record's ⋯ sheet: ${del}`);
+    await page.keyboard.press("Escape");
+    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app-${pid}`);
+    await page.locator("[data-card]").first().waitFor({ timeout: 20_000 });
     await page.getByTestId("sf-list-controls").click();
     await page.getByRole("dialog").waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");

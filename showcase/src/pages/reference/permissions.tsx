@@ -30,7 +30,7 @@ import {
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
-import { RefProvider, RequestLog, useLog, useRefSite } from "./shared";
+import { RefProvider, RequestLog, simRights, useLog, useRefSite } from "./shared";
 
 const TRACE = "Traceback (most recent call last):\n  File \"apps/frappe/frappe/app.py\", line 114, in application\n    response = frappe.api.handle(request)\n  File \"apps/service_desk/service_desk/doctype/service_request/service_request.py\", line 42, in validate\n    frappe.throw(_(\"Estimated cost exceeds the approval limit\"))\nfrappe.exceptions.ValidationError: Estimated cost exceeds the approval limit";
 const refusals = createRefusalDialogs();
@@ -138,11 +138,13 @@ function AppFrame({ p }: { p: PlaygroundProfile }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={phone ? "outline" : "default"} className="gap-1.5" onClick={() => setPhone(false)} aria-pressed={!phone}><Monitor className="size-4" aria-hidden />{tr(l("Desktop width", "عرض سطح المكتب"))}</Button>
         <Button size="sm" variant={phone ? "default" : "outline"} className="gap-1.5" onClick={() => setPhone(true)} aria-pressed={phone} data-testid="perm-phone-frame"><Smartphone className="size-4" aria-hidden />{tr(l("Phone frame (390 px)", "إطار الهاتف (390 بكسل)"))}</Button>
-        <a className="text-xs font-medium text-primary hover:underline" href="#demo-perm-app" target="_blank" rel="noreferrer">{tr(l("Open full screen", "فتح بملء الشاشة"))}</a>
+        <a className="text-xs font-medium text-primary hover:underline" href={`#demo-perm-app-${p.id}`} target="_blank" rel="noreferrer">{tr(l("Open full screen", "فتح بملء الشاشة"))}</a>
       </div>
+      <div className={cn(phone ? "max-w-full overflow-x-auto" : "")}>
       <div className={cn("overflow-hidden rounded-2xl border border-border", phone && "mx-auto w-fit rounded-[28px] border-[10px] border-foreground/80")}>
-        <iframe key={`${p.id}-${phone}`} src="./#demo-perm-app" title={tr(l("Service Desk app under the selected profile", "تطبيق مكتب الخدمة بالملف المختار"))}
+        <iframe key={`${p.id}-${phone}`} src={`./#demo-perm-app-${p.id}`} title={tr(l("Service Desk app under the selected profile", "تطبيق مكتب الخدمة بالملف المختار"))}
           data-testid="perm-app-frame" className={cn("block bg-background", phone ? "h-[844px] w-[390px]" : "h-[640px] w-full")} />
+      </div>
       </div>
     </div>
   );
@@ -194,7 +196,7 @@ export function RefPermissionsPage() {
               <refusals.RefusalBridge />
               <div className="space-y-3" data-testid="perm-form">
                 <ForcedSave name={record} onLog={push} />
-                <FrappeForm key={record} doctype={SR} name={record} guardUnload={false} onSaved={(d: FrappeDoc, a) => push(`saved ${a} → ${d.name}`)} aside={<Rail name={record} />} />
+                <FrappeForm key={record} doctype={SR} name={record} guardUnload={false} connections={{ hideWhenEmpty: true, ...simRights(site.transport) }} onSaved={(d: FrappeDoc, a) => push(`saved ${a} → ${d.name}`)} aside={<Rail name={record} />} />
               </div>
             </RefProvider>
           </Example>
