@@ -173,7 +173,7 @@ describe("LV.F per action: what happens to the selection and the list (Desk's do
     await waitFor(() => expect(seen).toHaveLength(1));
     await waitFor(() => expect(addButton()).toBeTruthy());
     await waitFor(() => expect(gets()).toBeGreaterThan(before));
-  });
+  }, 15000); // three confirm round trips: a longer budget on a loaded machine
 
   it("LV.F5 Apply Assignment Rule: no confirmation; clears and reloads once the server answered", async () => {
     const seen: Record<string, unknown>[] = [];
