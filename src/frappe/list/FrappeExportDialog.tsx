@@ -32,7 +32,7 @@ export interface FrappeExportDialogProps {
   selectedNames?: string[];
   /** The list's current filters, offered as "Filtered Records" when nothing is selected. */
   filters?: FrappeFilter[];
-  /** The user's rights per permlevel (`usePermissions().levels`); restricts the fields offered. Unknown → all exportable fields. */
+  /** The user's rights per permlevel (`usePermissions().levels`); restricts the fields offered. Unknown → permlevel-0 fields only (0.11.0 final acceptance, fail closed). */
   levels?: DocPermissions;
   /** Desk's `exporting_for`: the list opens the exporter for "Insert New Records" (bulk_operations.js:465-468). */
   importType?: ImportType;

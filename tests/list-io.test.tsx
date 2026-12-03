@@ -136,9 +136,11 @@ describe("Export field picker (data_exporter.js:265-357, exporter.py:52-110)", (
   } as unknown as MetaBundle;
 
   it("groups: the DocType under its name, child tables under the TABLE FIELDNAME (exporter.py:63-67); ID first, autoname field hides ID", () => {
-    const groups = exportPickerGroups(bundle);
+    const groups = exportPickerGroups(bundle, { levels: [{ read: true }, { read: true }] });
     expect(groups.map((g) => g.key)).toEqual(["Order", "items", "tags"]);
-    expect(groups[0].fields.map((f) => f.fieldname)).toEqual(["code", "note", "photo"]); // no Section Break / lft / virtual / Table; Attach IS exportable; no "name" (autoname field:)
+    expect(groups[0].fields.map((f) => f.fieldname)).toEqual(["code", "note", "photo"]);
+    // 0.11.0 final acceptance (fail closed): rights unknown → permlevel-0 fields only (`note` is permlevel 1)
+    expect(exportPickerGroups(bundle)[0].fields.map((f) => f.fieldname)).toEqual(["code", "photo"]); // no Section Break / lft / virtual / Table; Attach IS exportable; no "name" (autoname field:)
     expect(groups[0].fields.find((f) => f.fieldname === "code")?.mandatory).toBe(true);
     expect(groups[1].fields.map((f) => f.fieldname)).toEqual(["name", "item", "qty"]);
     expect(groups[1].reqd).toBe(true);
