@@ -34,8 +34,10 @@ export interface PermissionsResult {
    *  state comes from the state's `allow_edit` roles that cannot be checked) — show "permissions unknown", not "forbidden". */
   known: boolean;
   /** 0.11.0 (owner task §5.5): fail closed — `known && can(ptype, permlevel)`. Use it to decide whether a MUTATION
-   *  control is drawn: unknown / loading rights never show one. (`can` alone answers the rights as computed.) */
-  permitted(ptype: PermType, permlevel?: number): boolean;
+   *  control is drawn: unknown / loading rights never show one. (`can` alone answers the rights as computed.)
+   *  Always set by `usePermissions`; optional only so hand-built results keep compiling — `perms.permitted?.(p)` is
+   *  then falsy (fail closed), and `permitted(perms, p)` (services) works on either. */
+  permitted?(ptype: PermType, permlevel?: number): boolean;
 }
 
 export function usePermissions(bundle?: MetaBundle, doc?: FrappeDoc, docinfo?: DocInfo): PermissionsResult {
