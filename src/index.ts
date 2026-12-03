@@ -398,3 +398,4 @@ export type { RecordToolbarProps } from "./record";
 // empty groups and stray separators before drawing any action container.
 export { visibleActions, hasVisibleActions, isActionAllowed, isActionSeparator } from "./lib/actions";
 export type { ActionVisibility } from "./lib/actions";
+export { visitedLifecyclePath } from "./record";

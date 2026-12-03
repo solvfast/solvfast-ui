@@ -53,7 +53,8 @@ export function SlaStateBadge({ status, breached, atRisk, className }: SlaStateB
   return <Badge variant={variant} className={className} data-sla-state={status.toLowerCase()}>{t(`rpSla${status}` as Parameters<T>[0])}</Badge>;
 }
 
-function useTicker(on: boolean, tickMs: number, now: () => number): number {
+/** @internal A clock that ticks every `tickMs` while `on` (the SLA countdowns; one copy, DEDUP R2). */
+export function useTicker(on: boolean, tickMs: number, now: () => number): number {
   const [at, setAt] = React.useState(now);
   React.useEffect(() => {
     if (!on) return;

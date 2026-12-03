@@ -90,3 +90,13 @@ describe("mandatory_depends_on fn: — the check matches what the form shows (DE
 });
 
 void vi; void FrappeProvider;
+
+describe("visitedLifecyclePath (DEDUP R11) — the record's own path, shared by FrappeWorkflowActions and SayrRecordPage", () => {
+  it("oldest first, current last and once", async () => {
+    const { visitedLifecyclePath } = await import("../src");
+    const h = new Map([["B", { at: 2 }], ["A", { at: 1 }], ["C", { at: 3 }]]);
+    expect(visitedLifecyclePath(h, "C")).toEqual(["A", "B", "C"]);
+    expect(visitedLifecyclePath(h, "D")).toEqual(["A", "B", "C", "D"]);
+    expect(visitedLifecyclePath(new Map(), undefined)).toEqual([]);
+  });
+});

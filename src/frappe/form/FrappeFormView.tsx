@@ -37,6 +37,7 @@
  * `realtime` port delivers it; without one it comes with the next read). Connections: an `extraTabs` slot hosts them. Workflow action buttons
  * come from A4's record layer (FrappeForm renders them; FrappeFormView takes `workflowActionsShown`).
  */
+import { isFormDialogRefusal } from "../feedback/refusalModel";
 import * as React from "react";
 import { ChevronDown, ExternalLink, LayoutList, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
@@ -54,7 +55,6 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
-import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
 import { resolveIndicator } from "../services/indicator";
@@ -300,7 +300,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const refused = (e: unknown) => {
     // one decision (merged rc.4 + dev.11): a blocking refusal → Desk's dialog, except a timestamp conflict (its inline
     // box carries Reload); a 500 / network / expired session → the form's own error state
-    if (messages.showError && isBlockingRefusalError(e) && !(e instanceof FrappeError && e.kind === "timestamp")) { setError(null); messages.showError(e); }
+    if (messages.showError && isFormDialogRefusal(e)) { setError(null); messages.showError(e); }
     else setError(e);
   };
   // P35 (A43): a MandatoryError / LinkValidationError from the server is also shown on the fields it names

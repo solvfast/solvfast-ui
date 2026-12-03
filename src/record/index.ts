@@ -149,3 +149,4 @@ export * from "./form-builder";
 // 0.11.0-rc.4 (R3): the record rail on phones (Details button + bottom sheet)
 export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./RecordPage";
 export type { RecordToolbarProps } from "./RecordPage";
+export { visitedLifecyclePath } from "./lifecycle";
