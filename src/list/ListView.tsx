@@ -273,6 +273,9 @@ export function ListView<T>(props: ListViewProps<T>) {
   const selectedKeys = [...s.selected];
   // every change of the selected SET is reported (not only of its size: unchecking A and checking B is a change)
   const selectionSig = selectedKeys.join("\u0001");
+  // 0.11.0 final acceptance: selection switched off (e.g. the rights narrowed so no action is possible any more) — drop
+  // what was checked, so nothing invisible stays selected (and a host's realtime pause on a selection ends)
+  React.useEffect(() => { if (!selectable && s.selected.size) s.clearSelection(); }, [selectable, s.selected.size]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { onSelectionChange?.([...s.selected]); }, [selectionSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const header = selectable && selectionMode === "header";
   const actionCtx: BulkActionContext<T> = {

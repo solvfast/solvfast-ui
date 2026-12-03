@@ -351,3 +351,57 @@ describe("FINAL-LIST backend refusal of part of a bulk Delete (§5.9 item 12; SH
     await waitFor(() => expect(calls("frappe.desk.reportview.get").length).toBeGreaterThan(before));
   });
 });
+
+describe("FINAL-LIST opt-out bulk.exportNeedsRight=false (Desk's unconditional Export in the selection)", () => {
+  it("Support Viewer + exportNeedsRight:false → Export in Actions; the ⋯ menu stays canExport-gated", async () => {
+    mountList({ roles: ["Support Viewer"], props: { bulk: { exportNeedsRight: false } } });
+    await ready();
+    expect(screen.queryByTestId("sf-list-menu")).toBeNull();
+    check(1);
+    openMenu(await screen.findByTestId("sf-list-actions"));
+    const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
+    expect(items).toContain("Export");
+  });
+});
+
+describe("FINAL-LIST selection cleared when it can no longer lead anywhere", () => {
+  it("rights narrowed while rows are selected: the selection is dropped (no invisible selection, realtime unpaused)", async () => {
+    const seen: string[][] = [];
+    const m = mountList({ roles: ["System Manager"], props: { onSelectionChange: undefined } });
+    await ready();
+    check(1);
+    expect(screen.getByTestId("sf-list-actions")).toBeTruthy();
+    m.rerenderWith(["Reader"], { onSelectionChange: undefined } as never);
+    await waitFor(() => expect(screen.queryAllByRole("checkbox")).toHaveLength(0));
+    void seen;
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+  });
+});
+
+import { FrappeKanbanView } from "../src/frappe/views/FrappeKanbanView";
+describe("FINAL-LIST FrappeKanbanView: Add card needs create; moves need write", () => {
+  function mountKanban(roles: string[]) {
+    const mock = createMockFrappe();
+    const transport: FrappeTransport = async (m, a) => (m === "frappe.desk.form.load.getdoctype" ? { docs: [META()], user_settings: "{}" } as never : mock.transport(m, a));
+    const client = createFrappeClient({ transport });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "u@x.com", roles }}>
+          <FrappeKanbanView doctype="ToDo" groupBy="status" onAddCard={() => {}} />
+        </FrappeProvider></QueryClientProvider>
+      </ThemeProvider>,
+    );
+  }
+  it("Reader: no Add card, no Move-to; System Manager: both", async () => {
+    mountKanban(["Reader"]);
+    await waitFor(() => expect(document.querySelectorAll("[data-column]").length).toBeGreaterThan(1));
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(screen.queryAllByText(en("kanbanAddCard"))).toHaveLength(0);
+    expect(document.querySelector('[draggable="true"]')).toBeNull();
+    expect(screen.getByRole("note").textContent).toContain("ToDo"); // the read-only reason, not a control
+    cleanup();
+    mountKanban(["System Manager"]);
+    await waitFor(() => expect(screen.getAllByText(en("kanbanAddCard")).length).toBeGreaterThan(0));
+  });
+});

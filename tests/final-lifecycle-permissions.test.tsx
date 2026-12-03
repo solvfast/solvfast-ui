@@ -458,3 +458,17 @@ describe("SayrRecordPage — Lifecycle card (desktop rail / phone Details sheet)
     noEmptyMenuText();
   });
 });
+
+describe("SayrRecordPage — Add to ToDo is the same rule on desktop and phone (canAssign ?? known read)", () => {
+  for (const [vp, isPhone] of VIEWPORTS) {
+    it(`reader (${vp}): Add to ToDo offered (assign_to.add checks read); no Attach, no tag add`, async () => {
+      phone = isPhone;
+      mountSayr(sayrSite(() => PAGE([])), "T-1", ["Viewer"]);
+      const root = await rail(isPhone);
+      const card = await waitFor(() => { const c = root.querySelector<HTMLElement>('[data-rail-card="assignment"]'); if (!c || !within(c).queryByRole("button", { name: "Add to ToDo" })) throw new Error("no add yet"); return c; });
+      expect(within(card).getByRole("button", { name: "Add to ToDo" })).toBeTruthy();
+      const att = root.querySelector<HTMLElement>('[data-rail-card="attachments"]')!;
+      expect(within(att).queryByRole("button", { name: "Attach a file" })).toBeNull();
+    });
+  }
+});

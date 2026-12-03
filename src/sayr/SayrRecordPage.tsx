@@ -12,7 +12,7 @@ import { safeErrorText } from "../frappe/feedback/FrappeErrorState";
 import * as React from "react";
 import {
   ArrowLeft, ArrowRight, BellRing, CheckSquare, Eye, FileText, GitBranch, Heart, History, ListChecks, Paperclip, Share2, ShieldCheck, Tag,
-  StickyNote, Timer, UsersRound, ExternalLink,
+  StickyNote, Timer, UsersRound,
 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { relativeTime } from "../lib/relative-time";
@@ -27,9 +27,11 @@ import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lif
 import { useShellCrumb } from "../primitives/shell-crumb";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
-import { PlaybookChecklist, SlaCountdown } from "./presentational";
+import { PlaybookChecklist, SlaCountdown, useTicker } from "./presentational";
 import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
+import { BackButton } from "../primitives/header-actions";
+import { visitedLifecyclePath } from "../record/lifecycle";
 import { htmlToText } from "../record/sanitize";
 import { useLocale } from "../theme/ThemeProvider";
 import type { FrappeDoc, FrappeDocField } from "../frappe/contract";
@@ -51,7 +53,7 @@ import {
   OPEN_CHECKLIST_METHOD, RECORD_PAGE_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD,
   type ChecklistData, type RecordPageData, type SlaTargetClock,
 } from "./recordPage";
-import { FollowersBody, HeaderImageMenu, SeenByBody, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
+import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
 import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
@@ -340,11 +342,7 @@ export function SayrRecordPage({
           {headerImage}
           {/* R3: on phones "See on Website" is in the form toolbar's ⋯ menu (FrappeFormView); on touch tablets / desktops the
               link keeps its size and gets a 44 px hit area (data-sf-hit) so the header does not grow (A-19 stays visible) */}
-          {webRoute && !phone ? (
-            <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" data-sf-hit="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-              <ExternalLink className="h-3 w-3" aria-hidden />{t("rxSeeOnWebsite")}
-            </a>
-          ) : null}
+          {webRoute && !phone ? <WebsiteLink route={webRoute} t={t} /> : null}
         </>
       ) : undefined}
       subtitle={typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine}
@@ -355,10 +353,9 @@ export function SayrRecordPage({
     </RecordHeaderCard>
   );
 
+  // DEDUP R10: the phone Back is the shared BackButton primitive (one-line headers); desktop keeps its labelled button
   const backButton = onBack ? (phone ? (
-    <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={onBack} aria-label={backLabel ?? t("rpBack")} title={backLabel ?? t("rpBack")} data-header-back="">
-      {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}
-    </Button>
+    <BackButton onClick={onBack} label={backLabel ?? t("rpBack")} className="text-muted-foreground" />
   ) : (
     <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onBack}>
       {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}{backLabel ?? t("rpBack")}
@@ -368,7 +365,7 @@ export function SayrRecordPage({
     <div className="flex items-center gap-1.5">{backButton}<RecordAsideButton onClick={() => setRailOpen(true)} /></div>
   ) : backButton;
 
-  const path = lc ? lifecyclePath(lc, doc, docinfo, isRTL, language) : [];
+  const path = lc ? recordLifecyclePath(lc, doc, docinfo, isRTL, language) : [];
   const noLifecycle = !!data && !data.lifecycle_deployed && !data.lifecycle;
   const lifecycleCard = (
     <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
@@ -540,15 +537,15 @@ function FooterLine({ label, who, at, isRTL, language }: { label: string; who: s
 }
 
 /** The states the record went through (Frappe's workflow log and versions), oldest first, ending at the current one. */
-function lifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: FrappeDoc | undefined, docinfo: Parameters<typeof stateEntries>[0]["docinfo"], isRTL: boolean, language: string) {
+function recordLifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: FrappeDoc | undefined, docinfo: Parameters<typeof stateEntries>[0]["docinfo"], isRTL: boolean, language: string) {
   const label = (s: { name_en: string; name_ar: string | null }) => (isRTL && s.name_ar) || s.name_en;
   const byName = new Map(lc.states.map((s) => [s.name_en, s]));
   const entries = doc ? stateEntries({ doc, docinfo, stateField: "workflow_state", states: lc.states.map((s) => s.name_en) }) : new Map();
-  const visited = [...entries.entries()].sort((a, b) => a[1].at - b[1].at)
-    .map(([stateName, e]) => ({ state: byName.get(stateName)!, entry: e }))
-    .filter((x) => x.state && x.state.state_key !== lc.status);
   const current = lc.states.find((s) => s.state_key === lc.status);
   const currentEntry = current ? entries.get(current.name_en) : undefined;
+  // the record's own path (shared with FrappeWorkflowActions — record/lifecycle visitedLifecyclePath), keyed by name
+  const visited = visitedLifecyclePath(entries, current?.name_en).filter((n) => n !== current?.name_en)
+    .map((n) => ({ state: byName.get(n)!, entry: entries.get(n) })).filter((x) => x.state && x.state.state_key !== lc.status);
   const step = (s: typeof lc.states[number], e?: { by: string; at: number }) => ({
     id: s.state_key,
     label: label(s),
@@ -558,16 +555,6 @@ function lifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: Frappe
   return [...visited.map((v) => step(v.state, v.entry)), ...(current ? [step(current, currentEntry)] : [])];
 }
 
-function useTicker(on: boolean, tickMs: number, now: () => number): number {
-  const [at, setAt] = React.useState(now);
-  React.useEffect(() => {
-    if (!on) return;
-    setAt(now());
-    const id = setInterval(() => setAt(now()), tickMs);
-    return () => clearInterval(id);
-  }, [on, tickMs, now]);
-  return at;
-}
 
 function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: RecordPageData; t: T; language: string; countdown?: SlaCountdownOptions; systemTimeZone?: string }) {
   const sla = data?.sla;

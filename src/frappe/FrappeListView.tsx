@@ -300,7 +300,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<T>({
     client: c, doctype, meta: f.meta, bundle: f.bundle, perms, allowEdit: !!f.settings?.allow_edit, rows: (data.rows ?? []) as T[], rowKey: effectiveRowKey, bulk,
-    exportAction: showExport ? { label: L.exportEntry, open: setExporting } : undefined,
+    // the selection's Export: with canExport, or — the documented opt-out — `bulk.exportNeedsRight: false` (Desk's
+    // unconditional entry; the server refuses without the right). The ⋯ menu's Export stays canExport-gated.
+    exportAction: showExport || (bulk?.exportNeedsRight === false && menuOn.export !== false && !!f.bundle) ? { label: L.exportEntry, open: setExporting } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const selectedCount = sa.selectedCount;

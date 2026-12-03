@@ -466,12 +466,12 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
     expect(labels[labels.length - 2]).toBe("Lifecycle"); // last action, before "Clear selection"
     // 0.11.0 final: asked as soon as the selection changes (so a selection with no permitted transition shows no Workflow
     // control at all) and again when the menu opens (show.bs.dropdown, list_view.js:1426-1428)
-    // one request per selection (the header hook and the bar share it through the query cache): [1] then [1, 2]
-    expect(common).toHaveLength(2);
+    // one request per settled selection (debounced; the header hook and the bar share it through the query cache)
+    expect(common).toHaveLength(1);
     openMenu(trigger);
-    await waitFor(() => expect(common).toHaveLength(3));
-    const docs = JSON.parse(String(common[2].docs)) as Record<string, unknown>[];
-    expect(common[2].doctype).toBe("ToDo");
+    await waitFor(() => expect(common).toHaveLength(2));
+    const docs = JSON.parse(String(common[1].docs)) as Record<string, unknown>[];
+    expect(common[1].doctype).toBe("ToDo");
     expect(docs.map((d) => d.name)).toEqual(firstNames(2));
     expect(docs.every((d) => typeof d.owner === "string")).toBe(true); // has_approval_access reads the row's owner (workflow.py:221-222)
     const before = calls("frappe.desk.reportview.get").length;
