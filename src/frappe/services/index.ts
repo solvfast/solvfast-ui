@@ -19,3 +19,6 @@ export { connectFrappeRealtime, useFrappeSocketRealtime, frappeRealtimeOrigin, r
 export type { FrappeRealtimeOptions, FrappeIoSocket, FrappeIoFactory } from "./socket";
 export { saveUserLanguage, saveUserTheme, createUserPrefs, bootThemePreference, deskThemeOf, uiLanguageOf } from "./userPrefs";
 export type { DeskTheme, UserPrefsInput, UserPrefsSaver } from "./userPrefs";
+// 0.11.0 final acceptance (owner task §5) — the canonical fail-closed action contract (delegates to src/lib/actions.ts)
+export { permitted, onlyPermitted, hasPermittedActions } from "./permissions";
+export type { RightsInput, PermissionGatedAction } from "./permissions";
