@@ -6,6 +6,31 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0 — 2026-12-03
+
+Stable release of the 0.11.0 line: Sayr UI parity (rounds 1–3), the mobile experience, and the parallel
+0.11.0-dev.7 … dev.14 line (AssistantLauncher, realtime row refresh, Desk feedback, shell breadcrumbs, no Frappe terms)
+reconciled into one Design System. Code = rc.5 `4a99cea` merged with `2464d86` (dev.14) and reconciled — see the section
+"Merged from 0.11.0-dev.7 … dev.14" below and rc.1–rc.5. API vs 0.10.0: **195 exports + 267 props added, 0 removed**; nothing
+removed against rc.5 or dev.14 either (`api/report-0.10.0-to-0.11.0.json`).
+
+Reconciliation (one mechanism each):
+- **Realtime:** one provider-level relay; `connectFrappeRealtime` / `useFrappeSocketRealtime` and the `FrappeProvider` site
+  socket feed the same hub; lists, views and documents refresh from it.
+- **Feedback:** one refusal decision — Desk's message dialog only for blocking kinds (validation, permission, link, duplicate,
+  timestamp …); a 500, a network error or an expired session stays in the form's own error state; the Server Error dialog with
+  the traceback only for an authorised viewer (`developerMode` and `canSeeTraceback`).
+- **Shell:** desktop breadcrumbs from `AppShell breadcrumbs` / `useShellCrumb`; phones keep the one-line header with Back.
+  `AssistantLauncher` stays clear of the phone bottom bar.
+
+Upgrading notes:
+- Phones (< 768 px) get stacked list cards, bottom-sheet dialogs, one-line headers with icon-only Back, and the record rail
+  behind a Details button. Opt-outs: `ListView layout="table"`, `DialogContent phone="dialog"`, `RecordPage phoneAside="stack"`.
+- AppShell `<main>` no longer hides sideways overflow — adopt `RecordToolbar` for hand-made record toolbars.
+- Mount a `NavigationProvider` (`createRouterNavigationAdapter`) and pass `urlState` to `FrappeListView` / `FrappeViews`.
+- Tracebacks need `canSeeTraceback` as well as developer mode; global saved filters are removed by administrators only.
+- Optional entries `@solvfast/ui/fields/code` and `@solvfast/ui/fields/map` need their optional peer dependencies.
+
 ## Merged from 0.11.0-dev.7 … dev.14 (the parallel `main` line, reconciled into 0.11.0)
 
 The eight dev releases below were made on `main` (from 0.11.0-dev.6) while rc.1–rc.5 were made on the release line.
