@@ -131,12 +131,14 @@ export function PlaybookChecklist({ checklist: c, onTick, busy, error, className
       </div>
       <ol className="space-y-1.5">
         {c.steps.map((s, i) => (
-          // a tickable step row is ≥ 44 px tall on a coarse pointer (data-sf-touch), so the 44 px hit areas of adjacent
-          // checkboxes do not overlap (§6.11); mouse geometry unchanged
-          <li key={s.name} className="flex items-start gap-2 text-xs" data-sf-touch={s.done_check ? "" : undefined}>
+          // a step's box sits in a 44 × 44 cell on a coarse pointer (data-sf-touch), so its 44 px hit area stays inside
+          // the cell — adjacent steps never overlap (§6.11); mouse geometry unchanged
+          <li key={s.name} className="flex items-start gap-2 text-xs" data-step-row="">
             {s.done_check ? (
-              <Checkbox checked={s.done} disabled={!c.can_tick || !onTick || busy} aria-label={s.step_title ?? ""}
-                onCheckedChange={(v) => onTick?.(s.name, v === true)} className="mt-0.5" />
+              <span data-sf-touch="" className="inline-flex shrink-0 items-center justify-center">
+                <Checkbox checked={s.done} disabled={!c.can_tick || !onTick || busy} aria-label={s.step_title ?? ""}
+                  onCheckedChange={(v) => onTick?.(s.name, v === true)} className="mt-0.5" />
+              </span>
             ) : <span className="w-4 shrink-0 text-center text-muted-foreground">{i + 1}</span>}
             <span className={cn("min-w-0", s.done && "text-muted-foreground line-through")}>
               {s.step_title}

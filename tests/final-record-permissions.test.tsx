@@ -102,16 +102,24 @@ describe("visitedLifecyclePath (DEDUP R11) — the record's own path, shared by 
 });
 
 describe("PlaybookChecklist — touch rows (§6.11) and read-only", () => {
-  it("tickable step rows carry data-sf-touch (44 px on a coarse pointer); without can_tick the boxes are disabled, the steps visible", async () => {
+  it("a tickable step's box sits in a data-sf-touch cell (44 × 44 on a coarse pointer); without can_tick the boxes are disabled, the steps visible", async () => {
     const { PlaybookChecklist } = await import("../src/sayr");
     const c = { name: "CL-1", playbook_title: "Repair", checks_done: 0, checks_total: 2, can_tick: false,
       steps: [{ name: "s1", step_title: "Replace the faulty part", instruction: null, done_check: true, done: false, done_by: null },
         { name: "s2", step_title: "Read the notes", instruction: null, done_check: false, done: false, done_by: null }] };
     const r = render(theme(<PlaybookChecklist checklist={c} onTick={() => {}} />));
     const rows = r.container.querySelectorAll("li");
-    expect(rows[0].hasAttribute("data-sf-touch")).toBe(true);
-    expect(rows[1].hasAttribute("data-sf-touch")).toBe(false);
+    expect(rows[0].querySelector('[data-sf-touch] [role="checkbox"]')).not.toBeNull();
+    expect(rows[1].querySelector("[data-sf-touch]")).toBeNull();
     expect((r.getByRole("checkbox") as HTMLButtonElement).disabled).toBe(true);
     expect(r.getByText("Replace the faulty part")).toBeTruthy();
+  });
+});
+
+describe("FrappeField Check — 44 px cell on a coarse pointer (§6.11)", () => {
+  it("the checkbox is wrapped in a data-sf-touch cell (its hit area stays inside its own row)", async () => {
+    const { FrappeField } = await import("../src/frappe/form");
+    const r = render(theme(<FrappeField df={{ fieldname: "ok", fieldtype: "Check", label: "OK" } as never} value={0} onChange={() => {}} status="Write" />));
+    expect(r.container.querySelector('[data-sf-check-cell][data-sf-touch] [role="checkbox"]')).not.toBeNull();
   });
 });
