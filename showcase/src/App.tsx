@@ -10,6 +10,21 @@ import { DocSection } from "./doc/Doc";
 
 const AppShellDemo = React.lazy(() => import("./demos/AppShellDemo"));
 const ViewportDemo = React.lazy(() => import("./demos/ViewportDemo"));
+
+/** The assistant's own page as the AppShell demo's AssistantLauncher frames it (`#/demo/assistant-panel`): it closes the
+ *  panel with the launcher's message protocol. */
+function AssistantPanelDemo() {
+  const ar = document.documentElement.lang === "ar" || localStorage.getItem("sfui-showcase-lang") === "ar";
+  return (
+    <div className="flex h-dvh flex-col gap-3 p-4 text-sm" dir={ar ? "rtl" : "ltr"} data-assistant-demo="">
+      <p className="font-medium">{ar ? "صفحة المساعد (تجريبية)" : "The assistant's page (demo)"}</p>
+      <p className="text-muted-foreground">{ar ? "يعرض AssistantLauncher صفحة المساعد في إطار؛ تغلقه الصفحة برسالة." : "AssistantLauncher shows the assistant's own page in a frame; the page closes it with a message."}</p>
+      <button type="button" className="self-start rounded-md border border-border px-3 py-1.5" onClick={() => window.parent.postMessage({ source: "sf-assistant", action: "close" }, location.origin)}>
+        {ar ? "إغلاق" : "Close"}
+      </button>
+    </div>
+  );
+}
 const HERO = "overview";
 const IDS = new Set(PAGES.map((p) => p.id));
 const readHash = () => decodeURIComponent(location.hash.replace(/^#\/?/, "").split("?")[0]);
@@ -43,6 +58,7 @@ export function App() {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
+  if (hash.startsWith("demo/assistant-panel")) return <AssistantPanelDemo />;
   if (hash.startsWith("demo/app-shell")) return <React.Suspense fallback={null}><AppShellDemo /></React.Suspense>;
   if (hash.startsWith("viewport")) return <React.Suspense fallback={null}><ViewportDemo /></React.Suspense>;
   return <DocPage hash={hash} />;

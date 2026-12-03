@@ -404,12 +404,55 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   });
   await check("app shell (embedded + full screen)", async () => {
     await go(page, "app-shell");
-    await page.frameLocator("#app-shell iframe").getByText("currentPath:").waitFor({ timeout: 15_000 });
+    await page.frameLocator("#app-shell iframe:not([data-demo-crumbs])").getByText("currentPath:").waitFor({ timeout: 15_000 });
     await page.goto(`${BASE}#/demo/app-shell`);
     await page.getByText("currentPath:").waitFor();
     // the shell's nav items are links since 0.8 (NavTarget); the host's onNavigate handles the click
     await page.getByRole("link", { name: T("Field Library", "مكتبة الحقول") }).or(page.getByRole("button", { name: T("Field Library", "مكتبة الحقول") })).first().click();
     await page.getByText(/currentPath: .*field_library/).waitFor();
+  });
+  // 0.11.0 (merged dev.7 + dev.13): AppShell breadcrumbs + AssistantLauncher — desktop trail, phone one-line bar with
+  // Back to the trail's parent, the launcher a ≥ 44 px fixed target clear of the bottom bar, no overflow.
+  await check("app shell: breadcrumbs + assistant (desktop, then phone)", async () => {
+    await page.goto("about:blank");
+    await page.goto(`${BASE}#/demo/app-shell/breadcrumbs`);
+    const trail = page.locator("[data-shell-breadcrumbs]");
+    await trail.waitFor();
+    if (!(await trail.getByRole("button", { name: T("Calendars", "التقاويم") }).isVisible())) throw new Error("no Calendars step");
+    if ((await page.locator("[data-sf-header=shell] h1, h1").first().textContent())?.trim() !== T("Working Hours", "ساعات العمل")) throw new Error("title is not the page");
+    await page.locator("[data-demo-open-record]").click();
+    await page.getByRole("heading", { level: 1, name: T("Ramadan hours", "ساعات رمضان") }).waitFor();
+    if (!(await trail.getByRole("button", { name: T("Working Hours", "ساعات العمل") }).isVisible())) throw new Error("the list is not a step on a record");
+    if ((await overflow(page)) > 0) throw new Error("horizontal overflow (desktop)");
+    await page.locator("[data-assistant-launcher]").click();
+    const panel = page.locator("[data-assistant-panel]");
+    await panel.waitFor();
+    await page.frameLocator("[data-assistant-panel] iframe").locator("[data-assistant-demo]").waitFor({ timeout: 15_000 });
+    await page.frameLocator("[data-assistant-panel] iframe").getByRole("button", { name: T("Close", "إغلاق") }).click();
+    await panel.waitFor({ state: "hidden" });
+    await page.locator("[data-assistant-launcher]").waitFor();
+    // phone
+    const phone = await open(theme, lang, { width: 390, height: 844 });
+    try {
+      const pp = phone.page;
+      await pp.goto(`${BASE}#/demo/app-shell/breadcrumbs`);
+      await pp.locator("[data-sf-header=shell]").waitFor();
+      await pp.locator("[data-demo-open-record]").click();
+      await pp.getByRole("heading", { level: 1, name: T("Ramadan hours", "ساعات رمضان") }).waitFor();
+      if (await pp.locator("[data-shell-breadcrumbs]").count()) throw new Error("a trail on the phone bar");
+      const bar = await pp.locator("[data-sf-header=shell]").boundingBox();
+      if (bar.height > 60) throw new Error(`phone bar not one line: ${Math.round(bar.height)}px`);
+      const btn = await pp.locator("[data-assistant-launcher]").boundingBox();
+      if (btn.width < 44 || btn.height < 44) throw new Error(`launcher ${btn.width}×${btn.height} < 44`);
+      if (btn.x < 0 || btn.x + btn.width > 390 || btn.y + btn.height > 844) throw new Error("launcher outside the viewport");
+      const nav = await pp.evaluate(() => { const n = [...document.querySelectorAll("nav")].find((x) => getComputedStyle(x).position === "fixed" && x.getBoundingClientRect().bottom >= innerHeight - 1 && x.getBoundingClientRect().height > 0); return n ? { y: n.getBoundingClientRect().top } : null; });
+      if (!nav) throw new Error("no bottom bar on the phone");
+      if (nav && btn.y + btn.height > nav.y + 0.5) throw new Error(`launcher overlaps the bottom bar (${Math.round(btn.y + btn.height)} > ${Math.round(nav.y)})`);
+      if ((await overflow(pp)) > 0) throw new Error("horizontal overflow (phone)");
+      await pp.getByRole("button", { name: T("Back", "رجوع") }).click();
+      await pp.getByRole("heading", { level: 1, name: T("Working Hours", "ساعات العمل") }).waitFor();
+      for (const e of phone.errors) throw new Error(e);
+    } finally { await phone.ctx.close(); }
   });
   // Phase 26 — the Frappe layer group (simulated site). Each section: open, drive its main controls, read the outcome.
   await check("frappe gallery: cards link to sections", async () => {
