@@ -531,3 +531,6 @@
   }
   :where(.sf-theme) .leaflet-touch .leaflet-draw-actions.leaflet-draw-actions a { height: auto; min-height: 2.75rem; line-height: 2.75rem; }
 }
+@media (pointer: coarse) {
+  :where(.sf-theme) [role="radiogroup"].grid > :not(button) { min-height: 2.75rem; }
+}

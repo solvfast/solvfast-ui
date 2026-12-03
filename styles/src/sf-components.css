@@ -195,3 +195,9 @@
   }
   :where(.sf-theme) .leaflet-touch .leaflet-draw-actions.leaflet-draw-actions a { height: auto; min-height: 2.75rem; line-height: 2.75rem; }
 }
+
+/* 0.11.0 final (CORE): a stacked RadioGroup on a coarse pointer — each row is 44 px tall, so the radios' 44 px hit areas
+   (::after) stay inside their own row instead of covering the neighbouring option (found by the matrix's D2 check). */
+@media (pointer: coarse) {
+  :where(.sf-theme) [role="radiogroup"].grid > :not(button) { min-height: 2.75rem; }
+}
