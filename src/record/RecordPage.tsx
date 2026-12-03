@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, PanelBottomOpen } from "lucide-react";
 import { cn } from "../lib/cn";
+import { hasVisibleActions, visibleActions } from "../lib/actions";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
@@ -172,6 +173,9 @@ export interface RecordQuickActionMenuItem {
   iconClassName?: string;
   onSelect: () => void;
   disabled?: boolean;
+  /** 0.11.0: the effective permission — only `true` draws the item (`visibleActions`); leave it out when already resolved. */
+  permitted?: boolean | null;
+  hidden?: boolean;
 }
 
 export interface RecordQuickActionMenuProps {
@@ -187,7 +191,10 @@ export interface RecordQuickActionMenuProps {
 }
 
 /** A header quick action with a menu: a split pill (e.g. Meeting ▾) or a More ▾ pill. */
-export function RecordQuickActionMenu({ label, items, variant = "split", icon: Icon, chevronIcon: Chevron = ChevronDown, className }: RecordQuickActionMenuProps) {
+export function RecordQuickActionMenu({ label, items: given, variant = "split", icon: Icon, chevronIcon: Chevron = ChevronDown, className }: RecordQuickActionMenuProps) {
+  // 0.11.0 (owner task §5.2): unpermitted / hidden items are not drawn, and with none left neither is the pill
+  const items = visibleActions(given);
+  if (!hasVisibleActions(items)) return null;
   const trigger = variant === "more" ? (
     <Button type="button" size="sm" variant="outline" className={cn("h-8 gap-1 px-2.5 rounded-full text-xs font-medium", className)}>
       {label}<Chevron className="h-3.5 w-3.5" />
