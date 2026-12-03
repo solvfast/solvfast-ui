@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.13 — breadcrumbs in the shell
+
+New, additive (off unless asked for):
+- `AppShell breadcrumbs`: the menu path to the page before the top bar's title, each step a link (`onNavigate`), built
+  from the `Breadcrumb` primitives. Desktop only.
+- `useShellCrumb(title)`: a record page's own last step; its list becomes a step. `SayrRecordPage` publishes the
+  record's title once it is read.
+
 ## 0.11.0-dev.12 — the phase in words, no Frappe terms on screen
 
 - `SayrRecordPage`: the record's phase (Open / On Hold / Closed) shows as text next to the type, beside the status

@@ -24,6 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { LifecycleRail, type LifecycleRailNext } from "../record/LifecycleRail";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lifecycleModel";
+import { useShellCrumb } from "../primitives/shell-crumb";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
 import type { RecordPageSurface } from "../record/RecordPage";
@@ -223,6 +224,8 @@ export function SayrRecordPage({
   const current = lc?.states.find((s) => s.is_current);
   const titleField = meta.data?.meta.title_field;
   const title = doc ? htmlToText(String((titleField && doc[titleField]) || "")) || doc.name : name;
+  // The last step of the shell's breadcrumb trail, once the record is read (AppShell `breadcrumbs`).
+  useShellCrumb(doc ? title : undefined);
   // The record's photo (the DocType's image field, as Desk's form sidebar), else its initials.
   const imageField = meta.data?.meta.image_field;
   const photo = imageField && doc?.[imageField] ? String(doc[imageField]) : null;

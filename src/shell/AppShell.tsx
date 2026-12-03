@@ -17,7 +17,8 @@ import { Navbar, type NavbarProps } from "./Navbar";
 import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
-import { deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { chainTo, deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
 import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
 
 export interface AppShellProps
@@ -51,6 +52,10 @@ export interface AppShellProps
    *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
    *  `false` hides it. */
   assistant?: ShellAssistant | false;
+  /** 0.11.0-dev.13: a breadcrumb trail before the top bar's title (Desk's breadcrumbs): the menu path to the page, each
+   *  step a link (`onNavigate`), and a record page's own title last (`useShellCrumb`, e.g. `SayrRecordPage`). Desktop
+   *  only; phones keep the title alone. Off by default. */
+  breadcrumbs?: boolean;
   children: React.ReactNode;
 }
 
@@ -67,7 +72,7 @@ function readBool(key: string | null | undefined): boolean | undefined {
 export function AppShell({
   brand, items, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
-  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, assistant: assistantProp, children,
+  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, assistant: assistantProp, breadcrumbs = false, children,
 }: AppShellProps) {
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();
@@ -99,9 +104,17 @@ export function AppShell({
     claim: (id: string) => setClaims((c) => (c.includes(id) ? c : [...c, id])),
     release: (id: string) => setClaims((c) => c.filter((x) => x !== id)),
   }), [titleApiBase, titleSlot]);
+  const [publishedCrumb, crumbApi] = useShellCrumbHost();
+  const crumb = breadcrumbs && !title && publishedCrumb ? loc(publishedCrumb, language) : undefined;
   const pageTitle = title ? loc(title, language)
+    : crumb ? crumb
     : publishedTitle ? loc(publishedTitle, language)
     : active ? loc(active.label, language) : brandName;
+  // The menu path to the page; the page's own item is a step only when the title is something else (a record).
+  const chain = breadcrumbs ? chainTo(items, active) : [];
+  const trail = (active && pageTitle !== loc(active.label, language) ? chain : chain.slice(0, -1)).map((item) => ({
+    id: item.id, label: loc(item.label, language), onClick: item.href ? () => onNavigate(item.href!, item) : undefined,
+  }));
 
   // Run 1 A-29: the tab title follows the page; restored on unmount (the restore effect is declared first so it reads
   // the title from before the shell set it)
@@ -139,13 +152,16 @@ export function AppShell({
         <div className="absolute inset-x-0 top-0 z-50">
           <Navbar
             title={<><span ref={setTitleSlot} data-title-slot="" className="contents" />{claims.length ? null : pageTitle}</>} help={help} search={search} notifications={notifications}
+            breadcrumbs={trail}
             showLanguageToggle={showLanguageToggle} showThemeToggle={showThemeToggle} actions={actions}
             companyLogo={companyLogo} user={user}
             logo={brand.logoSrc ? { src: brand.logoSrc, alt: brandName, onClick: brand.href ? () => onNavigate(brand.href!) : undefined } : undefined}
           />
         </div>
         <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overflow-x-hidden overscroll-contain pt-14 pb-16 md:pb-0">
-          <ShellTitleContext.Provider value={titleApi}>{children}</ShellTitleContext.Provider>
+          <ShellTitleContext.Provider value={titleApi}>
+            <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>{children}</ShellCrumbContext.Provider>
+          </ShellTitleContext.Provider>
         </main>
       </div>
 

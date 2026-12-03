@@ -14,6 +14,7 @@ import * as React from "react";
 import { Globe, Moon, Search, Sun } from "lucide-react";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from "../primitives/breadcrumb";
 import { useLocale, useTheme } from "../theme/ThemeProvider";
 import { NotificationPanel, type NotificationPanelProps } from "./NotificationPanel";
 import { CompanyLogo, type CompanyLogoProps } from "./CompanyLogo";
@@ -38,6 +39,8 @@ export interface NavbarSearchSlot {
 
 export interface NavbarProps {
   title: React.ReactNode;
+  /** 0.11.0-dev.13: the steps before the title (AppShell `breadcrumbs`); a step with `onClick` is a link. */
+  breadcrumbs?: { id: string; label: string; onClick?: () => void }[];
   /** Shown next to the title (Sear: the page's "ⓘ Need help" affordance). */
   help?: React.ReactNode;
   /** Mobile-only brand logo (desktop shows it in the sidebar). */
@@ -63,7 +66,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !React.isValidElement(v) && !Array.isArray(v);
 
 export function Navbar({
-  title, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions,
+  title, breadcrumbs, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions,
   companyLogo, user,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
@@ -115,6 +118,22 @@ export function Navbar({
         ) : (
           <CompanyLogo {...companyLogo} className={["hidden md:block shrink-0", companyLogo.className ?? "h-7 max-w-[120px] me-1"].join(" ")} />
         ))}
+        {breadcrumbs?.length ? (
+          <Breadcrumb className="hidden md:block shrink-0 max-w-[50%]" data-shell-breadcrumbs="">
+            <BreadcrumbList className="flex-nowrap text-lg sm:gap-1.5">
+              {breadcrumbs.map((c) => (
+                <React.Fragment key={c.id}>
+                  <BreadcrumbItem className="min-w-0">
+                    {c.onClick
+                      ? <button type="button" onClick={c.onClick} className="truncate hover:text-foreground transition-colors">{c.label}</button>
+                      : <span className="truncate">{c.label}</span>}
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                </React.Fragment>
+              ))}
+            </BreadcrumbList>
+          </Breadcrumb>
+        ) : null}
         <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
         {help}
       </div>
