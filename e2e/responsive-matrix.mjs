@@ -11,17 +11,24 @@
 //      pages, child-table cards, the R3 demos) — a ::after hit area counts
 //   O  overlay targets: the opened dialog / sheet / menu is inside the viewport; a phone dialog is a bottom sheet
 //      (left 0, right = viewport, bottom = viewport)
+//   M  (0.11.0 final) no permission placeholder ("No actions available", [data-no-actions]) and no opened menu without
+//      items; a coarse pointer at tablet landscape ("1024t" = 1024 × 768 touch) and desktop 1440 are in the default widths
+//   T  (warning only) text under 12 px inside the package's roots on a phone
+// --jobs N runs N pages at once (default 4). --baseline accepts "label=url,label=url" (e.g. rc5=…,v0110=…).
 // Scenario E (with --baseline, desktop 1280, EN/AR, light): the geometry of every element of the target's section in this
 // build vs the baseline (rc.3) build — reports elements that moved or resized > 1 px; fails above --tolerance (default 0).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
+import { check, overlay } from "./responsive-checks.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg("base", "http://127.0.0.1:4853/cur/");
 const BASELINE = arg("baseline", "");
 const OUT = arg("out", "");
-const WIDTHS = arg("widths", "360,375,390,414,430,768,1280").split(",").map(Number);
+/** A width token: a number, or "1024t" = tablet landscape (1024 × 768, touch). */
+const WIDTHS = arg("widths", "360,375,390,414,430,768,1024t,1024,1280,1440").split(",").map((w) => ({ token: w, width: parseInt(w, 10), tablet: /t$/.test(w) }));
+const JOBS = Number(arg("jobs", "4"));
 const LANGS = arg("langs", "en,ar").split(",");
 const THEMES = arg("themes", "light,dark").split(",");
 const ONLY = arg("only", "") ? new Set(arg("only").split(",")) : null;
@@ -64,6 +71,20 @@ const TARGETS = [
   { id: "frappe-list-view", others: true },
   { id: "type-config", others: true },
   { id: "fieldtypes-layout", others: true },
+  // 0.11.0 final (CORE): every CORE-owned component section, all controls under the coarse-pointer rule (`all`)
+  { id: "fields", all: true }, { id: "choices", all: true }, { id: "radio-group", all: true }, { id: "select", all: true },
+  { id: "select", key: "select:open", open: "[role=combobox]", all: true },
+  { id: "tabs", all: true }, { id: "avatar" }, { id: "feedback", all: true }, { id: "calendar", all: true },
+  { id: "date-time-fields", all: true }, { id: "date-time-fields", key: "date-time-fields:date", open: "button[aria-haspopup=dialog]", all: true },
+  { id: "search-combobox", all: true }, { id: "rich-text", all: true }, { id: "form", all: true }, { id: "toggle", all: true },
+  { id: "slider", all: true }, { id: "accordion", all: true }, { id: "status-pill" }, { id: "progress" }, { id: "table", all: true },
+  { id: "toast", all: true }, { id: "alert" }, { id: "alert-dialog", open: ".p-6 button", sheet: true, all: true },
+  { id: "sheet", all: true }, { id: "popover", all: true }, { id: "popover", key: "popover:open", open: ".p-6 button[aria-haspopup=dialog]", all: true },
+  { id: "dropdown-menu", all: true }, { id: "dropdown-menu", key: "dropdown-menu:open", open: "button[aria-haspopup=menu]", all: true },
+  { id: "command", all: true }, { id: "context-menu" }, { id: "menubar", all: true }, { id: "breadcrumb" }, { id: "pagination", all: true },
+  { id: "stepper", all: true }, { id: "core-fields", all: true }, { id: "file-dropzone", all: true }, { id: "combobox-p35", all: true },
+  { id: "empty-trend" }, { id: "p36b-attachimage", all: true },
+  { id: "fieldtypes-inventory", all: true }, { id: "ref-optional-fields", all: true }, { id: "card" }, { id: "badge" }, { id: "button", all: true },
 ];
 
 function chromiumPath() {
@@ -73,76 +94,6 @@ function chromiumPath() {
   const c = fs.existsSync(dir) ? fs.readdirSync(dir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => +b.split("-")[1] - +a.split("-")[1]) : [];
   for (const d of c) { const p = path.join(dir, d, "chrome-linux64/chrome"); if (fs.existsSync(p)) return p; }
   return undefined;
-}
-
-const PKG_ROOTS = "[data-sf-header], [role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-record-page], [data-sayr-record-page], [data-grid-cards], [data-testid^=resp-], [data-doctype]";
-
-async function check(page, scope, coarse) {
-  return page.evaluate(({ scope, coarse, PKG_ROOTS }) => {
-    const vw = document.documentElement.clientWidth;
-    const root = scope ? (document.getElementById(scope + "-content") || document.getElementById(scope)) : document.body;
-    if (!root) return { missing: true };
-    const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && !el.closest(".sr-only"); };
-    const label = (el) => (el.tagName.toLowerCase() + (el.getAttribute("aria-label") ? `[${el.getAttribute("aria-label")}]` : "") + " " + (el.textContent || "").trim().slice(0, 30)).replace(/\s+/g, " ");
-    const holder = (el) => {
-      for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
-        const ox = getComputedStyle(p).overflowX;
-        if (ox === "visible") continue;
-        const r = p.getBoundingClientRect();
-        if (r.left < -1 || r.right > vw + 1) continue;
-        return /auto|scroll/.test(ox) ? "scroll" : "masked";
-      }
-      return null;
-    };
-    const fails = [];
-    if (document.documentElement.scrollWidth > vw) fails.push(`A document ${document.documentElement.scrollWidth} > ${vw}`);
-    const scopes = [root, ...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")];
-    const seen = new Set();
-    for (const s of scopes) for (const el of [s, ...s.querySelectorAll("*")]) {
-      if (seen.has(el) || !visible(el)) continue;
-      seen.add(el);
-      const r = el.getBoundingClientRect();
-      if (r.right > vw + 1 || r.left < -1) {
-        const h = holder(el);
-        if (h === null) fails.push(`B beyond: ${label(el)} [${Math.round(r.left)}, ${Math.round(r.right)}]`);
-        else if (h === "masked") fails.push(`B masked: ${label(el)} [${Math.round(r.left)}, ${Math.round(r.right)}]`);
-      }
-    }
-    for (const row of document.querySelectorAll("[data-sf-header]")) {
-      if (!visible(row) || !(root.contains(row) || row.closest("[data-sf-header=shell]"))) continue;
-      const kids = [...row.children].filter(visible).map((k) => k.getBoundingClientRect());
-      const hr = row.getBoundingClientRect();
-      if (kids.some((k) => k.top >= kids[0].bottom - 2) || hr.height > 72) fails.push(`C header ${row.getAttribute("data-sf-header")} wraps (h ${Math.round(hr.height)})`);
-    }
-    if (coarse) {
-      for (const el of document.querySelectorAll("button, a[href], [role=button], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=switch], [role=radio], [role=combobox], input:not([type=hidden]), select, textarea")) {
-        if (!visible(el) || !el.closest(PKG_ROOTS) || !(root.contains(el) || el.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-sf-header=shell]"))) continue;
-        if (el.closest("[aria-hidden=true]") || el.closest(".rdp-weekdays")) continue;
-        const r = el.getBoundingClientRect();
-        if (r.right < 0 || r.left > vw || r.bottom < 0) continue;
-        if (el.tagName === "A" && !el.getAttribute("aria-label") && getComputedStyle(el).display === "inline") continue; // inline text links (WCAG 2.5.8 exception)
-        const a = getComputedStyle(el, "::after");
-        const abs = a.content && a.content !== "none" && a.position === "absolute";
-        const w = Math.max(r.width, abs ? parseFloat(a.width) || 0 : 0), h = Math.max(r.height, abs ? parseFloat(a.height) || 0 : 0);
-        if (w < 44 - 0.5 || h < 44 - 0.5) fails.push(`D target ${label(el)} ${Math.round(w)}×${Math.round(h)}`);
-      }
-    }
-    return { vw, fails };
-  }, { scope, coarse, PKG_ROOTS });
-}
-
-async function overlay(page, sheet, phone) {
-  return page.evaluate(({ sheet, phone }) => {
-    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    const el = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu],[role=listbox]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[id$=-content]")).pop();
-    if (!el) return ["O nothing opened"];
-    const r = el.getBoundingClientRect();
-    const f = [];
-    if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) f.push(`O overlay outside the viewport [${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}]`);
-    if (sheet && phone && (Math.abs(r.left) > 1 || Math.abs(r.right - vw) > 1 || Math.abs(r.bottom - vh) > 1)) f.push(`O not a bottom sheet [${Math.round(r.left)},${Math.round(r.right)},${Math.round(r.bottom)}]`);
-    if (el.scrollHeight > el.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(el).overflowY)) f.push("O content cut off (no internal scroll)");
-    return f;
-  }, { sheet, phone });
 }
 
 async function geometry(page, scope) {
@@ -156,60 +107,73 @@ async function geometry(page, scope) {
   }, scope);
 }
 
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || chromiumPath() });
 let failures = 0, rows = 0;
 const report = [];
-async function open(base, t, width, lang, theme) {
-  const coarse = width < 1024 || TOUCH_ALL;
-  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 1000 }, hasTouch: coarse, isMobile: coarse && width < 768, reducedMotion: "reduce", deviceScaleFactor: 1 });
+async function open(base, t, w, lang, theme) {
+  const { width, tablet } = typeof w === "number" ? { width: w, tablet: false } : w;
+  const coarse = width < 1024 || tablet || TOUCH_ALL;
+  const height = width < 768 ? 844 : tablet ? 768 : width === 768 ? 1024 : width >= 1440 ? 900 : 1000;
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: coarse, isMobile: coarse && width < 768, reducedMotion: "reduce", deviceScaleFactor: 1 });
   await ctx.addInitScript(([l, th]) => { localStorage.setItem("sfui-showcase-lang", l); localStorage.setItem("sfui-showcase-theme", th); }, [lang, theme]);
   const page = await ctx.newPage();
   await page.goto(t.route ? `${base}${t.route}` : `${base}#${t.id}`, { waitUntil: "networkidle", timeout: 45000 });
   await page.waitForTimeout(t.route ? 600 : 1500);
   return { ctx, page, coarse };
 }
+async function pool(jobs, n) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.max(1, n) }, async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } }));
+}
+const jobs = [];
 for (const t of TARGETS) {
   const key = t.key ?? t.id;
   if (ONLY && !ONLY.has(t.id) && !ONLY.has(key)) continue;
-  for (const width of WIDTHS) for (const lang of LANGS) for (const theme of THEMES) {
+  for (const w of WIDTHS) for (const lang of LANGS) for (const theme of THEMES) {
+    const { width, token } = w;
     if (t.phoneOnly && width >= 768) continue;
-    rows++;
-    let fails = [];
-    const { ctx, page, coarse } = await open(BASE, t, width, lang, theme).catch((e) => ({ ctx: null, page: null, err: e }));
-    if (!page) { fails = [`load failed`]; }
-    else {
-      try {
-        if (t.open) {
-          const trig = page.locator(t.route ? t.open : `#${t.id}-content ${t.open}`).first();
-          await trig.scrollIntoViewIfNeeded();
-          await trig.click({ timeout: 8000 });
-          await page.waitForTimeout(600);
-          fails.push(...(await overlay(page, !!t.sheet, width < 768)));
-        }
-        if (coarse && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) fails.push("emulation: no coarse pointer");
-        const r = await check(page, t.route ? null : t.id, coarse);
-        if (r.missing) fails.push("section missing"); else fails.push(...r.fails);
-        if (OUT && (width === 390 || width === 1280) && theme === "light") await page.screenshot({ path: path.join(OUT, `${key.replace(/:/g, "-")}-${width}-${lang}-${theme}.png`) });
-      } catch (e) { fails.push(`error ${String(e).slice(0, 120)}`); }
-      await ctx.close();
-    }
-    const uniq = [...new Set(fails)];
-    if (uniq.length) failures++;
-    report.push({ key, width, lang, theme, others: !!t.others, fails: uniq });
-    console.log(`${uniq.length ? "✖" : "✔"} ${key} ${width} ${lang} ${theme}${uniq.length ? "\n    " + uniq.slice(0, 6).join("\n    ") + (uniq.length > 6 ? `\n    … +${uniq.length - 6}` : "") : ""}`);
+    jobs.push(async () => {
+      rows++;
+      let fails = [], warns = [];
+      const o = await open(BASE, t, w, lang, theme).catch((e) => ({ ctx: null, page: null, err: e }));
+      const { ctx, page, coarse } = o;
+      if (!page) { fails = [`load failed ${String(o.err).slice(0, 80)}`]; }
+      else {
+        try {
+          if (t.open) {
+            const trig = page.locator(t.route ? t.open : `#${t.id}-content ${t.open}`).first();
+            await trig.scrollIntoViewIfNeeded();
+            await trig.click({ timeout: 8000 });
+            await page.waitForTimeout(600);
+            fails.push(...(await overlay(page, !!t.sheet, width < 768)));
+          }
+          if (coarse && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) fails.push("emulation: no coarse pointer");
+          const r = await check(page, t.route ? null : t.id, coarse, t.all, width < 768);
+          if (r.missing) fails.push("section missing"); else { fails.push(...r.fails); warns = r.warns; }
+          if (OUT && (width === 390 || width === 1280 || token === "1024t") && theme === "light") await page.screenshot({ path: path.join(OUT, `${key.replace(/:/g, "-")}-${token}-${lang}-${theme}.png`) });
+        } catch (e) { fails.push(`error ${String(e).slice(0, 120)}`); }
+        await ctx.close();
+      }
+      const uniq = [...new Set(fails)];
+      if (uniq.length) failures++;
+      report.push({ key, width: token, lang, theme, others: !!t.others, fails: uniq, warns });
+      console.log(`${uniq.length ? "✖" : "✔"} ${key} ${token} ${lang} ${theme}${uniq.length ? "\n    " + uniq.slice(0, 6).join("\n    ") + (uniq.length > 6 ? `\n    … +${uniq.length - 6}` : "") : ""}${warns.length ? ` (${warns.length} small-text warnings)` : ""}`);
+    });
   }
 }
+await pool(jobs, JOBS);
 
-// Scenario E — desktop regression against the baseline build
+// Scenario E — desktop regression against each baseline build ("label=url,label=url"; a bare url is labelled "baseline")
 const scenarioE = [];
-if (BASELINE) {
+const baselines = BASELINE ? BASELINE.split(",").map((b) => { const m = /^([\w.-]+)=(.+)$/.exec(b); return m ? { label: m[1], url: m[2] } : { label: "baseline", url: b }; }) : [];
+for (const bl of baselines) {
   for (const t of TARGETS.filter((x) => x.e && !x.key)) {
     if (ONLY && !ONLY.has(t.id)) continue;
     for (const lang of LANGS) {
-      const a = await open(BASELINE, t, 1280, lang, "light");
+      const a = await open(bl.url, t, 1280, lang, "light");
       const b = await open(BASE, t, 1280, lang, "light");
       const ga = await geometry(a.page, t.route ? "" : t.id), gb = await geometry(b.page, t.route ? "" : t.id);
-      if (OUT) { await a.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-rc3.png`) }); await b.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-now.png`) }); }
+      if (OUT) { await a.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-${bl.label}.png`) }); await b.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-now.png`) }); }
       await a.ctx.close(); await b.ctx.close();
       let moved = 0;
       const n = Math.min(ga.length, gb.length);
@@ -217,15 +181,16 @@ if (BASELINE) {
         const p = ga[i], q = gb[i];
         if (p.tag !== q.tag || Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1 || Math.abs(p.w - q.w) > 1 || Math.abs(p.h - q.h) > 1) moved++;
       }
-      const delta = { id: t.id, lang, elements: [ga.length, gb.length], moved };
+      const delta = { baseline: bl.label, id: t.id, lang, elements: [ga.length, gb.length], moved };
       scenarioE.push(delta);
       const bad = moved > TOLERANCE || ga.length !== gb.length;
       if (bad) failures++;
-      console.log(`${bad ? "✖" : "✔"} E ${t.id} 1280 ${lang}: ${gb.length} elements (rc.3 ${ga.length}), ${moved} moved/resized`);
+      console.log(`${bad ? "✖" : "✔"} E[${bl.label}] ${t.id} 1280 ${lang}: ${gb.length} elements (${bl.label} ${ga.length}), ${moved} moved/resized`);
     }
   }
 }
 await browser.close();
-if (OUT) fs.writeFileSync(path.join(OUT, "matrix.json"), JSON.stringify({ rows, failures, report, scenarioE }, null, 1));
-console.log(`\n${rows} rows${BASELINE ? ` + ${scenarioE.length} Scenario E checks` : ""}: ${failures} failing`);
+const warnRows = report.filter((r) => r.warns?.length).length;
+if (OUT) fs.writeFileSync(path.join(OUT, "matrix.json"), JSON.stringify({ rows, failures, warnRows, report, scenarioE }, null, 1));
+console.log(`\n${rows} rows${baselines.length ? ` + ${scenarioE.length} Scenario E checks` : ""}: ${failures} failing (${warnRows} rows with small-text warnings)`);
 process.exit(failures ? 1 : 0);

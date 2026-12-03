@@ -425,7 +425,7 @@ const en = {
   recWorking: "Working…",
   recRetry: "Try again",
   recSaveBeforeAction: "Save the document before applying an action",
-  recReadOnlyState: "In this state you cannot edit the document",
+  recReadOnlyState: "You cannot edit the document in this status",
   recCreatedThis: "{0} created this",
   recModifiedThis: "{0} last edited this",
   recChangedValue: "{0} changed the value of {1}",

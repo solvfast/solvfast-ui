@@ -41,7 +41,7 @@ export const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(fu
   const swatch = value && isHexColor(value) ? value : undefined;
   return (
     <div className={cn("sf-field-fill flex h-9 w-full items-center gap-2 rounded-md ps-1.5 focus-within:ring-2 focus-within:ring-ring/60", isInvalid && FIELD_INVALID, disabled && "opacity-50", className)}>
-      <label className={cn("relative size-6 shrink-0 overflow-hidden rounded border border-border", !disabled && !readOnly && "cursor-pointer")} style={swatch ? { backgroundColor: swatch } : undefined}>
+      <label data-sf-hit="" className={cn("relative size-6 shrink-0 rounded border border-border", !disabled && !readOnly && "cursor-pointer")} style={swatch ? { backgroundColor: swatch } : undefined}>
         <span className="sr-only">{t("formPickColor")}</span>
         <input
           type="color"

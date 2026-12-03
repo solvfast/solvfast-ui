@@ -107,3 +107,79 @@ describe("header action primitives with unauthorized actions", () => {
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Print"]);
   });
 });
+
+describe("DataGrid row menu and toolbar: nothing drawn without an allowed, handled action", async () => {
+  const { DataGrid, TagInput, Popover, PopoverContent, PopoverTrigger } = await import("../src");
+  const rows = [{ id: "a", v: "One" }, { id: "b", v: "Two" }];
+  const cols = [{ key: "v", label: "Value", renderCell: (r: { v: string }) => r.v }];
+  const grid = (p: Record<string, unknown>) => render(wrap(<DataGrid rows={rows} getRowKey={(r) => r.id} columns={cols} label="Items" {...p} />));
+
+  it("canAdd (default) with only onAddRow: no row ⋯ (it would be empty), the Add row button stays", () => {
+    grid({ onAddRow: noop, canDelete: false });
+    expect(screen.queryAllByRole("button", { name: /Row \d+ actions|actions/i }).filter((b) => b.getAttribute("aria-haspopup") === "menu")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /Add row/i })).toBeTruthy();
+  });
+  it("canDelete without onDeleteRows and no other action: no row ⋯", () => {
+    grid({ canAdd: false });
+    expect(document.querySelector("[aria-haspopup=menu]")).toBeNull();
+  });
+  it("only Delete: the menu has Delete and no leading separator", () => {
+    grid({ canAdd: false, onDeleteRows: noop });
+    openMenu(document.querySelectorAll<HTMLElement>("[aria-haspopup=menu]")[0]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Delete"]);
+    expect(document.querySelector("[role=menu] [role=separator]")).toBeNull();
+  });
+  it("canAdd without onAddRow and nothing else: no empty toolbar row", () => {
+    const { container } = grid({ canDelete: false });
+    expect(container.querySelector(".flex.flex-wrap.items-center.gap-2")).toBeNull();
+  });
+  it("read-only (editable false): no ⋯, no Add, no selection", () => {
+    grid({ editable: false, onAddRow: noop, onDeleteRows: noop, onInsertRow: noop, onMoveRow: noop });
+    expect(document.querySelector("[aria-haspopup=menu]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add row/i })).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("TagInput link chips: the link carries a 44 px hit area (data-sf-hit) and does not clip it (label truncates inside)", () => {
+    render(wrap(<TagInput value={["khaled@example.com"]} onChange={noop} itemHref={(v) => `/app/user/${v}`} />));
+    const a = screen.getByRole("link", { name: "khaled@example.com" });
+    expect(a.hasAttribute("data-sf-hit")).toBe(true);
+    expect(a.className).not.toContain("truncate");
+    expect(a.querySelector(".truncate")).toBeTruthy();
+  });
+  it("PopoverContent is capped to the available height and scrolls (tablet-landscape date picker)", () => {
+    render(wrap(<Popover open><PopoverTrigger>t</PopoverTrigger><PopoverContent>body</PopoverContent></Popover>));
+    const c = screen.getByText("body");
+    expect(c.className).toContain("max-h-[var(--radix-popover-content-available-height)]");
+    expect(c.className).toContain("overflow-y-auto");
+  });
+});
+
+describe("responsive fixes found by the stress page (e2e/final-stress)", async () => {
+  const { AttachInput, Tabs, TabsList, TabsTrigger, DataGrid, Badge, Alert, AlertDescription, EmptyState } = await import("../src");
+  const fs = await import("node:fs");
+  it("AttachInput: a long file URL truncates inside the link, which carries a 44 px hit area", () => {
+    render(wrap(<AttachInput value="https://example.com/a/very/long/file-name.pdf" onAttach={noop} />));
+    const a = document.querySelector<HTMLElement>("[data-attached-file-link]")!;
+    expect(a.hasAttribute("data-sf-hit")).toBe(true);
+    expect(a.className).not.toContain("truncate");
+    expect(a.querySelector(".truncate")?.textContent).toContain("file-name.pdf");
+  });
+  it("TabsList scrolls inside itself; Badge / Alert / EmptyState text breaks long words", () => {
+    render(wrap(<>
+      <Tabs defaultValue="a"><TabsList data-testid="tl"><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>
+      <Badge data-testid="bd">x</Badge>
+      <Alert><AlertDescription data-testid="ad">x</AlertDescription></Alert>
+      <EmptyState title="t" description="https://example.com/long" />
+    </>));
+    expect(screen.getByTestId("tl").className).toMatch(/max-w-full.*overflow-x-auto|overflow-x-auto.*max-w-full/);
+    expect(screen.getByTestId("bd").className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByTestId("ad").className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByText("https://example.com/long").className).toContain("[overflow-wrap:anywhere]");
+  });
+  it("DataGrid's scroller is the containing block of its visually hidden header; theme.css pins .sr-only to the start", () => {
+    const { container } = render(wrap(<DataGrid rows={[{ id: "1" }]} getRowKey={(r) => r.id} columns={[{ key: "id", label: "Id", renderCell: (r: { id: string }) => r.id }]} onDeleteRows={noop} />));
+    expect(container.querySelector(".overflow-x-auto")!.className).toContain("relative");
+    expect(fs.readFileSync("styles/theme.css", "utf8")).toContain(":where(.sf-theme) .sr-only { left: 0; }");
+  });
+});
