@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, MoreHorizontal } from "lucide-react";
 import { useBackAction, useNavigation } from "../navigation";
 import { useLocale } from "../theme/ThemeProvider";
 import { cn } from "../lib/cn";
+import { isActionAllowed, visibleActions } from "../lib/actions";
 import { Button } from "./button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
 
@@ -26,6 +27,11 @@ export interface HeaderAction {
   destructive?: boolean;
   /** Start a new group in the overflow menu (a separator before it). */
   separatorBefore?: boolean;
+  /** 0.11.0: not drawn at all (button, menu item and — when nothing else is left — the trigger). */
+  hidden?: boolean;
+  /** 0.11.0: the effective permission, when the host passes it through: only `true` draws the action; `false` or
+   *  unknown (`null` / `undefined` set explicitly) hides it (fail closed). Leave the key out when already resolved. */
+  permitted?: boolean | null;
 }
 
 /** Where the header's Back goes. `fallbackHref`: where Back leads when the app has no previous entry of its own
@@ -66,9 +72,11 @@ export function BackButton({ onClick, label, className }: { onClick: () => void;
   );
 }
 
-/** The ⋯ overflow menu of a header: its actions as menu items (nothing rendered when there are none). */
-export function HeaderOverflowMenu({ actions, label, className, align = "end" }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end" }) {
+/** The ⋯ overflow menu of a header: its visible actions as menu items (`visibleActions`: hidden / unpermitted ones
+ *  dropped) — nothing at all, not even the trigger, when none is visible. */
+export function HeaderOverflowMenu({ actions: given, label, className, align = "end" }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end" }) {
   const { t } = useLocale();
+  const actions = visibleActions(given);
   if (!actions.length) return null;
   const name = label ?? t("rlMoreActions");
   return (
@@ -92,8 +100,10 @@ export function HeaderOverflowMenu({ actions, label, className, align = "end" }:
   );
 }
 
-/** A header's primary action as a button. `compact` (phones): icon only when it has an icon (the label is its name). */
+/** A header's primary action as a button. `compact` (phones): icon only when it has an icon (the label is its name).
+ *  Nothing when the action is hidden or not permitted. */
 export function HeaderPrimaryButton({ action, compact }: { action: HeaderAction; compact?: boolean }) {
+  if (!isActionAllowed(action)) return null;
   const Icon = action.icon;
   const iconOnly = compact && !!Icon;
   return (
@@ -107,7 +117,9 @@ export function HeaderPrimaryButton({ action, compact }: { action: HeaderAction;
 }
 
 /** Desktop: the secondary actions as outline buttons (the layout of earlier versions). */
-export function HeaderSecondaryButtons({ actions }: { actions: readonly HeaderAction[] }) {
+export function HeaderSecondaryButtons({ actions: given }: { actions: readonly HeaderAction[] }) {
+  const actions = visibleActions(given);
+  if (!actions.length) return null;
   return (
     <>
       {actions.map((a) => (

@@ -394,3 +394,7 @@ export { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryBut
 export type { HeaderAction, HeaderBack } from "./primitives/header-actions";
 export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./record";
 export type { RecordToolbarProps } from "./record";
+// 0.11.0 final acceptance (CORE M1): generic action visibility — drop hidden / unpermitted / unknown-permission items,
+// empty groups and stray separators before drawing any action container.
+export { visibleActions, hasVisibleActions, isActionAllowed, isActionSeparator } from "./lib/actions";
+export type { ActionVisibility } from "./lib/actions";

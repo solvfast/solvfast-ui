@@ -25,7 +25,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeApi } from "../FrappeProvider";
 import { useWorkflow } from "../record/useWorkflow";
-import { FrappeWorkflowActions } from "../record/FrappeWorkflowActions";
+import { FrappeWorkflowActions, workflowActionsDrawn } from "../record/FrappeWorkflowActions";
 import { newDoc, type DefaultsContext } from "./model/defaults";
 import { FrappeFormView, type FrappeFormViewProps, type LinkedDoc } from "./FrappeFormView";
 import type { FormController } from "./events";
@@ -261,7 +261,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
         !!session?.user && !doc.__unsaved && !doc.__islocal && !!permissions.workflow && !wf.error && (wf.isLoading || !wf.workflow || wf.transitions.length > 0)
       )}
       alreadyAmended={rest.alreadyAmended ?? amended}
-      toolbarExtra={(
+      // 0.11.0 (§5.2): nothing in the toolbar slot when the workflow actions draw nothing (zero transitions with the state
+      // in the header) — the phone toolbar strip is then not rendered at all (no empty row, no gap)
+      toolbarExtra={!rest.toolbarExtra && !(wf.workflow && !doc.__islocal && session?.user && workflowActionsDrawn(wf, "compact", !!rest.stateInHeader)) ? undefined : (
         <>
           {wf.workflow && !doc.__islocal && session?.user && (
             <FrappeWorkflowActions doc={doc} user={session.user} roles={session.roles} onApplied={(d) => setSaved(d)} hideCurrent={rest.stateInHeader}
