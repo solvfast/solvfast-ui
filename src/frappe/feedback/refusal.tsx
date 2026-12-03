@@ -34,10 +34,10 @@ import type { FrappeErrorKind, FrappeMessage } from "../contract";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useFrappeMessages } from "./messages";
 import { markErrorShown, wasErrorShown } from "./shown";
-import { buildRefusalMessages, refusalTextsOf } from "./refusalModel";
+import { DEFAULT_BLOCKING_KINDS, buildRefusalMessages, isBlockingRefusalError, refusalTextsOf } from "./refusalModel";
 import { useDoctypeLabels } from "./doctypeNames";
 
-export const DEFAULT_BLOCKING_KINDS: readonly FrappeErrorKind[] = ["validation", "mandatory", "link", "duplicate", "timestamp", "permission", "not_found", "csrf"];
+export { DEFAULT_BLOCKING_KINDS } from "./refusalModel";
 
 /** Timestamp conflicts and Mandatory / Link validation errors: the form shows field marks / Reload — keep the error itself. */
 export const keepsFormDetail = (e: FrappeError): boolean => e.kind === "timestamp" || e.excType === "MandatoryError" || e.excType === "LinkValidationError";
@@ -104,7 +104,7 @@ export interface RefusalDialogs {
 const defaultRTL = () => typeof document !== "undefined" && document.documentElement.dir === "rtl";
 
 export function createRefusalDialogs(options: RefusalDialogsOptions = {}): RefusalDialogs {
-  const blocking = new Set<FrappeErrorKind>(options.blockingKinds ?? DEFAULT_BLOCKING_KINDS);
+  const blockingKinds = options.blockingKinds ?? DEFAULT_BLOCKING_KINDS;
   const ownScreen = new Set(options.ownScreenDoctypes ?? ["Data Import"]);
   const keepError = options.keepError ?? keepsFormDetail;
   const isRTL = options.isRTL ?? defaultRTL;
@@ -122,7 +122,7 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
   const labelsFor = (rtl: boolean) => (typeof options.labels === "function" ? options.labels(rtl) : options.labels ?? contextLabels ?? undefined);
   // duck-typed as in Studio's serverRefusal.ts: an error from another copy of the package (or a quiet copy) still counts
   const isBlockingRefusal = (e: unknown): e is FrappeError =>
-    !!e && typeof e === "object" && typeof (e as FrappeError).kind === "string" && blocking.has((e as FrappeError).kind);
+    !!e && typeof e === "object" && typeof (e as FrappeError).kind === "string" && isBlockingRefusalError(e, blockingKinds);
 
   function refusalMessages(error: FrappeError, rtlOrOptions?: boolean | RefusalCallOptions): FrappeMessage[] {
     const o: RefusalCallOptions = typeof rtlOrOptions === "boolean" ? { rtl: rtlOrOptions } : rtlOrOptions ?? {};

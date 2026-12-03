@@ -13,6 +13,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { useRecordDocInfo } from "./data";
 import { stateEntries } from "./stateHistory";
 import { useWorkflow } from "./useWorkflow";
@@ -255,7 +256,7 @@ function RailActions({ path, next, ended, actions, onRun, note, viewAll, labels,
     setError(""); setRunning(true);
     try { await onRun(a.id); } catch (e) {
       if (!mounted.current) return;
-      if (messages.showError) messages.showError(e); else setError(errorText(e) || "Error");
+      if (messages.showError && isBlockingRefusalError(e)) messages.showError(e); else setError(errorText(e) || "Error");
     }
     finally { if (mounted.current) setRunning(false); }
   };

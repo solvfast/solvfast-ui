@@ -54,6 +54,7 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
 import { resolveIndicator } from "../services/indicator";
@@ -297,7 +298,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // A refused action shows Desk's message dialog; the inline box stays for what carries its own action (Reload after
   // "modified after you opened it", Log in after an expired session) and when no message host is above.
   const refused = (e: unknown) => {
-    if (messages.showError && !(e instanceof FrappeError && (e.kind === "timestamp" || e.kind === "session_expired"))) { setError(null); messages.showError(e); }
+    // one decision (merged rc.4 + dev.11): a blocking refusal → Desk's dialog, except a timestamp conflict (its inline
+    // box carries Reload); a 500 / network / expired session → the form's own error state
+    if (messages.showError && isBlockingRefusalError(e) && !(e instanceof FrappeError && e.kind === "timestamp")) { setError(null); messages.showError(e); }
     else setError(e);
   };
   // P35 (A43): a MandatoryError / LinkValidationError from the server is also shown on the fields it names

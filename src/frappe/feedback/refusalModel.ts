@@ -4,7 +4,7 @@
  */
 import { visibleMessages } from "../client";
 import type { FrappeError } from "../client";
-import type { FrappeMessage } from "../contract";
+import type { FrappeErrorKind, FrappeMessage } from "../contract";
 import { htmlToText } from "./ServerHtml";
 import { createDoctypeNameSwap, translateDoctypeNames } from "./doctypeNames";
 
@@ -43,3 +43,21 @@ export function buildRefusalMessages(error: FrappeError, o: {
   return shown.map((m) => named({ ...m, ...(m.title ? {} : own ? { title: own } : {}), indicator: m.indicator || "red" }));
 }
 
+
+/** Kinds a person must read before going on (round-2 rule D-01..D-07): Desk's message dialog. Transient / server kinds
+ *  (network, server, rate_limited, unavailable, too_large, session_expired) are not refusals: the caller's own error
+ *  state, a toast, a retry. */
+export const DEFAULT_BLOCKING_KINDS: readonly FrappeErrorKind[] = ["validation", "mandatory", "link", "duplicate", "timestamp", "permission", "not_found", "csrf"];
+
+/**
+ * THE classifier (merged rc.4 + dev.11): does this error open the message dialog? By the error's KIND, never its text —
+ * duck-typed, so an error from another copy of the package counts. An app's own refusal without a kind but with its
+ * sentences (`{ messages: string[] }`, Sear's shape) counts too. Plain `Error`s and strings do not.
+ */
+export function isBlockingRefusalError(e: unknown, kinds: readonly FrappeErrorKind[] = DEFAULT_BLOCKING_KINDS): boolean {
+  if (!e || typeof e !== "object") return false;
+  const kind = (e as { kind?: unknown }).kind;
+  if (typeof kind === "string") return kinds.includes(kind as FrappeErrorKind);
+  const own = (e as { messages?: unknown }).messages;
+  return !(e instanceof Error && !Array.isArray(own)) && Array.isArray(own) && own.length > 0;
+}

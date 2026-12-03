@@ -123,7 +123,7 @@ describe("Server Error dialog (developer traceback)", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Traceback (most recent call last):")));
   });
 
-  it("D-D2 (merged): without the right — developerMode alone, or neither — the dialog says Server Error only: no traceback, line, source or Copy", async () => {
+  it("D-D2 (merged): without the right — developerMode alone, or neither — no Server Error dialog at all (the caller's own state; no traceback, line or source anywhere)", async () => {
     const answer = { exc_type: "ZeroDivisionError", exception: "ZeroDivisionError: division by zero", exc: TRACE, _exc_source: "x (app)" };
     for (const extra of [{}, { developerMode: true }, { canSeeTraceback: true }]) {
       const client = createFrappeClient({ transport: async () => { throw toFrappeError(500, answer); } });
@@ -135,13 +135,10 @@ describe("Server Error dialog (developer traceback)", () => {
         </ThemeProvider>,
       );
       fireEvent.click(screen.getByText("run"));
-      const dialog = await waitFor(() => { const d = document.querySelector<HTMLElement>("[data-server-error]"); expect(d).not.toBeNull(); return d!; });
-      expect(within(dialog).getByText("Server Error")).toBeTruthy();
-      expect(dialog.textContent).toContain("Something went wrong on the server");
-      expect(dialog.textContent).not.toContain("ZeroDivisionError");
-      expect(dialog.textContent).not.toContain("x (app)");
-      expect(dialog.querySelector("[data-traceback]")).toBeNull();
-      expect(within(dialog).queryByRole("button", { name: /Copy error/ })).toBeNull();
+      await act(() => new Promise((r) => setTimeout(r, 30)));
+      expect(document.querySelector("[data-server-error]")).toBeNull();
+      expect(document.body.textContent).not.toContain("ZeroDivisionError");
+      expect(screen.queryByRole("dialog")).toBeNull();
       view.unmount();
     }
   });

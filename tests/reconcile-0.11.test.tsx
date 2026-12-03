@@ -11,6 +11,11 @@ import { AppShell, ThemeProvider, useShellCrumb, type NavItem } from "../src";
 import { FrappeProvider, FrappeProgressDialog, createRefusalDialogs, useFrappeMessages, toFrappeError } from "../src/frappe";
 import { createFrappeClient } from "../src/frappe/client";
 import { createManualRealtime, createSocketRealtime } from "../src/frappe/services";
+import { FrappeForm } from "../src/frappe/form";
+import { createFixtureTransport } from "../src/frappe/testing";
+import type { DocTypeMeta } from "../src/frappe/contract";
+import type { FrappeTransport } from "../src/frappe/client";
+import todoEn from "./fixtures/real-15.110/todo.en.json";
 
 function viewport(width: number) {
   window.matchMedia = ((q: string) => {
@@ -113,6 +118,58 @@ describe("refused actions: one decision path", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Cannot delete because Note N-1 is linked");
     expect(dialog.textContent).not.toContain("SRF Note");
+  });
+});
+
+describe("a refused save: one decision (Lead/APPREC regression on 5efdd51)", () => {
+  function mountForm(fail: () => never) {
+    const base = createFixtureTransport({
+      meta: { ToDo: (todoEn as { docs: unknown[] }).docs as DocTypeMeta[] },
+      docs: { ToDo: [{ doctype: "ToDo", name: "TD-1", description: "Call Ann", status: "Open", priority: "High", modified: "2026-11-01 10:00:00.000000", owner: "Administrator" }] },
+    });
+    const transport: FrappeTransport = async (m, a) => (m === "frappe.desk.form.save.savedocs" ? fail() : base(m, a));
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <FrappeProvider client={createFrappeClient({ transport })} session={{ user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeForm doctype="ToDo" name="TD-1" guardUnload={false} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+  }
+  async function saveEdited() {
+    const ed = await screen.findByRole("textbox", { name: /Description/ });
+    ed.innerHTML = "<p>Edited</p>"; fireEvent.input(ed); fireEvent.blur(ed);
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+  }
+
+  it("a 500 on save stays the form's own error state — no message dialog", async () => {
+    mountForm(() => { throw toFrappeError(500, { exc_type: "ZeroDivisionError", _server_messages: JSON.stringify([JSON.stringify({ message: "boom" })]) }); });
+    await saveEdited();
+    await waitFor(() => expect(document.querySelector("[data-frappe-error], [role=alert]")).not.toBeNull());
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a network failure on save stays inline too", async () => {
+    mountForm(() => { throw toFrappeError(0, {}); });
+    await saveEdited();
+    await waitFor(() => expect(document.querySelector("[data-frappe-error], [role=alert]")).not.toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a validation refusal opens the dialog", async () => {
+    mountForm(() => { throw toFrappeError(417, { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "Due date is before today", raise_exception: 1 })]) }); });
+    await saveEdited();
+    expect((await screen.findByRole("dialog")).textContent).toContain("Due date is before today");
+  });
+
+  it("a permission refusal opens the dialog titled Not permitted", async () => {
+    mountForm(() => { throw toFrappeError(403, { exc_type: "PermissionError", _server_messages: JSON.stringify([JSON.stringify({ message: "No permission for ToDo" })]) }); });
+    await saveEdited();
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Not permitted");
   });
 });
 

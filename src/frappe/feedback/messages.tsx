@@ -22,9 +22,11 @@
  *  - `showError` builds its dialog with the refusal policy's builder (`buildRefusalMessages`: "Not permitted" for a 403,
  *    business DocType names from the nearest `FrappeDoctypeNames`), and an error already shown — by
  *    `createRefusalDialogs` or by an earlier `showError` — is not shown twice (`feedback/shown.ts`);
- *  - the Server Error dialog shows the traceback, its possible source and "Copy error" ONLY to a viewer the host
- *    authorised (owner decision D-D2: `FrappeProvider developerMode` AND `canSeeTraceback`, resolved by the provider
- *    into `canSeeTraceback` here); anyone else gets the dialog with the generic sentence only;
+ *  - showError opens the dialog ONLY for a blocking refusal (`isBlockingRefusalError`, the rc.4 classifier): a 500, a
+ *    network error or an expired session stays the caller's own error state (round-2 rule);
+ *  - the Server Error dialog (traceback, its possible source, "Copy error") opens ONLY for a viewer the host authorised
+ *    (owner decision D-D2: `FrappeProvider developerMode` AND `canSeeTraceback`, resolved by the provider into
+ *    `canSeeTraceback` here); for anyone else nothing extra opens;
  *  - the progress dialog is `realtime/progress.tsx` (the same as `FrappeProgressDialog`, which takes over while an app
  *    mounts one).
  */
@@ -38,7 +40,7 @@ import type { FrappeMessage, RealtimePort } from "../contract";
 import { Button } from "../../primitives/button";
 import { ServerHtml } from "./ServerHtml";
 import { ProgressDialogView, ProgressOwnerContext, progressOf as progressStateOf, useProgressState } from "../realtime/progress";
-import { buildRefusalMessages } from "./refusalModel";
+import { buildRefusalMessages, isBlockingRefusalError } from "./refusalModel";
 import { markErrorShown, wasErrorShown } from "./shown";
 import { useDoctypeLabels } from "./doctypeNames";
 import { TONE_DOT, indicatorTone } from "./tone";
@@ -46,8 +48,9 @@ import { TONE_DOT, indicatorTone } from "./tone";
 export interface FrappeMessagesApi {
   /** Show messages with msgprint semantics. `replace`: drop what the dialog currently shows (a new server response). */
   show(messages: FrappeMessage[], opts?: { replace?: boolean }): void;
-  /** A refused action: its server messages (or its message) in the dialog. Not for an expired session (handled by the
-   *  provider) or a 500 that brought its traceback (the Server Error dialog shows it). */
+  /** A refused action: its server messages (or its message) in the dialog — only for a BLOCKING refusal
+   *  (`isBlockingRefusalError`: validation, mandatory, link, duplicate, timestamp, permission, not_found, csrf, or an
+   *  app's own `{ messages }`); anything else is ignored and stays the caller's own state. */
   showError?(error: unknown): void;
   /** Desk's `show_alert`: a short note that goes away ("Saved"). */
   alert?(text: string, indicator?: string): void;
@@ -153,7 +156,9 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
       if (toDialog.length || opts.replace) setDialog((d) => (opts.replace ? toDialog : [...d, ...toDialog]));
     },
     showError(error) {
-      if (wasErrorShown(error)) return;
+      // one decision (round-2 rule, rc.4 classifier): only a blocking refusal opens the dialog — a 500, a network
+      // error, an expired session stay the caller's own state. Callers check `isBlockingRefusalError` first.
+      if (wasErrorShown(error) || !isBlockingRefusalError(error)) return;
       const rtl = rtlRef.current;
       const messages = errorMessages(error, {
         labels: labelsRef.current ?? undefined, notPermittedTitle: tRef.current("feErrPermission"),
@@ -173,8 +178,9 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
 
   React.useEffect(() => source?.subscribeMessages((messages) => api.show(messages, { replace: true })), [source, api]);
   React.useEffect(() => source?.subscribeErrors?.((error) => {
-    if (error.status >= 500 && error.traceback) { setTraceOpen(false); setCopied(false); setServerError(error); }
-  }), [source]);
+    // only for a viewer the host authorised (D-D2); anyone else: the caller's own error state, as before dev.11
+    if (canSeeTraceback && error.status >= 500 && error.traceback) { setTraceOpen(false); setCopied(false); setServerError(error); }
+  }), [source, canSeeTraceback]);
   // The site-wide progress dialog: the outermost host only, and not while an app's own FrappeProgressDialog is mounted.
   const outerClaim = React.useContext(ProgressOwnerContext);
   const [owned, setOwned] = React.useState(0);

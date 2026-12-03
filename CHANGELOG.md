@@ -23,10 +23,14 @@ Where the two lines did the same thing, one implementation remains:
   policy's builder (`createRefusalDialogs`, rc.4): "Not permitted" for a 403, business DocType names from
   `FrappeProvider doctypeLabels / doctypeNames`; an error shown by either is not shown again by the other.
   `FrappeForm onSaveError` and `FrappeRecordMenu onError` (rc.4/rc.5) still run first.
-- **Server Error — traceback under the owner's rule.** The Server Error dialog (dev.11) shows the traceback, its
-  possible source and "Copy error" only to a viewer the host authorised (`developerMode` AND `canSeeTraceback`,
-  owner decision D-D2, rc.3/rc.4); anyone else sees the dialog with the generic sentence only. **Behaviour change vs
-  dev.11**, where any viewer saw the traceback the site sent.
+- **Only blocking refusals open the dialog (round-2 rule).** `showError` and its callers (FrappeForm save / submit /
+  cancel, FrappeRecordMenu delete, the lifecycle rail's actions) use the rc.4 classifier (`isBlockingRefusalError`,
+  `DEFAULT_BLOCKING_KINDS`): validation, mandatory, link, duplicate, permission, not_found, csrf → the dialog (a
+  timestamp conflict keeps the form's inline box with Reload); a 500, a network error or an expired session stays the
+  form's / menu's own error state. **Behaviour change vs dev.11**, where every refused action opened the dialog.
+- **Server Error — traceback under the owner's rule.** The Server Error dialog (dev.11) opens only for a viewer the host
+  authorised (`developerMode` AND `canSeeTraceback`, owner decision D-D2, rc.3/rc.4); anyone else gets the caller's
+  own error state. **Behaviour change vs dev.11**, where any viewer saw the traceback the site sent.
 - **Breadcrumbs — one component.** `AppShell breadcrumbs` (dev.13) renders the rc.3 `Breadcrumbs` component (new
   `trailing` prop: a trail that leads to the title). Desktop / tablet only; on phones the bar stays one line and the
   trail's last step is Back's target when no in-app history entry is behind the page.

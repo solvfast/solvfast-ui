@@ -26,6 +26,7 @@ import type { Messages } from "../../theme/messages";
 import type { DocInfo, FrappeDoc, MetaBundle, PermType } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { copyDoc } from "../form/model/copy";
 import { useDocAction } from "../hooks/useDocMutations";
 import { usePermissions } from "../hooks/usePermissions";
@@ -255,7 +256,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>{t("recCancel")}</AlertDialogCancel>
               <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { setAskDelete(false); setNotice(""); void Promise.resolve(claimed("delete", () => run.delete() as Promise<unknown>)).catch((err) => { if (messages.showError) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
+                onClick={() => { setAskDelete(false); setNotice(""); void Promise.resolve(claimed("delete", () => run.delete() as Promise<unknown>)).catch((err) => { if (messages.showError && isBlockingRefusalError(err)) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
                 {t("r35Delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
