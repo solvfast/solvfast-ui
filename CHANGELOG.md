@@ -6,6 +6,13 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.12 — the phase in words, no Frappe terms on screen
+
+- `SayrRecordPage`: the record's phase (Open / On Hold / Closed) shows as text next to the type, beside the status
+  badge that said it only by colour (`data-record-phase`).
+- The view switcher's reasons and the field inspector's hints no longer name Frappe or DocTypes ("This record type has
+  no image field", "The format is checked on entry.").
+
 ## 0.11.0-dev.11 — Desk's messages, errors and progress
 
 New, additive. Desk's feedback, through the message host every `FrappeProvider` renders:

@@ -103,6 +103,8 @@ describe("RP.header — the header card and the type's tabs", () => {
     await waitFor(() => expect(within(header).getByText("Login does nothing")).toBeTruthy());
     expect(within(header).getByText("#TKT-00008")).toBeTruthy();
     expect(within(header).getByText("New")).toBeTruthy();
+    // The phase in words next to the status.
+    expect(header.querySelector("[data-record-phase]")?.textContent).toBe("Open");
     expect(within(header).queryByText("omar@x.test")).toBeNull();
     // Who created it shows once, in the rail's footer card, not again in the header.
     expect(within(header).queryByText("Omar Ali")).toBeNull();
@@ -485,6 +487,7 @@ describe("RP.cards — empty states, tasks, customize", () => {
     mount(PAGE({ sla: { deployed: false } }), "ar");
     await waitFor(() => expect(screen.getByText("لا توجد اتفاقية خدمة منشورة")).toBeTruthy());
     expect(screen.getByRole("button", { name: "تخصيص الأقسام" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-record-phase]")?.textContent).toBe("مفتوح"));
   });
 });
 

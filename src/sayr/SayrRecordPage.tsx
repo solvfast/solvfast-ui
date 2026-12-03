@@ -23,7 +23,7 @@ import { Skeleton } from "../primitives/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { LifecycleRail, type LifecycleRailNext } from "../record/LifecycleRail";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
-import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel";
+import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
 import type { RecordPageSurface } from "../record/RecordPage";
@@ -134,6 +134,8 @@ export function useSayrCall<D>(method: string, args: Record<string, unknown>, ke
   return { ...state, reload, set };
 }
 
+const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lcPhaseClosed" } as const;
+
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
   onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", ...form
@@ -238,7 +240,13 @@ export function SayrRecordPage({
       avatar={photo ? <img src={photo} alt="" className="h-full w-full rounded-xl object-cover" data-record-photo /> : initials(title) || <FileText className="h-6 w-6" />}
       status={current ? { label: stateLabel(current), variant: PHASE_VARIANT[current.phase as keyof typeof PHASE_VARIANT] ?? "outline", key: current.state_key } : undefined}
       // Who created it and when is the rail's footer card (with who last edited it): not repeated here.
-      chips={typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : undefined}
+      // The phase in words (the status badge says it only by its colour).
+      chips={typeLabel || current ? (
+        <>
+          {typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : null}
+          {current ? <Badge variant="outline" data-record-phase={sayrPhase(current.phase)}>{t(PHASE_LABEL[sayrPhase(current.phase)])}</Badge> : null}
+        </>
+      ) : undefined}
       subtitle={typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine}
       actions={headerActions}
       nameAction={editAction}

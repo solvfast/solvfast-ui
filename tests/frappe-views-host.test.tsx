@@ -49,7 +49,7 @@ describe("LV.H0 FrappeViews (SIMULATED)", () => {
     await openSwitcher();
     const image = screen.getAllByRole("menuitem").find((i) => i.getAttribute("data-view") === "image")!;
     expect(image.getAttribute("aria-disabled")).toBe("true");
-    expect(image.textContent).toContain("The DocType has no image field");
+    expect(image.textContent).toContain("This record type has no image field");
     fireEvent.click(screen.getByRole("menuitem", { name: /Kanban/ }));
     await screen.findByRole("listitem", { name: "Working" });
     await waitFor(() => expect(JSON.parse(String(calls("frappe.desk.reportview.get").at(-1)!.args.filters))).toEqual([["priority", "=", "Low"]]));
