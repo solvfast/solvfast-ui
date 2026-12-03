@@ -12,7 +12,7 @@ import * as React from "react";
 import { useLocale } from "../theme/ThemeProvider";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import { createFrappeClient, FrappeError, withFrappeApi, type FrappeApi, type FrappeClient } from "./client";
-import type { FrappeMessage, RealtimePort } from "./contract";
+import { frappeKeys, type FrappeMessage, type RealtimePort } from "./contract";
 import { FrappeMessagesProvider } from "./feedback/messages";
 import type { FrappeBoot } from "./services/boot";
 import type { FormatContext } from "./services/format";
@@ -220,6 +220,18 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
   const activeQc = own ?? existing;
   const sessionUserRef = React.useRef<string | undefined>(undefined);
   sessionUserRef.current = (session ?? boot?.session ?? outer.session)?.user;
+  // 0.11.0 final acceptance (owner task §5.5, caches keyed without the user): the Frappe query keys (`frappeKeys`) name
+  // doctype + name only, so docs / docinfo (`docinfo.permissions`, shares) and DocPerm-bearing metas fetched for one
+  // user must not serve the next. When the session user CHANGES on this query client (not on first mount, not when it
+  // is merely re-supplied), every `["sf-frappe", …]` entry is dropped and refetched for the new user.
+  const userNow = sessionUserRef.current;
+  const cachedUserRef = React.useRef<{ qc: unknown; user: string | undefined } | undefined>(undefined);
+  React.useEffect(() => {
+    const prev = cachedUserRef.current;
+    cachedUserRef.current = { qc: activeQc, user: userNow };
+    if (!activeQc || !prev || prev.qc !== activeQc || prev.user === undefined || prev.user === userNow) return;
+    activeQc.removeQueries({ queryKey: frappeKeys.all });
+  }, [activeQc, userNow]);
   const expiredRef = React.useRef(onSessionExpired);
   expiredRef.current = onSessionExpired;
   React.useEffect(() => {
