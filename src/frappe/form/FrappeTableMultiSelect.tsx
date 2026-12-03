@@ -9,6 +9,8 @@
  *    removes its row. `<table>_add` / `_remove` are NOT fired (Desk adds rows directly).
  *  - Read-only: the linked names, comma-joined. A child DocType without a Link field shows Desk's error text.
  */
+import * as React from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useMetaBundle } from "../hooks/useDoc";
 import { isAdministrator, rolePermissions } from "../services/permissions";
@@ -49,9 +51,10 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
   const data = controller ? controller.rows : rows;
   // 0.11.0 (§5.4, as FrappeLinkField): a pill links to its record only with READ on the target (its rows × the session's
   // roles; the Administrator always) — the built-in href only; an app's own linkHref decides itself
-  const { session } = useFrappeSettings();
-  const targetMeta = useMetaBundle(s.builtin.linkHref && linkDf?.options ? linkDf.options : undefined).data?.meta;
-  const mayRead = isAdministrator(session) || (!!targetMeta && !!session?.roles && !!rolePermissions(targetMeta.permissions, session.roles).levels[0]?.read);
+  // The target's meta is read only where a query client exists (without a provider — local mode — the component never
+  // reaches useMetaBundle, P36E.trace.14): there the built-in links are simply not drawn (fail closed).
+  const hasQueryClient = !!React.useContext(QueryClientContext);
+  const [mayRead, setMayRead] = React.useState(false);
   if (!childMeta || !linkDf?.options) {
     return <p role="alert" className="text-sm text-destructive">{t("formMultiSelectNoLink")}</p>;
   }
@@ -68,7 +71,10 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
     if (removed.length) void ctl.remove(removed);
     for (const v of next) if (!values.includes(v)) ctl.add(undefined, { [lf]: v });
   };
+  const linksNeedRead = s.builtin.linkHref;
   return (
+    <>
+    {linksNeedRead && hasQueryClient ? <TargetReadProbe target={target} onResult={setMayRead} /> : null}
     <TagInput
       id={id}
       {...aria}
@@ -78,7 +84,7 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
       getLabel={titleOf}
       debounceMs={500}
       invalid={invalid}
-      itemHref={!s.builtin.linkHref || mayRead ? (v) => s.linkHref(target, v) : undefined}
+      itemHref={!linksNeedRead || mayRead ? (v) => s.linkHref(target, v) : undefined}
       search={async (txt) => {
         const q = resolveLinkQuery(query, parent, parent.doctype, parent.name);
         const res = await s.searchLink(target, txt, {
@@ -92,5 +98,16 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
       }}
       validate={df.ignore_link_validation ? undefined : async (v) => (await s.validateLink(target, v)).name}
     />
+    </>
   );
+}
+
+/** Reads the link target's meta (inside a provider) and reports whether the session may read it — the same rule as
+ *  FrappeLinkField's open link: the Administrator, or a role with read at level 0. */
+function TargetReadProbe({ target, onResult }: { target: string; onResult: (mayRead: boolean) => void }) {
+  const { session } = useFrappeSettings();
+  const meta = useMetaBundle(target).data?.meta;
+  const mayRead = isAdministrator(session) || (!!meta && !!session?.roles && !!rolePermissions(meta.permissions, session.roles).levels[0]?.read);
+  React.useEffect(() => { onResult(mayRead); }, [mayRead, onResult]);
+  return null;
 }
