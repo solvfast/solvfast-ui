@@ -548,7 +548,7 @@ function PermissionsLive({ session }: { session: SessionKey }) {
     ["Readable fields", readable.length > 0, l(`${readable.length} of ${meta.fields.filter((f) => !["Section Break", "Column Break"].includes(f.fieldtype)).length} data fields`, `${readable.length} من ${meta.fields.filter((f) => !["Section Break", "Column Break"].includes(f.fieldtype)).length} حقل بيانات`)],
   ];
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="space-y-3">
         <h4 className="text-sm font-semibold text-foreground">{tr(l("usePermissions(bundle).levels[0] — rights on a new Travel Request", "usePermissions(bundle).levels[0] — الحقوق على طلب سفر جديد"))}</h4>
         <div className="overflow-x-auto rounded-2xl border border-border">

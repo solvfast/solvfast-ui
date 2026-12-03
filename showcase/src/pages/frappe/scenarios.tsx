@@ -216,7 +216,7 @@ export function ScenarioPermissionsDemo() {
       <ScenarioPicker value={key} onChange={(v) => { setKey(v); setActions([]); }} />
       <ScenarioFacts site={site} sc={sc} />
       <SimProvider site={site} key={key}>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ClientRights sc={sc} />
           <ServerProbe sc={sc} />
         </div>

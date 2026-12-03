@@ -38,10 +38,11 @@ export function ListPagination({ total, totalLabel, onTotalClick, page, hasPrev,
     </div>
   ) : null;
   return (
-    <div className="flex items-center justify-between text-sm text-muted-foreground">
-      {/* the page buttons must stay the LAST child (pill styles, styles/src/sf-overrides.css) */}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+      {/* 0.11.0 final acceptance: wraps on narrow containers (360 px) so Next stays inside the card; ms-auto keeps the
+          page buttons at the end when they wrap. The page buttons must stay the LAST child (pill styles, styles/src/sf-overrides.css) */}
       {sizes ? <div className="flex flex-wrap items-center gap-3">{totalNode}{sizes}</div> : totalNode}
-      <div className="flex items-center gap-1">
+      <div className="ms-auto flex items-center gap-1">
         <Button variant="outline" size="icon" className="h-8 w-8" disabled={!hasPrev} onClick={() => onPage(page - 1)} aria-label={t("prevPage")}><Prev className="h-4 w-4" /></Button>
         <span className="px-2" aria-current="page">{page + 1}</span>
         <Button variant="outline" size="icon" className="h-8 w-8" disabled={!hasNext} onClick={() => onPage(page + 1)} aria-label={t("nextPage")}><Next className="h-4 w-4" /></Button>

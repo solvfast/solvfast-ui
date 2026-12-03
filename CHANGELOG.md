@@ -45,6 +45,8 @@ action menus, touch-target and overflow fixes, duplicate logic consolidated, the
 - 44 px coarse-pointer hit areas without overlap (check boxes in a 44×44 cell, playbook steps, radio rows, pagination, tags,
   colour swatch, map controls); popovers capped to the viewport height; long URLs/e-mails/labels no longer widen pages; desktop
   geometry unchanged (0 elements moved vs rc.5 and 19cd16e).
+- List footer (`ListFooter`, used by `ListView` / `FrappeListView` pagination) wraps in narrow containers: at 360 px the
+  Next-page button no longer overflows the card; the page buttons stay at the end (`ms-auto`, RTL-aware).
 
 ### Consolidated
 - One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict
