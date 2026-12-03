@@ -123,7 +123,6 @@ export function NotificationPanel({ items, onItemClick, onMarkAllRead, top = 56,
             style={{ top }}
             aria-label={t("notifications")}
             role="dialog"
-            aria-modal="true"
             className="!fixed sf-glass-pane sf-glass-pane--airy rounded-[20px] bottom-0 end-0 z-[55] flex outline-none w-[360px] max-w-[92vw] flex-col border-s border-black/10 pb-[env(safe-area-inset-bottom,0px)] dark:border-white/10 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-black/10 dark:border-white/10">

@@ -84,7 +84,7 @@ function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField,
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<Row>({
     client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: listProps.rowKey, bulk,
-    exportAction: bulk && v.bundle && canExport(session, perms.levels[0]) ? { label: t("listBulkExport"), open: setExporting } : undefined,
+    exportAction: bulk && v.bundle && (canExport(session, perms.levels[0]) || bulk.exportNeedsRight === false) ? { label: t("listBulkExport"), open: setExporting } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const onState = listProps.onStateChange;

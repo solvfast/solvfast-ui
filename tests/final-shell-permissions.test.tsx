@@ -124,9 +124,14 @@ describe("FINAL-SHELL assistant launcher", () => {
     fireEvent.click(document.querySelector<HTMLElement>("[data-assistant-launcher]")!);
     const close = await waitFor(() => { const el = document.querySelector<HTMLElement>("[data-assistant-close]"); expect(el).toBeTruthy(); return el!; });
     await waitFor(() => expect(document.activeElement).toBe(close));
-    // focus escaping to the page (e.g. tabbing out of the frame) is brought back into the panel
+    // Shift+Tab from Close wraps to the frame; tabbing out of the frame lands on the sentinel, which sends focus to Close
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement?.tagName).toBe("IFRAME");
+    act(() => document.querySelector<HTMLElement>("[data-focus-sentinel]")!.focus());
+    expect(document.activeElement).toBe(close);
+    // focus the user moves to the page on purpose is NOT stolen back (no fight with other focus managers)
     act(() => screen.getByRole("button", { name: "outside" }).focus());
-    expect(document.querySelector("[data-assistant-panel]")!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toBe("outside");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(document.querySelector("[data-assistant-launcher]")).toBeTruthy());
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector("[data-assistant-launcher]")));
@@ -134,17 +139,15 @@ describe("FINAL-SHELL assistant launcher", () => {
 });
 
 describe("FINAL-SHELL notification panel (own notifications only — the host passes them)", () => {
-  it("Tab cycles inside the open panel; focus outside is brought back; Esc returns focus to the bell", async () => {
+  it("Tab wraps inside the open panel; Esc returns focus to the bell", async () => {
     wrap(<><button type="button">outside</button><NotificationPanel items={[{ id: "1", body: "Deal assigned to you", at: Date.now(), read: false }]} /></>);
     const bell = screen.getByRole("button", { name: /Notifications|unread/ });
     fireEvent.click(bell);
     const panel = await screen.findByRole("dialog", { name: "Notifications" });
-    act(() => screen.getByRole("button", { name: "outside" }).focus());
-    expect(panel.contains(document.activeElement)).toBe(true);
     const buttons = within(panel).getAllByRole("button").filter((b) => !(b as HTMLButtonElement).disabled);
     act(() => buttons[buttons.length - 1].focus());
     fireEvent.keyDown(document, { key: "Tab" });
-    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(within(panel).getAllByRole("button").filter((b) => !(b as HTMLButtonElement).disabled)[0]);
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(bell));

@@ -129,9 +129,9 @@ describe("FrappeListView selectionMode='header'", () => {
     }, (r, i) => { r.owner = i % 2 ? "a@x.com" : "b@x.com"; });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1, 2);
-    await waitFor(() => expect(common).toHaveLength(2)); // 0.11.0 final: asked per selection ([1], [1, 2]) …
+    await waitFor(() => expect(common).toHaveLength(1)); // 0.11.0 final: asked once per settled selection (debounced) …
     openMenu(await screen.findByTestId("sf-list-actions"));
-    await waitFor(() => expect(common).toHaveLength(3)); // … and again on every opening (Desk)
+    await waitFor(() => expect(common).toHaveLength(2)); // … and again on every opening (Desk)
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
     expect(items).not.toContain("Edit"); expect(items).not.toContain("Delete");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));

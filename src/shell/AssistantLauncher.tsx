@@ -79,8 +79,8 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcut, open, show, hide]);
 
-  // 0.11.0 final acceptance (L7, §6.10): an open panel holds focus (Tab cycles Close ↔ frame; focus leaving the frame
-  // comes back), Esc closes it (when focus is on the page — keys inside the frame belong to the assistant, whose own
+  // 0.11.0 final acceptance (L7, §6.10): Tab cycles inside the open panel (Close ↔ frame; tabbing out of the frame wraps
+  // to Close through a sentinel) without stealing focus the user moves elsewhere; Esc closes it (when focus is on the page — keys inside the frame belong to the assistant, whose own
   // "close" message also closes), focus moves to the panel on open and back to the button on close
   useFocusTrap(panelRef, open);
   React.useEffect(() => {
@@ -133,7 +133,6 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
         <aside
           ref={panelRef}
           role="dialog"
-          aria-modal={open ? "true" : undefined}
           aria-label={panelName}
           hidden={!open}
           data-assistant-panel=""
@@ -148,6 +147,8 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
             </button>
           </div>
           <iframe ref={frameRef} src={assistant.url} title={panelName} className="size-full flex-1 border-0 bg-transparent" />
+          {/* Tab out of the frame lands here and goes back to Close (the page never sees the frame's own keys) */}
+          <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={() => closeRef.current?.focus()} />
         </aside>
       )}
     </>
