@@ -51,13 +51,17 @@ function site(permissions: SimulatedPermissions = { user: "sara@x.org", roles: [
 }
 const calls = (t: FixtureTransport, method: string) => t.store.calls.filter((c) => c.method === method);
 
+// 0.11.0 (fail closed): Connections need the host's `canRead` — these tests act as a host that may read every DocType,
+// unless the test passes its own `canRead` / `false`
+const withRead = (c: FrappeFormProps["connections"]): FrappeFormProps["connections"] =>
+  c === false ? false : { canRead: () => true, ...(typeof c === "object" ? c : {}) };
 function mount(t: FixtureTransport, props: Partial<FrappeFormProps> & { doctype?: string; name?: string } = {}, provider: Partial<FrappeProviderProps> = {}) {
   const client = createFrappeClient({ transport: t, files: t.files });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <FrappeProvider client={client} queryClient={qc} session={t.store.session} serverMessages={false} {...provider}>
-        <ThemeProvider><FrappeForm doctype="Deal" name="D-1" {...props} /></ThemeProvider>
+        <ThemeProvider><FrappeForm doctype="Deal" name="D-1" {...props} connections={withRead(props.connections)} /></ThemeProvider>
       </FrappeProvider>
     </QueryClientProvider>,
   );

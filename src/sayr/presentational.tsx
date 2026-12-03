@@ -53,7 +53,8 @@ export function SlaStateBadge({ status, breached, atRisk, className }: SlaStateB
   return <Badge variant={variant} className={className} data-sla-state={status.toLowerCase()}>{t(`rpSla${status}` as Parameters<T>[0])}</Badge>;
 }
 
-function useTicker(on: boolean, tickMs: number, now: () => number): number {
+/** @internal A clock that ticks every `tickMs` while `on` (the SLA countdowns; one copy, DEDUP R2). */
+export function useTicker(on: boolean, tickMs: number, now: () => number): number {
   const [at, setAt] = React.useState(now);
   React.useEffect(() => {
     if (!on) return;
@@ -130,7 +131,9 @@ export function PlaybookChecklist({ checklist: c, onTick, busy, error, className
       </div>
       <ol className="space-y-1.5">
         {c.steps.map((s, i) => (
-          <li key={s.name} className="flex items-start gap-2 text-xs">
+          // a tickable step row is ≥ 44 px tall on a coarse pointer (data-sf-touch), so the 44 px hit areas of adjacent
+          // checkboxes do not overlap (§6.11); mouse geometry unchanged
+          <li key={s.name} className="flex items-start gap-2 text-xs" data-sf-touch={s.done_check ? "" : undefined}>
             {s.done_check ? (
               <Checkbox checked={s.done} disabled={!c.can_tick || !onTick || busy} aria-label={s.step_title ?? ""}
                 onCheckedChange={(v) => onTick?.(s.name, v === true)} className="mt-0.5" />

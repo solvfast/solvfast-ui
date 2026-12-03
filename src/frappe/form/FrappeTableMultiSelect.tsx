@@ -9,6 +9,9 @@
  *    removes its row. `<table>_add` / `_remove` are NOT fired (Desk adds rows directly).
  *  - Read-only: the linked names, comma-joined. A child DocType without a Link field shows Desk's error text.
  */
+import { useFrappeSettings } from "../FrappeProvider";
+import { useMetaBundle } from "../hooks/useDoc";
+import { isAdministrator, rolePermissions } from "../services/permissions";
 import { useLocale } from "../../theme/ThemeProvider";
 import { TagInput } from "../../fields/TagInput";
 import { ReadOnlyValue } from "../../fields/ReadOnlyValue";
@@ -44,6 +47,11 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
   const ctl = controller ?? local;
   const linkDf = childMeta?.fields.find((f) => f.fieldtype === "Link");
   const data = controller ? controller.rows : rows;
+  // 0.11.0 (§5.4, as FrappeLinkField): a pill links to its record only with READ on the target (its rows × the session's
+  // roles; the Administrator always) — the built-in href only; an app's own linkHref decides itself
+  const { session } = useFrappeSettings();
+  const targetMeta = useMetaBundle(s.builtin.linkHref && linkDf?.options ? linkDf.options : undefined).data?.meta;
+  const mayRead = isAdministrator(session) || (!!targetMeta && !!session?.roles && !!rolePermissions(targetMeta.permissions, session.roles).levels[0]?.read);
   if (!childMeta || !linkDf?.options) {
     return <p role="alert" className="text-sm text-destructive">{t("formMultiSelectNoLink")}</p>;
   }
@@ -70,7 +78,7 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
       getLabel={titleOf}
       debounceMs={500}
       invalid={invalid}
-      itemHref={(v) => s.linkHref(target, v)}
+      itemHref={!s.builtin.linkHref || mayRead ? (v) => s.linkHref(target, v) : undefined}
       search={async (txt) => {
         const q = resolveLinkQuery(query, parent, parent.doctype, parent.name);
         const res = await s.searchLink(target, txt, {

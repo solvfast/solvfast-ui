@@ -373,18 +373,18 @@ describe("Connections: meta.__dashboard + get_open_count", () => {
   });
   it("FV.M5 FV.M6 a new document asks to save first (no request); the server's READ check refuses an outsider → error with the server's reason", async () => {
     const t = site({ user: "out@x.org", roles: ["Outsider"] });
-    mount(t, <FrappeConnections meta={DEAL} doc={{ doctype: "Deal", name: "new-deal-1", __islocal: 1 }} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={{ doctype: "Deal", name: "new-deal-1", __islocal: 1 }} canRead={() => true} />);
     expect(screen.getByRole("status").textContent).toBe("Save the document to see its connections.");
     expect(calls(t, "frappe.desk.notifications.get_open_count")).toHaveLength(0);
     cleanup();
-    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} canRead={() => true} />);
     expect(await screen.findByText(/No permission for Deal/)).toBeTruthy(); // the simulator's permission engine (P35 integration)
     expect(screen.getByRole("button", { name: "Open the Deal Note list" })).toBeTruthy();
   });
   it("FV.M3 the Deal dashboard counts Deal Notes per deal (SIMULATED get_open_count) and opens the filtered list", async () => {
     const t = site();
     const onOpenList = vi.fn();
-    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onOpenList={onOpenList} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onOpenList={onOpenList} canRead={() => true} />);
     await waitFor(() => expect(document.querySelector('[data-connection="Deal Note"] [data-count]')?.textContent).toBe("2"));
     fireEvent.click(screen.getByRole("button", { name: "Open the Deal Note list" }));
     expect(onOpenList).toHaveBeenCalledWith("Deal Note", { deal: "D-1" });
@@ -441,5 +441,18 @@ describe("FrappeEmailComposer on the SIMULATED backend", () => {
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo").length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe("Connections fail closed (0.11.0, security compatibility change)", () => {
+  it("without canRead nothing is listed (counts are not target-permission filtered); without canCreate no '+'", async () => {
+    const t = site();
+    const a = mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onNew={() => {}} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Deal Note")).toBeNull();
+    a.unmount();
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onNew={() => {}} canRead={() => true} />);
+    expect(await screen.findByText(/Deal Note/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /New|Create|\+/ })).toBeNull();
   });
 });
