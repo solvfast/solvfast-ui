@@ -160,8 +160,8 @@ export async function downloadMultiPdfAsync(client: Pick<FrappeClient, "call">, 
 
 /**
  * Waits for the background PDF: Desk subscribes the task (`frappe.realtime.task_subscribe`) and listens for
- * `task_complete:<task_id>` (`bulk_operations.js:126-141`). The contract's `RealtimePort` has no such subscription, so
- * the host may pass one (e.g. over its Socket.IO client: `socket.on("task_complete:" + id, …)`); without it the package
- * reports the job as queued and stops there.
+ * `task_complete:<task_id>` (`bulk_operations.js:126-141`). The host may pass one (e.g. over its Socket.IO client:
+ * `socket.on("task_complete:" + id, …)`); without it, a provider realtime hub with named events is used
+ * (`printTaskSubscriberOf`, FrappeBulkActions); with neither the package reports the job as queued and stops there.
  */
 export type PrintTaskSubscriber = (taskId: string, onComplete: (data: { file_url?: string }) => void) => () => void;

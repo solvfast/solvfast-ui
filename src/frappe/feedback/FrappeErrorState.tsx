@@ -51,6 +51,26 @@ export function describeError(error: unknown, t?: (key: keyof Messages) => strin
   return { kind: "server", bodies: message ? [message] : [] };
 }
 
+/**
+ * 0.11.0 (owner task §5 feedback: "error messages must not disclose sensitive information"): is this error's own text an
+ * unexpected server failure's raw exception (a 5xx / kind "server" with no message the server chose to show — Frappe's
+ * `exception` line, e.g. a SQL error)? Such text is shown only to an authorised developer (`developerMode &&
+ * canSeeTraceback`); everyone else reads the generic title.
+ */
+export function isRawServerFailure(error: unknown): boolean {
+  if (!(error instanceof FrappeError) || error.messageKey) return false;
+  if (error.kind !== "server" && !(error.status >= 500)) return false;
+  return visibleMessages(error.messages).every((m) => !m.message);
+}
+
+/** The sentence a component may print inline for a failure (the Sayr rail, the field designer): the error's text, or —
+ *  for a raw server failure (`isRawServerFailure`) without an authorised viewer — `fallback` (e.g. "Server error"). */
+export function safeErrorText(error: unknown, fallback: string, authorised = false): string {
+  if (isRawServerFailure(error) && !authorised) return fallback;
+  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return text || fallback;
+}
+
 export interface FrappeErrorStateProps {
   error: unknown;
   /** Re-run the failed request. Offered only for transient kinds (network, server, rate_limited, unavailable). */
@@ -90,7 +110,9 @@ export function FrappeErrorState({ error, onRetry, onReload, loginUrl, compact, 
   const hint = HINT[kind] ? t(HINT[kind]!) : undefined;
   const login = loginUrl ?? (typeof window !== "undefined" ? `/login?redirect-to=${encodeURIComponent(window.location.pathname + window.location.search)}` : "/login");
   // timestamp: the server's sentence and our hint say the same — say it once (the localized hint)
-  const showBodies = kind === "timestamp" ? [] : bodies.filter((b) => b && b !== title).map(swapNames);
+  // a raw server failure's text (an exception line) only for an authorised developer — the title alone otherwise
+  const mayReadRaw = (developerMode ?? !!settings.developerMode) && (canSeeTraceback ?? !!settings.canSeeTraceback);
+  const showBodies = kind === "timestamp" || (isRawServerFailure(error) && !mayReadRaw) ? [] : bodies.filter((b) => b && b !== title).map(swapNames);
   const reload = onReload ?? onRetry;
   const action =
     kind === "session_expired" ? <Button asChild size="sm" variant="outline"><a href={login}>{t("feLogIn")}</a></Button>

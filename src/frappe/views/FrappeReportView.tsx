@@ -34,6 +34,8 @@ import { loc } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeProvider } from "../FrappeProvider";
 import { usePermissions } from "../hooks/usePermissions";
+import { useFrappeSettings } from "../FrappeProvider";
+import { canExport } from "../services/permissions";
 import { withFrappeApi } from "../client";
 import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
 import { FrappeExportDialog } from "../list/FrappeExportDialog";
@@ -161,6 +163,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
   const { t, language } = useLocale();
   const v = useFrappeViewList({ doctype, client, baseFilters, pageSize, groupByFields, childColumns: true, scope: "report" });
   const perms = usePermissions(v.bundle);
+  const { session } = useFrappeSettings();
   // P36b bulk — Desk's report view loads List View Settings too (report_view.js:53 → base_list.js:72-78): `allow_edit`
   // keeps Edit / Delete under a workflow. Same cache entry as FrappeListView's; only asked when the actions are on.
   const listSettings = useQuery({ queryKey: ["sf-frappe", "list-settings", doctype], queryFn: () => fetchListSettings(v.client, doctype), enabled: !!bulk, staleTime: 5 * 60_000 });
@@ -169,7 +172,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
   const sa = useFrappeSelectionActions<Row>({
     client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: v.listProps.rowKey, bulk,
     // Desk's Actions → Export (list_view.js:2075-2092 → bulk_operations.js:463-474): the data exporter on the checked names
-    exportAction: bulk && v.bundle ? { label: t("listBulkExport"), open: setExporting } : undefined,
+    exportAction: bulk && v.bundle && canExport(session, perms.levels[0]) ? { label: t("listBulkExport"), open: setExporting } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const [showTotals, setShowTotals] = React.useState(totalsInitial);
@@ -235,7 +238,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
         controls={{ sortMenu: true, ...rest.controls }}
         {...rest}
         {...v.listProps}
-        selectable={rest.selectable ?? (bulk ? true : undefined)}
+        selectable={rest.selectable === false ? false : bulk || rest.selectable ? sa.canSelect : undefined}
         {...(bulk ? sa.listProps : {})}
         columns={columns}
         quickFilterFields={rest.quickFilterFields ?? v.listProps.quickFilterFields}

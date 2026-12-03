@@ -19,6 +19,8 @@ import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
 import { useFrappeApi } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks";
 import { useRecordDocInfo } from "./data";
+import { usePermissions } from "../hooks/usePermissions";
+import { permitted } from "../services/permissions";
 import { docTags, sanitizeTag } from "./tags";
 import { searchTags, useFormSidebarActions } from "./useFormSidebarActions";
 
@@ -47,15 +49,16 @@ export function FrappeDocTags({ doctype, name, readOnly, doc: givenDoc, bundle: 
   const infoQ = useRecordDocInfo(doc && !doc.__islocal ? doctype : undefined, name, givenInfo);
   const info = infoQ.data;
   const actions = useFormSidebarActions();
+  const perms = usePermissions(bundle, doc, info);
   const [adding, setAdding] = React.useState(false);
   const raw = info?.tags;
   const tags = React.useMemo(() => docTags(raw), [raw]);
   const search = React.useCallback(async (txt: string) => (await searchTags(api, doctype, txt)).map((value) => ({ value })), [api, doctype]);
 
   if (doc?.__islocal || Number(bundle?.meta.issingle ?? 0)) return null;
-  // Desk's TagEditor (ui/tag_editor.js) has no client-side permission check; tag.py:152 refuses without write and the error
-  // is shown — P36b integration: native, no client gate
-  const canEdit = !readOnly;
+  // 0.11.0 (owner task §5.2): add / remove only with WRITE on this document, fail closed — tag.py refuses without write.
+  // The tags themselves stay visible to every reader.
+  const canEdit = !readOnly && permitted(perms, "write");
   const ref = { doctype, name };
   return (
     <SidebarSection id="tags" label={t("sbTags")} icon={Tag} busy={infoQ.isLoading} className={className}

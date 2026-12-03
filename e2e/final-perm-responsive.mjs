@@ -7,6 +7,7 @@
 //   A/B/C/D/M  the responsive-checks of the matrix (overflow, beyond / masked, one-line headers, 44 px targets, no
 //              "No actions available" placeholder, no opened menu without items)
 //   P1 every visible menu trigger ([aria-haspopup=menu]) in the section opens a menu with ≥ 1 item (no empty trigger)
+//   P0 a restricted profile must declare its absent names (else P2 would pass vacuously); demos read them from #perm-<id>
 //   P2 unauthorized actions absent: no button / link / menuitem / tab named in the profile's `data-perm-absent`
 //      ("Save|Delete|حفظ|حذف"), checked on the page, inside every opened menu and inside the phone Details / row sheets
 //   P3 authorized actions present: every name in `data-perm-present` is reachable (page, menus or sheets)
@@ -24,7 +25,7 @@ const BASE = arg("base", "http://127.0.0.1:4863/cur/");
 /** A section id (its "<id>-content" is the root), or "demo-perm-app@<profile>": the full-screen app demo under the stored
  *  profile (localStorage sfui-showcase-perm-profile), rooted at <body>. */
 const PROFILES = ["full", "read-only", "restricted-actions", "zero-transitions", "limited-fields", "mixed-records", "admin", "developer"];
-const SECTIONS = arg("sections", ["ref-permissions", ...PROFILES.map((p) => `demo-perm-app@${p}`), "frappe-permissions", "ref-record", "ref-sayr", "ref-list", "frappe-record-actions", "record-page-crm"].join(",")).split(",");
+const SECTIONS = arg("sections", ["ref-permissions", ...PROFILES.map((p) => `demo-perm-app@${p}`), "responsive-list", "frappe-permissions", "ref-record", "ref-sayr", "ref-list", "frappe-record-actions", "record-page-crm"].join(",")).split(",");
 const WIDTHS = arg("widths", "360,375,390,414,430,768,1024t,1024,1280,1440").split(",");
 const LANGS = arg("langs", "en,ar").split(",");
 const THEMES = arg("themes", "light,dark").split(",");
@@ -81,7 +82,7 @@ async function walkMenus(page, scope) {
 /** Opens the phone-only sheets (record Details, child-table row) and collects their names. */
 async function walkSheets(page, scope) {
   const seen = [];
-  for (const sel of ["[data-record-aside-open]", "[data-grid-card]"]) {
+  for (const sel of ["[data-record-aside-open]", "[data-grid-card]", "[data-testid=sf-list-controls]"]) {
     const t = page.locator(scope.startsWith("demo-") ? sel : `#${scope}-content ${sel}`).first();
     if (!(await t.count()) || !(await t.isVisible().catch(() => false))) continue;
     try {
@@ -91,6 +92,35 @@ async function walkSheets(page, scope) {
     await closeAll(page);
   }
   return seen;
+}
+
+/** Select the first list row / card (checkbox) and collect what the bulk bar and its menus offer; then clear. */
+async function walkBulk(page, scope) {
+  const seen = [], fails = [];
+  const box = page.locator(`${scope.startsWith("demo-") ? "body" : `#${scope}-content`} [data-list-rows] [role=checkbox], ${scope.startsWith("demo-") ? "body" : `#${scope}-content`} [data-card] [role=checkbox]`).first();
+  if (!(await box.count()) || !(await box.isVisible().catch(() => false))) return { seen, fails };
+  try {
+    await box.scrollIntoViewIfNeeded(); await box.click({ timeout: 4000 }); await page.waitForTimeout(400);
+    seen.push(...(await names(page, scope)));
+    const m = await walkMenus(page, scope);
+    seen.push(...m.seen); fails.push(...m.fails.map((f) => f + " (with a selection)"));
+    await box.click({ timeout: 4000 }).catch(() => {});
+  } catch { /* ignore */ }
+  return { seen, fails };
+}
+
+/** The absent / present lists of a profile, read from the Playground (#perm-<profile>) — for demos without a wrapper. */
+async function playgroundSpec(profile, token, lang, theme) {
+  const { ctx, page } = await newPage(token, lang, theme);
+  try {
+    await page.goto(`${BASE}#perm-${profile}`, { waitUntil: "networkidle", timeout: 45000 });
+    await page.waitForSelector(`[data-perm-profile="${profile}"]`, { timeout: 20000 });
+    return await page.evaluate((profile) => {
+      const w = document.querySelector(`[data-perm-profile="${profile}"]`);
+      const split = (v) => (v ? v.split("|").map((x) => x.trim()).filter(Boolean) : []);
+      return { absent: split(w.getAttribute("data-perm-absent")), present: split(w.getAttribute("data-perm-present")) };
+    }, profile);
+  } finally { await ctx.close(); }
 }
 
 async function profiles(page, scope) {
@@ -117,12 +147,15 @@ async function runOne(target, token, lang, theme) {
         await page.locator(`#${scope}-content [data-perm-profiles] [data-perm-profile-id="${profile}"]`).first().click();
         await page.waitForTimeout(600);
       }
-      const spec = await page.evaluate((scope) => {
+      let spec = await page.evaluate((scope) => {
         const root = scope.startsWith("demo-") ? document.body : document.getElementById(scope + "-content") || document.getElementById(scope);
         const w = root.querySelector("[data-perm-profile]");
         const split = (v) => (v ? v.split("|").map((x) => x.trim()).filter(Boolean) : []);
         return { absent: split(w?.getAttribute("data-perm-absent")), present: split(w?.getAttribute("data-perm-present")) };
       }, scope);
+      if (demoProfile && !spec.absent.length && !spec.present.length) spec = await playgroundSpec(demoProfile, token, lang, theme);
+      // a restricted profile with nothing declared absent would pass vacuously
+      if (profile !== "default" && profile !== "full" && profile !== "admin" && profile !== "developer" && !spec.absent.length) fails.push(`P0 profile ${profile} declares no absent actions (vacuous)`);
       const r = await check(page, scope.startsWith("demo-") ? null : scope, coarse, false, width < 768);
       fails.push(...(r.fails || []));
       // P4 empty action groups
@@ -137,8 +170,12 @@ async function runOne(target, token, lang, theme) {
       const menus = await walkMenus(page, scope);
       fails.push(...menus.fails);
       const sheets = width < 768 ? await walkSheets(page, scope) : [];
-      const all = new Set([...onPage, ...menus.seen, ...sheets]);
-      for (const a of spec.absent) for (const n of all) if (n === a || n.startsWith(a + " ") ) fails.push(`P2 unauthorized "${a}" rendered (${n})`);
+      const bulk = await walkBulk(page, scope);
+      fails.push(...bulk.fails);
+      const all = new Set([...onPage, ...menus.seen, ...sheets, ...bulk.seen]);
+      // exact accessible name, or the name followed by a shortcut hint ("SaveCtrl+S") / a count ("Delete (3)")
+      const sameAction = (n, a) => n === a || n.replace(/\s*((Shift\+)?(Ctrl|⌘|Alt|Shift)\+.*|\(\d+\))$/, "") === a;
+      for (const a of spec.absent) for (const n of all) if (sameAction(n, a)) fails.push(`P2 unauthorized "${a}" rendered (${n})`);
       // present lists hold EN and AR names: only the page language's names are expected
       const inLang = (x) => (lang === "ar" ? /[\u0600-\u06FF]/.test(x) : !/[\u0600-\u06FF]/.test(x));
       for (const p of spec.present.filter(inLang)) if (![...all].some((n) => n === p || n.includes(p))) fails.push(`P3 authorized "${p}" not reachable`);

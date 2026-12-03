@@ -55,7 +55,11 @@ export interface MandatoryOptions extends EvaluatorOptions {
 export function isRequiredNow(df: FrappeDocField, doc: FrappeDoc, parent: FrappeDoc, opts: EvaluatorOptions = {}): boolean {
   if (df.mandatory_depends_on) {
     const expr = String(df.mandatory_depends_on);
-    if (expr.startsWith("fn:")) return false;
+    // a script function (`fn:name`): the SAME handlers resolveFields runs for the form's display (DEDUP R4) — a field the
+    // form shows as required is checked as required (an unregistered handler: the display's answer, evaluateDepends)
+    if (expr.startsWith("fn:")) {
+      return isTruthy(evaluateDepends(expr as DependsValue, doc, parent, opts, { doctype: doc.doctype, fieldname: df.fieldname, property: "mandatory_depends_on" }));
+    }
     let issue: string | null = null;
     const v = evaluateDepends(expr as DependsValue, doc, parent, { ...opts, fnHandlers: undefined, onIssue: (i) => { issue = i.reason; opts.onIssue?.(i); } }, { doctype: doc.doctype, fieldname: df.fieldname, property: "mandatory_depends_on" });
     if (issue != null) throw new Error(`Invalid "mandatory_depends_on" expression in ${doc.doctype}.${df.fieldname}: ${issue}`);

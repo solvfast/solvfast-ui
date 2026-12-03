@@ -272,7 +272,8 @@ export function SchedulingCalendar({
         <h3 className="text-sm font-semibold" aria-live="polite" data-testid="sf-sched-range">{rangeLabel}</h3>
         <div className="ms-auto flex flex-wrap items-center gap-3">
           {view !== "month" && (
-            <div className="flex items-center gap-2">
+            // data-sf-touch: a 44 px row on a coarse pointer, so the switch's 44 px hit area stays inside it (no overlap with Today)
+            <div className="flex items-center gap-2" data-sf-touch="">
               <Switch id={`${ids}-wh`} checked={whOnly} onCheckedChange={setWhOnly} />
               <Label htmlFor={`${ids}-wh`} className="text-xs font-normal">{L.workingHoursOnly}</Label>
             </div>

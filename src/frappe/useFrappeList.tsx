@@ -5,6 +5,7 @@
  * chunks with "Load more" (rule C1), and explains narrowed search (rule C2).
  */
 import * as React from "react";
+import { invalidateListAndCount } from "./services/cache";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { fieldOf, mergeColumns, type ColumnDef } from "../list/model/columns";
 import type { GroupByOption } from "../list/model/group";
@@ -111,7 +112,8 @@ export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /*
 
 /** After the app writes (insert, delete, update), reload a DocType's lists and counts — or every Frappe list. */
 export async function invalidateFrappeList(queryClient: QueryClient, doctype?: string): Promise<void> {
-  await Promise.all(["list", "count"].map((kind) => queryClient.invalidateQueries({ queryKey: doctype ? ["sf-frappe", kind, doctype] : ["sf-frappe", kind] })));
+  // 0.11.0 final acceptance (DEDUP L1): the one cache-invalidation implementation
+  return invalidateListAndCount(queryClient, doctype);
 }
 
 /** Link-field options from Frappe's own link search (`frappe.desk.search.search_link`). */

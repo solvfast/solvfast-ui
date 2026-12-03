@@ -172,8 +172,8 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   // rc.2: the host may narrow the fields bulk Edit offers
   const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),
     [meta.editable, options.editableFieldtypes, options.editFieldFilter]);
-  // rc.2: `exportNeedsRight` (opt-in) gates Export on the export right (listActionsMenu)
-  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: editable.length > 0, exportable: !!onExport, exportNeedsRight: !!options.exportNeedsRight })
+  // 0.11.0 final acceptance: Export needs the export right unless `exportNeedsRight: false` (listActionsMenu)
+  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: editable.length > 0, exportable: !!onExport, exportNeedsRight: options.exportNeedsRight })
     .filter((k) => !options.only || options.only.includes(k))
     .filter((k) => !options.exclude?.includes(k))
     .filter((k) => { const r = options.rights?.[k]; return !r || permitted(options.permissions, r); });
@@ -301,12 +301,25 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   };
 
   // Workflow: ask the server which actions apply to every checked document each time the menu opens (list_view.js:1426-1428, 1831-1853)
-  const loadWorkflowActions = async () => {
-    setWf({ loading: true, actions: [] });
+  // a newer selection's answer wins (0.11.0 final acceptance: asked on every selection change); the previous actions stay
+  // shown while the same selection is re-asked (menu opening), never another selection's
+  const wfSeq = React.useRef(0);
+  const wfFor = React.useRef("");
+  // `fresh`: Desk asks again on every menu opening; the selection-change prefetch shares one request per selection between
+  // the hook's users (the header menu and the bar render through separate instances) through the query cache
+  const loadWorkflowActions = async (fresh = true) => {
+    const seq = ++wfSeq.current;
+    const sig = keys.join("\u0001");
+    setWf((w) => ({ loading: true, actions: wfFor.current === sig ? w.actions : [] }));
     try {
-      const actions = await commonTransitionActions(client, doctype, workflowDocs(keys, (rows ?? []) as unknown[], (r) => String((r as { name?: unknown }).name)));
+      const docs = workflowDocs(keys, (rows ?? []) as unknown[], (r) => String((r as { name?: unknown }).name));
+      const actions = await qc.fetchQuery({ queryKey: ["sf-frappe", "workflow-actions", doctype, sig], queryFn: () => commonTransitionActions(client, doctype, docs), staleTime: fresh ? 0 : 2000, gcTime: 10_000 });
+      if (seq !== wfSeq.current) return;
+      wfFor.current = sig;
       setWf({ loading: false, actions });
     } catch (e) {
+      if (seq !== wfSeq.current) return;
+      wfFor.current = "";
       setWf({ loading: false, actions: [] });
       options.onError?.(e, "workflow");
       setMessage(e instanceof Error ? e.message : String(e));
@@ -336,24 +349,39 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     else if (k !== "workflow") { fulfilled.current = false; setAsking(k); }
   };
   const labelOf = (k: ListActionKind) => (k === "export" && exportLabel ? exportLabel : lbl(k));
+  // 0.11.0 final acceptance (owner task §5.7 mixed selections): an action is offered only when it may act on at least ONE
+  // checked document — the host's `rowGuard` and the opt-in docstatus rule veto per document; with every checked document
+  // vetoed it is not offered at all (no trigger opening onto a refusal). For a partly vetoed selection it stays and the
+  // vetoed documents are skipped and named (BulkOutcome.skipped). The async `prepare` cannot run before the menu opens:
+  // it keeps refusing on click.
+  const eligible = (k: ListActionKind) => k === "export" || !keys.length || targetsFor(k).names.length > 0;
   const actions: BulkAction<T>[] = kinds.filter((k) => k !== "workflow").map((k) => ({
     key: k, label: labelOf(k), icon: ICON[k], tone: k === "delete" ? "destructive" : "default", group: k === "delete" ? "delete" : "main",
-    disabled: () => !!busy, run: () => trigger(k),
+    hidden: () => !eligible(k), disabled: () => !!busy, run: () => trigger(k),
   }));
-  // Desk appends the workflow's actions to the menu (list_view.js:163-168) and asks the server for them on every opening
-  const workflowMenu = kinds.includes("workflow") ? (
+  // Desk appends the workflow's actions to the menu (list_view.js:163-168) and asks the server for them on every opening.
+  // 0.11.0 final acceptance (owner task §5.2/§5.6, the reported Lifecycle Actions defect in list form): the server's answer
+  // for this selection is asked as soon as the selection changes, so the menu (and its trigger) can leave the section out
+  // when the user may perform NONE of them — no "No workflow actions" placeholder. While the answer is pending the
+  // section counts as empty (a "Loading…" row only inside an already open menu).
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const wfOn = kinds.includes("workflow");
+  const keysSig = keys.join("\u0001");
+  React.useEffect(() => {
+    if (!wfOn || !keys.length) { setWf({ loading: false, actions: [] }); return; }
+    void loadWorkflowActions(false);
+  }, [wfOn, keysSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const workflowMenu = wfOn && wf.actions.length ? (
     <>
       <DropdownMenuSeparator />
-      {wf.loading ? <DropdownMenuItem disabled>{t("loading")}</DropdownMenuItem>
-        : wf.actions.length ? wf.actions.map((a) => (
-          <DropdownMenuItem key={a} data-action={`workflow:${a}`} onSelect={() => runWorkflow(a)}>
-            <Workflow className="me-2 h-4 w-4" aria-hidden />{trAction(a)}
-          </DropdownMenuItem>
-        ))
-        : <DropdownMenuItem disabled>{t("listBulkWorkflowNone")}</DropdownMenuItem>}
+      {wf.actions.map((a) => (
+        <DropdownMenuItem key={a} data-action={`workflow:${a}`} onSelect={() => runWorkflow(a)}>
+          <Workflow className="me-2 h-4 w-4" aria-hidden />{trAction(a)}
+        </DropdownMenuItem>
+      ))}
     </>
-  ) : null;
-  const onMenuOpenChange = (open: boolean) => { if (open && kinds.includes("workflow")) void loadWorkflowActions(); };
+  ) : wfOn && wf.loading && menuOpen ? <><DropdownMenuSeparator /><DropdownMenuItem disabled>{t("loading")}</DropdownMenuItem></> : null;
+  const onMenuOpenChange = (open: boolean) => { setMenuOpen(open); if (open && wfOn) void loadWorkflowActions(); };
   const dialogs = (
     <>
         <AlertDialog open={!!asking} onOpenChange={(o) => { if (!o) dismissed(asking); }}>
@@ -429,14 +457,17 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
 /** Desk's Actions as buttons in the opt-in selection bar (`selectionMode="bar"`, not Desk's layout). Same actions, dialogs
  *  and selection outcomes as `useFrappeBulkActions`. */
 export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulkActionsProps<T>) {
-  const { t } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
-  const { kinds, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow } = useFrappeBulkActions<T>(props);
-  if (!kinds.length) return null;
+  const { kinds, actions, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow } = useFrappeBulkActions<T>(props);
+  const { keys, rows, clear } = props;
+  // 0.11.0 final acceptance: an action no checked document is eligible for is not offered; the workflow button only when
+  // the server answered at least one action for this selection
+  const offered = kinds.filter((k) => (k === "workflow" ? wf.actions.length > 0 : !actions.find((a) => a.key === k)?.hidden?.({ keys, rows: rows ?? [], clear } as never)));
+  if (!offered.length) return dialogs;
   return (
     <>
-      {kinds.map((k) => {
+      {offered.map((k) => {
         const Icon = ICON[k];
         if (k === "assign") {
           // Desk's Assign To fields (comment / due date / priority) in the bar's popover; applies to every selected document
@@ -452,11 +483,9 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
                 <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="h-3.5 w-3.5" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {wf.loading ? <DropdownMenuItem disabled>{t("loading")}</DropdownMenuItem>
-                  : wf.actions.length ? wf.actions.map((a) => (
+                {wf.actions.map((a) => (
                     <DropdownMenuItem key={a} onSelect={() => runWorkflow(a)}>{trAction(a)}</DropdownMenuItem>
-                  ))
-                  : <DropdownMenuItem disabled>{t("listBulkWorkflowNone")}</DropdownMenuItem>}
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           );

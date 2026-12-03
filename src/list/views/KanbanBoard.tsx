@@ -51,8 +51,10 @@ export interface KanbanBoardProps<T> {
   /** Per card (e.g. a submitted document cannot move). Default: every card when `onMove` is given. */
   canMove?: (row: T) => boolean;
   /** 0.11.0-rc.4: per card AND target column (e.g. a lifecycle's allowed transitions): `false` or a reason (string) refuses
-   *  that move — the Move-to item is disabled with the reason, a drop there is not sent and the reason is announced.
-   *  Combined with `canMove`; the host's server stays authoritative. */
+   *  that move — a drop there is not sent and the refusal is announced. Combined with `canMove`; the host's server stays
+   *  authoritative. 0.11.0 final acceptance (owner task §5.2/§5.3): `false` = NOT AUTHORIZED — that column is left out of
+   *  the card's Move-to menu; a string = a business reason — the item stays, disabled, with the reason. With no column
+   *  left the card has no Move-to trigger; dropping / Alt+arrows onto a refused column are refused and announced. */
   canMoveTo?: (row: T, to: string) => boolean | string | undefined;
   onOpen?: (row: T) => void;
   /** Shows an "Add card" button under each column. */
@@ -73,6 +75,8 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
   const [over, setOver] = React.useState<string | null>(null);
   const dragKey = React.useRef<string | null>(null);
   const canMove = (row: T) => !!onMove && (p.canMove ? p.canMove(row) : true);
+  // 0.11.0 final acceptance: the columns a card may be offered (an unauthorized target — `canMoveTo` false — is not)
+  const targetsOf = (row: T) => columns.filter((c) => c.key !== columnOf(row) && p.canMoveTo?.(row, c.key) !== false);
   const phone = useIsPhone();
   const [activeCol, setActiveCol] = React.useState<string | undefined>(columns[0]?.key);
   const shownCol = columns.some((c) => c.key === activeCol) ? activeCol : columns[0]?.key;
@@ -234,7 +238,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                               <div className="truncate text-sm font-medium" title={name}>{name}</div>
                               {renderCard && <div className="mt-1 text-xs text-muted-foreground">{renderCard(row)}</div>}
                             </button>
-                            {movable && columns.length > 1 && (
+                            {movable && targetsOf(row).length > 0 && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="h-3.5 w-3.5" /></Button>
@@ -242,7 +246,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuLabel>{t("kanbanMoveTo")}</DropdownMenuLabel>
                                   <DropdownMenuSeparator />
-                                  {columns.filter((c) => c.key !== columnOf(row)).map((c) => {
+                                  {targetsOf(row).map((c) => {
                                     const no = refusal(row, c.key);
                                     return (
                                       <DropdownMenuItem key={c.key} data-move-to={c.key} disabled={no !== null} title={no || undefined} onSelect={() => move(row, c.key)}>

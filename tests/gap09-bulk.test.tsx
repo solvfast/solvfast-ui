@@ -29,14 +29,16 @@ const kindsOf = (options: FrappeBulkOptions) => {
   cleanup();
   return { kinds, label };
 };
-const READER = { read: true, print: true };
+// 0.11.0 final acceptance: the assignment / tag group needs write — "READER" here is a writer who may print but not delete
+const READER = { read: true, write: true, print: true };
 const WRITER = { read: true, write: true, print: true, delete: true };
 
 describe("GAP-09 bulk options", () => {
   it("B9.1 default unchanged; exclude removes; rights add a right (Apply Assignment Rule only with write); labels replace", () => {
-    expect(kindsOf({ permissions: READER }).kinds).toEqual(["assign", "clear_assignment", "assignment_rule", "add_tags", "print"]);
-    expect(kindsOf({ permissions: READER, exclude: ["add_tags", "print"] }).kinds).toEqual(["assign", "clear_assignment", "assignment_rule"]);
-    expect(kindsOf({ permissions: READER, rights: { assignment_rule: "write" } }).kinds).not.toContain("assignment_rule");
+    expect(kindsOf({ permissions: { read: true, print: true } }).kinds).toEqual(["print"]); // read alone: no assignment / tags
+    expect(kindsOf({ permissions: READER }).kinds).toEqual(["edit", "assign", "clear_assignment", "assignment_rule", "add_tags", "print"]);
+    expect(kindsOf({ permissions: READER, exclude: ["add_tags", "print"] }).kinds).toEqual(["edit", "assign", "clear_assignment", "assignment_rule"]);
+    expect(kindsOf({ permissions: READER, rights: { assignment_rule: "delete" } }).kinds).not.toContain("assignment_rule");
     expect(kindsOf({ permissions: WRITER, rights: { assignment_rule: "write" } }).kinds).toContain("assignment_rule");
     expect(kindsOf({ permissions: READER, only: ["assign", "add_tags"], exclude: ["add_tags"] }).kinds).toEqual(["assign"]);
     const { label } = kindsOf({ permissions: READER, labels: { clear_assignment: "إلغاء الإسناد" } });

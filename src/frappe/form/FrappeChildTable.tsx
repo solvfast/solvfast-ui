@@ -49,6 +49,8 @@ export interface TableController {
   fieldsFor?(row: FrappeDoc): Map<string, EffectiveField>;
   /** Display status of a cell. */
   statusFor?(df: EffectiveField, row: FrappeDoc): FieldDisplayStatus;
+  /** 0.11.0: the form's read right at a permlevel (the SAME rights as the form: docinfo, sharing) — the grid's columns. */
+  canRead?(permlevel: number): boolean;
   /** Extra FrappeField props for a cell (Link queries, fetch handling, button clicks). */
   cellProps?(df: EffectiveField, row: FrappeDoc): Partial<FrappeFieldProps>;
   onRowFormOpen?(row: FrappeDoc): void;
@@ -230,7 +232,12 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
     const base = ctl.statusFor?.(f, row) ?? controlStatus(ladderStatus(f, row, permissions), f, row, { gridStatus: status });
     return status === "Read" && base === "Write" && !f.allow_on_submit ? "Read" : base;
   };
-  const cols = gridColumns(childMeta, controller && bundle ? (f) => perms.can("read", f.permlevel ?? 0) : undefined);
+  // 0.11.0 (§5.4): columns by the FORM's rights (controller.canRead / the `permissions` prop) — not a second, docinfo-less
+  // computation that could hide every column of a shared record or show a column the form does not
+  const readAt = ctl.canRead ? (l: number) => ctl.canRead!(l)
+    : permissions ? (l: number) => !!permissions[l]?.read
+    : controller && bundle ? (l: number) => perms.can("read", l) : undefined;
+  const cols = gridColumns(childMeta, readAt ? (f) => readAt(Number(f.permlevel) || 0) : undefined);
   const columns: DataGridColumn<FrappeDoc>[] = cols.map(({ df: col, width }) => ({
     key: col.fieldname,
     label: s.translate(bundle, col.label || col.fieldname),
@@ -266,6 +273,15 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
   // rc.3 A-08 (opt-in gridParity): paste from a spreadsheet and drag reorder, as Desk does on every editable grid
   const parity = !!s.gridParity && editable;
   const fc = s.formatContext;
+  // 0.11.0 (§5.4): a paste / CSV upload writes only the cells this user may write on that row (Write status: permlevel,
+  // read_only, hidden, set_only_once and docstatus rules) — a read-only or restricted column keeps its value
+  const writeAllowed = (row: FrappeDoc, values: Record<string, unknown>) => {
+    const eff = fieldsFor(row);
+    for (const [k, v] of Object.entries(values)) {
+      const f = eff.get(k) ?? childMeta.fields.find((x) => x.fieldname === k);
+      if (f && statusFor(f as EffectiveField, row) === "Write") ctl.setCell(row.name, k, v);
+    }
+  };
   const paste = (rowIndex: number, column: string, text: string): boolean => {
     const parsed = parseGridPaste(text, childMeta, cols.map((c) => c.df.fieldname), column, (v) => parseUserDate(v, fc), (f) => s.translate(bundle, f.label || ""));
     if (!parsed || !parsed.rows.length) return false;
@@ -274,7 +290,7 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
       // Desk adds a row when the paste runs past the last one (table.js:78-80); only where rows may be added
       const target = (ctl.count ? at < ctl.count() : at < data.length) ? (ctl.rows[at] ?? data[at]) : canAdd ? ctl.add() : undefined;
       if (!target) break;
-      for (const [k, v] of Object.entries(values)) ctl.setCell(target.name, k, v);
+      writeAllowed(target, values);
       at++;
     }
     setBulkNote({ text: fmt(t("gridPasted"), at - rowIndex), error: false });
@@ -295,7 +311,7 @@ export function FrappeChildTable({ df, bundle, childMeta: metaProp, parent, rows
     if (data.length) await ctl.remove(data.map((_, i) => i));
     // a `before_<table>_remove` handler may keep rows: then nothing is added (an upload replaces, never appends)
     if (ctl.count && ctl.count() > 0) return setBulkNote({ text: t("gridRemoveRefused"), error: true });
-    for (const values of parsed.rows) ctl.add(undefined, values);
+    for (const values of parsed.rows) { const row = ctl.add(); if (row) writeAllowed(row, values); }
     setBulkNote({ text: fmt(t("gridUpdated"), parsed.rows.length), error: false });
   };
 

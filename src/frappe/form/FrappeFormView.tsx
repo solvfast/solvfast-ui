@@ -316,6 +316,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const [pendingOpen, setPendingOpen] = React.useState<string | null>(null);
   const savingRef = React.useRef(false);
   const latestProps = React.useRef(props);
+  const ownDocInfo = (): DocInfo | undefined => {
+    const p = latestProps.current;
+    const held = store.getDoc();
+    return held && !held.__islocal && p.doc && held.name === p.doc.name && held.doctype === p.doc.doctype ? p.docinfo : undefined;
+  };
   latestProps.current = props;
   // R3 (mobile): the toolbar is one line on phones — title, state, primary, ⋯ (custom buttons, groups, Cancel)
   const phone = useIsPhone();
@@ -495,7 +500,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const attachHost = React.useMemo<FrappeAttachHostValue>(() => ({
     save: (a) => fns.current.save(a),
     getDoc: () => store.getDoc(),
-    getDocInfo: () => latestProps.current.docinfo,
+    // 0.11.0 (§5.5): the docinfo belongs to the loaded record only — never to a new copy (an amendment, a duplicate) the
+    // view now holds; a Clear on the copy's Attach must not find (and delete) the original's File
+    getDocInfo: () => ownDocInfo(),
   }), [store]);
 
   // field-change events (Desk: after the model is set; child rows with (frm, cdt, cdn))
@@ -663,6 +670,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       setCell: (rowName, fieldname, value) => store.setValue(fieldname, value, { parentfield: tf, name: rowName }, { record: true }),
       fieldsFor: (row) => resolveFields(childFields(child), row, doc, evaluator, overrides[child]),
       statusFor: (df, row) => statusOf(df, row, doc, true),
+      canRead: permissions?.can || permissions?.levels ? (level) => (permissions.can ? permissions.can("read", level) : !!permissions.levels?.[level]?.read) : undefined,
       cellProps: (df, row) => linkProps(df, child, { parentfield: tf, name: row.name }, tf),
       onRowFormOpen: (row) => { void trigger("form_render", child, row.name); void trigger(`${tf}_on_form_rendered`, child, row.name); },
     };
@@ -1133,7 +1141,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && can("write")}
-              initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => latestProps.current.docinfo}
+              initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
               setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
           <div className="min-w-0 flex-1">
