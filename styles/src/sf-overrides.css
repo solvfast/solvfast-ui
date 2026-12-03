@@ -64,7 +64,10 @@
   }
 }
 
-/* sear-studio.css:238-251 — keep the glass on small screens (the DS solidifies panes below 640px). */
+/* sear-studio.css:238-251 — keep the glass on small screens (the DS solidifies panes below 640px). The 640 px here is NOT a
+   layout breakpoint (those are BREAKPOINTS in src/lib/breakpoints.ts: phone < 768): it must equal the pinned upstream
+   rule it cancels (glass.css `@media (max-width: 640px)` solidifying .sf-glass-elevated / .sf-lg-surface); moving it to
+   768 would repaint panes at 641–767 px that upstream never touched. Decision recorded in final-acceptance/work/CORE.md. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (max-width: 640px) and (prefers-reduced-transparency: no-preference) {
     .sf-glass-subtle.sf-glass-subtle,

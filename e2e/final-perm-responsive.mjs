@@ -21,7 +21,10 @@ import { check } from "./responsive-checks.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg("base", "http://127.0.0.1:4863/cur/");
-const SECTIONS = arg("sections", "permissions-playground,frappe-permissions,ref-record,ref-sayr,ref-list,frappe-record-actions,record-page-crm").split(",");
+/** A section id (its "<id>-content" is the root), or "demo-perm-app@<profile>": the full-screen app demo under the stored
+ *  profile (localStorage sfui-showcase-perm-profile), rooted at <body>. */
+const PROFILES = ["full", "read-only", "restricted-actions", "zero-transitions", "limited-fields", "mixed-records", "admin", "developer"];
+const SECTIONS = arg("sections", ["ref-permissions", ...PROFILES.map((p) => `demo-perm-app@${p}`), "frappe-permissions", "ref-record", "ref-sayr", "ref-list", "frappe-record-actions", "record-page-crm"].join(",")).split(",");
 const WIDTHS = arg("widths", "360,375,390,414,430,768,1024t,1024,1280,1440").split(",");
 const LANGS = arg("langs", "en,ar").split(",");
 const THEMES = arg("themes", "light,dark").split(",");
@@ -44,7 +47,7 @@ async function newPage(token, lang, theme) {
 
 /** Accessible names of the actionable controls currently visible in `root` (and open menus / dialogs). */
 const names = (page, scope) => page.evaluate((scope) => {
-  const root = document.getElementById(scope + "-content") || document.getElementById(scope);
+  const root = scope.startsWith("demo-") ? document.body : document.getElementById(scope + "-content") || document.getElementById(scope);
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && !e.closest("[aria-hidden=true]"); };
   const sel = "button, a[href], [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=tab], [role=option]";
   const els = [...(root?.querySelectorAll(sel) ?? []), ...document.querySelectorAll(`[role=menu] :is(${sel}), [role=dialog]:not([id$=-content] *) :is(${sel})`)];
@@ -56,9 +59,10 @@ async function closeAll(page) { for (let i = 0; i < 3; i++) await page.keyboard.
 /** P1 + collect the names inside each menu. */
 async function walkMenus(page, scope) {
   const fails = [], seen = [];
-  const n = await page.locator(`#${scope}-content [aria-haspopup=menu]`).count();
+  const sel = scope.startsWith("demo-") ? "body [aria-haspopup=menu]" : `#${scope}-content [aria-haspopup=menu]`;
+  const n = await page.locator(sel).count();
   for (let i = 0; i < Math.min(n, 25); i++) {
-    const t = page.locator(`#${scope}-content [aria-haspopup=menu]`).nth(i);
+    const t = page.locator(sel).nth(i);
     if (!(await t.isVisible().catch(() => false)) || (await t.isDisabled().catch(() => true))) continue;
     const label = ((await t.getAttribute("aria-label")) || (await t.textContent()) || "").trim().slice(0, 30);
     try {
@@ -78,7 +82,7 @@ async function walkMenus(page, scope) {
 async function walkSheets(page, scope) {
   const seen = [];
   for (const sel of ["[data-record-aside-open]", "[data-grid-card]"]) {
-    const t = page.locator(`#${scope}-content ${sel}`).first();
+    const t = page.locator(scope.startsWith("demo-") ? sel : `#${scope}-content ${sel}`).first();
     if (!(await t.count()) || !(await t.isVisible().catch(() => false))) continue;
     try {
       await t.scrollIntoViewIfNeeded(); await t.click({ timeout: 4000 }); await page.waitForTimeout(500);
@@ -91,37 +95,39 @@ async function walkSheets(page, scope) {
 
 async function profiles(page, scope) {
   return page.evaluate((scope) => {
-    const root = document.getElementById(scope + "-content") || document.getElementById(scope);
-    if (!root) return null;
+    const root = scope.startsWith("demo-") ? document.body : document.getElementById(scope + "-content") || document.getElementById(scope);
+    if (!root || (scope.startsWith("demo-") && !document.body.textContent.trim())) return null;
     const radios = [...root.querySelectorAll("[data-perm-profiles] [role=radio][data-perm-profile-id]")].map((r) => r.getAttribute("data-perm-profile-id"));
     return radios.length ? radios : ["default"];
   }, scope);
 }
 
-async function runOne(scope, token, lang, theme) {
+async function runOne(target, token, lang, theme) {
+  const [scope, demoProfile] = target.split("@");
   const { ctx, page, width, coarse } = await newPage(token, lang, theme);
   try {
+    if (demoProfile) await ctx.addInitScript((p) => localStorage.setItem("sfui-showcase-perm-profile", p), demoProfile);
     await page.goto(`${BASE}#${scope}`, { waitUntil: "networkidle", timeout: 45000 });
     await page.waitForTimeout(1500);
-    const list = await profiles(page, scope);
+    const list = demoProfile ? [demoProfile] : await profiles(page, scope);
     if (!list) { report.push({ scope, profile: "-", width: token, lang, theme, fails: ["section missing"] }); console.log(`· ${scope} missing`); return; }
     for (const profile of list) {
       const fails = [];
-      if (profile !== "default") {
+      if (profile !== "default" && !demoProfile) {
         await page.locator(`#${scope}-content [data-perm-profiles] [data-perm-profile-id="${profile}"]`).first().click();
         await page.waitForTimeout(600);
       }
       const spec = await page.evaluate((scope) => {
-        const root = document.getElementById(scope + "-content") || document.getElementById(scope);
+        const root = scope.startsWith("demo-") ? document.body : document.getElementById(scope + "-content") || document.getElementById(scope);
         const w = root.querySelector("[data-perm-profile]");
         const split = (v) => (v ? v.split("|").map((x) => x.trim()).filter(Boolean) : []);
         return { absent: split(w?.getAttribute("data-perm-absent")), present: split(w?.getAttribute("data-perm-present")) };
       }, scope);
-      const r = await check(page, scope, coarse, false, width < 768);
+      const r = await check(page, scope.startsWith("demo-") ? null : scope, coarse, false, width < 768);
       fails.push(...(r.fails || []));
       // P4 empty action groups
       fails.push(...(await page.evaluate((scope) => {
-        const root = document.getElementById(scope + "-content");
+        const root = scope.startsWith("demo-") ? document.body : document.getElementById(scope + "-content");
         const vis = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
         return [...root.querySelectorAll("[role=toolbar], [data-sf-actions]")].filter(vis)
           .filter((g) => ![...g.querySelectorAll("button, a[href], [role=button], [role=menuitem], input, select")].some(vis))
@@ -133,11 +139,13 @@ async function runOne(scope, token, lang, theme) {
       const sheets = width < 768 ? await walkSheets(page, scope) : [];
       const all = new Set([...onPage, ...menus.seen, ...sheets]);
       for (const a of spec.absent) for (const n of all) if (n === a || n.startsWith(a + " ") ) fails.push(`P2 unauthorized "${a}" rendered (${n})`);
-      for (const p of spec.present) if (![...all].some((n) => n === p || n.includes(p))) fails.push(`P3 authorized "${p}" not reachable`);
-      if (OUT && (width === 390 || width === 1280) && theme === "light") await page.screenshot({ path: path.join(OUT, `${scope}-${profile}-${token}-${lang}.png`) });
+      // present lists hold EN and AR names: only the page language's names are expected
+      const inLang = (x) => (lang === "ar" ? /[\u0600-\u06FF]/.test(x) : !/[\u0600-\u06FF]/.test(x));
+      for (const p of spec.present.filter(inLang)) if (![...all].some((n) => n === p || n.includes(p))) fails.push(`P3 authorized "${p}" not reachable`);
+      if (OUT && (width === 390 || width === 1280) && theme === "light") await page.screenshot({ path: path.join(OUT, `${scope}-${profile}-${token}-${lang}.png`), fullPage: false });
       const uniq = [...new Set(fails)];
       if (uniq.length) failures++;
-      report.push({ scope, profile, width: token, lang, theme, absent: spec.absent, present: spec.present, fails: uniq });
+      report.push({ scope: target, profile, width: token, lang, theme, absent: spec.absent, present: spec.present, fails: uniq });
       console.log(`${uniq.length ? "✖" : "✔"} ${scope}/${profile} ${token} ${lang} ${theme}${uniq.length ? "\n    " + uniq.slice(0, 8).join("\n    ") : ""}`);
     }
   } catch (e) {
