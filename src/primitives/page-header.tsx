@@ -12,6 +12,7 @@ import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "./button";
 import { useIsPhone } from "../theme/breakpoints";
+import { hasVisibleActions, isActionAllowed } from "../lib/actions";
 import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack, type HeaderAction, type HeaderBack } from "./header-actions";
 
 /* ---- The shell's page title: PageHeaders publish, AppShell shows it in its top bar ------------------------------ */
@@ -90,7 +91,10 @@ export interface PageHeaderProps {
  * <h1>) while this header is mounted, and the header shows only the back button, subtitle, meta and actions — nothing
  * when none is set. A non-text title (a node) always stays in place. AppShell's own `title` prop still wins.
  */
-export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, className, titleInShell, back, primaryAction, secondaryActions }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, className, titleInShell, back, primaryAction: primaryGiven, secondaryActions: secondaryGiven }: PageHeaderProps) {
+  // 0.11.0: hidden / unpermitted actions are dropped before any container is drawn (no empty ⋯, no empty action row)
+  const primaryAction = primaryGiven && isActionAllowed(primaryGiven) ? primaryGiven : undefined;
+  const secondaryActions = hasVisibleActions(secondaryGiven) ? secondaryGiven : undefined;
   const { t, isRTL, language } = useLocale();
   const phone = useIsPhone();
   const backNav = useHeaderBack({ onBack, back });
