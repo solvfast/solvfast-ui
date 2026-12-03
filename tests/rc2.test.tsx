@@ -62,8 +62,9 @@ describe("rc.2 bulk", () => {
     expect(a.labelOf("clear_assignment")).toBe("إلغاء الإسناد");
   });
 
-  it("R2.5 exportNeedsRight (opt-in): Export only with the export right, none without rights; default = Desk (always)", () => {
-    expect(hook({ permissions: { read: true } }).kinds).toContain("export");
+  it("R2.5 exportNeedsRight: Export only with the export right, none without rights; 0.11.0 final: that is the DEFAULT, `false` restores Desk's unconditional entry", () => {
+    expect(hook({ permissions: { read: true } }).kinds).not.toContain("export");
+    expect(hook({ permissions: { read: true }, exportNeedsRight: false }).kinds).toContain("export");
     expect(hook({ permissions: { read: true }, exportNeedsRight: true }).kinds).not.toContain("export");
     expect(hook({ permissions: { read: true, export: true }, exportNeedsRight: true }).kinds).toContain("export");
     expect(hook({ exportNeedsRight: true }).kinds).toEqual([]);

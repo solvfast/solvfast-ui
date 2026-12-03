@@ -93,7 +93,12 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * plus the tag stats unless List View Settings `disable_sidebar_stats`; clicking a value filters the list. Adds
    * "Toggle Sidebar" to the list menu. Off by default (no extra requests); `true` = open, `{ open: false }` = closed.
    */
-  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean };
+  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean;
+    /** 0.11.0 final acceptance (INV G-2): `false` drops the "Assigned To" counts (as does a `fields` list without
+     *  `assigned_to`). Default on, as Desk's sidebar (parity C-04). Frappe's `get_group_by_count(field="assigned_to")`
+     *  counts ToDo rows over a sub-query built with `frappe.qb.get_query` (desk/listview.py:36-61), which applies no user
+     *  permission — the counts may cover records the user cannot read (a Frappe-core disclosure; Desk shows the same). */
+    assignedTo?: boolean };
   /** Reload on the server's `list_update` (debounced 2 s, 15 s for large tables; not while rows are selected). Default:
    *  the FrappeProvider's `realtime`; `false`: off. */
   realtime?: RealtimePort | false;
@@ -282,7 +287,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   };
   const importTarget = onImport ? { onSelect: onImport } : targetOf("import", dataImportListUrl(doctype));
   const showImport = menuOn.import !== false && !!importTarget && canImport(f.bundle?.meta, session, perms.levels[0]);
-  const showExport = menuOn.export !== false && !!f.bundle;
+  // 0.11.0 final acceptance (owner task §5.2; Lead-confirmed, reverses Phase 27 #1): Export only with `canExport`
+  // (System Manager or the level-0 export right — the server's exporter requires the same, exporter.py:116-126 →
+  // permissions.py can_export). Unknown rights (no roles yet / meta loading) ⇒ not offered.
+  const showExport = menuOn.export !== false && !!f.bundle && canExport(session, perms.levels[0]);
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
   const [reportExporting, setReportExporting] = React.useState(false);
@@ -374,7 +382,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     if (!sidebarCfg || !f.meta) return undefined;
     const meta = f.meta;
     const own = Array.isArray(f.userSettings?.group_by_fields) ? (f.userSettings!.group_by_fields as unknown[]).map(String) : [];
-    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own])].filter((x) => x === "assigned_to" || meta.known.has(x));
+    // G-2: the host may drop "assigned_to" (`sidebar.assignedTo: false`); default kept for Desk parity
+    const optIn = (sidebarCfg as { assignedTo?: boolean }).assignedTo !== false;
+    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own].filter((x) => x !== "assigned_to" || optIn))].filter((x) => x === "assigned_to" || meta.known.has(x));
     const labelOf = (x: string) => (x === "assigned_to" ? t("listAssigned") : x === "owner" ? t("listOwner") : meta.filterFields.find((ff) => ff.name === x)?.label ?? x);
     const userFields = Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options === "User").map((d) => d.fieldname).concat(["owner", "modified_by"]);
     const checkFields = [...meta.fieldtypes.entries()].filter(([, ft]) => ft === "Check").map(([n]) => n);
@@ -382,7 +392,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       <FrappeGroupBySidebar doctype={doctype} client={c} fields={fields} filters={f.request?.filters} labelOf={labelOf} userName={f.userName}
         userFields={userFields} checkFields={checkFields} user={session?.user} tags={sidebarCfg.tags !== false && !f.settings?.disable_sidebar_stats} />
     );
-  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, (sidebarCfg as { assignedTo?: boolean } | null)?.assignedTo, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const server = typeof serverStorage === "object" ? serverStorage : serverStorage ? {} : null;
   const storage = React.useMemo(() => {
     if (rest.storage !== undefined || !server || !f.ready) return rest.storage;
@@ -416,7 +426,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       // the DocType's description under the first-record message
       emptyFilteredAction={rest.emptyFilteredAction ?? (mayCreate && startCreate ? { label: t("formCreateNew").replace("{doctype}", doctypeLabel), onClick: startCreate } : undefined)}
       emptyDescription={rest.emptyDescription ?? (f.bundle?.meta.description ? f.translate(String(f.bundle.meta.description), null) : undefined)}
-      selectable={rest.selectable ?? (bulk ? true : undefined)}
+      // 0.11.0 final acceptance: checkboxes only when a selection can lead to an action (no checkboxes for a user who may
+      // do nothing with the selection); an explicit `selectable={false}` still wins
+      selectable={rest.selectable === false ? false : bulk || rest.selectable ? sa.canSelect : undefined}
       primaryAction={rest.primaryAction ?? addButton}
       pageSizes={rest.pageSizes ?? DESK_PAGE_SIZES}
       // Desk offers "Is Global" to System Managers / the Administrator only (list_filter.js:6)

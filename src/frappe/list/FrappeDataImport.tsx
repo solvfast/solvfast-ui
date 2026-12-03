@@ -41,6 +41,7 @@ import { FrappeError, type FrappeApi } from "../client";
 import { frappeKeys, type MetaBundle } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeSettings } from "../FrappeProvider";
+import { realtimeEventsOf } from "../services/realtime";
 import { ServerHtml } from "../feedback/ServerHtml";
 import { FrappeColumnMapping } from "./ColumnMapping";
 import { saveFile, type ImportType } from "./export";
@@ -96,6 +97,9 @@ const FILE_TYPES = ".csv,.xls,.xlsx";
 
 export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType: importTypeProp, open, onOpenChange, pollIntervalMs, subscribe, onGoToList, onFinished, docHref, labels, exportLabels, className, showTraceback }: FrappeDataImportProps) {
   const settingsForTrace = useFrappeSettings();
+  // 0.11.0 final acceptance (DEDUP L4): without `subscribe`, the provider's realtime hub (as FrappeBulkActions' print does)
+  const providerEvents = React.useMemo(() => realtimeEventsOf(settingsForTrace.realtime), [settingsForTrace.realtime]);
+  const sub: ImportRealtimeSubscribe | undefined = subscribe ?? (providerEvents ? (event, handler) => providerEvents(event, (d) => handler((d ?? {}) as Record<string, unknown>)) : undefined);
   const tracebackAllowed = showTraceback ?? !!settingsForTrace.canSeeTraceback;
   const L = useDataImportLabels(labels);
   const [busy, setBusy] = React.useState<null | "upload" | "remap" | "start" | "download">(null);
@@ -151,15 +155,15 @@ export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType:
 
   // Desk's realtime (data_import.js:6-52), only for this Data Import and only while it runs
   React.useEffect(() => {
-    if (!subscribe || !doc?.name || phase !== "importing") return;
+    if (!sub || !doc?.name || phase !== "importing") return;
     const name = doc.name;
-    const offProgress = subscribe("data_import_progress", (d) => {
+    const offProgress = sub("data_import_progress", (d) => {
       if (d.data_import !== name) return;
       setRt({ current: Number(d.current) || 0, total: Number(d.total) || 0, eta: Number(d.eta) || 0, success: !!d.success, skipping: !!d.skipping });
     });
-    const offRefresh = subscribe("data_import_refresh", (d) => { if (d.data_import === name) void refetchRef.current(); });
+    const offRefresh = sub("data_import_refresh", (d) => { if (d.data_import === name) void refetchRef.current(); });
     return () => { offProgress(); offRefresh(); };
-  }, [subscribe, doc?.name, phase]);
+  }, [subscribe, providerEvents, doc?.name, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (step: Step, e: unknown) => setError({ step, error: e });
 

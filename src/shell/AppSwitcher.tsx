@@ -8,7 +8,7 @@
  * (Sear's were English-only); the trigger is the package Button rather than an inlined copy of its classes.
  */
 import * as React from "react";
-import { ChevronDown, LayoutGrid, Moon, Sun } from "lucide-react";
+import { ChevronDown, LayoutGrid } from "lucide-react";
 import { Button } from "../primitives/button";
 import { isModifiedClick } from "./navLink";
 import {
@@ -16,7 +16,8 @@ import {
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "../primitives/dropdown-menu";
 import { cn } from "../lib/cn";
-import { useLocale, useTheme } from "../theme/ThemeProvider";
+import { useLocale } from "../theme/ThemeProvider";
+import { ThemeChoiceItems } from "./ThemeChoice";
 import { loc, type Localized } from "./nav";
 
 export interface SwitcherApp {
@@ -45,7 +46,6 @@ export interface AppSwitcherProps {
 
 export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggle = true, onNavigate }: AppSwitcherProps) {
   const { language, t } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
 
   // Run 1 A-25: each app is a link; a modified / middle click is the browser's (new tab), a plain one the app's
   const browserClick = React.useRef(false);
@@ -111,12 +111,8 @@ export function AppSwitcher({ sections, currentAppId, home, exit, showThemeToggl
           </DropdownMenuPortal>
         </DropdownMenuSub>
 
-        {showThemeToggle && (
-          <DropdownMenuItem className="gap-2" onSelect={() => toggleTheme()}>
-            {isDark ? <Sun className="h-3.5 w-3.5 text-muted-foreground" /> : <Moon className="h-3.5 w-3.5 text-muted-foreground" />}
-            {isDark ? t("lightMode") : t("darkMode")}
-          </DropdownMenuItem>
-        )}
+        {/* 0.11.0 final acceptance (DEDUP L5): the Navbar's Light / Dark / Auto choice, not a second on/off toggle */}
+        {showThemeToggle && <><DropdownMenuSeparator /><ThemeChoiceItems /></>}
 
         {exit && (
           <>

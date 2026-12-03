@@ -635,6 +635,8 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
     ] as const) {
       mountSim(simBackend(), props as never, session as Session);
       await waitFor(() => expect(bodyRows()).toHaveLength(4));
+      // 0.11.0 final: a user for whom NO entry is authorized gets no menu trigger at all (Export needs its right now)
+      if (!("menu" in props)) { expect(screen.queryByTestId("sf-list-menu")).toBeNull(); cleanup(); continue; }
       const items = await menuItems();
       expect(items).not.toContain(t("listMenuUserPermissions"));
       if (!("menu" in props)) expect(items).not.toContain(t("listMenuListSettings"));

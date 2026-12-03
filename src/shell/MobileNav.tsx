@@ -92,9 +92,9 @@ export function MobileNav({ items, currentPath, onNavigate, isActive = defaultIs
       </nav>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        {/* `side="left"` is the logical START edge (the Sheet uses start-0); the rtl: classes make the slide come from
-            that edge too. `sf-app` repeats the app scope on this portal, as Sear does with `sear-studio`. */}
-        <SheetContent id={sheetId} side="left" className="sf-app flex w-72 flex-col pb-8 pt-4 rtl:data-[state=open]:slide-in-from-right rtl:data-[state=closed]:slide-out-to-right">
+        {/* `side="left"` is the logical START edge (the Sheet uses start-0 and already slides from that edge in RTL).
+            `sf-app` repeats the app scope on this portal, as Sear does with `sear-studio`. */}
+        <SheetContent id={sheetId} side="left" className="sf-app flex w-72 flex-col pb-8 pt-4">
           <SheetTitle className="sr-only">{t("more")}</SheetTitle>
           <SheetDescription className="sr-only">{brandName}</SheetDescription>
           <div className="flex items-center gap-3 px-3 pb-3">

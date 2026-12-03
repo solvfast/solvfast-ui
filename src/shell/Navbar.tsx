@@ -16,9 +16,10 @@ import { useIsPhone } from "../theme/breakpoints";
 import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, type HeaderAction } from "../primitives/header-actions";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
-import { useLocale, useTheme, type ThemePreference } from "../theme/ThemeProvider";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { useLocale, useTheme } from "../theme/ThemeProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
+import { ThemeChoiceItems } from "./ThemeChoice";
 import { NotificationPanel, type NotificationPanelProps } from "./NotificationPanel";
 import { CompanyLogo, type CompanyLogoProps } from "./CompanyLogo";
 import { UserMenu, type ShellUser } from "./UserMenu";
@@ -181,7 +182,7 @@ function DesktopNavbar({
   companyLogo, user,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
-  const { isDark, toggleTheme, themePreference, setThemePreference } = useTheme();
+  const { isDark, toggleTheme, themePreference } = useTheme();
 
   let searchEl: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
@@ -253,11 +254,7 @@ function DesktopNavbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={themePreference} onValueChange={(v) => setThemePreference(v as ThemePreference)}>
-                <DropdownMenuRadioItem value="light" data-theme-choice="light"><Sun className="me-2 h-4 w-4" aria-hidden />{t("themeLight")}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark" data-theme-choice="dark"><Moon className="me-2 h-4 w-4" aria-hidden />{t("themeDark")}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="auto" data-theme-choice="auto"><Monitor className="me-2 h-4 w-4" aria-hidden />{t("themeAuto")}</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
+              <ThemeChoiceItems />
             </DropdownMenuContent>
           </DropdownMenu>
         ) : showThemeToggle && (
