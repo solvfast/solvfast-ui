@@ -30,6 +30,7 @@ import { RecordHeaderCard } from "../record/RecordHeaderCard";
 import { PlaybookChecklist, SlaCountdown, useTicker } from "./presentational";
 import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
+import { BackButton } from "../primitives/header-actions";
 import { visitedLifecyclePath } from "../record/lifecycle";
 import { htmlToText } from "../record/sanitize";
 import { useLocale } from "../theme/ThemeProvider";
@@ -352,10 +353,9 @@ export function SayrRecordPage({
     </RecordHeaderCard>
   );
 
+  // DEDUP R10: the phone Back is the shared BackButton primitive (one-line headers); desktop keeps its labelled button
   const backButton = onBack ? (phone ? (
-    <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={onBack} aria-label={backLabel ?? t("rpBack")} title={backLabel ?? t("rpBack")} data-header-back="">
-      {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}
-    </Button>
+    <BackButton onClick={onBack} label={backLabel ?? t("rpBack")} className="text-muted-foreground" />
   ) : (
     <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onBack}>
       {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}{backLabel ?? t("rpBack")}
