@@ -6,11 +6,9 @@
 // a text title goes to the top bar instead of an in-page <h1>.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cn } from "../lib/cn";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
-import { Button } from "./button";
 import { useIsPhone } from "../theme/breakpoints";
 import { hasVisibleActions, isActionAllowed } from "../lib/actions";
 import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack, type HeaderAction, type HeaderBack } from "./header-actions";
@@ -95,7 +93,7 @@ export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, 
   // 0.11.0: hidden / unpermitted actions are dropped before any container is drawn (no empty ⋯, no empty action row)
   const primaryAction = primaryGiven && isActionAllowed(primaryGiven) ? primaryGiven : undefined;
   const secondaryActions = hasVisibleActions(secondaryGiven) ? secondaryGiven : undefined;
-  const { t, isRTL, language } = useLocale();
+  const { t, language } = useLocale();
   const phone = useIsPhone();
   const backNav = useHeaderBack({ onBack, back });
   const shell = React.useContext(ShellTitleContext);
@@ -121,7 +119,6 @@ export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, 
   const portal = nodeToShell ? createPortal(<>{title as React.ReactNode}</>, shell!.slot!) : null;
   const inShell = !!shell;
 
-  const Back = isRTL ? ArrowRight : ArrowLeft;
   const label = backLabel ?? backNav.label ?? t("back");
   const structured = !!primaryAction || !!secondaryActions?.length;
   const hasActions = !!actions || structured;
@@ -155,11 +152,8 @@ export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, 
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 md:px-6", className)}>
       <div className="flex min-w-0 items-center gap-2.5">
-        {backNav.show && (
-          <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={backNav.onClick} aria-label={label} title={label}>
-            <Back className="h-4 w-4" aria-hidden />
-          </Button>
-        )}
+        {/* DEDUP C3: one Back implementation (BackButton) at every width — same ghost icon-sm button as before */}
+        {backNav.show && <BackButton onClick={backNav.onClick} label={label} />}
         <div className="min-w-0">
           {!toShell && !nodeToShell && (inShell
             // inside a shell the top bar's <h1> is the page title: a node title here is a sub-heading (Run 1 G19)
