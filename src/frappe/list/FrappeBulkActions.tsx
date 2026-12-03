@@ -129,6 +129,10 @@ const LABEL = {
 type Confirmable = "delete" | "submit" | "cancel" | "clear_assignment";
 const permitted = (p: BulkPermissions | undefined, r: PermType) => !!p && (typeof p === "function" ? p(r) : !!p[r]);
 
+/** 0.11.0 final acceptance: the workflow's actions are asked per selection only up to Desk's bulk-approval limit
+ *  (workflow.py:253 refuses more than 500 documents). */
+const WORKFLOW_PREFETCH_MAX = 500;
+
 /** 0.11.0-rc.1: a background print's completion (`task_complete:<task_id>`, bulk_operations.js) through a realtime hub
  *  with named events (`createSocketRealtime` / `createManualRealtime`); undefined without one. */
 export function printTaskSubscriberOf(port: RealtimePort | undefined): PrintTaskSubscriber | undefined {
@@ -204,7 +208,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   }, [editable]); // eslint-disable-line react-hooks/exhaustive-deps
   const [value, setValue] = React.useState("");
   const [tags, setTags] = React.useState<string[]>([]);
-  const [wf, setWf] = React.useState<{ loading: boolean; actions: string[] }>({ loading: false, actions: [] });
+  const [wf, setWf] = React.useState<{ loading: boolean; actions: string[]; stale?: boolean }>({ loading: false, actions: [] });
   // rc.3: the host's row guard and the opt-in docstatus rule decide which checked documents an action is sent for
   const rowByName = React.useMemo(() => new Map(((rows ?? []) as unknown[]).map((r) => [String((r as { name?: unknown })?.name ?? ""), r as Record<string, unknown>])), [rows]);
   // R-L1: the host's async verdicts for the action being opened (kind + the checked names they were asked for)
@@ -260,7 +264,11 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     } catch (e) {
       options.onError?.(e, kind);
       setMessage(e instanceof Error ? e.message : String(e));
-    } finally { setBusy(null); onBusy?.(false); }
+    } finally {
+      setBusy(null); onBusy?.(false);
+      // the selection may stay (Edit / Workflow / a partly failed Submit): its transitions changed — ask again, quietly
+      if (kinds.includes("workflow") && keys.length) void loadWorkflowActions(true, true);
+    }
   };
 
   // Desk's Clear Assignment confirm has a reject action (list_view.js:1919-1921): No, Escape or closing the dialog clears the
@@ -307,10 +315,13 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const wfFor = React.useRef("");
   // `fresh`: Desk asks again on every menu opening; the selection-change prefetch shares one request per selection between
   // the hook's users (the header menu and the bar render through separate instances) through the query cache
-  const loadWorkflowActions = async (fresh = true) => {
+  // `silent` (the selection-change prefetch): a failure says nothing — it is reported when the user opens the menu.
+  // While a NEW selection is asked, the previous answer stays shown but inert (`stale`), so the trigger does not flicker;
+  // a selection with no answer yet shows nothing.
+  const loadWorkflowActions = async (fresh = true, silent = false) => {
     const seq = ++wfSeq.current;
     const sig = keys.join("\u0001");
-    setWf((w) => ({ loading: true, actions: wfFor.current === sig ? w.actions : [] }));
+    setWf((w) => ({ loading: true, actions: w.actions, stale: wfFor.current !== sig }));
     try {
       const docs = workflowDocs(keys, (rows ?? []) as unknown[], (r) => String((r as { name?: unknown }).name));
       const actions = await qc.fetchQuery({ queryKey: ["sf-frappe", "workflow-actions", doctype, sig], queryFn: () => commonTransitionActions(client, doctype, docs), staleTime: fresh ? 0 : 2000, gcTime: 10_000 });
@@ -321,6 +332,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       if (seq !== wfSeq.current) return;
       wfFor.current = "";
       setWf({ loading: false, actions: [] });
+      if (silent) return;
       options.onError?.(e, "workflow");
       setMessage(e instanceof Error ? e.message : String(e));
     }
@@ -367,15 +379,17 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const [menuOpen, setMenuOpen] = React.useState(false);
   const wfOn = kinds.includes("workflow");
   const keysSig = keys.join("\u0001");
+  // debounced (a run of checkbox ticks asks once), and not above Desk's bulk-approval limit (workflow.py:253: 500)
   React.useEffect(() => {
-    if (!wfOn || !keys.length) { setWf({ loading: false, actions: [] }); return; }
-    void loadWorkflowActions(false);
+    if (!wfOn || !keys.length || keys.length > WORKFLOW_PREFETCH_MAX) { wfFor.current = ""; setWf({ loading: false, actions: [] }); return; }
+    const timer = setTimeout(() => void loadWorkflowActions(false, true), 150);
+    return () => clearTimeout(timer);
   }, [wfOn, keysSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const workflowMenu = wfOn && wf.actions.length ? (
     <>
       <DropdownMenuSeparator />
       {wf.actions.map((a) => (
-        <DropdownMenuItem key={a} data-action={`workflow:${a}`} onSelect={() => runWorkflow(a)}>
+        <DropdownMenuItem key={a} data-action={`workflow:${a}`} disabled={!!wf.stale} onSelect={() => runWorkflow(a)}>
           <Workflow className="me-2 h-4 w-4" aria-hidden />{trAction(a)}
         </DropdownMenuItem>
       ))}
@@ -484,7 +498,7 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {wf.actions.map((a) => (
-                    <DropdownMenuItem key={a} onSelect={() => runWorkflow(a)}>{trAction(a)}</DropdownMenuItem>
+                    <DropdownMenuItem key={a} disabled={!!wf.stale} onSelect={() => runWorkflow(a)}>{trAction(a)}</DropdownMenuItem>
                   ))}
               </DropdownMenuContent>
             </DropdownMenu>

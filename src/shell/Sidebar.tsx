@@ -12,7 +12,7 @@ import { ArrowLeftToLine, ArrowRightToLine, ChevronDown } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../primitives/tooltip";
 import { useLocale } from "../theme/ThemeProvider";
 import { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
-import { defaultIsActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { defaultIsActive, loc, type IsActive, type Localized, type NavItem, visibleNavItems } from "./nav";
 
 export interface ShellBrand {
   name: Localized;
@@ -138,8 +138,10 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !React.isValidElement(v) && !Array.isArray(v);
 
 export function Sidebar({
-  brand, items = [], body, currentPath, onNavigate, isActive = defaultIsActive, collapsed, onCollapsedChange, switcher,
+  brand, items: givenItems = [], body, currentPath, onNavigate, isActive = defaultIsActive, collapsed, onCollapsedChange, switcher,
 }: SidebarProps) {
+  // 0.11.0 final acceptance: hidden / unpermitted items and empty groups / sections are not drawn
+  const items = React.useMemo(() => visibleNavItems(givenItems), [givenItems]);
   const { language, isRTL, t } = useLocale();
   const ctx: TreeCtx = { currentPath, isActive, onNavigate, isRTL, language };
   const navRef = React.useRef<HTMLElement>(null);

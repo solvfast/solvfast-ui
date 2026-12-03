@@ -172,7 +172,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
   const sa = useFrappeSelectionActions<Row>({
     client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: v.listProps.rowKey, bulk,
     // Desk's Actions → Export (list_view.js:2075-2092 → bulk_operations.js:463-474): the data exporter on the checked names
-    exportAction: bulk && v.bundle && canExport(session, perms.levels[0]) ? { label: t("listBulkExport"), open: setExporting } : undefined,
+    exportAction: bulk && v.bundle && (canExport(session, perms.levels[0]) || bulk.exportNeedsRight === false) ? { label: t("listBulkExport"), open: setExporting } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const [showTotals, setShowTotals] = React.useState(totalsInitial);
