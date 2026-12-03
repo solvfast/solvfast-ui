@@ -47,6 +47,8 @@ action menus, touch-target and overflow fixes, duplicate logic consolidated, the
   geometry unchanged (0 elements moved vs rc.5 and 19cd16e).
 - List footer (`ListFooter`, used by `ListView` / `FrappeListView` pagination) wraps in narrow containers: at 360 px the
   Next-page button no longer overflows the card; the page buttons stay at the end (`ms-auto`, RTL-aware).
+- `Badge` inside a table cell keeps short words whole (`overflow-wrap: break-word` there; `anywhere` elsewhere so a long e-mail
+  still wraps inside the badge): status/priority badges no longer split letter by letter in narrow list columns.
 
 ### Consolidated
 - One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict

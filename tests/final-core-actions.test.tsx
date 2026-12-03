@@ -173,7 +173,9 @@ describe("responsive fixes found by the stress page (e2e/final-stress)", async (
       <EmptyState title="t" description="https://example.com/long" />
     </>));
     expect(screen.getByTestId("tl").className).toMatch(/max-w-full.*overflow-x-auto|overflow-x-auto.*max-w-full/);
-    expect(screen.getByTestId("bd").className).toMatch(/shrink-0.*\[overflow-wrap:anywhere\]/); // shrink-0: a status badge never splits mid-word beside a truncating title; max-w-full + anywhere: a long email wraps inside
+    expect(screen.getByTestId("bd").className).toMatch(/shrink-0.*\[overflow-wrap:anywhere\]/);
+    // final run (#frappe-rtl at 1280): inside a table cell a short status word never splits letter by letter
+    expect(screen.getByTestId("bd").className).toContain("[td_&]:[overflow-wrap:break-word]"); // shrink-0: a status badge never splits mid-word beside a truncating title; max-w-full + anywhere: a long email wraps inside
     expect(screen.getByTestId("ad").className).toContain("[overflow-wrap:anywhere]");
     expect(screen.getByText("https://example.com/long").className).toContain("[overflow-wrap:anywhere]");
   });
