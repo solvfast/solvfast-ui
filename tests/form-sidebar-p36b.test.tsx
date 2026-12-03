@@ -243,11 +243,11 @@ describe("P36B.sidebar — Attachments (attachments.js, FileUploader.vue)", () =
     expect(within(sectionOf("attachments")).getByText("No attachments")).toBeTruthy();
   });
 
-  it("P36B.sidebar.11 negative: a reader gets Desk's Attach \"+\" (form_sidebar.html:68 — no client gate) but no remove (attachments.js:161 can_delete_attachment = write); the simulated server refuses both (403)", async () => {
+  it("P36B.sidebar.11 negative (0.11.0, §5.2): a reader gets NO Attach \"+\" (upload_file → check_write_permission, frappe/handler.py:221/:266) and no remove (attachments.js:161 can_delete_attachment = write); the files stay visible; the simulated server refuses both (403)", async () => {
     const s = site({ permissions: READER, files: [{}] });
     mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" />);
     await waitFor(() => expect(within(sectionOf("attachments")).getByText("f1.pdf")).toBeTruthy());
-    expect(within(sectionOf("attachments")).getByRole("button", { name: "Attach a file" })).toBeTruthy();
+    expect(within(sectionOf("attachments")).queryByRole("button", { name: "Attach a file" })).toBeNull();
     expect(within(sectionOf("attachments")).queryByRole("button", { name: /Remove/ })).toBeNull();
     await expect(s.t("upload_file", { file_name: "x.txt", doctype: "Site Visit", docname: "SV-1" })).rejects.toMatchObject({ status: 403 });
     await expect(s.t("frappe.desk.form.utils.remove_attach", { fid: "F-1", dt: "Site Visit", dn: "SV-1" })).rejects.toMatchObject({ status: 403 });
@@ -364,11 +364,12 @@ describe("P36B.sidebar — Tags (ui/tags.js, tag_editor.js, tag.py)", () => {
     await waitFor(() => expect(within(sectionOf("tags")).queryByText("urgent")).toBeNull());
   });
 
-  it("P36B.sidebar.18 negative: a reader gets Desk's add / remove (ui/tag_editor.js has no client gate); the simulated server refuses add_tag (update_tags write check, tag.py:152)", async () => {
+  it("P36B.sidebar.18 negative (0.11.0, §5.2): a reader gets NO add / remove (update_tags write check, tag.py:152); the tags stay visible; the simulated server refuses add_tag", async () => {
     const s = site({ permissions: READER, doc: { _user_tags: ",urgent" } });
     mount(s, <FrappeDocTags doctype="Site Visit" name="SV-1" />);
     await waitFor(() => expect(within(sectionOf("tags")).getByText("urgent")).toBeTruthy());
-    expect(within(sectionOf("tags")).getByRole("button", { name: "Add a tag" })).toBeTruthy();
+    expect(within(sectionOf("tags")).queryByRole("button", { name: "Add a tag" })).toBeNull();
+    expect(within(sectionOf("tags")).queryByRole("button", { name: /Remove/ })).toBeNull();
     await expect(s.t("frappe.desk.doctype.tag.tag.add_tag", { tag: "x", dt: "Site Visit", dn: "SV-1" })).rejects.toMatchObject({ status: 403 });
     expect(s.t.store.docs.get("Site Visit")!.get("SV-1")!._user_tags).toBe(",urgent");
   });
@@ -423,5 +424,30 @@ describe("P36B.sidebar — showcase (SIMULATED)", () => {
     expect(await screen.findByText("itinerary.pdf")).toBeTruthy();
     expect(await screen.findByText("offsite")).toBeTruthy();
     expect(await screen.findByText("Khaled Q")).toBeTruthy();
+  });
+});
+
+// ---- 0.11.0 final acceptance (owner task §5.2 / §5.4): the read-only sidebar, every control from docinfo, fail closed ----
+describe("P36B.sidebar — read-only experience (0.11.0)", () => {
+  it("a reader (no readOnly prop): attachments, tags and shares visible; no Attach, no Add a tag / tag remove, no Share this document; Add to ToDo kept (server: read)", async () => {
+    const s = site({ permissions: READER, files: [{}], doc: { _user_tags: ",urgent" } });
+    mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" />);
+    await waitFor(() => expect(within(sectionOf("attachments")).getByText("f1.pdf")).toBeTruthy());
+    await waitFor(() => expect(within(sectionOf("tags")).getByText("urgent")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(sectionOf("attachments")).queryByRole("button", { name: "Attach a file" })).toBeNull();
+    expect(within(sectionOf("tags")).queryByRole("button", { name: "Add a tag" })).toBeNull();
+    expect(within(sectionOf("tags")).queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
+    // assign_to.add checks only read (frappe/desk/form/assign_to.py:67-68) — offered to a reader whose read is KNOWN
+    expect(within(sectionOf("assign")).getByRole("button", { name: /Add to ToDo|Assign/ })).toBeTruthy();
+  });
+
+  it("a writer gets every control back", async () => {
+    const s = site({ files: [{}], doc: { _user_tags: ",urgent" } });
+    mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" />);
+    await waitFor(() => expect(within(sectionOf("attachments")).getByText("f1.pdf")).toBeTruthy());
+    expect(await within(sectionOf("attachments")).findByRole("button", { name: "Attach a file" })).toBeTruthy();
+    expect(await within(sectionOf("tags")).findByRole("button", { name: "Add a tag" })).toBeTruthy();
   });
 });

@@ -128,6 +128,10 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   // P35: a document the menu opened in this form (Duplicate / New) — unsaved, until it is saved or the route changes
   const [local, setLocal] = React.useState<FrappeDoc | null>(null);
   React.useEffect(() => { setLocal(null); }, [doctype, name]);
+  // 0.11.0 (§5.5): the answer to a save belongs to ITS record — after navigating to another name (or DocType) it is
+  // dropped, so the form never shows (nor computes rights for, nor saves) the previous record. A just-created document
+  // the host routes to under its new name is kept.
+  React.useEffect(() => { setSaved((s) => (s && (s.doctype !== doctype || s.name !== name) ? null : s)); }, [doctype, name]);
   // the newer of the server's answer to a save and the loaded copy (Run 1 C-79: a later change by someone else — a
   // realtime doc_update, a refetch — is shown, not hidden behind this session's own save)
   const loadedDoc = loaded.data?.doc;

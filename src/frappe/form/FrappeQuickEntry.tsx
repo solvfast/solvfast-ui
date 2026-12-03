@@ -100,6 +100,8 @@ export function FrappeQuickEntry({ doctype, open, onOpenChange, defaults, onCrea
                   doc={doc}
                   permissions={permissions}
                   hideToolbar
+                  hotkeys={canSave}
+                  saveDisabled={!canSave}
                   guardUnload={false}
                   // Desk's Quick Entry is a frappe.ui.Dialog (quick_entry.js:127-131): its controls are made without `frm`
                   // (ui/field_group.js → form/layout.js:248-252), so an Attach there only sets its value — no save
@@ -117,7 +119,8 @@ export function FrappeQuickEntry({ doctype, open, onOpenChange, defaults, onCrea
           {onOpenFullForm && bundle && doc
             ? <Button type="button" variant="ghost" onClick={() => { onOpenFullForm(ctrl.current?.doc ?? doc); onOpenChange(false); }}>{t("formEditFullForm")}</Button>
             : <span />}
-          <Button type="button" disabled={!bundle || !doc || !canSave} loading={busy} onClick={() => void run()}>{t("formSave")}</Button>
+          {/* 0.11.0 (§5.2): no Save without the create right (not a disabled button); disabled only while loading */}
+          {bundle && doc && !canSave ? null : <Button type="button" disabled={!bundle || !doc} loading={busy} onClick={() => void run()}>{t("formSave")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
