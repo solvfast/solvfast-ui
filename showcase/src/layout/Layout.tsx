@@ -19,7 +19,7 @@ function Brand() {
     <a href="#overview" className="flex items-center gap-2.5" aria-label="@solvfast/ui">
       <span className="grid size-8 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(var(--brand-violet)), hsl(var(--brand-flame)))" }} aria-hidden>S</span>
       <span className="font-brand text-xl font-bold leading-none text-foreground">solvfast<span className="text-primary">/ui</span></span>
-      <span className="hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline" dir="ltr">{version}</span>
+      <span className="hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline" dir="ltr" title="final combined pre-publication build">{version} · pre-publication</span>
     </a>
   );
 }

@@ -22,13 +22,15 @@ export function Overview() {
         <CardHeader>
           <CardDescription className="font-mono text-xs uppercase tracking-[0.14em]">{tr(l("SOLV FAST product UI kit", "مجموعة واجهات منتجات SOLV FAST"))}</CardDescription>
           <CardTitle className="font-brand text-3xl"><span dir="ltr">@solvfast/ui</span></CardTitle>
+          <p className="text-sm font-medium text-foreground" data-testid="build-title"><span dir="ltr">@solvfast/ui {version}</span> — {tr(l("final combined pre-publication build", "البناء النهائي المدمج قبل النشر"))}</p>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
           <p className="max-w-2xl">{tr(l(
             "Sear's design, packaged: theme, primitives, the app shell and the List View, with an optional Frappe layer. React 18 · Tailwind 3 (or precompiled CSS) · Radix. Every example on this site is the real component.",
             "تصميم سير في حزمة: السمة والمكوّنات الأساسية وهيكل التطبيق وعرض القائمة، مع طبقة فرابيه اختيارية. React 18 · Tailwind 3 (أو CSS مسبق الترجمة) · Radix. كل مثال في هذا الموقع هو المكوّن الحقيقي."))}</p>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="brand" dir="ltr">{version}</Badge>
+            <Badge variant="brand" dir="ltr" data-testid="build-label">{`@solvfast/ui ${version}`}</Badge>
+            <Badge variant="outline" className="h-auto max-w-full whitespace-normal text-start">{tr(l("Final combined pre-publication build (not yet published)", "البناء النهائي المدمج قبل النشر (لم يُنشر بعد)"))}</Badge>
             <Badge variant="warning">{tr(l("Private package — GitHub Packages", "حزمة خاصة — GitHub Packages"))}</Badge>
             <Badge variant="info">{tr(l("Frappe: simulated-request tests passed; real-site validation deferred", "فرابيه: نجحت اختبارات الطلبات المحاكاة؛ التحقّق على موقع حقيقي مؤجّل"))}</Badge>
           </div>

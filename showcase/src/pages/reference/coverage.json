@@ -1,5 +1,5 @@
 {
- "_about": "Showcase coverage of the 89 Sayr UI parity items (A-01..G-13). Single source for the Showcase 'Coverage map' section and for workstreams/R3-SHOWCASE-COVERAGE.md (showcase/scripts/coverage.mjs validates files, exports and anchors, then writes the markdown). kind: ds = the DS implements it; ds-partial = the DS implements part of it; app-only = exists only inside Sayr/ServeFast apps (no DS component); sayr-business = a Sayr business engine (NOT a missing DS component; DS pieces listed are presentational only); not-built = neither. ds: Symbol@file (entry derived from the path). demo: Showcase anchors (#id). docs: files with usage examples. Evidence level of every Showcase demo = L3 (simulated).",
+ "_about": "Showcase coverage of the ORIGINAL 89 Sayr UI parity items (A-01..G-13). Single source for the Showcase 'Coverage map' section and for workstreams/R3-SHOWCASE-COVERAGE.md (showcase/scripts/coverage.mjs validates files, exports and anchors, then writes the markdown). kind: ds = the DS implements it; ds-partial = the DS implements part of it; app-only = exists only inside Sayr/ServeFast apps (no DS component); sayr-business = a Sayr business engine (NOT a missing DS component; DS pieces listed are presentational only); not-built = neither. ds: Symbol@file (entry derived from the path). demo: Showcase anchors (#id). docs: files with usage examples. Evidence level of every Showcase demo = L3 (simulated). F rows use the ORIGINAL 89 numbering (F-05 = Notification Templates, removed from the ERP on 2026-12-03); the ERP's current number is given in the item text.",
  "rows": [
   {
    "id": "A-01",
@@ -88,7 +88,8 @@
    ],
    "demo": [
     "frappe-permissions",
-    "frappe-forms"
+    "frappe-forms",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/foundation.md §5"
@@ -165,7 +166,8 @@
    "demo": [
     "ref-form",
     "frappe-forms",
-    "p36b-bulk"
+    "p36b-bulk",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/forms.md §2"
@@ -182,7 +184,8 @@
    ],
    "demo": [
     "ref-form",
-    "frappe-workflow"
+    "frappe-workflow",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §3"
@@ -235,7 +238,8 @@
    ],
    "demo": [
     "ref-form",
-    "frappe-record-actions"
+    "frappe-record-actions",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §5"
@@ -308,7 +312,8 @@
    ],
    "demo": [
     "ref-form",
-    "frappe-forms"
+    "frappe-forms",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/forms.md §2"
@@ -360,7 +365,8 @@
     "ref-record",
     "frappe-form-sidebar",
     "frappe-assign",
-    "frappe-assign-user-group"
+    "frappe-assign-user-group",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §3",
@@ -378,7 +384,8 @@
    ],
    "demo": [
     "ref-record",
-    "frappe-form-sidebar"
+    "frappe-form-sidebar",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §6"
@@ -394,7 +401,8 @@
    ],
    "demo": [
     "ref-record",
-    "frappe-form-sidebar"
+    "frappe-form-sidebar",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §6"
@@ -411,7 +419,8 @@
    ],
    "demo": [
     "ref-record",
-    "p36b-social"
+    "p36b-social",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md P36b social"
@@ -622,7 +631,8 @@
    "demo": [
     "ref-list",
     "frappe-list-view",
-    "p36b-bulk"
+    "p36b-bulk",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/list.md §6",
@@ -641,7 +651,8 @@
    "demo": [
     "ref-list",
     "frappe-form-p35",
-    "p35-list"
+    "p35-list",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/list.md §1",
@@ -713,7 +724,8 @@
    "demo": [
     "ref-list",
     "frappe-import-export",
-    "frappe-list-view"
+    "frappe-list-view",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/list.md §1",
@@ -764,7 +776,8 @@
    "demo": [
     "ref-feedback",
     "frappe-permissions",
-    "frappe-forms"
+    "frappe-forms",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/foundation.md §8"
@@ -841,7 +854,8 @@
     "FrappeErrorState@src/frappe/feedback/FrappeErrorState.tsx"
    ],
    "demo": [
-    "ref-feedback"
+    "ref-feedback",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/foundation.md 0.11.0-rc.3: who may see a traceback"
@@ -860,7 +874,8 @@
    ],
    "docs": [
     "docs/FEATURES.md"
-   ]
+   ],
+   "app": " Save feedback: the \"Saved\" alert (server alert=1 / useFrappeMessages().alert) — #ref-feedback-save."
   },
   {
    "id": "D-10",
@@ -955,7 +970,8 @@
    ],
    "demo": [
     "ref-global",
-    "p36b-search"
+    "p36b-search",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/search.md"
@@ -972,7 +988,8 @@
    "demo": [
     "ref-global",
     "app-shell",
-    "shell-parts"
+    "shell-parts",
+    "ref-permissions"
    ],
    "docs": [
     "docs/FEATURES.md"
@@ -992,12 +1009,13 @@
    "demo": [
     "ref-global",
     "breadcrumb",
-    "responsive-headers"
+    "responsive-headers",
+    "app-shell"
    ],
    "docs": [
     "docs/FEATURES.md"
    ],
-   "app": "rc.4: Back in headers through useBackAction (in-app history, safe fallback) — RESPLIST + RESPLAYOUT."
+   "app": "rc.4: Back in headers through useBackAction (in-app history, safe fallback) — RESPLIST + RESPLAYOUT. 0.11.0: AppShell breadcrumbs (desktop trail, useShellCrumb) + phone Back to the trail's parent — #app-shell (Breadcrumbs and assistant demo)."
   },
   {
    "id": "E-05",
@@ -1056,7 +1074,8 @@
     "AppShell@src/shell/AppShell.tsx"
    ],
    "demo": [
-    "app-shell"
+    "app-shell",
+    "ref-permissions"
    ],
    "docs": [],
    "app": "Navigation filtered by the boot's doctype_access in each app; Module Profiles not applied. The DS shell renders what the app passes."
@@ -1087,7 +1106,7 @@
   },
   {
    "id": "F-01",
-   "item": "Overview (counts + recent activity)",
+   "item": "Overview (counts + recent activity) (ERP now F-01)",
    "kind": "sayr-business",
    "ds": [
     "IconStatCard@src/cards/StatCard.tsx"
@@ -1101,7 +1120,7 @@
   },
   {
    "id": "F-02",
-   "item": "Field Library",
+   "item": "Field Library (ERP now F-02)",
    "kind": "sayr-business",
    "ds": [
     "FieldDesigner@src/record/FieldDesigner.tsx",
@@ -1121,7 +1140,7 @@
   },
   {
    "id": "F-03",
-   "item": "Calendars (working hours, holidays)",
+   "item": "Calendars (working hours, holidays) (ERP now F-03)",
    "kind": "sayr-business",
    "ds": [
     "SchedulingCalendar@src/calendar/SchedulingCalendar.tsx"
@@ -1134,7 +1153,7 @@
   },
   {
    "id": "F-04",
-   "item": "Assignment Profiles",
+   "item": "Assignment Profiles (ERP now F-04)",
    "kind": "sayr-business",
    "ds": [
     "AssignPicker@src/record/AssigneeGroup.tsx"
@@ -1147,7 +1166,7 @@
   },
   {
    "id": "F-05",
-   "item": "Notification Templates",
+   "item": "Notification Templates (removed from the ERP on 2026-12-03; kept in the original 89)",
    "kind": "sayr-business",
    "ds": [
     "RichTextEditor@src/primitives/rich-text-editor.tsx"
@@ -1161,7 +1180,7 @@
   },
   {
    "id": "F-06",
-   "item": "Workflows automation canvas",
+   "item": "Workflows automation canvas (ERP now F-05)",
    "kind": "sayr-business",
    "ds": [],
    "demo": [],
@@ -1170,7 +1189,7 @@
   },
   {
    "id": "F-07",
-   "item": "Playbooks",
+   "item": "Playbooks (ERP now F-06)",
    "kind": "sayr-business",
    "ds": [
     "SayrRecordPage@src/sayr/SayrRecordPage.tsx",
@@ -1186,7 +1205,7 @@
   },
   {
    "id": "F-08",
-   "item": "Surveys",
+   "item": "Surveys (ERP now F-07)",
    "kind": "sayr-business",
    "ds": [],
    "demo": [],
@@ -1195,7 +1214,7 @@
   },
   {
    "id": "F-09",
-   "item": "SLA Policies",
+   "item": "SLA Policies (ERP now F-08)",
    "kind": "sayr-business",
    "ds": [],
    "demo": [],
@@ -1204,7 +1223,7 @@
   },
   {
    "id": "F-10",
-   "item": "Lifecycles (states + Phase, transitions)",
+   "item": "Lifecycles (states + Phase, transitions) (ERP now F-09)",
    "kind": "sayr-business",
    "ds": [
     "LifecycleGraphView@src/record/LifecycleGraphView.tsx",
@@ -1222,7 +1241,7 @@
   },
   {
    "id": "F-11",
-   "item": "Routing trees",
+   "item": "Routing trees (ERP now F-10)",
    "kind": "sayr-business",
    "ds": [
     "SayrTypeFinder@src/sayr/SayrTypeFinder.tsx"
@@ -1237,7 +1256,7 @@
   },
   {
    "id": "F-12",
-   "item": "Channels",
+   "item": "Channels (ERP now F-11)",
    "kind": "sayr-business",
    "ds": [],
    "demo": [],
@@ -1246,7 +1265,7 @@
   },
   {
    "id": "F-13",
-   "item": "Connectors (Stripe, PayPal, …)",
+   "item": "Connectors (Stripe, PayPal, …) (ERP now F-12)",
    "kind": "sayr-business",
    "ds": [],
    "demo": [],
@@ -1316,7 +1335,8 @@
    "demo": [
     "ref-sayr",
     "frappe-workflow",
-    "record-page-crm"
+    "record-page-crm",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/record.md §9",
@@ -1349,7 +1369,8 @@
     "PlaybookChecklist@src/sayr/presentational.tsx"
    ],
    "demo": [
-    "ref-sayr"
+    "ref-sayr",
+    "ref-permissions"
    ],
    "docs": [
     "docs/components/family.md §12"

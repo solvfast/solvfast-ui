@@ -825,6 +825,111 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await pb.getByRole("checkbox").nth(1).click();
     await pb.getByText(/2 of 3|2 من 3/).waitFor({ timeout: 5000 });
   });
+  // ---- Permissions Playground (#ref-permissions): per SIMULATED profile, what must be absent / present — opened menus
+  // included (every [aria-haspopup=menu] trigger in the demo is opened: it must hold ≥ 1 item, never an empty menu).
+  const PROFILE_IDS = ["full", "read-only", "restricted-actions", "zero-transitions", "limited-fields", "mixed-records", "admin", "developer"];
+  const permNames = async (root) => root.evaluate((el) => [...el.querySelectorAll("button,a,[role=menuitem],[role=tab],[role=menuitemcheckbox]")]
+    .filter((x) => x.getClientRects().length).map((x) => (x.getAttribute("aria-label") || x.textContent || "").trim().replace(/\s+/g, " ")).filter(Boolean));
+  for (const pid of PROFILE_IDS) {
+    await check(`ref-permissions: profile ${pid} — absent / present, no empty menu, lifecycle, fields, navigation`, async () => {
+      await page.goto("about:blank");
+      await page.goto(`${BASE}#perm-${pid}`);
+      const w = page.locator(`[data-perm-profile="${pid}"]`);
+      await w.waitFor({ timeout: 20_000 });
+      if ((await page.locator(`[data-perm-profiles] [data-perm-profile-id="${pid}"]`).getAttribute("aria-checked")) !== "true") throw new Error("profile radio not checked");
+      await w.getByTestId("perm-form").getByRole("tab").first().waitFor({ timeout: 20_000 });
+      await w.getByTestId("perm-sayr").locator('[data-rail-card="lifecycle"]').waitFor({ timeout: 20_000 });
+      // select the first list row so the selection's Actions menu (if any) is there too
+      const list = w.getByTestId("perm-list");
+      await list.getByRole("checkbox").nth(1).waitFor({ timeout: 20_000 });
+      await list.getByRole("checkbox").nth(1).click();
+      await page.waitForTimeout(400);
+      const absent = (await w.getAttribute("data-perm-absent")).split("|").filter(Boolean);
+      const present = (await w.getAttribute("data-perm-present")).split("|").filter(Boolean);
+      const seen = new Set(await permNames(w));
+      const triggers = w.locator('button[aria-haspopup="menu"]');
+      for (let i = 0; i < await triggers.count(); i++) {
+        const t = triggers.nth(i);
+        if (!(await t.isVisible()) || await t.isDisabled()) continue;
+        await t.click();
+        const menu = page.locator('[role="menu"]').last();
+        await menu.waitFor({ timeout: 5000 });
+        const items = await menu.locator('[role^="menuitem"]').count();
+        if (!items) throw new Error(`empty menu behind "${(await t.getAttribute("aria-label")) || (await t.textContent())}"`);
+        for (const n of await permNames(menu)) seen.add(n);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(150);
+      }
+      const bad = absent.filter((n) => seen.has(n));
+      if (bad.length) throw new Error(`rendered but unauthorized: ${bad.join(", ")}`);
+      const missing = present.filter((n) => /[a-z]/i.test(n) === !ar && !seen.has(n));
+      if (missing.length) throw new Error(`missing: ${missing.join(", ")}`);
+      // Lifecycle Actions: transitions only where the engine lists them; read-only / zero transitions → none
+      const lc = w.getByTestId("perm-sayr").locator('[data-rail-card="lifecycle"]');
+      const ask = lc.getByRole("button", { name: T("Ask the customer", "سؤال العميل"), exact: true });
+      if (!["read-only", "zero-transitions", "mixed-records"].includes(pid)) await ask.waitFor({ timeout: 10_000 }).catch(() => undefined);
+      const transitions = await ask.count();
+      if (["read-only", "zero-transitions", "mixed-records"].includes(pid) ? transitions : !transitions) throw new Error(`lifecycle transition shown: ${transitions}`);
+      // playbook: tickable only with can_tick
+      const ticks = w.getByTestId("perm-sayr").locator('[data-rail-card="playbook"]').getByRole("checkbox");
+      if (await ticks.count()) {
+        const enabled = await ticks.first().isEnabled();
+        if (["read-only", "mixed-records"].includes(pid) ? enabled : !enabled) throw new Error(`playbook tickable: ${enabled}`);
+      }
+      // permlevel 1: Estimated cost hidden for limited-fields (and read-only), shown otherwise
+      await w.getByTestId("perm-form").getByRole("tab", { name: T("Pricing", "Pricing") }).click().catch(() => undefined);
+      await page.waitForTimeout(300);
+      const cost = await w.getByTestId("perm-form").getByText(/^Estimated cost/).count();
+      if (["limited-fields", "read-only", "zero-transitions"].includes(pid) === false && pid !== "mixed-records" && !cost) throw new Error("Estimated cost hidden");
+      if (pid === "limited-fields" && cost) throw new Error("permlevel-1 Estimated cost shown");
+      // traceback only for the developer
+      const tb = await w.getByTestId("perm-error").getByRole("button", { name: T("Show traceback", "عرض تتبع الخطأ") }).count();
+      if ((pid === "developer") !== !!tb) throw new Error(`traceback button ${tb}`);
+      // the app frame: navigation by the boot (app code), Settings only for a System Manager
+      await w.getByTestId("perm-app-open").click();
+      const f = page.frameLocator('[data-testid="perm-app-frame"]');
+      await f.locator(`[data-perm-app="${pid}"]`).waitFor({ timeout: 20_000 });
+      const settings = await f.getByRole("button", { name: T("Settings", "الإعدادات") }).or(f.getByRole("link", { name: T("Settings", "الإعدادات") })).count();
+      if (["admin", "developer"].includes(pid) !== !!settings) throw new Error(`Settings navigation ${settings}`);
+    });
+  }
+  await check("ref-permissions: read-only forced save → the simulated server's 403 dialog", async () => {
+    await page.goto("about:blank"); await page.goto(`${BASE}#perm-read-only`);
+    const w = page.locator('[data-perm-profile="read-only"]');
+    await w.getByTestId("perm-form").getByRole("tab").first().waitFor({ timeout: 20_000 });
+    await w.getByTestId("perm-forced-save").click();
+    await page.getByRole("alertdialog").or(page.getByRole("dialog")).first().waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+  });
+  await check("ref-permissions: mixed records — bulk Delete over his own and another's: the server refuses the other", async () => {
+    await page.goto("about:blank"); await page.goto(`${BASE}#perm-mixed-records`);
+    const list = page.locator('[data-perm-profile="mixed-records"]').getByTestId("perm-list");
+    await list.getByRole("checkbox").nth(1).waitFor({ timeout: 20_000 });
+    // SR-0004 (his own) and SR-0005 (not his), by subject
+    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await list.locator("tr", { hasText: subject }).getByRole("checkbox").click();
+    await list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
+    await page.getByRole("menuitem", { name: T("Delete", "حذف") }).click();
+    const confirm = page.getByRole("alertdialog");
+    await confirm.waitFor({ timeout: 5000 });
+    await confirm.getByRole("button", { name: T("Confirm", "تأكيد") }).click();
+    await page.getByText(/refused: SR-0005/).first().waitFor({ timeout: 15_000 });
+    await list.locator("tr", { hasText: "Fire-alarm panel shows fault 12" }).first().waitFor({ timeout: 10_000 });
+    if (await list.locator("tr", { hasText: "صيانة مولد الطاقة الاحتياطي" }).count()) throw new Error("his own SR-0004 was not deleted");
+  });
+  await check("plain-hash addresses: #vp390-<page>, inner section id, #demo-perm-app", async () => {
+    await page.goto("about:blank"); await page.goto(`${BASE}#vp390-ref-permissions`);
+    const frame = page.getByTestId("viewport-frame");
+    await frame.waitFor({ timeout: 10_000 });
+    if (Math.round((await frame.boundingBox()).width) !== 390) throw new Error("frame not 390 px");
+    await page.frameLocator('[data-testid="viewport-frame"]').locator("[data-perm-profiles]").waitFor({ timeout: 20_000 });
+    await page.goto("about:blank"); await page.goto(`${BASE}#ref-feedback-traceback`);
+    await page.locator("#ref-feedback-traceback").waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    const y = (await page.locator("#ref-feedback-traceback").boundingBox()).y;
+    if (y < -5 || y > 300) throw new Error(`inner section not scrolled to (top ${Math.round(y)})`);
+    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app`);
+    await page.locator("[data-perm-app]").waitFor({ timeout: 20_000 });
+  });
   await check("theme + language toggles", async () => {
     await go(page, "button");
     await page.getByRole("button", { name: T("Toggle theme", "تبديل السمة") }).click();
@@ -883,6 +988,30 @@ for (const [theme, lang] of [["dark", "en"], ["light", "en"], ["dark", "ar"]]) {
     } catch (e) { fail(`phone-${theme}-${lang} #${id}`, e.message.split("\n")[0]); }
     for (const e of errors) fail(`phone-${theme}-${lang} #${id}`, e);
   }
+  await ctx.close();
+}
+
+// 5. Permissions Playground on a phone: the app frame's list is cards; read-only cards carry no row actions and the
+// page has no + Add; the full profile has + Add; nothing scrolls sideways.
+for (const [pid, lang] of [["read-only", "en"], ["full", "ar"], ["read-only", "ar"]]) {
+  const { ctx, page, errors } = await open("light", lang, { width: 390, height: 844 });
+  const where = `phone-${lang} perm ${pid}`;
+  try {
+    await page.goto(`${BASE}#perm-${pid}`);
+    await page.locator(`[data-perm-profile="${pid}"]`).waitFor({ timeout: 20_000 });
+    if (await overflow(page) > 0) throw new Error("playground scrolls sideways");
+    await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app`);
+    await page.locator("[data-card]").first().waitFor({ timeout: 20_000 });
+    if (await overflow(page) > 0) throw new Error("app frame scrolls sideways");
+    const add = await page.getByRole("button", { name: lang === "ar" ? /إضافة/ : /^Add Service Request/ }).count();
+    if ((pid === "full") !== !!add) throw new Error(`+ Add ${add}`);
+    const cardActions = await page.locator("[data-card]").first().locator('button[aria-haspopup="menu"]').count();
+    if (pid === "read-only" && cardActions) throw new Error("row action menu on a read-only card");
+    await page.getByTestId("sf-list-controls").click();
+    await page.getByRole("dialog").waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+  } catch (e) { fail(where, e.message.split("\n")[0]); }
+  for (const e of errors) fail(where, e);
   await ctx.close();
 }
 
