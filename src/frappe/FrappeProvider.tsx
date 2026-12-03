@@ -223,14 +223,15 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
   // 0.11.0 final acceptance (owner task §5.5, caches keyed without the user): the Frappe query keys (`frappeKeys`) name
   // doctype + name only, so docs / docinfo (`docinfo.permissions`, shares) and DocPerm-bearing metas fetched for one
   // user must not serve the next. When the session user CHANGES on this query client (not on first mount, not when it
-  // is merely re-supplied), every `["sf-frappe", …]` entry is dropped and refetched for the new user.
+  // is merely re-supplied), every `["sf-frappe", …]` entry is reset: its data dropped, active ones refetched for the new user.
   const userNow = sessionUserRef.current;
   const cachedUserRef = React.useRef<{ qc: unknown; user: string | undefined } | undefined>(undefined);
   React.useEffect(() => {
     const prev = cachedUserRef.current;
     cachedUserRef.current = { qc: activeQc, user: userNow };
     if (!activeQc || !prev || prev.qc !== activeQc || prev.user === undefined || prev.user === userNow) return;
-    activeQc.removeQueries({ queryKey: frappeKeys.all });
+    // reset (not remove): mounted observers lose the old data at once and refetch for the new user; inactive entries are cleared
+    void activeQc.resetQueries({ queryKey: frappeKeys.all });
   }, [activeQc, userNow]);
   const expiredRef = React.useRef(onSessionExpired);
   expiredRef.current = onSessionExpired;
