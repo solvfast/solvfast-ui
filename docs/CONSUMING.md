@@ -158,6 +158,8 @@ const location = useLocation(); const navigate = useNavigate();      // e.g. rea
   page (`Sales ›` on Leads), each step a link through `onNavigate`. A record page adds its own title as the last step
   with `useShellCrumb(title)`, so the page's list becomes a step (`Sales › Leads › Acme Corp`); `SayrRecordPage` does
   this itself. Desktop only (phones keep the title alone); off by default, and `useShellCrumb` does nothing without it.
+  An app with its own shell (0.11.0-dev.14) collects the same crumbs: `const [crumb, api] = useShellCrumbHost()`,
+  then `<ShellCrumbContext.Provider value={api}>` around the pages; `crumb` is the last one published (`Localized`).
 - **Brand, background, company logo and user menu (0.7.0-dev.7).** For apps that follow a customer's brand (Sayr:
   System Settings › Appearance). All optional; without them the shell is unchanged.
   ```tsx

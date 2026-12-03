@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
-import { AppShell, ThemeProvider, useShellCrumb, type NavItem } from "../src";
+import { AppShell, ShellCrumbContext, ThemeProvider, useShellCrumb, useShellCrumbHost, type NavItem } from "../src";
 
 const html = document.documentElement;
 beforeEach(() => { localStorage.clear(); html.className = ""; ["data-theme", "lang", "dir"].forEach((a) => html.removeAttribute(a)); });
@@ -68,5 +68,23 @@ describe("AppShell breadcrumbs", () => {
     const s = mount("/app/sales/leads", { breadcrumbs: true, language: "ar" });
     expect(s.steps()).toEqual(["المبيعات"]);
     expect(s.trail()!.getAttribute("aria-label")).toBe("مسار التنقل");
+  });
+});
+
+describe("an app's own shell", () => {
+  it("collects the crumb a page publishes through the exported host", async () => {
+    function Shell({ children }: { children: React.ReactNode }) {
+      const [crumb, api] = useShellCrumbHost();
+      return (
+        <>
+          <h1>{typeof crumb === "string" ? crumb : crumb?.en ?? "none"}</h1>
+          <ShellCrumbContext.Provider value={api}>{children}</ShellCrumbContext.Provider>
+        </>
+      );
+    }
+    const view = render(<Shell><Record title="Acme Corp" /></Shell>);
+    await waitFor(() => expect(view.container.querySelector("h1")?.textContent).toBe("Acme Corp"));
+    view.rerender(<Shell>{null}</Shell>);
+    await waitFor(() => expect(view.container.querySelector("h1")?.textContent).toBe("none"));
   });
 });

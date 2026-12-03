@@ -9,10 +9,10 @@ import { useShellTitleHost, type ShellTitleApi } from "./page-header";
 
 type CrumbApi = ShellTitleApi;
 
-/** Provided by AppShell when `breadcrumbs` is on. Internal. */
+/** Provided by AppShell when `breadcrumbs` is on; an app's own shell provides it to collect the same crumbs. */
 export const ShellCrumbContext = React.createContext<CrumbApi | null>(null);
 
-/** For AppShell: the last crumb a page published, and the API. */
+/** For a shell: the last crumb a page published, and the API to put in `ShellCrumbContext`. */
 export const useShellCrumbHost = useShellTitleHost;
 
 /** A page's own last crumb (e.g. a record's title); `undefined` publishes nothing yet. */

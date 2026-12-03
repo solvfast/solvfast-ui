@@ -6,6 +6,12 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.14 — crumbs for an app's own shell
+
+New, additive:
+- `ShellCrumbContext` and `useShellCrumbHost()` are exported, so a shell that is not `AppShell` can collect the
+  crumbs pages publish with `useShellCrumb` (a `SayrRecordPage`'s record title) and show them in its own top bar.
+
 ## 0.11.0-dev.13 — breadcrumbs in the shell
 
 New, additive (off unless asked for):
