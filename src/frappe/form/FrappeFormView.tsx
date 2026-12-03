@@ -552,7 +552,16 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     const st = ownStatus(df);
     return st === "Write" && sectionEdit && !isSectionOpen(sectionOf.get(df.fieldname) ?? "") ? "Read" : st;
   };
-  const sectionEditable = (sec: LayoutSection) => sectionEdit && sectionFields(sec).some((f) => ownStatus(f) === "Write");
+  // 0.11.0 (§5.2, DEFECT-4): a section's Edit only when its Save could run for this user — the action matrix's primary for
+  // the document once changed (Save on a draft with write / create, Update on a submitted one with submit), not merely a
+  // writable field (an allow_on_submit field of a user without submit would offer an Edit whose Save is refused)
+  const sectionSaveAllowed = (): boolean => {
+    const right = (p: PermType) => (permissions?.can ? permissions.can(p, 0) : !!permissions?.levels?.[0]?.[p]);
+    if (!permissions || permissions.known === false || props.saveDisabled) return false;
+    const ds = Number(doc.docstatus ?? 0);
+    return ds === 0 ? (doc.__islocal ? right("create") || right("write") : right("write")) : ds === 1 ? right("submit") : false;
+  };
+  const sectionEditable = (sec: LayoutSection) => sectionEdit && sectionSaveAllowed() && sectionFields(sec).some((f) => ownStatus(f) === "Write");
   // Opening a section (or the whole record) does not count as a change: the form is "not saved" only once a value
   // changes (no Not saved tag, onDirtyChange or leave guard before that).
   const openSection = (key: string) => {
@@ -908,7 +917,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const writeRight = !permissionsUnknown && can("write") && !doc.__islocal && !!props.onRenameTitle;
   const nameRenamable = writeRight && !!meta.allow_rename;
   const titleEditable = writeRight && !!titleDf && titleDf.fieldtype === "Data" && !titleDf.read_only && !titleDf.set_only_once
-    && !(String(meta.autoname ?? "") === `field:${meta.title_field}` && !meta.allow_rename);
+    && !(String(meta.autoname ?? "") === `field:${meta.title_field}` && !meta.allow_rename)
+    // 0.11.0 (§5.4): and the title FIELD itself writable for this user here (its permlevel, docstatus, view-only)
+    && !viewOnly && statusOf(eff.get(titleDf.fieldname) ?? titleDf, doc) === "Write";
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
   const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String(titleField || "")) || doc.name);
@@ -1140,7 +1151,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
           {props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
-            <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && can("write")}
+            <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && !viewOnly && (() => { const idf = eff.get(imageField) ?? fieldsByName.get(imageField); return !!idf && statusOf(idf, doc) === "Write"; })()}
               initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
               setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
