@@ -307,7 +307,7 @@ export function FrappeField(props: FrappeFieldProps) {
 
   // ---- read-only display ----
   if (read && ft !== "Link" && ft !== "Dynamic Link") {
-    if (ft === "Check") return shell(<Checkbox id={id} checked={!!Number(value)} disabled aria-readonly {...aria} />, { inline: true });
+    if (ft === "Check") return shell(<CheckTouch><Checkbox id={id} checked={!!Number(value)} disabled aria-readonly {...aria} /></CheckTouch>, { inline: true });
     if (ft === "Text Editor") return shell(<RichText value={str(value)} profile="desk" />, { noLabelFor: true });
     if (ft === "Rating") { const max = Number(df.options) || 5; return shell(<Rating id={id} value={(num(value) ?? 0) * max} max={max} onChange={() => {}} readOnly {...aria} aria-labelledby={onlyInput ? undefined : `${id}-label`} />, { noLabelFor: true }); }
     const text = s.formatValue(value, df, rowDoc);
@@ -359,7 +359,7 @@ export function FrappeField(props: FrappeFieldProps) {
   }
   switch (ft) {
     case "Check":
-      return shell(<Checkbox {...common} checked={!!Number(value)} onCheckedChange={(c) => onChange(c === true ? 1 : 0)} />, { inline: true });
+      return shell(<CheckTouch><Checkbox {...common} checked={!!Number(value)} onCheckedChange={(c) => onChange(c === true ? 1 : 0)} /></CheckTouch>, { inline: true });
     case "Select": {
       const raw = str(df.options).split("\n");
       // rc.3 (A-01 FT-12, opt-in fieldTypeParity): Desk's `sort_options` sorts by the shown label (select.js:118-120)
@@ -442,4 +442,11 @@ export function FrappeField(props: FrappeFieldProps) {
       {softInvalid && !onlyInput && <span className="sr-only" role="status">{interpolate(t("formInvalidFormat"), { type: str(df.options) })}</span>}
     </>,
   );
+}
+
+/** 0.11.0 (§6.11): a Check field's box sits in a 44 px cell on a coarse pointer (`data-sf-touch`), so its 44 px hit area
+ *  stays inside its own row and never covers the controls above / below (a child table's "Add row", a row card's
+ *  "Edit row N"). Mouse geometry unchanged (the attribute only acts under `pointer: coarse`). */
+function CheckTouch({ children }: { children: React.ReactNode }) {
+  return <span data-sf-touch="" data-sf-check-cell="" className="inline-flex shrink-0 items-center justify-center">{children}</span>;
 }
