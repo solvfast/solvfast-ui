@@ -124,7 +124,11 @@ async function geometry(page, scope) {
     // visually hidden text (.sr-only, 1 × 1 px, clipped) is not geometry a user sees: 0.11.0 pins it to the start of its box
     return [...root.querySelectorAll("*")].filter((el) => !el.closest(".sr-only")).map((el, i) => {
       const r = el.getBoundingClientRect();
-      return { i, tag: el.tagName, x: Math.round(r.left - top.left), y: Math.round(r.top - top.top), w: Math.round(r.width), h: Math.round(r.height) };
+      // intrinsically sized (inline-level or a button): its size does not depend on the page's other content, so a size
+      // change of the same element (tag + text) is a library change even when the Showcase page itself changed
+      const d = getComputedStyle(el).display, txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const sig = txt && txt.length <= 60 && (d.startsWith("inline") || el.tagName === "BUTTON") ? `${el.tagName}|${txt}` : "";
+      return { i, tag: el.tagName, sig, x: Math.round(r.left - top.left), y: Math.round(r.top - top.top), w: Math.round(r.width), h: Math.round(r.height) };
     });
   }, scope);
 }
@@ -183,8 +187,8 @@ for (const t of TARGETS) {
     });
   }
 }
-// --e-ids id,id: also run Scenario E on these targets (e.g. sections of other owners touched by a late fix)
-if (arg("e-ids", "")) { const ids = new Set(arg("e-ids").split(",")); for (const t of TARGETS) if (ids.has(t.id) && !t.open) t.e = true; }
+// --e-ids id,id | all: also run Scenario E on these targets (all = every section target) (e.g. sections of other owners touched by a late fix)
+if (arg("e-ids", "")) { const ids = new Set(arg("e-ids").split(",")); for (const t of TARGETS) if ((ids.has("all") || ids.has(t.id)) && !t.open) t.e = true; }
 // --e-only: only Scenario E (desktop regression)
 if (!process.argv.includes("--e-only")) await pool(jobs, JOBS);
 
@@ -208,11 +212,18 @@ for (const bl of baselines) {
         if (p.tag === q.tag && !p.w && !p.h && !q.w && !q.h) continue; // not rendered in either (hidden tab panels)
         if (p.tag !== q.tag || Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1 || Math.abs(p.w - q.w) > 1 || Math.abs(p.h - q.h) > 1) moved++;
       }
-      const delta = { baseline: bl.label, id: t.key ?? t.id, lang, elements: [ga.length, gb.length], moved };
+      // content-independent sizes: the same intrinsically sized element (tag + text) in both builds, sizes compared in order
+      const bySig = (g) => { const m = new Map(); for (const e of g) if (e.sig && (e.w || e.h)) (m.get(e.sig) ?? m.set(e.sig, []).get(e.sig)).push(e); return m; };
+      const sa = bySig(ga), sb = bySig(gb); let compared = 0; const resized = [];
+      for (const [k, xs] of sb) { const ys = sa.get(k); if (!ys) continue; for (let i = 0; i < Math.min(xs.length, ys.length); i++) { compared++; if (Math.abs(xs[i].w - ys[i].w) > 1 || Math.abs(xs[i].h - ys[i].h) > 1) resized.push(`${k} ${ys[i].w}×${ys[i].h}→${xs[i].w}×${xs[i].h}`); } }
+      const content = ga.length !== gb.length;
+      const delta = { baseline: bl.label, id: t.key ?? t.id, lang, elements: [ga.length, gb.length], moved, content, compared, resized: resized.length, resizedSample: resized.slice(0, 8) };
       scenarioE.push(delta);
-      const bad = moved > TOLERANCE || ga.length !== gb.length;
+      // a page whose content changed since the baseline (different element count) moves everything below the change: then
+      // only the content-independent size check decides; with the same content every element must stay put
+      const bad = resized.length > TOLERANCE || (!content && moved > TOLERANCE);
       if (bad) failures++;
-      console.log(`${bad ? "✖" : "✔"} E[${bl.label}] ${t.key ?? t.id} 1280 ${lang}: ${gb.length} elements (${bl.label} ${ga.length}), ${moved} moved/resized`);
+      console.log(`${bad ? "✖" : "✔"} E[${bl.label}] ${t.key ?? t.id} 1280 ${lang}: ${gb.length} elements (${bl.label} ${ga.length})${content ? " [page content changed]" : ""}, ${moved} moved/resized; intrinsic sizes: ${compared} compared, ${resized.length} changed${resized.length ? "\n    " + resized.slice(0, 6).join("\n    ") : ""}`);
     }
   }
 }
