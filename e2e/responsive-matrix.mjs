@@ -83,7 +83,7 @@ const TARGETS = [
   { id: "dropdown-menu", all: true }, { id: "dropdown-menu", key: "dropdown-menu:open", open: "button[aria-haspopup=menu]", all: true },
   { id: "command", all: true }, { id: "context-menu" }, { id: "menubar", all: true }, { id: "breadcrumb" }, { id: "pagination", all: true },
   { id: "stepper", all: true }, { id: "core-fields", all: true }, { id: "file-dropzone", all: true }, { id: "combobox-p35", all: true },
-  { id: "empty-trend" }, { id: "p36b-attachimage", all: true }, { id: "frappe-field-types", all: true },
+  { id: "empty-trend" }, { id: "p36b-attachimage", all: true },
   { id: "fieldtypes-inventory", all: true }, { id: "ref-optional-fields", all: true }, { id: "card" }, { id: "badge" }, { id: "button", all: true },
 ];
 

@@ -27,6 +27,8 @@ export async function check(page, scope, coarse, all, phone) {
       if (seen.has(el) || !visible(el)) continue;
       // a progress indicator is translated inside its own clipped track by design (Radix Progress): not content
       if (el.parentElement?.closest("[role=progressbar]")) continue;
+      // map tiles are clipped by the map's own viewport by design (Leaflet)
+      if (el.closest(".leaflet-pane")) continue;
       seen.add(el);
       const r = el.getBoundingClientRect();
       if (r.right > vw + 1 || r.left < -1) {
@@ -58,9 +60,11 @@ export async function check(page, scope, coarse, all, phone) {
         const r = el.getBoundingClientRect();
         if (r.right < 0 || r.left > vw || r.bottom < 0) continue;
         if (el.tagName === "A" && !el.getAttribute("aria-label") && getComputedStyle(el).display === "inline") continue; // inline text links (WCAG 2.5.8 exception)
-        const a = getComputedStyle(el, "::after");
+        // an input inside a <label data-sf-hit> is hit through the label's ::after (a label click activates its control)
+        const host = el.matches("input") && el.closest("label[data-sf-hit]") ? el.closest("label[data-sf-hit]") : el;
+        const a = getComputedStyle(host, "::after");
         // a ::after hit area counts only when the control does not clip it itself (overflow hidden ⇒ not hit-testable)
-        const abs = a.content && a.content !== "none" && a.position === "absolute" && getComputedStyle(el).overflowX === "visible" && getComputedStyle(el).overflowY === "visible";
+        const abs = a.content && a.content !== "none" && a.position === "absolute" && getComputedStyle(host).overflowX === "visible" && getComputedStyle(host).overflowY === "visible";
         const w = Math.max(r.width, abs ? parseFloat(a.width) || 0 : 0), h = Math.max(r.height, abs ? parseFloat(a.height) || 0 : 0);
         if (w < 44 - 0.5 || h < 44 - 0.5) fails.push(`D target ${label(el)} ${Math.round(w)}×${Math.round(h)}`);
       }
