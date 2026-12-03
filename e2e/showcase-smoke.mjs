@@ -472,7 +472,9 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await sec.getByRole("button", { name: T("Delete", "حذف") }).first().waitFor();          // bulk bar (System Manager)
     await sec.getByRole("radio", { name: /Sales User/ }).click();
     await sec.locator("tbody tr").first().waitFor({ timeout: 10_000 });
-    await sec.getByRole("checkbox").nth(1).click();
+    await page.waitForTimeout(500);
+    // 0.11.0 final (LIST M2): row checkboxes only when some action on the selection is authorized
+    if (await sec.getByRole("checkbox").count() > 1) await sec.getByRole("checkbox").nth(1).click();
     await page.waitForTimeout(300);
     if (await sec.getByRole("button", { name: T("Delete", "حذف") }).count()) throw new Error("bulk Delete offered without the right");
     const scenario = sec.locator(`[aria-label="${T("Scenario", "السيناريو")}"]`);
@@ -604,7 +606,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.waitForTimeout(400);
     if ((await sec.locator("text=canImport(meta, roles, level0)").locator("xpath=..").innerText()).includes(T("no", "لا"))) throw new Error("Data Entry cannot import");
   });
-  await check("frappe import/export: Export for everyone, Import → FrappeDataImport on the simulated server, 403s in the dialog", async () => {
+  await check("frappe import/export: Export with the export right, Import → FrappeDataImport on the simulated server, 403s in the dialog", async () => {
     const sec = await go(page, "frappe-import-export");
     // the Export dialog's button follows the page language (it was matched as /^Export$/ in both languages — stale)
     const EXPORT_BUTTON = new RegExp(`^${T("Export", "تصدير")}$`);
@@ -629,21 +631,28 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.getByRole("dialog").getByRole("button", { name: EXPORT_BUTTON }).click();
     await page.getByRole("dialog").getByText(/Not permitted|غير مسموح/).first().waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");
-    // Sales User: Export offered (Desk), Import not; exporting records → the simulated server's 403 in the dialog
+    // Sales User (read / report / print / email, no export): 0.11.0 final — Export follows canExport (no longer Desk's
+    // "Export for everyone"), Import needs the import right: neither in the ⋯ menu nor in the selection's Actions
     await sec.locator(`[aria-label="${T("Session", "الجلسة")}"]`).getByRole("radio", { name: /Sales User/ }).click();
     await list.locator("tbody tr").first().waitFor({ timeout: 10_000 });
-    await list.getByTestId("sf-list-menu").click();
-    const items = await page.getByRole("menuitem").allInnerTexts();
-    if (items.some((x) => /^(Import|استيراد)$/.test(x.trim()))) throw new Error("Import offered to Sales User");
-    if (!items.some((x) => x.trim() === T("Export", "تصدير"))) throw new Error(`Export missing for Sales User: ${items.join(", ")}`);
-    await page.keyboard.press("Escape");
-    await list.locator("tbody tr").first().getByRole("checkbox").click();
-    // P36: header mode is the default — the selection's Export is an item of the Actions menu (Desk), not a bar button
-    await sec.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
-    await page.getByRole("menuitem", { name: T("Export", "تصدير"), exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: EXPORT_BUTTON }).click();
-    await page.getByRole("dialog").getByText(/Not permitted|غير مسموح/).first().waitFor({ timeout: 5000 });
-    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    const menu = list.getByTestId("sf-list-menu");
+    if (await menu.count()) {
+      await menu.click();
+      const items = (await page.getByRole("menuitem").allInnerTexts()).map((x) => x.trim());
+      if (items.some((x) => /^(Import|استيراد|Export|تصدير)$/.test(x))) throw new Error(`Import / Export offered to Sales User: ${items.join(", ")}`);
+      await page.keyboard.press("Escape");
+    }
+    const box = list.locator("tbody tr").first().getByRole("checkbox");
+    if (await box.count()) {
+      await box.click();
+      const actions = sec.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true });
+      if (await actions.count()) {
+        await actions.first().click();
+        if (await page.getByRole("menuitem", { name: T("Export", "تصدير"), exact: true }).count()) throw new Error("selection Export offered to Sales User");
+        await page.keyboard.press("Escape");
+      }
+    }
   });
   await check("frappe rtl: two panes with their own dir/lang; html keeps the page's", async () => {
     const sec = await go(page, "frappe-rtl");
