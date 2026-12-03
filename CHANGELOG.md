@@ -6,6 +6,13 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.9 — The assistant floats on every page
+
+Fix. `glass.css`, loaded after the Tailwind stylesheet as the package asks, gives its glass classes
+`position: relative`, which beat `fixed`: on Sayr's home page the assistant's panel opened at the bottom of the page
+instead of at the side. The button and the panel are now `!fixed`, as `NotificationPanel` is. Checked on a production
+build of the playground (the stylesheets in the order apps load them).
+
 ## 0.11.0-dev.8 — A closed assistant panel is hidden
 
 Fix. `AssistantLauncher` (0.11.0-dev.7) hid its panel with the `hidden` attribute only, which the panel's `flex` display

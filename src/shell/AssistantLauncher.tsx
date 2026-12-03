@@ -94,7 +94,7 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
           aria-label={label}
           title={label}
           data-assistant-launcher=""
-          className="sf-glass-elevated fixed bottom-[88px] end-6 z-40 flex size-14 items-center justify-center rounded-full border border-black/10 text-primary shadow-lg transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:bottom-6 dark:border-white/10 dark:text-white"
+          className="sf-glass-elevated !fixed bottom-[88px] end-6 z-40 flex size-14 items-center justify-center rounded-full border border-black/10 text-primary shadow-lg transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:bottom-6 dark:border-white/10 dark:text-white"
         >
           {assistant.icon ? (
             <span
@@ -112,8 +112,9 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
           aria-label={panelName}
           hidden={!open}
           data-assistant-panel=""
-          // `hidden` alone loses to the `flex` display utility, so the display class follows `open` too.
-          className={`sf-glass-pane fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 shadow-2xl dark:border-white/10`}
+          // `hidden` alone loses to the `flex` display utility, so the display class follows `open` too. `!fixed`:
+          // glass.css, loaded after Tailwind, gives the glass classes `position: relative` (as NotificationPanel).
+          className={`sf-glass-pane !fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 shadow-2xl dark:border-white/10`}
         >
           <iframe ref={frameRef} src={assistant.url} title={panelName} className="size-full flex-1 border-0 bg-transparent" />
         </aside>

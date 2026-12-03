@@ -54,8 +54,11 @@ describe("AssistantLauncher", () => {
     expect(shown()).toBe(true);
     expect(panel()?.querySelector("iframe")?.getAttribute("src")).toBe("/ai-copilot/panel");
     expect(launcher()).toBeNull();
+    // glass.css sets `position: relative` on the glass classes after Tailwind: only `!fixed` keeps them floating.
+    expect(panel()!.classList.contains("!fixed")).toBe(true);
     fireEvent.keyDown(window, { code: "KeyJ", ctrlKey: true });
     expect(shown()).toBe(false);
+    expect(launcher()!.classList.contains("!fixed")).toBe(true);
     expect(launcher()).not.toBeNull();
   });
 
