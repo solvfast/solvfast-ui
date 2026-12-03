@@ -72,7 +72,11 @@ export async function check(page, scope, coarse, all, phone) {
     // D2 (coarse): an enlarged hit area (data-sf-hit / indicator ::after) must not cover a neighbouring target (§6.11)
     if (coarse) {
       const ctl = "button, a[href], [role=button], [role=checkbox], [role=switch], [role=radio], [role=tab], input:not([type=hidden]), select, textarea";
-      const inScope = (el) => visible(el) && (root.contains(el) || el.closest("[role=dialog], [role=alertdialog]")) && (el.closest(PKG_ROOTS) || (all && el.closest(".p-6")));
+      // while a modal is open the page behind it is inert: compare only controls inside the topmost modal
+      // (aria-modal, or Radix's modal mode: the body scroll-locked; a popover's role=dialog does not lock the page)
+      const locked = document.body.hasAttribute("data-scroll-locked");
+      const modal = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((d) => visible(d) && !d.closest("[id$=-content]") && (d.getAttribute("aria-modal") === "true" || locked)).pop();
+      const inScope = (el) => visible(el) && (modal ? modal.contains(el) : (root.contains(el) || el.closest("[role=dialog], [role=alertdialog]"))) && (el.closest(PKG_ROOTS) || (all && el.closest(".p-6")));
       const hitOf = (el) => {
         const r = el.getBoundingClientRect(); const a = getComputedStyle(el, "::after");
         const cs = getComputedStyle(el);
