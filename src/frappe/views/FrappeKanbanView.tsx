@@ -50,7 +50,7 @@ export interface FrappeKanbanViewProps {
   /** A board was picked in the board menu. */
   onBoardChange?: (board: string) => void;
   onOpen?: (row: Row) => void;
-  /** Shows "Add card" under each column. */
+  /** Shows "Add card" under each column — only when the user may create (level-0 `create`; 0.11.0 final acceptance). */
   onAddCard?: (column: string) => void;
   /** Card body. Default: the board's card fields (`fields`), "Label: value". */
   renderCard?: (row: Row) => React.ReactNode;
@@ -174,7 +174,9 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
       <KanbanBoard<Row>
         columns={columns} rows={s.rows} rowKey={s.rowKey} columnOf={(r) => String(r[field] ?? "")}
         title={(r) => String(r[titleField] ?? r.name ?? "")} renderCard={renderCard} order={order}
-        onMove={canWrite ? onMove : undefined} canMove={movable} canMoveTo={p.canMove} onOpen={p.onOpen} onAddCard={p.onAddCard}
+        onMove={canWrite ? onMove : undefined} canMove={movable} canMoveTo={p.canMove} onOpen={p.onOpen}
+        // 0.11.0 final acceptance: "Add card" creates a document — only with the create right (unknown rights: none)
+        onAddCard={perms.can("create") ? p.onAddCard : undefined}
         loading={v.listProps.loading} error={v.listProps.error} onRetry={v.refetch}
         readOnlyReason={!canWrite && perms.known ? t("kanbanReadOnly").replace("{doctype}", p.doctype) : undefined} />
     </div>
