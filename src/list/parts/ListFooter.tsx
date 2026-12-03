@@ -13,6 +13,7 @@ import { Button } from "../../primitives/button";
 import { Card } from "../../primitives/card";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
+import { isActionAllowed } from "../../lib/actions";
 
 export function ListPagination({ total, totalLabel, onTotalClick, page, hasPrev, hasNext, onPage, pageSize, pageSizes, onPageSize }: {
   total: number; totalLabel?: string; onTotalClick?: () => void; page: number; hasPrev: boolean; hasNext: boolean; onPage: (p: number) => void;
@@ -79,6 +80,13 @@ export interface BulkAction<T> {
   tone?: "default" | "destructive";
   /** Not offered for this selection. */
   hidden?: (ctx: BulkActionContext<T>) => boolean;
+  /**
+   * 0.11.0 final acceptance (owner task §5.2): the effective permission for this action. When the key is present only
+   * `true` offers it (`false`, `null`, "unknown" — e.g. rights still loading — leave it out entirely: no item, and no
+   * Actions trigger / bar when nothing else is offered). Leave the key out when the host already resolved it. A
+   * business prerequisite is `disabled` (visible, with its reason), never this.
+   */
+  permitted?: boolean | null | "unknown";
   /** Offered but disabled for this selection; a string is the reason shown with it. */
   disabled?: (ctx: BulkActionContext<T>) => boolean | string;
   /** Ask first. A function gets the selection (e.g. to name the count). */
@@ -107,7 +115,8 @@ export interface BulkActionPreflight { blocked: { key: string; reason: Localized
 /** The actions offered for a selection (`hidden` applied) with their disabled state. With `ctx.allMatching`, actions that
  *  cannot act on all matching records are disabled with `opts.allMatchingReason`. */
 export function resolveBulkActions<T>(actions: BulkAction<T>[] | undefined, ctx: BulkActionContext<T>, opts: { allMatchingReason?: string } = {}): { action: BulkAction<T>; disabled: boolean; reason?: string }[] {
-  return (actions ?? []).filter((a) => !a.hidden?.(ctx)).map((a) => {
+  // the canonical visibility rule (src/lib/actions.ts): hidden for this selection, or not permitted / unknown ⇒ not offered
+  return (actions ?? []).filter((a) => isActionAllowed({ hidden: !!a.hidden?.(ctx), ...("permitted" in a ? { permitted: a.permitted } : {}) })).map((a) => {
     if (ctx.allMatching && !a.allMatching) return { action: a, disabled: true, reason: opts.allMatchingReason ?? "Not available for all matching records" };
     const d = a.disabled?.(ctx);
     return { action: a, disabled: !!d, reason: typeof d === "string" ? d : undefined };
@@ -121,13 +130,16 @@ export function BulkActionBar<T>({ count, actions, render, onClear, keys, rows }
   const { language, t } = useLocale();
   const ctx: BulkActionContext<T> = { keys, rows, clear: onClear };
   const runner = useBulkActionRunner<T>();
-  if (!count) return null;
+  const items = resolveBulkActions(actions, ctx, { allMatchingReason: t("listAllMatchingUnsupported") });
+  const extra = render?.(ctx);
+  // 0.11.0 final acceptance: no bar when nothing may be done with the selection (no empty bar with only "Clear")
+  if (!count || (!items.length && !nodeHasContent(extra))) return null;
   return (
     <Card className="sticky top-2 z-20 flex flex-wrap items-center gap-3 p-3" role="region" aria-label={t("selectedCount").replace("{n}", String(count))}>
       <span className="text-sm font-medium" aria-live="polite">{t("selectedCount").replace("{n}", String(count))}</span>
       <div className="h-5 w-px bg-border" />
-      {render?.(ctx)}
-      {resolveBulkActions(actions, ctx, { allMatchingReason: t("listAllMatchingUnsupported") }).map(({ action: a, disabled, reason }) => {
+      {extra}
+      {items.map(({ action: a, disabled, reason }) => {
         const Icon = a.icon;
         return (
           <Button key={a.key} size="sm" variant={a.variant ?? (a.tone === "destructive" ? "destructive" : "outline")} className="gap-1.5" loading={runner.busy === a.key}
@@ -142,6 +154,28 @@ export function BulkActionBar<T>({ count, actions, render, onClear, keys, rows }
       {runner.dialog}
     </Card>
   );
+}
+
+/**
+ * 0.11.0 final acceptance: whether rendered menu / bar content draws anything — `null`, `undefined`, booleans, `""` and
+ * fragments of those do not. Used so an Actions trigger or bar is not drawn around content that turned out empty.
+ */
+export function nodeHasContent(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || typeof node === "boolean" || node === "") return false;
+  if (Array.isArray(node)) return node.some(nodeHasContent);
+  if (React.isValidElement(node) && node.type === React.Fragment) return nodeHasContent((node.props as { children?: React.ReactNode }).children);
+  return true;
+}
+
+/**
+ * The selection's Actions in header mode: what the menu would hold for this selection. `show` is false when nothing is
+ * offered (no permitted / visible action and no extra content) — then the caller draws NO trigger (owner task §5.2: no
+ * "No actions available" placeholder; the reported Lifecycle Actions defect, list form). Shared by ListView and ImageView.
+ */
+export function selectionActionsMenu<T>(actions: BulkAction<T>[] | undefined, ctx: BulkActionContext<T>, renderExtra?: (ctx: BulkActionContext<T>) => React.ReactNode): { show: boolean; extra: React.ReactNode } {
+  if (!ctx.keys.length) return { show: false, extra: null };
+  const extra = renderExtra?.(ctx) ?? null;
+  return { show: resolveBulkActions(actions, ctx).length > 0 || nodeHasContent(extra), extra };
 }
 
 /**
