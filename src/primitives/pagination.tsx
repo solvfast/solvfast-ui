@@ -83,7 +83,7 @@ const PaginationPrevious = ({
     >
       <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
       {/* phones: icon only (the link keeps its name); the row of 44 px targets fits 360 px */}
-      <span className="max-sm:sr-only">{t("previous")}</span>
+      <span className="max-md:sr-only">{t("previous")}</span>
     </PaginationLink>
   )
 }
@@ -101,7 +101,7 @@ const PaginationNext = ({
       className={cn("gap-1 pe-2.5", className)}
       {...props}
     >
-      <span className="max-sm:sr-only">{t("next")}</span>
+      <span className="max-md:sr-only">{t("next")}</span>
       <ChevronRight className="h-4 w-4 rtl:rotate-180" />
     </PaginationLink>
   )

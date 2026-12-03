@@ -69,6 +69,31 @@ export async function check(page, scope, coarse, all, phone) {
         if (w < 44 - 0.5 || h < 44 - 0.5) fails.push(`D target ${label(el)} ${Math.round(w)}×${Math.round(h)}`);
       }
     }
+    // D2 (coarse): an enlarged hit area (data-sf-hit / indicator ::after) must not cover a neighbouring target (§6.11)
+    if (coarse) {
+      const ctl = "button, a[href], [role=button], [role=checkbox], [role=switch], [role=radio], [role=tab], input:not([type=hidden]), select, textarea";
+      const inScope = (el) => visible(el) && (root.contains(el) || el.closest("[role=dialog], [role=alertdialog]")) && (el.closest(PKG_ROOTS) || (all && el.closest(".p-6")));
+      const hitOf = (el) => {
+        const r = el.getBoundingClientRect(); const a = getComputedStyle(el, "::after");
+        const cs = getComputedStyle(el);
+        if (!(a.content && a.content !== "none" && a.position === "absolute" && cs.overflowX === "visible" && cs.overflowY === "visible")) return null;
+        const w = Math.max(r.width, parseFloat(a.width) || 0), h = Math.max(r.height, parseFloat(a.height) || 0);
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2 };
+      };
+      const hosts = [...document.querySelectorAll("[data-sf-hit], button[role=checkbox], button[role=radio], button[role=switch]")].filter(inScope);
+      const others = [...document.querySelectorAll(ctl)].filter(inScope);
+      for (const h of hosts) {
+        const hr = hitOf(h); if (!hr) continue;
+        for (const o of others) {
+          if (o === h || h.contains(o) || o.contains(h) || (o.matches("input") && o.closest("label") === h) || (h.tagName === "LABEL" && h.contains(o))) continue;
+          const orc = o.getBoundingClientRect();
+          const ox = Math.min(hr.right, orc.right) - Math.max(hr.left, orc.left), oy = Math.min(hr.bottom, orc.bottom) - Math.max(hr.top, orc.top);
+          // the other control painted above wins the overlap only if it is later in the DOM AND positioned; report any overlap ≥ 4 px
+          if (ox >= 4 && oy >= 4) { fails.push(`D2 hit area of ${label(h)} covers ${label(o)} (${Math.round(ox)}×${Math.round(oy)})`); break; }
+        }
+      }
+    }
     return { vw, fails, warns: [...new Set(warns)].slice(0, 20) };
   }, { scope, coarse, PKG_ROOTS, all: !!all, phone: !!phone });
 }
