@@ -523,3 +523,4 @@
   }
 }
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }
+:where(.sf-theme) .sr-only { left: 0; }

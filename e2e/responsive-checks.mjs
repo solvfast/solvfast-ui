@@ -25,6 +25,8 @@ export async function check(page, scope, coarse, all, phone) {
     const seen = new Set();
     for (const s of scopes) for (const el of [s, ...s.querySelectorAll("*")]) {
       if (seen.has(el) || !visible(el)) continue;
+      // a progress indicator is translated inside its own clipped track by design (Radix Progress): not content
+      if (el.parentElement?.closest("[role=progressbar]")) continue;
       seen.add(el);
       const r = el.getBoundingClientRect();
       if (r.right > vw + 1 || r.left < -1) {

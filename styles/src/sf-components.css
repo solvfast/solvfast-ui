@@ -177,3 +177,9 @@
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }
+
+/* 0.11.0 final (CORE): a visually hidden label (Tailwind `sr-only`: position absolute, 1 px, clipped) inside a sideways
+   scrolling box whose ancestors are not positioned is laid out against the page, at its static position far past the
+   viewport — invisible page-level horizontal overflow (found: a table's "Actions" header at 360 px). Pin it to the start
+   of its containing block; vertical position, size, clipping and screen-reader output are unchanged. */
+:where(.sf-theme) .sr-only { left: 0; }

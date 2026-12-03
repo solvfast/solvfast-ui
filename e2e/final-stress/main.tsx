@@ -9,7 +9,7 @@ import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 import { BarChart3, Plus, Share2, Trash2 } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, AttachInput, Badge, Button, DataGrid, DateField, DateTimeField, DurationInput, EmptyState,
-  FileDropzone, IconStatCard, Input, Label, LinkInput, NumberInput, PageHeader, ReadOnlyValue, RichTextEditor, SchedulingCalendar,
+  FieldShell, FileDropzone, IconStatCard, Input, Label, LinkInput, NumberInput, PageHeader, ReadOnlyValue, RichTextEditor, SchedulingCalendar,
   Skeleton, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
   TagInput, Textarea, ThemeProvider, TimeInput, useLocale, type HeaderAction,
 } from "@ui";
@@ -73,19 +73,19 @@ function Page() {
       </Block>
       <Block id="fields" title="Field controls — long labels and values">
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="grid gap-1.5"><Label htmlFor="s-url">{T("Website address of the customer's main office and regional branches", "عنوان الموقع الإلكتروني للمكتب الرئيسي للعميل وفروعه الإقليمية")}</Label><Input id="s-url" defaultValue={URL_LONG} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-email">Email</Label><Input id="s-email" type="email" defaultValue={EMAIL_LONG} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-num">{T("Amount", "المبلغ")}</Label><NumberInput id="s-num" value={num} onChange={setNum} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-date">{T("Date", "التاريخ")}</Label><DateField id="s-date" value={date} onChange={setDate} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-dt">{T("Date and time", "التاريخ والوقت")}</Label><DateTimeField id="s-dt" value={dt} onChange={setDt} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-time">{T("Time", "الوقت")}</Label><TimeInput id="s-time" value={time} onChange={setTime} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-dur">{T("Duration", "المدة")}</Label><DurationInput id="s-dur" value={dur} onChange={setDur} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="s-link">{T("Contact", "جهة الاتصال")}</Label><LinkInput id="s-link" value={link} onChange={(v) => setLink(v)} search={async () => [{ value: EMAIL_LONG, label: EMAIL_LONG, description: URL_LONG }]} /></div>
-          <div className="grid gap-1.5 md:col-span-2"><Label>{T("Assigned to", "مسند إلى")}</Label><TagInput value={tags} onChange={setTags} itemHref={(v) => `#${v}`} /></div>
-          <div className="grid gap-1.5 md:col-span-2"><Label htmlFor="s-ta">{T("Notes", "ملاحظات")}</Label><Textarea id="s-ta" defaultValue={URL_LONG + " " + TITLE} /></div>
-          <div className="grid gap-1.5 md:col-span-2"><Label>{T("Read-only link", "رابط للقراءة فقط")}</Label><ReadOnlyValue value={URL_LONG} href={URL_LONG} /></div>
-          <div className="grid gap-1.5 md:col-span-2"><Label>{T("Attachment", "المرفق")}</Label><AttachInput value={URL_LONG} onAttach={noop} onClear={noop} onReload={noop} /></div>
-          <div className="grid gap-1.5 md:col-span-2"><Label>{T("Upload", "رفع")}</Label><FileDropzone multiple /></div>
+          <FieldShell label={T("Website address of the customer's main office and regional branches", "عنوان الموقع الإلكتروني للمكتب الرئيسي للعميل وفروعه الإقليمية")} htmlFor="s-url"><Input id="s-url" defaultValue={URL_LONG} /></FieldShell>
+          <FieldShell label="Email" htmlFor="s-email"><Input id="s-email" type="email" defaultValue={EMAIL_LONG} /></FieldShell>
+          <FieldShell label={T("Amount", "المبلغ")} htmlFor="s-num"><NumberInput id="s-num" value={num} onChange={setNum} /></FieldShell>
+          <FieldShell label={T("Date", "التاريخ")} htmlFor="s-date"><DateField id="s-date" value={date} onChange={setDate} /></FieldShell>
+          <FieldShell label={T("Date and time", "التاريخ والوقت")} htmlFor="s-dt"><DateTimeField id="s-dt" value={dt} onChange={setDt} /></FieldShell>
+          <FieldShell label={T("Time", "الوقت")} htmlFor="s-time"><TimeInput id="s-time" value={time} onChange={setTime} /></FieldShell>
+          <FieldShell label={T("Duration", "المدة")} htmlFor="s-dur"><DurationInput id="s-dur" value={dur} onChange={setDur} /></FieldShell>
+          <FieldShell label={T("Contact", "جهة الاتصال")} htmlFor="s-link"><LinkInput id="s-link" value={link} onChange={(v) => setLink(v)} search={async () => [{ value: EMAIL_LONG, label: EMAIL_LONG, description: URL_LONG }]} /></FieldShell>
+          <FieldShell className="md:col-span-2" label={T("Assigned to", "مسند إلى")}><TagInput value={tags} onChange={setTags} itemHref={(v) => `#${v}`} /></FieldShell>
+          <FieldShell className="md:col-span-2" label={T("Notes", "ملاحظات")} htmlFor="s-ta"><Textarea id="s-ta" defaultValue={URL_LONG + " " + TITLE} /></FieldShell>
+          <FieldShell className="md:col-span-2" label={T("Read-only link", "رابط للقراءة فقط")}><ReadOnlyValue value={URL_LONG} href={URL_LONG} /></FieldShell>
+          <FieldShell className="md:col-span-2" label={T("Attachment", "المرفق")}><AttachInput value={URL_LONG} onAttach={noop} onClear={noop} onReload={noop} /></FieldShell>
+          <FieldShell className="md:col-span-2" label={T("Upload", "رفع")}><FileDropzone multiple /></FieldShell>
         </div>
       </Block>
       <Block id="rte" title="Rich text editor — long URL">

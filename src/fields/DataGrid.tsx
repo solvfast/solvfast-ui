@@ -191,7 +191,7 @@ export function DataGrid<R>({
 
   return (
     <div ref={gridRef} id={id} className={cn("min-w-0 space-y-2", className)}>
-      <div className={cn("overflow-x-auto rounded-xl border border-border", invalid && "border-destructive")}>
+      <div className={cn("relative overflow-x-auto rounded-xl border border-border", invalid && "border-destructive")}>
         <table className="w-full min-w-[32rem] table-fixed caption-bottom text-sm" aria-label={label}>
           <colgroup>
             {showSelect && <col className="w-10" />}

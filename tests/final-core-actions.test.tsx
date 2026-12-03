@@ -154,3 +154,32 @@ describe("DataGrid row menu and toolbar: nothing drawn without an allowed, handl
     expect(c.className).toContain("overflow-y-auto");
   });
 });
+
+describe("responsive fixes found by the stress page (e2e/final-stress)", async () => {
+  const { AttachInput, Tabs, TabsList, TabsTrigger, DataGrid, Badge, Alert, AlertDescription, EmptyState } = await import("../src");
+  const fs = await import("node:fs");
+  it("AttachInput: a long file URL truncates inside the link, which carries a 44 px hit area", () => {
+    render(wrap(<AttachInput value="https://example.com/a/very/long/file-name.pdf" onAttach={noop} />));
+    const a = document.querySelector<HTMLElement>("[data-attached-file-link]")!;
+    expect(a.hasAttribute("data-sf-hit")).toBe(true);
+    expect(a.className).not.toContain("truncate");
+    expect(a.querySelector(".truncate")?.textContent).toContain("file-name.pdf");
+  });
+  it("TabsList scrolls inside itself; Badge / Alert / EmptyState text breaks long words", () => {
+    render(wrap(<>
+      <Tabs defaultValue="a"><TabsList data-testid="tl"><TabsTrigger value="a">A</TabsTrigger></TabsList></Tabs>
+      <Badge data-testid="bd">x</Badge>
+      <Alert><AlertDescription data-testid="ad">x</AlertDescription></Alert>
+      <EmptyState title="t" description="https://example.com/long" />
+    </>));
+    expect(screen.getByTestId("tl").className).toMatch(/max-w-full.*overflow-x-auto|overflow-x-auto.*max-w-full/);
+    expect(screen.getByTestId("bd").className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByTestId("ad").className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByText("https://example.com/long").className).toContain("[overflow-wrap:anywhere]");
+  });
+  it("DataGrid's scroller is the containing block of its visually hidden header; theme.css pins .sr-only to the start", () => {
+    const { container } = render(wrap(<DataGrid rows={[{ id: "1" }]} getRowKey={(r) => r.id} columns={[{ key: "id", label: "Id", renderCell: (r: { id: string }) => r.id }]} onDeleteRows={noop} />));
+    expect(container.querySelector(".overflow-x-auto")!.className).toContain("relative");
+    expect(fs.readFileSync("styles/theme.css", "utf8")).toContain(":where(.sf-theme) .sr-only { left: 0; }");
+  });
+});
