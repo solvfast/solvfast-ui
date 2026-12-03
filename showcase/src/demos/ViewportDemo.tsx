@@ -13,8 +13,10 @@ import { useTr } from "../i18n";
 export const VIEWPORT_WIDTHS = [360, 375, 390, 414, 430, 768, 1280] as const;
 const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896, 430: 932, 768: 1024, 1280: 900 };
 
+/** `#/viewport/<section>?w=390` or the plain-hash form `#vp390-<section>` (hosts that pass only `#name`). */
 const parse = () => {
-  const raw = decodeURIComponent(location.hash.replace(/^#\/?viewport\/?/, ""));
+  const plain = /^#vp(\d{3,4})-(.+)$/.exec(decodeURIComponent(location.hash));
+  const raw = plain ? `${plain[2]}?w=${plain[1]}` : decodeURIComponent(location.hash.replace(/^#\/?viewport\/?/, ""));
   const [section = "", query = ""] = raw.split("?");
   const w = Number(new URLSearchParams(query).get("w"));
   return { section: PAGES.some((p) => p.id === section) ? section : "ref-list", width: (VIEWPORT_WIDTHS as readonly number[]).includes(w) ? w : 390 };
@@ -26,7 +28,7 @@ export default function ViewportDemo() {
   const { language, toggleLanguage } = useLocale();
   const [{ section, width }, setState] = React.useState(parse);
   React.useEffect(() => { const on = () => setState(parse()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
-  const go = (s: string, w: number) => { history.replaceState(null, "", `#/viewport/${s}?w=${w}`); setState({ section: s, width: w }); };
+  const go = (s: string, w: number) => { history.replaceState(null, "", `#vp${w}-${s}`); setState({ section: s, width: w }); };
   const src = `${location.pathname}${location.search}#${section}`;
   const h = HEIGHT[width] ?? 900;
   return (

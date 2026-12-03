@@ -1382,12 +1382,10 @@
     "ListView@src/list/ListView.tsx",
     "SlaCountdown@src/sayr/presentational.tsx"
    ],
-   "demo": [
-    "ref-sayr"
-   ],
+   "demo": [],
    "docs": [],
-   "sayr": "My Work page (app) acting through execute_transition.",
-   "gap": "No DS My Work list component; #ref-sayr shows a recipe (rows from the app + SlaStateBadge / SlaCountdown)."
+   "sayr": "NOT MET. My Work › Approvals was removed (peer 02d3f9e, merged in sear_product-int 1ad0dc6; owner decision pending): approvals are not in My Work; lifecycle approval tasks remain as Workflow Action rows. Not demonstrated in the Showcase (no approvals demo by design).",
+   "gap": "No DS My Work list component; not restored (removed product feature)."
   },
   {
    "id": "G-09",
