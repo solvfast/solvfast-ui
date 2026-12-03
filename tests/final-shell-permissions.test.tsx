@@ -135,7 +135,7 @@ describe("FINAL-SHELL assistant launcher", () => {
 
 describe("FINAL-SHELL notification panel (own notifications only — the host passes them)", () => {
   it("Tab cycles inside the open panel; focus outside is brought back; Esc returns focus to the bell", async () => {
-    wrap(<><button type="button">outside</button><NotificationPanel items={[{ id: "1", title: "Deal assigned to you", at: Date.now(), read: false }]} /></>);
+    wrap(<><button type="button">outside</button><NotificationPanel items={[{ id: "1", body: "Deal assigned to you", at: Date.now(), read: false }]} /></>);
     const bell = screen.getByRole("button", { name: /Notifications|unread/ });
     fireEvent.click(bell);
     const panel = await screen.findByRole("dialog", { name: "Notifications" });
