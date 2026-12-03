@@ -26,7 +26,9 @@ function DemoRecord({ isRTL, onClose }: { isRTL: boolean; onClose: () => void })
 export default function AppShellDemo() {
   const { isRTL } = useLocale();
   const crumbs = location.hash.includes("breadcrumbs");
-  const [path, setPath] = React.useState(crumbs ? `${BASE}/calendars/working_hours` : `${BASE}/overview`);
+  // `…/breadcrumbs/nested` opens on a nested page (full screen / the smoke test). Embedded, it opens on Overview: the
+  // sidebar scrolls a nested active item into view, which would scroll the showcase page around the frame.
+  const [path, setPath] = React.useState(location.hash.includes("breadcrumbs/nested") ? `${BASE}/calendars/working_hours` : `${BASE}/overview`);
   const [record, setRecord] = React.useState(false);
   const [left, setLeft] = React.useState("");
   const [items, setItems] = React.useState(() => seedNotifications());

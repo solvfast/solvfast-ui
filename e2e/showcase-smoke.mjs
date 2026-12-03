@@ -415,7 +415,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   // Back to the trail's parent, the launcher a ≥ 44 px fixed target clear of the bottom bar, no overflow.
   await check("app shell: breadcrumbs + assistant (desktop, then phone)", async () => {
     await page.goto("about:blank");
-    await page.goto(`${BASE}#/demo/app-shell/breadcrumbs`);
+    await page.goto(`${BASE}#/demo/app-shell/breadcrumbs/nested`);
     const trail = page.locator("[data-shell-breadcrumbs]");
     await trail.waitFor();
     if (!(await trail.getByRole("button", { name: T("Calendars", "التقاويم") }).isVisible())) throw new Error("no Calendars step");
@@ -435,7 +435,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     const phone = await open(theme, lang, { width: 390, height: 844 });
     try {
       const pp = phone.page;
-      await pp.goto(`${BASE}#/demo/app-shell/breadcrumbs`);
+      await pp.goto(`${BASE}#/demo/app-shell/breadcrumbs/nested`);
       await pp.locator("[data-sf-header=shell]").waitFor();
       await pp.locator("[data-demo-open-record]").click();
       await pp.getByRole("heading", { level: 1, name: T("Ramadan hours", "ساعات رمضان") }).waitFor();
