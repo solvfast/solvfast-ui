@@ -183,6 +183,8 @@ for (const t of TARGETS) {
     });
   }
 }
+// --e-ids id,id: also run Scenario E on these targets (e.g. sections of other owners touched by a late fix)
+if (arg("e-ids", "")) { const ids = new Set(arg("e-ids").split(",")); for (const t of TARGETS) if (ids.has(t.id) && !t.open) t.e = true; }
 // --e-only: only Scenario E (desktop regression)
 if (!process.argv.includes("--e-only")) await pool(jobs, JOBS);
 

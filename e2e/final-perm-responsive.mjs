@@ -55,7 +55,13 @@ const names = (page, scope) => page.evaluate((scope) => {
   return [...new Set(els.filter(vis).map((e) => (e.getAttribute("aria-label") || e.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean))];
 }, scope);
 
-async function closeAll(page) { for (let i = 0; i < 3; i++) await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(200); }
+/** Escape until no overlay (menu, sheet, dialog outside a Showcase section body) is left open — a menu nested in a sheet
+ *  needs one Escape per layer, each after the previous layer has closed. */
+async function closeAll(page) {
+  const open = () => page.evaluate(() => [...document.querySelectorAll("[role=menu], [role=listbox], [role=dialog][data-state=open], [role=alertdialog][data-state=open]")]
+    .some((e) => !e.closest("[id$=-content]") && e.getBoundingClientRect().width > 0)).catch(() => false);
+  for (let i = 0; i < 6; i++) { await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(250); if (!(await open())) break; }
+}
 
 /** P1 + collect the names inside each menu. */
 async function walkMenus(page, scope) {
@@ -88,9 +94,31 @@ async function walkSheets(page, scope) {
     try {
       await t.scrollIntoViewIfNeeded(); await t.click({ timeout: 4000 }); await page.waitForTimeout(500);
       seen.push(...(await names(page, scope)));
+      // the list's "More actions" moves into the Filters sheet on phones (data-sheet-section="more"): open that nested menu too
+      const more = page.locator("[role=dialog] [data-testid=sf-list-menu]").first();
+      if ((await more.count()) && (await more.isVisible().catch(() => false))) {
+        await more.scrollIntoViewIfNeeded(); await more.click({ timeout: 4000 }); await page.waitForTimeout(400);
+        const items = await page.evaluate(() => [...document.querySelectorAll("[role=menu]")].filter((m) => m.getBoundingClientRect().width > 0)
+          .flatMap((m) => [...m.querySelectorAll("[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]")].map((x) => (x.getAttribute("aria-label") || x.textContent || "").replace(/\s+/g, " ").trim())));
+        seen.push(...items);
+      }
     } catch { /* ignore */ }
     await closeAll(page);
   }
+  return seen;
+}
+
+/** Opens each record tab inside the Playground wrapper (an authorized action may live on an inactive tab, e.g. a child
+ *  table's Add row on Pricing) and collects the names there; the first tab is restored afterwards. */
+async function walkTabs(page, scope) {
+  const seen = [];
+  if (scope.startsWith("demo-")) return seen;
+  const tabs = page.locator(`#${scope}-content [data-perm-profile] [role=tablist] [role=tab]`);
+  const n = Math.min(await tabs.count(), 8);
+  for (let i = 1; i < n; i++) {
+    try { await tabs.nth(i).scrollIntoViewIfNeeded(); await tabs.nth(i).click({ timeout: 3000 }); await page.waitForTimeout(300); seen.push(...(await names(page, scope))); } catch { /* a tab covered by an overlay: skip */ }
+  }
+  if (n > 1) await tabs.nth(0).click({ timeout: 3000 }).catch(() => {});
   return seen;
 }
 
@@ -173,13 +201,16 @@ async function runOne(target, token, lang, theme) {
       const sheets = width < 768 ? await walkSheets(page, scope) : [];
       const bulk = await walkBulk(page, scope);
       fails.push(...bulk.fails);
-      const all = new Set([...onPage, ...menus.seen, ...sheets, ...bulk.seen]);
+      const tabbed = await walkTabs(page, scope);
+      const all = new Set([...onPage, ...menus.seen, ...sheets, ...bulk.seen, ...tabbed]);
       // exact accessible name, or the name followed by a shortcut hint ("SaveCtrl+S") / a count ("Delete (3)")
-      const sameAction = (n, a) => n === a || n.replace(/\s*((Shift\+)?(Ctrl|⌘|Alt|Shift)\+.*|\(\d+\))$/, "") === a;
+      // compared case-insensitively ("Add Row" in a contract = the grid's "Add row"): stricter for P2, fairer for P3
+      const low = (x) => x.toLocaleLowerCase();
+      const sameAction = (n, a) => low(n) === low(a) || low(n.replace(/\s*((Shift\+)?(Ctrl|⌘|Alt|Shift)\+.*|\(\d+\))$/, "")) === low(a);
       for (const a of spec.absent) for (const n of all) if (sameAction(n, a)) fails.push(`P2 unauthorized "${a}" rendered (${n})`);
       // present lists hold EN and AR names: only the page language's names are expected
       const inLang = (x) => (lang === "ar" ? /[\u0600-\u06FF]/.test(x) : !/[\u0600-\u06FF]/.test(x));
-      for (const p of spec.present.filter(inLang)) if (![...all].some((n) => n === p || n.includes(p))) fails.push(`P3 authorized "${p}" not reachable`);
+      for (const p of spec.present.filter(inLang)) if (![...all].some((n) => low(n) === low(p) || low(n).includes(low(p)))) fails.push(`P3 authorized "${p}" not reachable`);
       if (OUT && (width === 390 || width === 1280) && theme === "light") await page.screenshot({ path: path.join(OUT, `${scope}-${profile}-${token}-${lang}.png`), fullPage: false });
       const uniq = [...new Set(fails)];
       if (uniq.length) failures++;
