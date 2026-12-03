@@ -282,7 +282,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   };
   const importTarget = onImport ? { onSelect: onImport } : targetOf("import", dataImportListUrl(doctype));
   const showImport = menuOn.import !== false && !!importTarget && canImport(f.bundle?.meta, session, perms.levels[0]);
-  const showExport = menuOn.export !== false && !!f.bundle;
+  // 0.11.0 final acceptance (owner task §5.2; Lead-confirmed, reverses Phase 27 #1): Export only with `canExport`
+  // (System Manager or the level-0 export right — the server's exporter requires the same, exporter.py:116-126 →
+  // permissions.py can_export). Unknown rights (no roles yet / meta loading) ⇒ not offered.
+  const showExport = menuOn.export !== false && !!f.bundle && canExport(session, perms.levels[0]);
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
   const [reportExporting, setReportExporting] = React.useState(false);
@@ -416,7 +419,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       // the DocType's description under the first-record message
       emptyFilteredAction={rest.emptyFilteredAction ?? (mayCreate && startCreate ? { label: t("formCreateNew").replace("{doctype}", doctypeLabel), onClick: startCreate } : undefined)}
       emptyDescription={rest.emptyDescription ?? (f.bundle?.meta.description ? f.translate(String(f.bundle.meta.description), null) : undefined)}
-      selectable={rest.selectable ?? (bulk ? true : undefined)}
+      // 0.11.0 final acceptance: checkboxes only when a selection can lead to an action (no checkboxes for a user who may
+      // do nothing with the selection); an explicit `selectable={false}` still wins
+      selectable={rest.selectable === false ? false : bulk || rest.selectable ? sa.canSelect : undefined}
       primaryAction={rest.primaryAction ?? addButton}
       pageSizes={rest.pageSizes ?? DESK_PAGE_SIZES}
       // Desk offers "Is Global" to System Managers / the Administrator only (list_filter.js:6)

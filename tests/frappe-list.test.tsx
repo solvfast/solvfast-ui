@@ -361,11 +361,14 @@ describe("bulk menu (Desk's guards + permissions)", () => {
   const base = { isSubmittable: true, hasWorkflow: false, allowEdit: false, hasEditableFields: true };
   const all = { read: true, write: true, delete: true, submit: true, cancel: true };
   const readGroup = ["assign", "clear_assignment", "assignment_rule", "add_tags"] as const;
-  it("offers each action only with its right, in Desk's order (list_view.js:2088-2128); nothing but Export without permissions", () => {
+  it("offers each action only with its right, in Desk's order (list_view.js:2088-2128); nothing without permissions (0.11.0 final: Export needs its right, the assignment / tag group needs write)", () => {
     expect(listActionsMenu({ ...base, permissions: all })).toEqual(["edit", ...readGroup, "submit", "cancel", "delete"]);
-    expect(listActionsMenu({ ...base, permissions: { ...all, print: true }, exportable: true })).toEqual(["edit", "export", ...readGroup, "print", "submit", "cancel", "delete"]);
+    expect(listActionsMenu({ ...base, permissions: { ...all, print: true, export: true }, exportable: true })).toEqual(["edit", "export", ...readGroup, "print", "submit", "cancel", "delete"]);
+    expect(listActionsMenu({ ...base, permissions: { ...all, print: true }, exportable: true })).not.toContain("export");
+    expect(listActionsMenu({ ...base, permissions: { read: true } })).toEqual([]); // read alone: nothing to do with a selection
     expect(listActionsMenu({ ...base, permissions: undefined })).toEqual([]);
-    expect(listActionsMenu({ ...base, permissions: undefined, exportable: true })).toEqual(["export"]); // Desk: unconditional (:2092)
+    expect(listActionsMenu({ ...base, permissions: undefined, exportable: true })).toEqual([]);
+    expect(listActionsMenu({ ...base, permissions: undefined, exportable: true, exportNeedsRight: false })).toEqual(["export"]); // Desk's unconditional entry, opt-out
     expect(listActionsMenu({ ...base, permissions: { delete: true } })).toEqual(["delete"]);
     expect(listActionsMenu({ ...base, permissions: (p) => p === "submit" })).toEqual(["submit"]);
     expect(listActionsMenu({ ...base, permissions: { print: true } })).toEqual(["print"]); // can_print = perm[0].print (model.js:452-455)
@@ -420,8 +423,9 @@ describe("bulk bar in the list", () => {
     };
     const { unmount } = mount(transport, { selectionMode: "bar", bulk: { permissions: { read: true } } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    fireEvent.click(screen.getAllByRole("checkbox")[1]);
-    expect(screen.queryByRole("button", { name: en("listBulkDelete") })).toBeNull(); // no delete right → no delete button
+    // 0.11.0 final: read alone permits no bulk action → no checkboxes at all (and so no delete button)
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: en("listBulkDelete") })).toBeNull();
     unmount();
 
     mount(transport, { selectionMode: "bar", bulk: { permissions: { delete: true } } });
@@ -447,7 +451,7 @@ describe("bulk bar in the list", () => {
       if (method === "frappe.desk.form.assign_to.add_multiple") { seen.push(args); return { message: null }; }
       return mock.transport(method, args);
     };
-    mount(transport, { selectionMode: "bar", bulk: { permissions: { read: true }, only: ["assign"] } }); // Assign To needs read (assign_to.py:67-68)
+    mount(transport, { selectionMode: "bar", bulk: { permissions: { read: true, write: true }, only: ["assign"] } }); // 0.11.0 final: Assign To needs write (server: read, assign_to.py:67-68)
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkAssign") }));
@@ -527,7 +531,7 @@ describe("permissions from usePermissions; cells from formatValue", () => {
   it("bulk actions follow the DocType's role rights; the `permissions` prop overrides", async () => {
     const { unmount } = mountWith(["Guest"], { selectionMode: "bar", bulk: {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0); // 0.11.0 final: no permitted action → no selection
     expect(screen.queryByRole("button", { name: en("listBulkDelete") })).toBeNull();
     unmount();
     const second = mountWith(["System Manager"], { selectionMode: "bar", bulk: {} });

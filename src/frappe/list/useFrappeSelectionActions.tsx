@@ -85,6 +85,13 @@ export interface FrappeSelectionActions<T> {
   selectedCount: number;
   /** Run 1 (E-19): the checked rows' document names, each once, in selection order. */
   selectedNames: string[];
+  /**
+   * 0.11.0 final acceptance (owner task §5.2): whether a selection can lead anywhere — some action may be offered (a
+   * permitted Desk action, the workflow's actions, Export when given) or the host gave its own selection surface
+   * (`bulkActions`, `renderBulkActions`, `renderActionsMenu`, `onSelectionChange`). False ⇒ the views draw no checkboxes.
+   * False while the DocType meta / rights are unknown (fail closed).
+   */
+  canSelect: boolean;
 }
 
 export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, perms, allowEdit, rows, rowKey, bulk, exportAction, host }: FrappeSelectionActionsInput<T>): FrappeSelectionActions<T> {
@@ -109,16 +116,22 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
   const hasWorkflow = bulk?.hasWorkflow ?? !!perms.workflow;
   const ownCan = (p: Parameters<PermissionsResult["can"]>[0]) => perms.can(p);
   const permissions = bulk ? (bulk.permissions ?? ownCan) : undefined;
-  // rc.2: without `bulk`, Export alone (Desk: for everyone); `exportNeedsRight` is a `bulk` option, so here it is Desk's rule
+  // without `bulk`, Export alone. 0.11.0 final acceptance: the host gives `exportAction` only when the user may export
+  // (`canExport`), so that gate is the right one here — unless `bulk.exportNeedsRight` says otherwise
   const exportOnly = bulk ? undefined : { only: ["export"] as ListActionKind[] };
   const mayExportAlone = !bulk;
+  const exportNeedsRight = bulk?.exportNeedsRight ?? false;
 
+  // 0.11.0 final acceptance: whether the bar would hold any Desk action for the current selection (set below, once the
+  // header hook has evaluated eligibility and the workflow's answer) — no bar with only "Clear selection" otherwise
+  const barOffered = React.useRef(true);
   const renderBulk = React.useMemo(() => {
     if ((!bulk && !showExport) || !meta) return host.renderBulkActions;
     return (ctx: { keys: string[]; rows: T[]; clear: () => void }) => {
       // every server request gets document names, never the UI row keys (custom `rowKey`)
       const { names: all, missing } = documentNamesForKeys(ctx.keys, nameByKey);
       const names = uniqueNames(all);
+      if (bulk && !barOffered.current) return host.renderBulkActions?.(ctx) ?? null;
       if (missing.length) return <><p className="text-sm text-muted-foreground" role="status" data-testid="sf-bulk-unresolved">{t("listBulkUnresolved")}</p>{host.renderBulkActions?.(ctx)}</>;
       return (
         <>
@@ -126,7 +139,7 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
             <FrappeBulkActions client={client} meta={meta} doctype={doctype} keys={names} rows={ctx.rows} docMeta={bundle?.meta} roles={session?.roles} clear={ctx.clear} onBusy={setBusy} onMessage={setMessage}
               // Desk's Actions → Export: the exporter preset to "by_filter" on the checked names (bulk_operations.js:463-474), in Desk's position
               onExport={openExport ? () => openExport({ names }) : undefined} exportLabel={exportLabel}
-              options={{ allowEdit, ...bulk, hasWorkflow, permissions }} />
+              options={{ allowEdit, ...bulk, hasWorkflow, permissions, exportNeedsRight }} />
           ) : openExport && mayExportAlone ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openExport({ names })}><Download className="h-4 w-4" /> {exportLabel}</Button>
           ) : null}
@@ -146,8 +159,9 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
     client, meta: meta ?? EMPTY_LIST_META, doctype, keys: names, rows: selectedKeys.map((k) => rowByKey.get(k)).filter((r): r is T => r !== undefined),
     docMeta: bundle?.meta, roles: session?.roles, clear: () => clearRef.current(), onBusy: setBusy, onMessage: setMessage,
     onExport: openExport ? () => openExport({ names }) : undefined, exportLabel,
-    options: { allowEdit, ...bulk, hasWorkflow, permissions, ...exportOnly },
+    options: { allowEdit, ...bulk, hasWorkflow, permissions, exportNeedsRight, ...exportOnly },
   });
+  barOffered.current = hb.wf.actions.length > 0 || hb.actions.some((a) => !a.hidden?.({ keys: names, rows: [], clear: () => {} }));
   const headerActions: BulkAction<T>[] | undefined = header && meta && (bulk || showExport)
     ? [...hb.actions.map((a): BulkAction<T> => (a.key === "export"
       // "Select all {n} matching": Export is the one Desk action that can act on the query — the exporter by the current
@@ -160,7 +174,11 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
     listProps: {
       renderBulkActions: header ? (ctx) => { clearRef.current = ctx.clear; return host.renderBulkActions?.(ctx); } : renderBulk,
       bulkActions: headerActions,
-      renderActionsMenu: header && hb.workflowMenu ? (ctx) => <>{ctx.allMatching ? null : hb.workflowMenu}{host.renderActionsMenu?.(ctx)}</> : host.renderActionsMenu,
+      // nothing (null) when neither the workflow's actions nor the host add an item: the list then draws no empty trigger
+      renderActionsMenu: header && hb.workflowMenu ? (ctx) => {
+        const own = host.renderActionsMenu?.(ctx);
+        return ctx.allMatching ? own ?? null : <>{hb.workflowMenu}{own}</>;
+      } : host.renderActionsMenu,
       onActionsOpenChange: header ? (o) => { hb.onMenuOpenChange(o); host.onActionsOpenChange?.(o); } : host.onActionsOpenChange,
       onSelectionChange: (k) => { setSelectedKeys(k); host.onSelectionChange?.(k); },
     },
@@ -168,6 +186,8 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
     message,
     busy,
     selectedCount: selectedKeys.length,
+    canSelect: !!host.bulkActions?.length || !!host.renderBulkActions || !!host.renderActionsMenu || !!host.onSelectionChange
+      || (!!meta && hb.kinds.length > 0),
     /** The checked rows' document names (each once, selection order) — Run 1 E-19: the report export's selected_items. */
     selectedNames: names,
   };

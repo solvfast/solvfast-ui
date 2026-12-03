@@ -31,8 +31,10 @@ export interface BulkMenuInput {
   hasEditableFields: boolean;
   /** The host renders Export (it owns the dialog). Desk pushes Export unconditionally (`list_view.js:2092`). */
   exportable?: boolean;
-  /** 0.11.0-rc.2, opt-in: offer Export only with the `export` right (so nothing while the rights are unknown, e.g. no
-   *  session). Default: Desk's unconditional entry (owner decision Phase 27 #1; the server refuses without the right). */
+  /** Offer Export only with the `export` right (so nothing while the rights are unknown, e.g. no session).
+   *  **Default true since 0.11.0 final acceptance** (owner task §5.2: an unauthorized action is not rendered — this
+   *  reverses Phase 27 #1). `false` restores Desk's unconditional entry (the server refuses without the right,
+   *  exporter.py:116-126). */
   exportNeedsRight?: boolean;
 }
 
@@ -47,16 +49,15 @@ export function listActionsMenu(i: BulkMenuInput): ListActionKind[] {
   if (editAllowed && can(i.permissions, "write")) out.push("edit");
   // Export: no client check in Desk (list_view.js:2092) — owner decision Phase 27 #1; the server refuses (exporter.py:116-126)
   // 0.11.0-rc.2 (consumer finding), opt-in `exportNeedsRight`: only with the `export` right (unknown rights: none)
-  if (i.exportable && (!i.exportNeedsRight || can(i.permissions, "export"))) out.push("export");
-  // Desk offers "Assign To" unconditionally (list_view.js:2095); the server requires READ on each document
-  // (assign_to.add → doc.check_permission(), default ptype "read": assign_to.py:67-68, document.py:225). The package
-  // asks for read (Phase 26 rule D.1: hide what the server would refuse; nothing is offered without permissions).
-  if (can(i.permissions, "read")) out.push("assign");
-  // Clear Assignment / Apply Assignment Rule / Add Tags: Desk offers them unconditionally (list_view.js:2097-2101) and the
-  // server checks no permission on these paths (remove_multiple with Desk's ignore_permissions: assign_to.py:182-192,
-  // 206-207; bulk_apply: assignment_rule.py:231-245; add_tags: tag.py:42-49). The package applies the Assign To
-  // precedent: offered with READ on the DocType, so nothing is offered while the rights are unknown (rule 9).
-  if (can(i.permissions, "read")) out.push("clear_assignment", "assignment_rule", "add_tags");
+  // 0.11.0 final acceptance: Export only with the right unless the host opts out (`exportNeedsRight: false`)
+  if (i.exportable && (i.exportNeedsRight === false || can(i.permissions, "export"))) out.push("export");
+  // Assign To / Clear Assignment / Apply Assignment Rule / Add Tags change the documents' assignment / tags: 0.11.0 final
+  // acceptance gates them on WRITE (owner task §5.1 "do not infer write from read"; the record sidebar offers assigning
+  // only on a writable form, FrappeFormSidebar canAssign = !readOnly). Desk offers them unconditionally
+  // (list_view.js:2095-2101); the server requires only READ for add (assign_to.py:67-68) and checks NOTHING for
+  // remove_multiple with Desk's ignore_permissions (assign_to.py:182-192, 206-207), bulk_apply (assignment_rule.py:231-245)
+  // and add_tags (tag.py:42-49) — a backend gap recorded in LIST.md; hiding is UX only.
+  if (can(i.permissions, "write")) out.push("assign", "clear_assignment", "assignment_rule", "add_tags");
   // Print: `frappe.model.can_print(doctype)` = the level-0 `print` right (model.js:452-455; list_view.js:2104-2106)
   if (can(i.permissions, "print")) out.push("print");
   if (i.isSubmittable && !i.hasWorkflow && can(i.permissions, "submit")) out.push("submit");
