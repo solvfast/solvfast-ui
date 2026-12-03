@@ -523,3 +523,11 @@
   }
 }
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }
+:where(.sf-theme) .sr-only { left: 0; }
+@media (pointer: coarse) {
+  :where(.sf-theme) .leaflet-touch .leaflet-bar.leaflet-bar a {
+    box-sizing: content-box; width: 30px; height: 30px; line-height: 30px; padding: 7px;
+    background-origin: content-box; box-shadow: inset 0 0 0 7px #fff;
+  }
+  :where(.sf-theme) .leaflet-touch .leaflet-draw-actions.leaflet-draw-actions a { height: auto; min-height: 2.75rem; line-height: 2.75rem; }
+}

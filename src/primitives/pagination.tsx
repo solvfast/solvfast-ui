@@ -55,6 +55,8 @@ const PaginationLink = ({
 }: PaginationLinkProps) => (
   <a
     aria-current={isActive ? "page" : undefined}
+    // 0.11.0 final: 44 × 44 on a coarse pointer (page numbers are links without an aria-label)
+    data-sf-touch=""
     className={cn(
       buttonVariants({
         variant: isActive ? "outline" : "ghost",
@@ -80,7 +82,8 @@ const PaginationPrevious = ({
       {...props}
     >
       <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
-      <span>{t("previous")}</span>
+      {/* phones: icon only (the link keeps its name); the row of 44 px targets fits 360 px */}
+      <span className="max-sm:sr-only">{t("previous")}</span>
     </PaginationLink>
   )
 }
@@ -98,7 +101,7 @@ const PaginationNext = ({
       className={cn("gap-1 pe-2.5", className)}
       {...props}
     >
-      <span>{t("next")}</span>
+      <span className="max-sm:sr-only">{t("next")}</span>
       <ChevronRight className="h-4 w-4 rtl:rotate-180" />
     </PaginationLink>
   )

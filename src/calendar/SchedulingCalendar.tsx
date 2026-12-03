@@ -365,9 +365,9 @@ export function SchedulingCalendar({
       {guests.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label={L.legend}>
           {guests.map((g) => (
-            <li key={g.key} className="flex items-center gap-1.5" data-guest={g.key}>
+            <li key={g.key} className="flex min-w-0 items-center gap-1.5" data-guest={g.key}>
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} aria-hidden="true" />
-              <span>{g.label}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{g.label}</span>
             </li>
           ))}
         </ul>
