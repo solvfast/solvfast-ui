@@ -28,7 +28,7 @@ export function AppShellPage() {
   {page}
 </AppShell>`}>
           {/* keyed so the frame reloads with the showcase's theme and language */}
-          <iframe key={`${theme}-${language}`} src="./#/demo/app-shell" title={tr(l("App shell demo", "عرض هيكل التطبيق"))} className="block h-[640px] w-full" />
+          <iframe key={`${theme}-${language}`} src="./#demo-app-shell" title={tr(l("App shell demo", "عرض هيكل التطبيق"))} className="block h-[640px] w-full" />
         </Example>
         <Props rows={[
           ["brand · items · currentPath · onNavigate", "", l("Identity, navigation tree, the active path, and your router. The shell never navigates by itself.", "الهوية وشجرة التنقّل والمسار النشط والموجّه الخاص بك. الهيكل لا ينتقل من تلقاء نفسه.")],
@@ -54,7 +54,7 @@ const [crumb, api] = useShellCrumbHost();
           {/* mounted on demand: an AppShell's sidebar scrolls its active item into view, which would scroll this page
               to a frame further down while it loads */}
           {crumbsDemo
-            ? <iframe key={`crumbs-${theme}-${language}`} src="./#/demo/app-shell/breadcrumbs" title={tr(l("Breadcrumbs and assistant demo", "عرض مسار التنقّل والمساعد"))} className="block h-[560px] w-full" data-demo-crumbs="" />
+            ? <iframe key={`crumbs-${theme}-${language}`} src="./#demo-app-shell-breadcrumbs" title={tr(l("Breadcrumbs and assistant demo", "عرض مسار التنقّل والمساعد"))} className="block h-[560px] w-full" data-demo-crumbs="" />
             : <div className="flex h-24 items-center justify-center"><Button variant="outline" size="sm" onClick={() => setCrumbsDemo(true)}>{tr(l("Show the demo", "عرض المثال"))}</Button></div>}
         </Example>
         <Props rows={[

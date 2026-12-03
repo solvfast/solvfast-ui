@@ -536,7 +536,10 @@ describe("SIMULATED workflow actions: the server's get_transitions answer is aut
     r.qc.setQueryData(frappeKeys.doc("Flow Memo", "F-1"), flowDoc());
     await openActions();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("does not have access");
+    // 0.11.0 (§5.6 E): a blocking refusal opens the one refusal dialog ("Not permitted"), not the bar's inline line
+    const dlg = await screen.findByRole("dialog");
+    expect(dlg.textContent).toContain("Not permitted");
+    expect(dlg.textContent).toContain("does not have access");
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.queryByText("Approved")).toBeNull();
     expect((r.qc.getQueryData(frappeKeys.doc("Flow Memo", "F-1")) as FrappeDoc).workflow_state).toBe("Draft");
