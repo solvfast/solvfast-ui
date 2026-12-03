@@ -61,7 +61,7 @@ export function RefListPage() {
         </div>
         <p className="text-xs text-muted-foreground" data-testid="phone-note">
           {tr(l("On a phone (below 768 px) the same list shows stacked cards and one Filters button that opens a bottom sheet (filters, saved filters, sort, group-by, columns). See it at ", "على الهاتف (أقل من 768 بكسل) تعرض القائمة نفسها بطاقات مكدّسة وزر «المرشحات» واحداً يفتح لوحة سفلية. شاهدها على "))}
-          <a className="font-medium text-primary hover:underline" href="#/viewport/ref-list?w=390">390 px</a>
+          <a className="font-medium text-primary hover:underline" href="#vp390-ref-list">390 px</a>
           {respPage ? <> · <a className="font-medium text-primary hover:underline" href={`#${respPage.id}`}>{tr(respPage.title)}</a></> : null}.
           {" "}{tr(l("The address bar above the list is the list's URL state (urlState): filters, search, sort, page, size and view; refinements replace, a new view pushes, Back restores.", "شريط العنوان فوق القائمة هو حالة القائمة في الرابط (urlState): المرشحات والبحث والترتيب والصفحة والحجم والعرض؛ التحسينات تستبدل، والعرض الجديد يضيف، والرجوع يستعيد."))}
         </p>

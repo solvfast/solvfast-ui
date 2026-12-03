@@ -119,7 +119,7 @@ function Presentational() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">{tr(l("My Work itself (the query, approvals through execute_transition) is Sayr app code; the DS supplies the badge and the countdown.", "صفحة «عملي» نفسها كود تطبيق صاير؛ ونظام التصميم يوفّر الشارة والعدّ التنازلي."))}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{tr(l("My Work itself (the query) is Sayr app code; the DS supplies the badge and the countdown. Approvals are not in My Work (My Work › Approvals was removed; owner decision pending): lifecycle approval tasks remain as Workflow Action rows — G-08 is not met.", "صفحة «عملي» نفسها كود تطبيق صاير؛ ونظام التصميم يوفّر الشارة والعدّ التنازلي. الموافقات ليست في «عملي» (أُزيلت «عملي › الموافقات»؛ قرار المالك معلّق): تبقى مهام الموافقة كصفوف Workflow Action — البند G-08 غير مستوفى."))}</p>
       </Example>
       <Example title={l("PlaybookChecklist — data in, onTick out", "PlaybookChecklist — بيانات للداخل و onTick للخارج")} code={`<PlaybookChecklist checklist={data} onTick={(step, done) => api.call(TICK_STEP, { checklist: data.name, step, done })} />`}>
         <Card className="max-w-sm p-4" data-testid="playbook-standalone"><PlaybookChecklist checklist={checklist} onTick={tick} /></Card>

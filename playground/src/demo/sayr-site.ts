@@ -8,7 +8,7 @@
  */
 import { QueryClient } from "@tanstack/react-query";
 import { createFrappeClient, toFrappeError, type DocPerm, type DocTypeMeta, type FrappeDoc } from "@ui/frappe";
-import { createFixtureTransport, withSimulatedSidebar, type FixtureHandler, type FixtureStore, type FixtureTransport } from "../../../src/frappe/testing";
+import { createFixtureTransport, withSimulatedSidebar, type FixtureHandler, type FixtureStore, type FixtureTransport, type SimulatedPermissions } from "../../../src/frappe/testing";
 import { RECORD_PAGE_METHOD, TRANSITION_METHOD, TYPE_PREVIEW_METHOD, WALK_TREE_METHOD, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, type ChecklistData, type RecordPageData, type TreeStep, type TypePreviewData } from "../../../src/sayr";
 import { REAL_META, SM, userDocs } from "./sim-site";
 
@@ -107,9 +107,32 @@ function slaOf(scenario: SlaScenario): RecordPageData["sla"] {
 
 export interface SayrSite { transport: FixtureTransport; client: ReturnType<typeof createFrappeClient>; qc: QueryClient }
 
+export interface SayrSiteOptions {
+  sla?: SlaScenario;
+  /** The Permissions Playground: the simulator's server-side session (DocPerm rows × roles decide getdoc / saves /
+   *  docinfo.permissions). Without it every right is granted (the other Sayr sections). */
+  permissions?: SimulatedPermissions;
+  /** The Permissions Playground: Repair Ticket's DocPerm rows (default SM + All). */
+  perms?: DocPerm[];
+  /** What the FAKE engine lets this user do: list every valid transition (true), only the first ("limited") or none
+   *  (false) — the DS shows what the server lists (`can_act`). `execute_transition` refuses (403) what is not listed. */
+  canAct?: boolean | "limited";
+  /** The checklist's `can_tick`; `tick_step` refuses (403) when false. */
+  canTick?: boolean;
+  extraUsers?: string[];
+}
+
+const refuse = (message: string) => toFrappeError(403, { exc_type: "PermissionError", _server_messages: JSON.stringify([JSON.stringify({ message, indicator: "red", title: "Not Permitted" })]) });
+
 /** One fresh simulated Sayr site. `sla` picks the SLA clock the fake engine reports for RT-0001. */
-export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
+export function createSayrSite(o: SayrSiteOptions = {}): SayrSite {
   const scenario = o.sla ?? "running";
+  const canAct = o.canAct ?? true;
+  const canTick = o.canTick ?? true;
+  const allowed = (cur: string) => {
+    const all = TRANSITIONS.filter((t) => t.from_state === cur);
+    return canAct === true ? all : canAct === "limited" ? all.slice(0, 1) : [];
+  };
   const checklists = new Map<string, ChecklistData>();
   const following = new Set<string>(["khaled@example.com"]);
   const T0 = stamp(SAYR_NOW - 26 * H);
@@ -117,8 +140,9 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
   const keyOf = (doc: FrappeDoc | undefined) => STATES.find((s) => s.name_en === doc?.workflow_state)?.state_key ?? "new";
 
   const handlers: Record<string, FixtureHandler> = {
-    [RECORD_PAGE_METHOD]: (a, store) => {
+    [RECORD_PAGE_METHOD]: (a, store, ctx) => {
       const doc = docOf(store, String(a.doctype), String(a.name));
+      if (doc) ctx?.assertDoc(doc, "read");
       const cur = keyOf(doc);
       const state = STATES.find((s) => s.state_key === cur)!;
       const todos = [...(store.docs.get("ToDo")?.values() ?? [])].filter((t) => t.reference_type === a.doctype && t.reference_name === a.name);
@@ -129,7 +153,7 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
           lifecycle: "LC-SERVICE", title: "Service lifecycle", status: state.state_key, phase: state.phase, status_label_en: state.name_en, status_label_ar: state.name_ar,
           playbook: PLAYBOOK[cur] ? `PB-${cur}` : null,
           states: STATES.map((s) => ({ ...s, is_current: s.state_key === cur })),
-          actions: TRANSITIONS.filter((t) => t.from_state === cur).map((t) => ({ transition_key: t.transition_key, action_en: t.action_en, action_ar: t.action_ar, to_state: t.to_state, to_phase: STATES.find((s) => s.state_key === t.to_state)!.phase })),
+          actions: allowed(cur).map((t) => ({ transition_key: t.transition_key, action_en: t.action_en, action_ar: t.action_ar, to_state: t.to_state, to_phase: STATES.find((s) => s.state_key === t.to_state)!.phase })),
           initial_state: "new", transitions: TRANSITIONS,
         },
         sla: a.doctype === REPAIR ? slaOf(scenario) : { deployed: false },
@@ -140,6 +164,7 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
     },
     [TRANSITION_METHOD]: (a, store) => {
       const doc = docOf(store, String(a.doctype), String(a.name));
+      if (doc && TRANSITIONS.some((x) => x.transition_key === a.transition_key && x.from_state === keyOf(doc)) && !allowed(keyOf(doc)).some((x) => x.transition_key === a.transition_key)) throw refuse("You are not permitted to perform this action.");
       const t = TRANSITIONS.find((x) => x.transition_key === a.transition_key && x.from_state === keyOf(doc));
       if (!doc || !t) throw toFrappeError(417, { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "This action is not available from the current status." })]) });
       const prev = doc.workflow_state;
@@ -155,10 +180,11 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
       const pb = PLAYBOOK[cur];
       if (!pb) return { message: null };
       const key = `${String(a.name)}:${cur}`;
-      if (!checklists.has(key)) checklists.set(key, { name: `CL-${key}`, playbook_title: pb.title, checks_done: 0, checks_total: pb.steps.length, can_tick: true, steps: pb.steps.map((s, i) => ({ name: `${key}-${i}`, step_title: s, instruction: i === 0 ? "Read the tag on the unit's front panel." : null, done_check: true, done: false, done_by: null })) });
+      if (!checklists.has(key)) checklists.set(key, { name: `CL-${key}`, playbook_title: pb.title, checks_done: 0, checks_total: pb.steps.length, can_tick: canTick, steps: pb.steps.map((s, i) => ({ name: `${key}-${i}`, step_title: s, instruction: i === 0 ? "Read the tag on the unit's front panel." : null, done_check: true, done: false, done_by: null })) });
       return { message: checklists.get(key) };
     },
     [TICK_STEP]: (a) => {
+      if (!canTick) throw refuse("You are not permitted to tick this playbook's steps.");
       const cl = [...checklists.values()].find((c) => c.name === a.checklist)!;
       const st = cl.steps.find((s) => s.name === a.step)!;
       st.done = !!Number(a.done); st.done_by = st.done ? "Administrator" : null;
@@ -189,9 +215,9 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
   };
 
   const base = createFixtureTransport({
-    meta: { ...REAL_META, [REPAIR]: [REPAIR_META], [INSTALL]: [INSTALL_META], "Service Ticket Type": [TYPE_REGISTRY], "Service Ticket": [TICKET_PARENT] },
+    meta: { ...REAL_META, [REPAIR]: [o.perms ? { ...REPAIR_META, permissions: o.perms } : REPAIR_META], [INSTALL]: [INSTALL_META], "Service Ticket Type": [TYPE_REGISTRY], "Service Ticket": [TICKET_PARENT] },
     docs: {
-      User: userDocs,
+      User: [...userDocs, ...(o.extraUsers ?? []).map((u) => ({ doctype: "User", name: u, email: u, full_name: `${u.split("@")[0].replace(/^./, (c) => c.toUpperCase())} Q`, enabled: 1, user_type: "System User" }) as FrappeDoc)],
       [REPAIR]: [{ doctype: REPAIR, name: "RT-0001", subject: "Chiller compressor tripping", customer: "Sara Al-Otaibi", priority: "high", asset_tag: "AST-778812", under_warranty: 1, description: "Trips every 20 minutes since Friday.", workflow_state: "In Progress", route: "support/rt-0001", published: 1, __onload: { is_website_generator: 1, published: 1 }, _seen: JSON.stringify(["Administrator", "khaled@example.com", "sara@example.com"]), _liked_by: JSON.stringify(["omar@example.com"]), owner: "sara@example.com", creation: T0, modified: stamp(SAYR_NOW - 2 * H), modified_by: "Administrator", docstatus: 0 } as FrappeDoc],
       [INSTALL]: [],
       "Service Ticket Type": [
@@ -209,7 +235,8 @@ export function createSayrSite(o: { sla?: SlaScenario } = {}): SayrSite {
       ] as FrappeDoc[],
       Tag: ["warranty", "vip", "onsite"].map((name) => ({ doctype: "Tag", name, creation: T0, modified: T0 })) as FrappeDoc[],
     },
-  }, { handlers, roles: ["System Manager", "All"] });
+    user: o.permissions?.user ?? "Administrator",
+  }, { handlers, permissions: o.permissions, roles: o.permissions ? undefined : ["System Manager", "All"] });
   const transport = withSimulatedSidebar(base);
   return { transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
 }

@@ -544,7 +544,7 @@ export function PageHeaderPage() {
   <PageHeader title={{ en: "Website redesign", ar: "إعادة تصميم الموقع" }} subtitle="PRJ-0042" onBack={back} actions={…} />
   {/* the top bar now reads "Website redesign"; no second heading in the page */}
 </AppShell>`}>
-          <iframe key={`${theme}-${language}`} src="./#/demo/app-shell/page-header" title={tr(l("Page header in the app shell", "رأس الصفحة داخل هيكل التطبيق"))} className="block h-[420px] w-full" />
+          <iframe key={`${theme}-${language}`} src="./#demo-app-shell-page-header" title={tr(l("Page header in the app shell", "رأس الصفحة داخل هيكل التطبيق"))} className="block h-[420px] w-full" />
         </Example>
         <Props rows={[
           ["title", "ReactNode | string | { en, ar }", l("Text titles go to the AppShell's top bar when inside one; nodes always render in place.", "العناوين النصية تنتقل إلى الشريط العلوي داخل هيكل التطبيق؛ والعُقد تُعرض في مكانها دائماً.")],
