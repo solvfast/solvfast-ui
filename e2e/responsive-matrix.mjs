@@ -50,6 +50,7 @@ const TARGETS = [
   { id: "responsive-overlays", key: "responsive-overlays:select", open: "[data-testid=resp-select]" },
   { id: "responsive-overlays", key: "responsive-overlays:date", open: "#resp-date" },
   { id: "responsive-dashboard" },
+  { id: "responsive-list" }, { id: "ref-permissions", others: true },
   { id: "page-header", e: true },
   { id: "record-page-crm", e: true },
   { id: "record-page-dental", e: true },
@@ -72,20 +73,32 @@ const TARGETS = [
   { id: "type-config", others: true },
   { id: "fieldtypes-layout", others: true },
   // 0.11.0 final (CORE): every CORE-owned component section, all controls under the coarse-pointer rule (`all`)
-  { id: "fields", all: true }, { id: "choices", all: true }, { id: "radio-group", all: true }, { id: "select", all: true },
-  { id: "select", key: "select:open", open: "[role=combobox]", all: true },
-  { id: "tabs", all: true }, { id: "avatar" }, { id: "feedback", all: true }, { id: "calendar", all: true },
-  { id: "date-time-fields", all: true }, { id: "date-time-fields", key: "date-time-fields:date", open: "button[aria-haspopup=dialog]", all: true },
+  { id: "fields", all: true, e: true }, { id: "choices", all: true }, { id: "radio-group", all: true }, { id: "select", all: true, e: true },
+  { id: "select", key: "select:open", open: "[role=combobox]", all: true, e: true },
+  { id: "tabs", all: true, e: true }, { id: "avatar" }, { id: "feedback", all: true }, { id: "calendar", all: true },
+  { id: "date-time-fields", all: true }, { id: "date-time-fields", key: "date-time-fields:date", open: "button[aria-haspopup=dialog]", all: true, e: true },
   { id: "search-combobox", all: true }, { id: "rich-text", all: true }, { id: "form", all: true }, { id: "toggle", all: true },
-  { id: "slider", all: true }, { id: "accordion", all: true }, { id: "status-pill" }, { id: "progress" }, { id: "table", all: true },
-  { id: "toast", all: true }, { id: "alert" }, { id: "alert-dialog", open: ".p-6 button", sheet: true, all: true },
-  { id: "sheet", all: true }, { id: "popover", all: true }, { id: "popover", key: "popover:open", open: ".p-6 button[aria-haspopup=dialog]", all: true },
-  { id: "dropdown-menu", all: true }, { id: "dropdown-menu", key: "dropdown-menu:open", open: "button[aria-haspopup=menu]", all: true },
-  { id: "command", all: true }, { id: "context-menu" }, { id: "menubar", all: true }, { id: "breadcrumb" }, { id: "pagination", all: true },
-  { id: "stepper", all: true }, { id: "core-fields", all: true }, { id: "file-dropzone", all: true }, { id: "combobox-p35", all: true },
+  { id: "slider", all: true }, { id: "accordion", all: true }, { id: "status-pill" }, { id: "progress" }, { id: "table", all: true, e: true },
+  { id: "toast", all: true }, { id: "alert", e: true }, { id: "alert-dialog", open: ".p-6 button", sheet: true, all: true },
+  { id: "sheet", all: true }, { id: "popover", all: true }, { id: "popover", key: "popover:open", open: ".p-6 button[aria-haspopup=dialog]", all: true, e: true },
+  { id: "dropdown-menu", all: true }, { id: "dropdown-menu", key: "dropdown-menu:open", open: "button[aria-haspopup=menu]", all: true, e: true },
+  { id: "command", all: true }, { id: "context-menu" }, { id: "menubar", all: true }, { id: "breadcrumb" }, { id: "pagination", all: true, e: true },
+  { id: "stepper", all: true }, { id: "core-fields", all: true, e: true }, { id: "file-dropzone", all: true }, { id: "combobox-p35", all: true, e: true },
   { id: "empty-trend" }, { id: "p36b-attachimage", all: true },
-  { id: "fieldtypes-inventory", all: true }, { id: "ref-optional-fields", all: true }, { id: "card" }, { id: "badge" }, { id: "button", all: true },
+  { id: "fieldtypes-inventory", all: true }, { id: "ref-optional-fields", all: true }, { id: "card", e: true }, { id: "badge", e: true }, { id: "button", all: true, e: true },
 ];
+
+// 0.11.0 final: every Showcase section of routes.ts is a target (others' sections under the global rules, `others`), so
+// nothing is skipped silently. --no-routes keeps the hand-picked list only.
+if (!process.argv.includes("--no-routes")) {
+  const routes = fs.readFileSync(arg("routes", path.join(path.dirname(new URL(import.meta.url).pathname), "../showcase/src/routes.ts")), "utf8");
+  const have = new Set(TARGETS.map((t) => t.id));
+  for (const line of routes.split("\n")) for (const m of line.matchAll(/\bid: "([a-z0-9-]+)"/g)) {
+    if (/\bicon:/.test(line.slice(m.index)) && /pages: \[/.test(line)) continue; // a group, not a section
+    if (!have.has(m[1])) { have.add(m[1]); TARGETS.push({ id: m[1], others: true, fromRoutes: true }); }
+  }
+  for (const id of ["demo-perm-app", "demo-app-shell-breadcrumbs"]) if (!have.has(id)) TARGETS.push({ id, route: `#${id}`, others: true, fromRoutes: true });
+}
 
 function chromiumPath() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
@@ -96,6 +109,14 @@ function chromiumPath() {
   return undefined;
 }
 
+/** The opened overlay (last visible dialog / menu / listbox) and its descendants, in page coordinates. */
+async function overlayGeometry(page) {
+  return page.evaluate(() => {
+    const el = [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[id$=-content]")).pop();
+    if (!el) return [];
+    return [el, ...el.querySelectorAll("*")].map((e, i) => { const r = e.getBoundingClientRect(); return { i, tag: e.tagName, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+  });
+}
 async function geometry(page, scope) {
   return page.evaluate((scope) => {
     const root = document.getElementById(scope + "-content") || document.getElementById(scope) || document.body;
@@ -167,13 +188,14 @@ await pool(jobs, JOBS);
 const scenarioE = [];
 const baselines = BASELINE ? BASELINE.split(",").map((b) => { const m = /^([\w.-]+)=(.+)$/.exec(b); return m ? { label: m[1], url: m[2] } : { label: "baseline", url: b }; }) : [];
 for (const bl of baselines) {
-  for (const t of TARGETS.filter((x) => x.e && !x.key)) {
-    if (ONLY && !ONLY.has(t.id)) continue;
+  for (const t of TARGETS.filter((x) => x.e)) {
+    if (ONLY && !ONLY.has(t.id) && !ONLY.has(t.key)) continue;
     for (const lang of LANGS) {
       const a = await open(bl.url, t, 1280, lang, "light");
       const b = await open(BASE, t, 1280, lang, "light");
-      const ga = await geometry(a.page, t.route ? "" : t.id), gb = await geometry(b.page, t.route ? "" : t.id);
-      if (OUT) { await a.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-${bl.label}.png`) }); await b.page.screenshot({ path: path.join(OUT, `E-${t.id}-${lang}-now.png`) }); }
+      if (t.open) for (const x of [a, b]) { const trig = x.page.locator(`#${t.id}-content ${t.open}`).first(); await trig.scrollIntoViewIfNeeded(); await trig.click({ timeout: 8000 }); await x.page.waitForTimeout(600); }
+      const ga = t.open ? await overlayGeometry(a.page) : await geometry(a.page, t.route ? "" : t.id), gb = t.open ? await overlayGeometry(b.page) : await geometry(b.page, t.route ? "" : t.id);
+      if (OUT) { await a.page.screenshot({ path: path.join(OUT, `E-${(t.key ?? t.id).replace(/:/g, "-")}-${lang}-${bl.label}.png`) }); await b.page.screenshot({ path: path.join(OUT, `E-${(t.key ?? t.id).replace(/:/g, "-")}-${lang}-now.png`) }); }
       await a.ctx.close(); await b.ctx.close();
       let moved = 0;
       const n = Math.min(ga.length, gb.length);
@@ -181,11 +203,11 @@ for (const bl of baselines) {
         const p = ga[i], q = gb[i];
         if (p.tag !== q.tag || Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1 || Math.abs(p.w - q.w) > 1 || Math.abs(p.h - q.h) > 1) moved++;
       }
-      const delta = { baseline: bl.label, id: t.id, lang, elements: [ga.length, gb.length], moved };
+      const delta = { baseline: bl.label, id: t.key ?? t.id, lang, elements: [ga.length, gb.length], moved };
       scenarioE.push(delta);
       const bad = moved > TOLERANCE || ga.length !== gb.length;
       if (bad) failures++;
-      console.log(`${bad ? "✖" : "✔"} E[${bl.label}] ${t.id} 1280 ${lang}: ${gb.length} elements (${bl.label} ${ga.length}), ${moved} moved/resized`);
+      console.log(`${bad ? "✖" : "✔"} E[${bl.label}] ${t.key ?? t.id} 1280 ${lang}: ${gb.length} elements (${bl.label} ${ga.length}), ${moved} moved/resized`);
     }
   }
 }

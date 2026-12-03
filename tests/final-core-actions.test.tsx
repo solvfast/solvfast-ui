@@ -173,7 +173,7 @@ describe("responsive fixes found by the stress page (e2e/final-stress)", async (
       <EmptyState title="t" description="https://example.com/long" />
     </>));
     expect(screen.getByTestId("tl").className).toMatch(/max-w-full.*overflow-x-auto|overflow-x-auto.*max-w-full/);
-    expect(screen.getByTestId("bd").className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByTestId("bd").className).toContain("break-words"); // not anywhere: a status badge must not split mid-word beside a truncating title
     expect(screen.getByTestId("ad").className).toContain("[overflow-wrap:anywhere]");
     expect(screen.getByText("https://example.com/long").className).toContain("[overflow-wrap:anywhere]");
   });
