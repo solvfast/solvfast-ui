@@ -106,12 +106,14 @@ export function TagInput({
             return (
               <span key={v} className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary">
                 {href || onItemClick ? (
-                  <a href={href} onClick={(e) => onItemClick?.(v, e)} className="truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{label}</a>
+                  // 0.11.0 final: on a coarse pointer the link gets an invisible 44 px hit area (data-sf-hit; the label truncates in an
+                  // inner span so the link itself does not clip it); the remove button sits above it
+                  <a href={href} onClick={(e) => onItemClick?.(v, e)} data-sf-hit="" className="min-w-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"><span className="block truncate">{label}</span></a>
                 ) : <span className="truncate">{label}</span>}
                 {editable && (
                   <button
                     type="button"
-                    className="inline-flex size-4 items-center justify-center rounded-sm hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative z-[1] inline-flex size-4 items-center justify-center rounded-sm hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={interpolate(t("formRemoveItem"), { item: label })}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); remove(v); }}

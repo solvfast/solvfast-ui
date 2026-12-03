@@ -107,3 +107,50 @@ describe("header action primitives with unauthorized actions", () => {
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Print"]);
   });
 });
+
+describe("DataGrid row menu and toolbar: nothing drawn without an allowed, handled action", async () => {
+  const { DataGrid, TagInput, Popover, PopoverContent, PopoverTrigger } = await import("../src");
+  const rows = [{ id: "a", v: "One" }, { id: "b", v: "Two" }];
+  const cols = [{ key: "v", label: "Value", renderCell: (r: { v: string }) => r.v }];
+  const grid = (p: Record<string, unknown>) => render(wrap(<DataGrid rows={rows} getRowKey={(r) => r.id} columns={cols} label="Items" {...p} />));
+
+  it("canAdd (default) with only onAddRow: no row ⋯ (it would be empty), the Add row button stays", () => {
+    grid({ onAddRow: noop, canDelete: false });
+    expect(screen.queryAllByRole("button", { name: /Row \d+ actions|actions/i }).filter((b) => b.getAttribute("aria-haspopup") === "menu")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /Add row/i })).toBeTruthy();
+  });
+  it("canDelete without onDeleteRows and no other action: no row ⋯", () => {
+    grid({ canAdd: false });
+    expect(document.querySelector("[aria-haspopup=menu]")).toBeNull();
+  });
+  it("only Delete: the menu has Delete and no leading separator", () => {
+    grid({ canAdd: false, onDeleteRows: noop });
+    openMenu(document.querySelectorAll<HTMLElement>("[aria-haspopup=menu]")[0]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Delete"]);
+    expect(document.querySelector("[role=menu] [role=separator]")).toBeNull();
+  });
+  it("canAdd without onAddRow and nothing else: no empty toolbar row", () => {
+    const { container } = grid({ canDelete: false });
+    expect(container.querySelector(".flex.flex-wrap.items-center.gap-2")).toBeNull();
+  });
+  it("read-only (editable false): no ⋯, no Add, no selection", () => {
+    grid({ editable: false, onAddRow: noop, onDeleteRows: noop, onInsertRow: noop, onMoveRow: noop });
+    expect(document.querySelector("[aria-haspopup=menu]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add row/i })).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("TagInput link chips: the link carries a 44 px hit area (data-sf-hit) and does not clip it (label truncates inside)", () => {
+    render(wrap(<TagInput value={["khaled@example.com"]} onChange={noop} itemHref={(v) => `/app/user/${v}`} />));
+    const a = screen.getByRole("link", { name: "khaled@example.com" });
+    expect(a.hasAttribute("data-sf-hit")).toBe(true);
+    expect(a.className).not.toContain("truncate");
+    expect(a.querySelector(".truncate")).toBeTruthy();
+  });
+  it("PopoverContent is capped to the available height and scrolls (tablet-landscape date picker)", () => {
+    render(wrap(<Popover open><PopoverTrigger>t</PopoverTrigger><PopoverContent>body</PopoverContent></Popover>));
+    const c = screen.getByText("body");
+    expect(c.className).toContain("max-h-[var(--radix-popover-content-available-height)]");
+    expect(c.className).toContain("overflow-y-auto");
+  });
+});

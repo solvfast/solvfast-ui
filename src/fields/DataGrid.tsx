@@ -181,7 +181,12 @@ export function DataGrid<R>({
 
   const firstEditable = columns.findIndex((c) => !!c.renderEditor);
   const showSelect = allowDelete && !!onDeleteRows;
-  const showMenu = editable && (allowAdd || allowDelete || !!onMoveRow || !!onOpenRow);
+  // 0.11.0 final (owner task §5.2): the row ⋯ exists only when it has at least one item — an action is offered only when
+  // it is allowed (editable / canAdd / canDelete) AND the host handles it; no empty trigger, no leading separator.
+  const menuOpen = !!onOpenRow, menuInsert = allowAdd && !!onInsertRow, menuDuplicate = allowAdd && !!onDuplicateRow;
+  const menuMove = !!onMoveRow, menuDelete = allowDelete && !!onDeleteRows;
+  const showMenu = editable && (menuOpen || menuInsert || menuDuplicate || menuMove || menuDelete);
+  const showAdd = allowAdd && !!onAddRow;
   const align = (a?: "start" | "end" | "center") => (a === "end" ? "text-end" : a === "center" ? "text-center" : "text-start");
 
   return (
@@ -301,16 +306,16 @@ export function DataGrid<R>({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align={isRTL ? "start" : "end"}>
-                          {onOpenRow && <DropdownMenuItem onSelect={() => onOpenRow(i)}>{t("formEditRow")}</DropdownMenuItem>}
-                          {allowAdd && onInsertRow && <DropdownMenuItem onSelect={() => onInsertRow(i)}>{t("formInsertAbove")}</DropdownMenuItem>}
-                          {allowAdd && onInsertRow && <DropdownMenuItem onSelect={() => onInsertRow(i + 1)}>{t("formInsertBelow")}</DropdownMenuItem>}
-                          {allowAdd && onDuplicateRow && <DropdownMenuItem onSelect={() => onDuplicateRow(i)}>{t("formDuplicateRow")}</DropdownMenuItem>}
-                          {onMoveRow && <DropdownMenuItem disabled={i === 0} onSelect={() => onMoveRow(i, i - 1)}>{t("formMoveUp")}</DropdownMenuItem>}
-                          {onMoveRow && <DropdownMenuItem disabled={i === rows.length - 1} onSelect={() => onMoveRow(i, i + 1)}>{t("formMoveDown")}</DropdownMenuItem>}
-                          {allowDelete && onDeleteRows && (
+                          {menuOpen && <DropdownMenuItem onSelect={() => onOpenRow!(i)}>{t("formEditRow")}</DropdownMenuItem>}
+                          {menuInsert && <DropdownMenuItem onSelect={() => onInsertRow!(i)}>{t("formInsertAbove")}</DropdownMenuItem>}
+                          {menuInsert && <DropdownMenuItem onSelect={() => onInsertRow!(i + 1)}>{t("formInsertBelow")}</DropdownMenuItem>}
+                          {menuDuplicate && <DropdownMenuItem onSelect={() => onDuplicateRow!(i)}>{t("formDuplicateRow")}</DropdownMenuItem>}
+                          {menuMove && <DropdownMenuItem disabled={i === 0} onSelect={() => onMoveRow!(i, i - 1)}>{t("formMoveUp")}</DropdownMenuItem>}
+                          {menuMove && <DropdownMenuItem disabled={i === rows.length - 1} onSelect={() => onMoveRow!(i, i + 1)}>{t("formMoveDown")}</DropdownMenuItem>}
+                          {menuDelete && (
                             <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive" onSelect={() => onDeleteRows([i])}>{t("formDelete")}</DropdownMenuItem>
+                              {(menuOpen || menuInsert || menuDuplicate || menuMove) && <DropdownMenuSeparator />}
+                              <DropdownMenuItem className="text-destructive" onSelect={() => onDeleteRows!([i])}>{t("formDelete")}</DropdownMenuItem>
                             </>
                           )}
                         </DropdownMenuContent>
@@ -323,7 +328,7 @@ export function DataGrid<R>({
           </tbody>
         </table>
       </div>
-      {(allowAdd || (showSelect && selected.size > 0) || pages > 1 || toolbar) && (
+      {(showAdd || (showSelect && selected.size > 0) || pages > 1 || toolbar) && (
         <div className="flex flex-wrap items-center gap-2">
           {showSelect && selected.size > 0 && (
             <Button type="button" variant="destructive" size="sm" onClick={deleteSelected}>
@@ -332,7 +337,7 @@ export function DataGrid<R>({
               <span className="sr-only"> ({interpolate(t("formRowsSelected"), { n: selected.size })})</span>
             </Button>
           )}
-          {allowAdd && onAddRow && (
+          {showAdd && (
             <Button type="button" variant="outline" size="sm" onClick={add}>
               <Plus className="size-4" aria-hidden />
               {t("formAddRow")}
