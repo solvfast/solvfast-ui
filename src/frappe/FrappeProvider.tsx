@@ -179,7 +179,7 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
   }, [activeQc, !!onSessionExpired]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = serverMessages === "show" ? value : undefined;
   let inner = <SettingsContext.Provider value={settings}>{children}</SettingsContext.Provider>;
-  if (serverMessages) inner = <FrappeMessagesProvider source={source} onAlert={onAlert}>{inner}</FrappeMessagesProvider>;
+  if (serverMessages) inner = <FrappeMessagesProvider source={source} onAlert={onAlert} realtime={settings.realtime}>{inner}</FrappeMessagesProvider>;
   inner = <FrappeContext.Provider value={value}>{inner}</FrappeContext.Provider>;
   return own ? <QueryClientProvider client={own}>{inner}</QueryClientProvider> : inner;
 }

@@ -77,6 +77,11 @@ export function createSocketRealtime(socket: SocketLike): RealtimePort & { dispo
         if (!s.size) { doctypeRooms.delete(doctype); socket.emit("doctype_unsubscribe", doctype); }
       };
     },
+    subscribeEvent(event, onEvent) {
+      const listener = (data: unknown) => onEvent(data);
+      socket.on(event, listener);
+      return () => { socket.off(event, listener); };
+    },
     dispose() {
       socket.off("doc_update", docUpdate);
       socket.off("docinfo_update", docinfoUpdate);

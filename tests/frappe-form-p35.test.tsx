@@ -579,6 +579,11 @@ describe("A43 server save errors on the fields they name (base_document.py:738-7
     act(() => ref.current!.setValue("assigned_by", "nobody@x.com")); // a script write: no client-side validate_link
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls("frappe.desk.form.save.savedocs")).toHaveLength(1));
+    // Desk's message dialog says it (0.11.0-dev.11); closing it leaves the field marked
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Could not find Assigned By");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const box = await screen.findByRole("combobox", { name: /Assigned By/ });
     await waitFor(() => expect(box.getAttribute("aria-invalid")).toBe("true"));
     const msgId = box.getAttribute("aria-describedby")!;
@@ -597,10 +602,11 @@ describe("A43 server save errors on the fields they name (base_document.py:738-7
     const ed = await screen.findByRole("textbox", { name: /Description/ });
     ed.innerHTML = "<p>Edited</p>"; fireEvent.input(ed); fireEvent.blur(ed);
     fireEvent.click(await screen.findByRole("button", { name: "Save" }));
-    // under the field (its message element), without the "Error:" prefix; the error box keeps the whole server text
-    const line = await screen.findByText("Value missing for ToDo: Description");
+    // under the field (its message element), without the "Error:" prefix; Desk's message dialog keeps the whole server text
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Error: Value missing for ToDo: Description");
+    const line = await screen.findByText("Value missing for ToDo: Description", { ignore: "[role=dialog] *" } as never);
     expect(line.id).toMatch(/-msg$/);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Error: Value missing for ToDo: Description");
   });
 
   it("FV.A43 fieldErrorsFromFrappeError: parent / child / translated labels; other errors map nothing", () => {

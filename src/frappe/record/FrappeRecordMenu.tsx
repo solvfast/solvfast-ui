@@ -25,6 +25,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { Messages } from "../../theme/messages";
 import type { DocInfo, FrappeDoc, MetaBundle, PermType } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
+import { useFrappeMessages } from "../feedback/messages";
 import { copyDoc } from "../form/model/copy";
 import { useDocAction } from "../hooks/useDocMutations";
 import { usePermissions } from "../hooks/usePermissions";
@@ -104,6 +105,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const can = props.permissions?.can ?? own.can;
   const [dialog, setDialog] = React.useState<null | "rename" | "print" | "email" | "remind">(null);
   const [notice, setNotice] = React.useState("");
+  const messages = useFrappeMessages();
   const roles = session?.user === "Administrator" ? [...(session.roles ?? []), "Administrator"] : session?.roles;
 
   const entries = formMenuItems({
@@ -221,7 +223,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>{t("recCancel")}</AlertDialogCancel>
               <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { setAskDelete(false); setNotice(""); void (run.delete() as Promise<unknown>).catch((err) => setNotice(err instanceof Error ? err.message : String(err))); }}>
+                onClick={() => { setAskDelete(false); setNotice(""); void (run.delete() as Promise<unknown>).catch((err) => { if (messages.showError) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
                 {t("r35Delete")}
               </AlertDialogAction>
             </AlertDialogFooter>

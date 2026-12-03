@@ -6,6 +6,24 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.11 — Desk's messages, errors and progress
+
+New, additive. Desk's feedback, through the message host every `FrappeProvider` renders:
+- A refused action — save, submit, cancel, delete, a workflow action — shows Desk's message dialog with the server's
+  title and text (`frappe.throw`, "Cannot delete or cancel because … is linked with …"), instead of a line on the page.
+  The field marks stay. "Modified after you opened it" keeps its inline box with Reload, and an expired session its
+  Log in. `useFrappeMessages().showError(error)` does the same for an app's own action.
+- "Server Error": a 500 whose response carries the traceback (`exc`, System Settings "Allow Error Traceback") shows
+  its last line, the possible source and the whole traceback as text, with "Copy error to clipboard".
+  `FrappeError.traceback` / `.excSource`; `FrappeApi.subscribeErrors`.
+- A save / submit / cancel says "Saved" / "Submitted" / "Cancelled" as Desk's alert (the alert region, or `onAlert`
+  — route it to the app's toaster); `useFrappeMessages().alert(text)`.
+- `frappe.publish_progress` shows a progress dialog (closes at 100 %, closable), when the provider's `realtime` port has
+  the new optional `subscribeEvent(event, handler)` — `createSocketRealtime` has it.
+- A nested `FrappeProvider` passes its alerts to the outer one (the app's toaster) unless it has its own `onAlert`.
+Changed tests: `frappe-form-p35` A43 and `frappe-lifecycle-rail` now read the refusal in the dialog.
+`tests/feedback-desk.test.tsx`.
+
 ## 0.11.0-dev.10 — Every list refreshes on its own
 
 New, additive. `FrappeProvider realtime={port}`: give the site's realtime connection once and every list below refreshes
