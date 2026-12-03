@@ -172,7 +172,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   // Connections (D-A3): the DocType's dashboard groups the user may read; with `hideWhenEmpty` also the real counts
   const connData = bundle ? connectionsFromMeta(bundle.meta) : null;
   const connObj = typeof connections === "object" ? connections : undefined;
-  const connItems = (connData?.transactions ?? []).flatMap((g) => g.items).filter((d) => !connObj?.canRead || connObj.canRead(d));
+  // 0.11.0 (fail closed, see FrappeConnections): only the linked DocTypes the host says the user may read — without
+  // `connections={{ canRead }}` there is no Connections tab (and no ⋯ Links entry)
+  const connItems = (connData?.transactions ?? []).flatMap((g) => g.items).filter((d) => !!connObj?.canRead && connObj.canRead(d));
   const savedName = doc && !doc.__islocal ? doc.name : undefined;
   const connCounts = useOpenCounts(doctype, savedName, connItems, { enabled: !!connObj?.hideWhenEmpty && !!connData?.fieldname, method: connData?.method });
   // no `fieldname` (nothing can be counted) or a failed count: the tab shows as without the option (it says why itself)

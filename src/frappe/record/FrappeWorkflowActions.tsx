@@ -19,7 +19,7 @@ import { stateEntries } from "./stateHistory";
 import { useWorkflow } from "./useWorkflow";
 import { lifecycleActions, lifecycleStates, workflowLifecycle } from "./workflow";
 import { LifecycleActions } from "../../record/LifecycleActions";
-import { lifecycleNext } from "../../record/lifecycle";
+import { lifecycleNext, visitedLifecyclePath } from "../../record/lifecycle";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useFrappeApi } from "../FrappeProvider";
@@ -185,8 +185,7 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   }
   if (variant === "rail") {
     // The record's path: the states it entered, oldest first (workflow logs / versions), ending with the current state.
-    const visited = [...(entries ?? new Map()).entries()].sort((a, b) => a[1].at - b[1].at).map(([id]) => id).filter((id) => id !== w.state);
-    const pathIds = [...visited, ...(w.state ? [w.state] : [])];
+    const pathIds = visitedLifecyclePath(entries ?? new Map(), w.state);
     const day = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
     const full = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
     const path: LifecycleRailStep[] = pathIds.map((id) => {

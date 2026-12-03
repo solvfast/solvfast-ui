@@ -90,3 +90,28 @@ describe("mandatory_depends_on fn: — the check matches what the form shows (DE
 });
 
 void vi; void FrappeProvider;
+
+describe("visitedLifecyclePath (DEDUP R11) — the record's own path, shared by FrappeWorkflowActions and SayrRecordPage", () => {
+  it("oldest first, current last and once", async () => {
+    const { visitedLifecyclePath } = await import("../src");
+    const h = new Map([["B", { at: 2 }], ["A", { at: 1 }], ["C", { at: 3 }]]);
+    expect(visitedLifecyclePath(h, "C")).toEqual(["A", "B", "C"]);
+    expect(visitedLifecyclePath(h, "D")).toEqual(["A", "B", "C", "D"]);
+    expect(visitedLifecyclePath(new Map(), undefined)).toEqual([]);
+  });
+});
+
+describe("PlaybookChecklist — touch rows (§6.11) and read-only", () => {
+  it("tickable step rows carry data-sf-touch (44 px on a coarse pointer); without can_tick the boxes are disabled, the steps visible", async () => {
+    const { PlaybookChecklist } = await import("../src/sayr");
+    const c = { name: "CL-1", playbook_title: "Repair", checks_done: 0, checks_total: 2, can_tick: false,
+      steps: [{ name: "s1", step_title: "Replace the faulty part", instruction: null, done_check: true, done: false, done_by: null },
+        { name: "s2", step_title: "Read the notes", instruction: null, done_check: false, done: false, done_by: null }] };
+    const r = render(theme(<PlaybookChecklist checklist={c} onTick={() => {}} />));
+    const rows = r.container.querySelectorAll("li");
+    expect(rows[0].hasAttribute("data-sf-touch")).toBe(true);
+    expect(rows[1].hasAttribute("data-sf-touch")).toBe(false);
+    expect((r.getByRole("checkbox") as HTMLButtonElement).disabled).toBe(true);
+    expect(r.getByText("Replace the faulty part")).toBeTruthy();
+  });
+});

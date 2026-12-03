@@ -47,6 +47,15 @@ export function buildRefusalMessages(error: FrappeError, o: {
 /** Kinds a person must read before going on (round-2 rule D-01..D-07): Desk's message dialog. Transient / server kinds
  *  (network, server, rate_limited, unavailable, too_large, session_expired) are not refusals: the caller's own error
  *  state, a toast, a retry. */
+/** 0.11.0 (DEDUP R12, one decision): kinds a FORM resolves in place rather than in the refusal dialog — a timestamp
+ *  conflict shows the form's inline "Reload" box (Desk-like). `createRefusalDialogs` keeps the error for these
+ *  (`keepsFormDetail`) so the form can still show it. */
+export const FORM_INLINE_KINDS: readonly FrappeErrorKind[] = ["timestamp"];
+
+/** Is this a blocking refusal that a FORM shows in the refusal dialog (blocking, and not resolved in place)? */
+export const isFormDialogRefusal = (e: unknown): boolean =>
+  isBlockingRefusalError(e) && !FORM_INLINE_KINDS.includes((e as { kind?: FrappeErrorKind }).kind as FrappeErrorKind);
+
 export const DEFAULT_BLOCKING_KINDS: readonly FrappeErrorKind[] = ["validation", "mandatory", "link", "duplicate", "timestamp", "permission", "not_found", "csrf"];
 
 /**

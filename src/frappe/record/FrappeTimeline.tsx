@@ -9,6 +9,7 @@
  * stays behind `allowPublish`); a failed docinfo / meta load is a `FrappeErrorState` with Retry (re-reads docinfo / meta);
  * docinfo `document_email` shows Desk's "Add to this activity by mailing to {0}" line (form_timeline.js:92-116).
  */
+import { canPublishComment } from "./comments";
 import * as React from "react";
 import { CalendarDays, Copy, Mail, MoreHorizontal, Phone } from "lucide-react";
 import { useFrappeTranslate } from "../services/useTranslate";
@@ -161,7 +162,8 @@ export function FrappeTimeline({
         onEditComment={async (item, html) => { await actions.updateComment.mutateAsync({ doctype: doc.doctype, name: doc.name, commentName: item.id, content: html }); }}
         onDeleteComment={async (item) => { await actions.deleteComment.mutateAsync({ doctype: doc.doctype, name: doc.name, commentName: item.id }); }}
         {...(allowPublish ? {
-          canPublish: (item: TimelineItem) => !!user && (item.actorId === user || !!isSystemManager),
+          // DEDUP R6: the one comment-publish rule (comments.ts canPublishComment)
+          canPublish: (item: TimelineItem) => canPublishComment(item.actorId, user, { isSystemManager: !!isSystemManager } as never),
           onTogglePublish: async (item: TimelineItem, publish: boolean) => {
             await c.call(COMMENT_PUBLICITY_METHOD, { name: item.id, publish });
             await applyDocInfoChange(qc, doc.doctype, doc.name);

@@ -38,7 +38,10 @@ export function FrappeConnections({ meta, doc, canRead, canCreate, onOpenList, l
   const { t } = useLocale();
   const data = React.useMemo(() => connectionsFromMeta(meta), [meta]);
   const groupsAll = React.useMemo(
-    () => (data?.transactions ?? []).map((g) => ({ label: g.label, items: g.items.filter((d) => !canRead || canRead(d)) })).filter((g) => g.items.length),
+    // 0.11.0 (owner task §5, Lead decision — security compatibility change): fail closed. get_open_count counts linked
+    // records WITHOUT the target's permissions, so a linked DocType is listed (with its count) only when the host says the
+    // user may read it (`canRead`, e.g. from boot `user.can_read`); without `canRead` nothing is listed (the tab goes).
+    () => (data?.transactions ?? []).map((g) => ({ label: g.label, items: canRead ? g.items.filter((d) => canRead(d)) : [] })).filter((g) => g.items.length),
     [data, canRead],
   );
   const items = React.useMemo(() => groupsAll.flatMap((g) => g.items), [groupsAll]);
@@ -54,7 +57,8 @@ export function FrappeConnections({ meta, doc, canRead, canCreate, onOpenList, l
       return {
         id: d, label: labelFor?.(d) ?? d,
         count: c ? c.count : undefined, openCount: c?.openCount,
-        canCreate: !!onNew && (canCreate ? canCreate(d) : true),
+        // create on the TARGET: only when the host says so (`canCreate`); unknown → no "+"
+        canCreate: !!onNew && !!canCreate && canCreate(d),
         href: target && listHref ? listHref(d, target) : undefined,
       };
     }),

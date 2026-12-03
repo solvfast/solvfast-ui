@@ -177,12 +177,12 @@ describe("GAP-08 rail extras (railExtras)", () => {
     const DASH: DocTypeMeta = { ...RICH, __dashboard: { fieldname: "ticket", transactions: [{ label: "Related", items: ["ToDo"] }], non_standard_fieldnames: {}, internal_links: {} } } as DocTypeMeta;
     let count = 3;
     const handlers = { "frappe.desk.notifications.get_open_count": () => ({ message: { count: { external_links_found: [{ doctype: "ToDo", count, open_count: 0 }], internal_links_found: [] } } }) };
-    const a = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true } } });
+    const a = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true, canRead: () => true } } });
     expect(await screen.findByRole("tab", { name: /Connections/ })).toBeTruthy();
     expect(a.calls("frappe.desk.notifications.get_open_count")[0]!.args).toMatchObject({ doctype: "Ticket Bug", name: "TKT-00008" });
     a.unmount();
     count = 0;
-    const b = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true } } });
+    const b = mountPage({ meta: DASH, docs: [richDoc], handlers, props: { connections: { hideWhenEmpty: true, canRead: () => true } } });
     await waitFor(() => expect(b.calls("frappe.desk.notifications.get_open_count").length).toBe(1));
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByRole("tab", { name: /Connections/ })).toBeNull();
