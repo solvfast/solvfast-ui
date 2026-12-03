@@ -50,13 +50,22 @@ export function aliasOf(raw: string): string {
   if (raw === "demo-app-shell-breadcrumbs") return "demo/app-shell/breadcrumbs";
   if (raw === "demo-app-shell-page-header") return "demo/app-shell/page-header";
   if (raw === "demo-perm-app") return "demo/perm-app";
+  // the playground's frame carries its profile in the address (works without storage)
+  const app = /^demo-perm-app-([a-z-]+)$/.exec(raw);
+  if (app && PERM_PROFILES.has(app[1])) { storeProfile(app[1] as ProfileId); return "demo/perm-app"; }
   if (raw === "demo-assistant-panel") return "demo/assistant-panel";
   return raw;
 }
 const readHash = () => aliasOf(decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("?")[0]);
 /** A plain inner-section id → [page id, inner id] (the longest page id that prefixes it). */
+/** Inner sections whose page id is not their prefix. */
+const INNER: Record<string, string> = {
+  "ref-sayr-new": "ref-sayr-create", "ref-code-editor": "ref-optional-fields", "ref-geolocation-map": "ref-optional-fields",
+  "form-builder": "type-config", "type-field-picker": "type-config",
+};
 function pageOf(id: string): [string, string | null] | null {
   if (IDS.has(id)) return [id, null];
+  if (INNER[id] && IDS.has(INNER[id])) return [INNER[id], id];
   let best = "";
   for (const p of IDS) if (id.startsWith(`${p}-`) && p.length > best.length) best = p;
   return best ? [best, id] : null;

@@ -138,11 +138,13 @@ function AppFrame({ p }: { p: PlaygroundProfile }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={phone ? "outline" : "default"} className="gap-1.5" onClick={() => setPhone(false)} aria-pressed={!phone}><Monitor className="size-4" aria-hidden />{tr(l("Desktop width", "عرض سطح المكتب"))}</Button>
         <Button size="sm" variant={phone ? "default" : "outline"} className="gap-1.5" onClick={() => setPhone(true)} aria-pressed={phone} data-testid="perm-phone-frame"><Smartphone className="size-4" aria-hidden />{tr(l("Phone frame (390 px)", "إطار الهاتف (390 بكسل)"))}</Button>
-        <a className="text-xs font-medium text-primary hover:underline" href="#demo-perm-app" target="_blank" rel="noreferrer">{tr(l("Open full screen", "فتح بملء الشاشة"))}</a>
+        <a className="text-xs font-medium text-primary hover:underline" href={`#demo-perm-app-${p.id}`} target="_blank" rel="noreferrer">{tr(l("Open full screen", "فتح بملء الشاشة"))}</a>
       </div>
+      <div className={cn(phone ? "max-w-full overflow-x-auto" : "")}>
       <div className={cn("overflow-hidden rounded-2xl border border-border", phone && "mx-auto w-fit rounded-[28px] border-[10px] border-foreground/80")}>
-        <iframe key={`${p.id}-${phone}`} src="./#demo-perm-app" title={tr(l("Service Desk app under the selected profile", "تطبيق مكتب الخدمة بالملف المختار"))}
+        <iframe key={`${p.id}-${phone}`} src={`./#demo-perm-app-${p.id}`} title={tr(l("Service Desk app under the selected profile", "تطبيق مكتب الخدمة بالملف المختار"))}
           data-testid="perm-app-frame" className={cn("block bg-background", phone ? "h-[844px] w-[390px]" : "h-[640px] w-full")} />
+      </div>
       </div>
     </div>
   );

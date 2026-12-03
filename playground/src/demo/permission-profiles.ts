@@ -96,7 +96,7 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
     blurb: l("Sara — Support Manager: every right on Service Request incl. permlevel 1; every lifecycle action; ticks playbook steps.", "سارة — مديرة الدعم: كل الحقوق على طلب الخدمة بما فيها permlevel 1؛ كل إجراءات دورة الحياة؛ تؤشّر خطوات الكتيّب."),
     permissions: sim("sara@example.com", "Sara Q", ["Support Manager"]), sayr: { canAct: true, canTick: true }, developerMode: true, record: "SR-0001",
     expect: [
-      l("Form: Save and Submit present; every field editable; Estimated cost and Internal notes visible; Parts table has Add row / Delete", "النموذج: حفظ واعتماد ظاهران؛ كل الحقول قابلة للتعديل؛ التكلفة التقديرية والملاحظات الداخلية ظاهرة؛ جدول القطع فيه إضافة صف وحذف"),
+      l("Form: Submit present (Save once a field changes); every field editable; Estimated cost and Internal notes visible; Parts table has Add row / Delete", "النموذج: «اعتماد» ظاهر («حفظ» بعد تغيير حقل)؛ كل الحقول قابلة للتعديل؛ التكلفة التقديرية والملاحظات الداخلية ظاهرة؛ جدول القطع فيه إضافة صف وحذف"),
       l("⋯ menu: Duplicate, Rename, Delete …; list: + Add, Actions with Edit, Export, Submit, Cancel, Delete", "قائمة ⋯: تكرار وإعادة تسمية وحذف…؛ القائمة: + إضافة والإجراءات مع التعديل والتصدير والاعتماد والإلغاء والحذف"),
       l("Sayr record: Lifecycle Actions trigger with its valid transitions; playbook steps tickable", "سجل صاير: زر إجراءات دورة الحياة مع الانتقالات الصالحة؛ خطوات الكتيّب قابلة للتأشير"),
       l("No traceback (Support Manager is not an authorized diagnostics role)", "لا يوجد تتبّع (مدير الدعم ليس دوراً مخوّلاً للتشخيص)"),
@@ -148,7 +148,7 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
     // RT-0001 (the Sayr record) is not his: the fake engine offers him no transition and no tick there
     sayr: { canAct: false, canTick: false }, developerMode: true, record: "SR-0004",
     expect: [
-      l("Record picker: SR-0004 (his) editable with Save; SR-0005 (not his) read-only — each record's own docinfo, never another's", "منتقي السجل: SR-0004 (له) قابل للتعديل؛ SR-0005 (ليس له) للقراءة فقط — صلاحيات كل سجل من docinfo الخاص به"),
+      l("Record picker: SR-0004 (his) editable (Submit; Save once a field changes); SR-0005 (not his) read-only — each record's own docinfo, never another's", "منتقي السجل: SR-0004 (له) قابل للتعديل؛ SR-0005 (ليس له) للقراءة فقط — صلاحيات كل سجل من docinfo الخاص به"),
       l("List: select SR-0004 and SR-0005 → Delete → the server refuses SR-0005; the bar reports it as failed and keeps it", "القائمة: حدّد SR-0004 و SR-0005 ← حذف ← يرفض الخادم SR-0005 ويُبلَّغ عنه كفاشل"),
     ],
   },
@@ -173,13 +173,14 @@ const PROFILE_DATA: Record<ProfileId, Omit<PlaygroundProfile, "absent" | "presen
 
 /** The names each profile must not / must offer (EN|AR as the DS labels them: messages.ts). */
 const NAMES: Record<ProfileId, { absent: string[]; present: string[] }> = {
-  full: { absent: [], present: ["Submit", "اعتماد"] },
-  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل", "Attach a file", "Add a tag", "Remove tag onsite", "Add to ToDo", "Share this document", "إرفاق ملف", "إضافة وسم", "إزالة الوسم onsite", "إضافة إلى المهام", "مشاركة هذا المستند"], present: [] },
-  "restricted-actions": { absent: ["Submit", "اعتماد", "Delete", "حذف", "Export", "تصدير", "Amend"], present: [] },
-  "zero-transitions": { absent: ["Submit", "اعتماد"], present: [] },
+  // positive controls: every name another profile must not see is reachable here
+  full: { absent: [], present: ["Submit", "اعتماد", "Delete", "حذف", "Duplicate", "Rename", "Add Row", "إضافة صف", "Attach a file", "إرفاق ملف", "Add a tag", "إضافة وسم", "Share this document", "مشاركة هذا المستند", "Export", "تصدير", "Import", "استيراد"] },
+  "read-only": { absent: ["Save", "حفظ", "Submit", "اعتماد", "Delete", "حذف", "Add Row", "إضافة صف", "Add row", "Duplicate", "Rename", "Export", "تصدير", "Amend", "Edit", "تعديل", "Attach a file", "Add a tag", "Remove tag onsite", "Share this document", "إرفاق ملف", "إضافة وسم", "إزالة الوسم onsite", "مشاركة هذا المستند"], present: [] },
+  "restricted-actions": { absent: ["Submit", "اعتماد", "Delete", "حذف", "Export", "تصدير", "Amend"], present: ["Save", "حفظ"] },
+  "zero-transitions": { absent: ["Submit", "اعتماد"], present: ["Save", "حفظ"] },
   "limited-fields": { absent: [], present: ["Submit", "اعتماد"] },
   "mixed-records": { absent: [], present: [] },
-  admin: { absent: [], present: ["Submit", "اعتماد"] },
+  admin: { absent: [], present: ["Submit", "اعتماد", "Customize", "User Permissions", "Role Permissions Manager", "Import", "استيراد"] },
   developer: { absent: [], present: ["Submit", "اعتماد", "Show traceback", "عرض تتبع الخطأ"] },
 };
 const TRACEBACK = ["Show traceback", "عرض تتبع الخطأ"];
@@ -192,12 +193,16 @@ export const PROFILES = Object.fromEntries(PROFILE_ORDER.map((id) => [id, {
 /** The playground's extra users (the simulator's User list gets them). */
 export const PLAYGROUND_USERS = ["hana@example.com", "dev@example.com"];
 
+/** The chosen profile: localStorage when the host allows it, else this module's memory (a host may block storage). */
+let memory: ProfileId | null = null;
 export function readProfile(): ProfileId {
   try {
     const v = localStorage.getItem(PROFILE_STORAGE_KEY) as ProfileId | null;
-    return v && PROFILE_ORDER.includes(v) ? v : "full";
-  } catch { return "full"; }
+    if (v && PROFILE_ORDER.includes(v)) return v;
+  } catch { /* storage blocked */ }
+  return memory ?? "full";
 }
 export function storeProfile(id: ProfileId) {
-  try { localStorage.setItem(PROFILE_STORAGE_KEY, id); } catch { /* storage blocked */ }
+  memory = id;
+  try { localStorage.setItem(PROFILE_STORAGE_KEY, id); } catch { /* storage blocked: memory only */ }
 }
