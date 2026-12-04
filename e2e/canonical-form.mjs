@@ -75,6 +75,21 @@ async function run(lang, width) {
     await radioIn("ref-form-record", 1).click();
     await doc();
   });
+  if (width >= 768) await step("liveCollapsible: Priority Low closes Escalation only while the toggle is on", async () => {
+    const esc = form.getByRole("button", { name: /Escalation/ }).first();
+    const setPriority = async (v) => { await form.getByRole("combobox", { name: /^Priority/ }).first().click(); await page.getByRole("option", { name: v, exact: true }).click(); };
+    if ((await esc.getAttribute("aria-expanded")) !== "true") throw new Error("Escalation not open on an Urgent record");
+    await setPriority("Low");
+    await page.waitForFunction(() => document.querySelector('#ref-form [data-testid="ref-form"] button[aria-expanded="false"]')?.textContent?.includes("Escalation"), null, { timeout: 5000 });
+    await sec.locator('[data-prop-toggle="liveCollapsible"]').click();
+    await setPriority("Urgent");
+    await page.waitForTimeout(500);
+    if ((await esc.getAttribute("aria-expanded")) !== "false") throw new Error("Escalation re-opened without liveCollapsible");
+    await sec.locator('[data-prop-toggle="liveCollapsible"]').click();
+    await radioIn("ref-form-record", 0).click();
+    await radioIn("ref-form-record", 1).click();
+    await doc();
+  });
   await step("viewOnly reaches FrappeForm", async () => {
     await form.getByRole("textbox", { name: /^Subject/ }).first().waitFor({ timeout: 10_000 });
     await sec.locator('[data-prop-toggle="viewOnly"]').click();
@@ -152,6 +167,22 @@ async function run(lang, width) {
 }
 
 for (const width of [1280, 390]) for (const lang of ["en", "ar"]) await run(lang, width);
+// 360 px: no horizontal overflow on the page and with each record state / data state (EN and AR)
+for (const lang of ["en", "ar"]) {
+  const { ctx, page } = await open(lang, 360);
+  const fails = [];
+  await page.goto(`${BASE}#ref-form`);
+  const sec = page.locator("#ref-form");
+  await sec.getByTestId("ref-form").getByText("Chiller not cooling on floor 3").first().waitFor({ timeout: 20_000 });
+  const check = async (what) => { await page.waitForTimeout(600); const o = await overflow(page); if (o > 0) fails.push(`${what}: ${o}px overflow`); };
+  await check("Draft");
+  for (const i of [0, 2, 4, 5]) { await sec.getByTestId("ref-form-record").getByRole("radio").nth(i).click(); await check(`record ${i}`); }
+  for (const t of ["Pricing", "More types"]) { await sec.getByTestId("ref-form").getByRole("tab", { name: t }).click().catch(() => {}); await check(`tab ${t}`); }
+  for (const i of [3, 0]) { await sec.getByTestId("canonical-data-state").getByRole("radio").nth(i).click(); await check(`data ${i}`); }
+  await ctx.close();
+  results.push({ lang, width: 360, fails });
+  console.log(`${fails.length ? "✖" : "✔"} ref-form 360 ${lang}${fails.length ? `\n    ${fails.join("\n    ")}` : ""}`);
+}
 await browser.close();
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(results, null, 2));
 const failed = results.filter((r) => r.fails.length).length;

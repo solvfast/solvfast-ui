@@ -68,6 +68,8 @@ export interface FormConfig {
   fieldTypeParity: boolean;
   liveCollapsible: boolean;
   fieldControls: boolean;
+  alsoSave?: boolean;
+  guardUnload?: boolean;
 }
 
 /** The JSX of the form exactly as configured by the page's toggles. */
@@ -77,6 +79,8 @@ export function configCode(c: FormConfig): string {
     `<FrappeForm doctype="Service Request"${c.name ? ` name="${c.name}"` : ""}`,
     flags.length ? `  ${flags.join(" ")}` : "",
     c.editing === "section" ? `  sectionEdit editScope="section"` : c.editing === "record" ? `  sectionEdit editScope="record"` : "",
+    c.alsoSave ? `  alsoSave={{ dirty: hostDirty, save: saveHostValue }}` : "",
+    c.guardUnload === false ? `  guardUnload={false}` : "",
     `  events={{ run_diagnostics: onRunDiagnostics }}`,
     `  toolbarExtra={<CustomActions />} menu={{ … }} connections={{ hideWhenEmpty: true, canRead, canCreate }}`,
     `/>`,

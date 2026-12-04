@@ -111,7 +111,7 @@ export function RefFormPage() {
     save: async () => (ctrl.current ? ctrl.current.save() : false),
     onLeave: (how) => push(`Back to the list → ${how}`),
   });
-  const config = { ...cfg, name: opened };
+  const config = { ...cfg, name: opened, alsoSave: alsoSaveOn, guardUnload };
 
   return (
     <div className="space-y-10">

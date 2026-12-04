@@ -86,15 +86,16 @@ function seedMoreTypes(site: RefSite) {
 /** Every role of the Playground profiles. */
 const PLAYGROUND_ROLES = ["Support Manager", "Support Viewer", "Support Agent", "Support Editor", "Support Lead", "Support Owner"];
 /**
- * Contact (the Customer link target) readable by every Playground role. The stock Contact meta lets "All" read and
- * create only its OWN contacts (if_owner), and the reference site was only browsed as the Administrator before: under a
- * profile the Customer search and Advanced Search would find nobody else's contacts. Creating stays the stock "All"
+ * The link targets Contact (Customer, Reference) and User (Engineer, Watchers) readable by every Playground role. The
+ * stock Contact meta lets "All" read and create only its OWN contacts (if_owner), the simulated User meta lets a
+ * non-manager find only himself, and the reference site was only browsed as the Administrator before: under a profile
+ * the Customer / Engineer / Watchers searches and Advanced Search would find nobody else. Creating stays the stock "All"
  * row (Quick Entry works for every user, as in Frappe). Applied to this site's own (cloned) meta only.
  */
-function grantContact(site: RefSite) {
+function grantLinkTargets(site: RefSite) {
   for (const bundle of Object.values(site.transport.store.meta)) {
     for (const m of bundle) {
-      if (m.name !== "Contact") continue;
+      if (m.name !== "Contact" && m.name !== "User") continue;
       m.permissions = [...(m.permissions ?? []), ...PLAYGROUND_ROLES.map((role): DocPerm => ({ role, permlevel: 0, read: 1, select: 1, report: 1 }))];
     }
   }
@@ -124,7 +125,7 @@ export function createFormSite(o: FormSiteOptions): RefSite {
       latency: ds.latency, handlers: { ...mine, ...ds.handlers },
     });
     seedMoreTypes(site);
-    grantContact(site);
+    grantLinkTargets(site);
     if (o.record === "amended") seedAmended(site);
     return site;
   }, o.state, { scope: "doc", errorStatus: o.errorStatus, doctypes: [SR] });

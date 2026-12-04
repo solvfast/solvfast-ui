@@ -86,6 +86,8 @@ describe("FORM.site the controls change the simulated backend's inputs", () => {
       const site = createFormSite(opts({ profile: PROFILES[id] }));
       const r = await site.transport("frappe.desk.search.search_link", { doctype: "Contact", txt: "Mona" });
       expect(JSON.stringify(r), id).toContain("Mona Haddad");
+      const users = await site.transport("frappe.desk.search.search_link", { doctype: "User", txt: "o" });
+      expect(JSON.stringify(users), id).toContain("omar@example.com");
       expect(site.transport.permissions?.hasPermission("Contact", "create"), id).toBe(create);
     }
   });
@@ -254,5 +256,129 @@ describe("FORM.page the canonical page", () => {
       expect(FORM_ADVANCED.some((x) => x.id === id), `brief id ${id}`).toBe(true);
     }
     for (const id of ["record-page-crm", "ref-record", "ref-sayr", "search-combobox", "editor-stepper-p35"]) expect(ids.has(id), id).toBe(true);
+  });
+});
+
+describe("FORM.perm no mutation control leaks in the page's extra states (fail closed)", () => {
+  const pick = (group: string, name: RegExp) => fireEvent.click(radio(group, name));
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 300)));
+
+  it("FORM.perm.1 read-only × New: no Save; read-only × Cancelled / Amended and restricted-actions × Cancelled: no Amend", async () => {
+    // positive control: Full access is offered Amend on the cancelled record
+    mount("full");
+    await waitForDoc();
+    pick("ref-form-record", /^Cancelled/);
+    await waitFor(() => expect(byName("Amend").length).toBeGreaterThan(0), { timeout: 10_000 });
+    cleanup();
+    mount("read-only");
+    await waitForDoc();
+    pick("ref-form-record", /^New/);
+    await within(form()).findAllByText(/New Service Request|Not Saved/i, {}, { timeout: 10_000 });
+    await settle();
+    expect(byName("Save")).toHaveLength(0);
+    for (const rec of [/^Cancelled/, /^Amended/]) {
+      pick("ref-form-record", rec);
+      await within(form()).findAllByText(/SR-0003/, {}, { timeout: 10_000 });
+      await settle();
+      expect(byName("Amend"), String(rec)).toHaveLength(0);
+      expect(byName("Save"), String(rec)).toHaveLength(0);
+    }
+    cleanup();
+    mount("restricted-actions");
+    await waitForDoc();
+    pick("ref-form-record", /^Cancelled/);
+    await within(form()).findAllByText(/SR-0003/, {}, { timeout: 10_000 });
+    await settle();
+    expect(byName("Amend")).toHaveLength(0);
+  });
+
+  it("FORM.perm.2 Workflow SR-0004: Approve reachable under Full access, no workflow action under No lifecycle transitions", async () => {
+    const wfButtons = () => within(form()).queryAllByRole("button", { name: /Approve|Reject|^Actions/ });
+    mount("full");
+    await waitForDoc();
+    pick("ref-form-record", /SR-0004/);
+    await within(form()).findAllByText("Pending Approval", {}, { timeout: 10_000 });
+    await waitFor(() => expect(wfButtons().length).toBeGreaterThan(0), { timeout: 10_000 });
+    cleanup();
+    mount("zero-transitions");
+    await waitForDoc();
+    pick("ref-form-record", /SR-0004/);
+    await within(form()).findAllByText("Pending Approval", {}, { timeout: 10_000 });
+    await settle();
+    expect(wfButtons()).toHaveLength(0);
+    expect(byName("Submit")).toHaveLength(0);
+  });
+
+  it("FORM.perm.3 read-only × By section / Whole record: no Edit; read-only × alsoSave with a changed host value: no Save", async () => {
+    mount("read-only");
+    await waitForDoc();
+    for (const mode of [/By section/, /Whole record/]) {
+      pick("ref-form-editing", mode);
+      await waitForDoc();
+      await settle();
+      expect(form().querySelector("[data-section-edit]"), String(mode)).toBeNull();
+      expect(form().querySelector("[data-record-edit]"), String(mode)).toBeNull();
+      expect(within(form()).queryAllByRole("button", { name: /^(Edit|تعديل)$/ }), String(mode)).toHaveLength(0);
+    }
+    pick("ref-form-editing", /Desk form/);
+    fireEvent.click(document.querySelector('[data-prop-toggle="alsoSave"]')!);
+    fireEvent.change(screen.getByLabelText(/Host field/), { target: { value: "changed" } });
+    await settle();
+    expect(byName("Save")).toHaveLength(0);
+  });
+});
+
+describe("FORM.toggles the remaining toggles reach the component", () => {
+  it("FORM.toggles.1 gridParity → row drag handles; fieldControls → CodeEditor in Notes › Technical", async () => {
+    mount();
+    await waitForDoc();
+    openTab("Pricing");
+    await waitFor(() => expect(form().querySelector("[data-row-drag-handle]")).not.toBeNull(), { timeout: 10_000 });
+    fireEvent.click(document.querySelector('[data-prop-toggle="gridParity"]')!);
+    await waitFor(() => expect(form().querySelector("[data-row-drag-handle]")).toBeNull());
+    openTab("Notes");
+    const tech = within(form()).getByRole("button", { name: /Technical/ });
+    if (tech.getAttribute("aria-expanded") === "false") fireEvent.click(tech);
+    await waitFor(() => expect(form().querySelector(".cm-editor")).not.toBeNull(), { timeout: 10_000 });
+    fireEvent.click(document.querySelector('[data-prop-toggle="fieldControls"]')!);
+    await waitFor(() => expect(form().querySelector(".cm-editor")).toBeNull());
+  });
+
+  it("FORM.toggles.2 alsoSave: a changed host value makes the form not saved and Save runs alsoSave.save()", async () => {
+    mount();
+    await waitForDoc();
+    fireEvent.click(document.querySelector('[data-prop-toggle="alsoSave"]')!);
+    expect(document.body.textContent).toContain("alsoSave={{ dirty: hostDirty, save: saveHostValue }}");
+    fireEvent.change(screen.getByLabelText(/Host field/), { target: { value: "Bring two ladders" } });
+    const save = await waitFor(() => { const b = byName("Save"); expect(b.length).toBeGreaterThan(0); return b[0]; }, { timeout: 10_000 });
+    fireEvent.click(save);
+    await screen.findByText(/alsoSave.save\(\) → host value "Bring two ladders" stored/, {}, { timeout: 10_000 });
+  });
+
+  it("FORM.toggles.3 guardUnload: with unsaved changes beforeunload is prevented only while the toggle is on", async () => {
+    mount();
+    await waitForDoc();
+    const subject = await within(form()).findByRole("textbox", { name: /^Subject/ });
+    fireEvent.change(subject, { target: { value: "Dirty" } });
+    fireEvent.blur(subject);
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    const fire = () => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    expect(fire()).toBe(false);
+    fireEvent.click(document.querySelector('[data-prop-toggle="guardUnload"]')!);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(fire()).toBe(true);
+    expect(document.body.textContent).not.toContain("guardUnload={false}");
+  });
+
+  it("FORM.toggles.4 another user's change while dirty: the newer-copy notice with Reload, the edits kept", async () => {
+    mount();
+    await waitForDoc();
+    const subject = await within(form()).findByRole("textbox", { name: /^Subject/ });
+    fireEvent.change(subject, { target: { value: "Mine, unsaved" } });
+    fireEvent.blur(subject);
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    fireEvent.click(screen.getByTestId("ref-form-other-save"));
+    await screen.findAllByText(/modified after you (have )?opened it/i, {}, { timeout: 10_000 });
+    expect((within(form()).getByRole("textbox", { name: /^Subject/ }) as HTMLInputElement).value).toBe("Mine, unsaved");
   });
 });

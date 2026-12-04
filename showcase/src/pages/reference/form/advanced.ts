@@ -36,4 +36,5 @@ export const FORM_ADVANCED: AdvancedExample[] = [
   { id: "responsive-overlays", title: l("Phone sheets and overlays", "أوراق الهاتف والنوافذ"), what: l("Dialogs as bottom sheets and child-table cards on a phone.", "الحوارات كأوراق سفلية وبطاقات الجداول الفرعية.") },
   { id: "rich-text", title: l("Rich text sanitising", "تعقيم النص المنسّق"), what: l("RichTextEditor / RichText with the XSS sanitisation sample (#editor-stepper-p35: the editor's imperative handle).", "عيّنة التعقيم من XSS.") },
   { id: "frappe-workflow", title: l("Frappe Workflow", "سير عمل فرابيه"), what: l("Workflow actions, transitions and states on their own DocType.", "إجراءات سير العمل وانتقالاته وحالاته.") },
+  { id: "frappe-list-view", title: l("List meta helpers (frappe/meta.ts)", "مساعدات بيانات القائمة"), what: l("buildFrappeListMeta / columnsFromMeta / filterFieldsFromMeta: list-area code that lives in the form folder (ARCH-FV F12), shown by FrappeListView.", "شيفرة القائمة الموجودة في مجلد النموذج، يعرضها FrappeListView.") },
 ];
