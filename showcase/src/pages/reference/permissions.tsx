@@ -24,46 +24,17 @@ import { SayrRecordPage } from "../../../../src/sayr";
 import { createSayrSite, REPAIR, SAYR_NOW } from "../../../../playground/src/demo/sayr-site";
 import { SR } from "../../../../playground/src/demo/reference-site";
 import {
-  PLAYGROUND_PERMS, PLAYGROUND_SR, PLAYGROUND_USERS, PLAYGROUND_WORKFLOW, PROFILES, PROFILE_ORDER, readProfile, storeProfile,
+  PLAYGROUND_PERMS, PLAYGROUND_SR, PLAYGROUND_USERS, PLAYGROUND_WORKFLOW, PROFILES, readProfile, storeProfile,
   type PlaygroundProfile, type ProfileId,
 } from "../../../../playground/src/demo/permission-profiles";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
 import { RefProvider, RequestLog, simRights, useLog, useRefSite } from "./shared";
+import { ProfileSwitch } from "../../demos/canonical/ProfileSwitch";
 
 const TRACE = "Traceback (most recent call last):\n  File \"apps/frappe/frappe/app.py\", line 114, in application\n    response = frappe.api.handle(request)\n  File \"apps/service_desk/service_desk/doctype/service_request/service_request.py\", line 42, in validate\n    frappe.throw(_(\"Estimated cost exceeds the approval limit\"))\nfrappe.exceptions.ValidationError: Estimated cost exceeds the approval limit";
 const refusals = createRefusalDialogs();
-
-/** The profile switcher: a radiogroup (arrow keys move and select, as a native radio group does). */
-function ProfileSwitch({ value, onChange }: { value: ProfileId; onChange: (v: ProfileId) => void }) {
-  const tr = useTr();
-  const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
-  const onKey = (e: React.KeyboardEvent, i: number) => {
-    const rtl = document.documentElement.dir === "rtl";
-    const step = e.key === "ArrowDown" || e.key === (rtl ? "ArrowLeft" : "ArrowRight") ? 1 : e.key === "ArrowUp" || e.key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const n = (i + step + PROFILE_ORDER.length) % PROFILE_ORDER.length;
-    onChange(PROFILE_ORDER[n]);
-    refs.current[n]?.focus();
-  };
-  return (
-    <div role="radiogroup" aria-label={tr(l("Simulated user profile", "ملف المستخدم المحاكى"))} data-perm-profiles="" className="flex flex-wrap gap-1.5">
-      {PROFILE_ORDER.map((id, i) => {
-        const on = id === value;
-        return (
-          <button key={id} ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
-            data-perm-profile-id={id} onClick={() => onChange(id)} onKeyDown={(e) => onKey(e, i)}
-            className={cn("min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent")}>
-            {tr(PROFILES[id].label)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function Facts({ p }: { p: PlaygroundProfile }) {
   const tr = useTr();
