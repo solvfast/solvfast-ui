@@ -3,6 +3,8 @@
  *   node e2e/deeplinks.mjs <base-url> <hash-list-file> <out.json>
  * Hash list: one address per line (without '#'). Kinds:
  *   page id        → `#<id>-content h3` visible
+ *   page alias     → (showcase/src/doc/anchor-map.ts PAGE_ALIASES, e.g. form-view → ref-form) the TARGET page's
+ *                    `#<target>-content h3` visible, the same check as a page id
  *   inner id       → element `#<id>` attached and visible after the alias scrolls to it
  *   perm-<p>       → `[data-perm-profile="<p>"]` present (Permissions Playground with that profile)
  *   demo-…         → the full-screen demo rendered (body has a [data-demo] / iframe / main landmark, no "unknown section")
@@ -19,7 +21,11 @@ const PAGE_IDS = new Set([...routes.matchAll(/\bid: "([a-z0-9-]+)"/g)].map((m) =
 for (const f of fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url))) {
   const m = /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f); if (m && m[1] !== "responsive-layout") PAGE_IDS.add(m[1]);
 }
-const kindOf = (h) => /^vp\d{3,4}-/.test(h) ? "viewport" : /^perm-/.test(h) ? "perm" : /^demo-/.test(h) ? "demo" : PAGE_IDS.has(h) ? "page" : "inner";
+// descriptive page aliases (canonical consolidation): `"alias": "page-id"` lines of PAGE_ALIASES in doc/anchor-map.ts
+const aliasSrc = fs.existsSync(new URL("../showcase/src/doc/anchor-map.ts", import.meta.url)) ? fs.readFileSync(new URL("../showcase/src/doc/anchor-map.ts", import.meta.url), "utf8") : "";
+const aliasBlock = /PAGE_ALIASES[^{]*\{([^}]*)\}/.exec(aliasSrc)?.[1] ?? "";
+const PAGE_ALIASES = new Map([...aliasBlock.matchAll(/"([a-z0-9-]+)":\s*"([a-z0-9-]+)"/g)].map((m) => [m[1], m[2]]).filter(([, to]) => PAGE_IDS.has(to)));
+const kindOf = (h) => /^vp\d{3,4}-/.test(h) ? "viewport" : /^perm-/.test(h) ? "perm" : /^demo-/.test(h) ? "demo" : PAGE_IDS.has(h) ? "page" : PAGE_ALIASES.has(h) ? "alias" : "inner";
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -30,10 +36,11 @@ for (const hash of hashes) {
   try {
     await page.goto("about:blank");
     await page.goto(`${BASE}#${hash}`);
-    if (kind === "page") {
-      const sel = hash === "overview" ? `#${hash} h3` : `#${hash}-content h3`; // HERO has no -content wrapper
+    if (kind === "page" || kind === "alias") {
+      const id = kind === "alias" ? PAGE_ALIASES.get(hash) : hash;
+      const sel = id === "overview" ? `#${id} h3` : `#${id}-content h3`; // HERO has no -content wrapper
       await page.locator(sel).first().waitFor({ timeout: 15000 });
-      detail = (await page.locator(sel).first().innerText()).slice(0, 60); ok = true;
+      detail = (kind === "alias" ? `→ ${id}: ` : "") + (await page.locator(sel).first().innerText()).slice(0, 60); ok = true;
     } else if (kind === "inner") {
       await page.locator(`[id="${hash}"]`).first().waitFor({ state: "visible", timeout: 15000 });
       detail = "visible"; ok = true;
