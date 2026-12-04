@@ -93,6 +93,7 @@ const ADVANCED: AdvancedExample[] = [
   { id: "frappe-assign-user-group", title: l("Assign to a user group", "الإسناد إلى مجموعة مستخدمين"), what: l("AssignDialog with user groups (bulk Assign To's userGroups).", "حوار الإسناد مع مجموعات المستخدمين.") },
   { id: "frappe-rtl", title: l("Side-by-side Arabic and English", "العربية والإنجليزية جنباً إلى جنب"), what: l("Two FrappeListView panes, LTR and RTL, at once (this page switches the whole page).", "لوحتان من FrappeListView باتجاهين معاً.") },
   { id: "frappe-themes", title: l("Side-by-side themes", "السمات جنباً إلى جنب"), what: l("Two FrappeListView panes in light and dark at once.", "لوحتان بالسمة الفاتحة والداكنة معاً.") },
+  { id: "p36b-search", title: l("Global search", "البحث الشامل"), what: l("The awesome bar over the simulated site: DocType, record and recent-route results (uses the shared route history).", "شريط البحث الشامل فوق الموقع المحاكى: أنواع المستندات والسجلات والمسارات الأخيرة.") },
   { id: "table", title: l("Table primitive", "الجدول الأساسي"), what: l("The plain Table, outside the list engine.", "الجدول البسيط خارج محرّك القائمة.") },
   { id: "pagination", title: l("Pagination primitive", "ترقيم الصفحات"), what: l("The link pager, outside the list engine.", "مرقّم الروابط خارج محرّك القائمة.") },
 ];
