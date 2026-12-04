@@ -36,9 +36,9 @@ export interface RecordHeaderCardProps {
   status?: { label: React.ReactNode; variant?: BadgeProps["variant"]; key?: string };
   facts?: RecordHeaderFact[];
   chips?: React.ReactNode;
-  /** Right after `#name` (e.g. a record page's Edit). */
+  /** Right after `#name` (e.g. a record page's Edit). Both looks (`page` since 0.11.0, Phase 2 canonical RP F-8). */
   nameAction?: React.ReactNode;
-  /** A key line under the title (e.g. job title · organization). */
+  /** A key line under the title (e.g. job title · organization). Both looks (`page` since 0.11.0, Phase 2 canonical RP F-8). */
   subtitle?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
@@ -122,7 +122,9 @@ export function RecordHeaderIcon({ icon: Icon, color, className }: {
   );
 }
 
-function PageRecordHeader({ title, titlePrefix, name, avatar, status, statusNode, titleExtra, facts, value, chips, actions, children, className }: RecordHeaderCardProps) {
+// RP F-8 (Phase 2 canonical): `subtitle` and `nameAction` render as in the default look (nameAction right after `#name`,
+// the subtitle line under the title row); without them the output is unchanged.
+function PageRecordHeader({ title, titlePrefix, name, nameAction, subtitle, avatar, status, statusNode, titleExtra, facts, value, chips, actions, children, className }: RecordHeaderCardProps) {
   return (
     <div className={cn("relative overflow-hidden rounded-2xl border border-border bg-card", className)} data-record-header="page">
       <div className="relative p-5 space-y-4 max-md:p-4">
@@ -135,9 +137,11 @@ function PageRecordHeader({ title, titlePrefix, name, avatar, status, statusNode
                 {/* R3: on phones the title wraps to two lines (then clamps) instead of cutting at "Mariam Al…"; `title` keeps it whole */}
                 <h1 className="min-w-0 max-w-full truncate text-xl md:text-2xl font-semibold text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words" title={typeof title === "string" ? title : undefined}>{title}</h1>
                 {name ? <span className="font-mono text-xs text-muted-foreground">#{name}</span> : null}
+                {nameAction}
                 {statusNode ?? (status ? <Badge variant={status.variant ?? "outline"} data-status={status.key}>{status.label}</Badge> : null)}
                 {titleExtra}
               </div>
+              {subtitle ? <p className="truncate text-sm text-muted-foreground" data-record-subtitle>{subtitle}</p> : null}
               {facts?.length ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   {facts.map((f, i) => (

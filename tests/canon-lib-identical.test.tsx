@@ -204,3 +204,28 @@ describe("RP F-3: slaDue / slaTiming (internal, one rule for both renderers)", (
     expect(slaTiming(tg, due, due - 1_800_000, { atRiskRatio: 0.5 }).atRisk).toBe(false);
   });
 });
+
+// ---- RP F-8: the page look now renders subtitle / nameAction (added with the fix; fails on the baseline by design) ------
+
+describe("RP F-8: RecordHeaderCard page renders subtitle and nameAction like the default look", () => {
+  for (const variant of ["page", "crm", "default"] as const) {
+    it(`${variant}: nameAction right after #name, before the status; subtitle under the title row (en, ar)`, () => {
+      for (const lang of ["en", "ar"] as const) {
+        const { container, unmount } = wrap(
+          <RecordHeaderCard variant={variant} title="Ticket" name="TKT-1" status={{ label: "Open", key: "open" }} subtitle="Login does nothing"
+            nameAction={<button type="button" data-edit="">Edit</button>} facts={[{ text: "Omar" }]} />, lang);
+        const edit = container.querySelector("[data-edit]")!;
+        expect(edit).toBeTruthy();
+        expect(edit.previousElementSibling?.textContent).toBe("#TKT-1");
+        expect(edit.nextElementSibling?.getAttribute("data-status")).toBe("open");
+        const sub = container.querySelector("[data-record-subtitle]")!;
+        expect(sub.tagName).toBe("P");
+        expect(sub.textContent).toBe("Login does nothing");
+        expect(sub.getAttribute("class")).toBe("truncate text-sm text-muted-foreground");
+        expect(sub.previousElementSibling?.contains(container.querySelector("h1"))).toBe(true); // right after the title row
+        expect(sub.nextElementSibling?.textContent).toContain("Omar"); // before the facts
+        unmount();
+      }
+    });
+  }
+});
