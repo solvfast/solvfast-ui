@@ -11,7 +11,7 @@
  *    the Cancelled SR-0003 still offers Amend otherwise).
  * Showcase only. Nothing here is evidence of a real Frappe site.
  */
-import type { DocTypeMeta, FrappeDoc, FrappeDocField } from "@ui/frappe";
+import type { DocPerm, DocTypeMeta, FrappeDoc, FrappeDocField } from "@ui/frappe";
 import type { FixtureHandler } from "../../../../../src/frappe/testing";
 import { createReferenceSite, SR, type RefSite } from "../../../../../playground/src/demo/reference-site";
 import { fail } from "../../../../../playground/src/demo/sim-site";
@@ -38,7 +38,7 @@ export const MORE_TYPE_FIELDS: FrappeDocField[] = [
   { fieldname: "run_diagnostics", fieldtype: "Button", label: "Run diagnostics", description: "Button: runs the form event of the same name (events)." },
   { fieldname: "column_break_disp", fieldtype: "Column Break" },
   { fieldname: "diagram", fieldtype: "Image", label: "Site diagram", options: "diagram_url" },
-  { fieldname: "diagram_url", fieldtype: "Data", label: "Diagram URL", hidden: 1 },
+  { fieldname: "diagram_url", fieldtype: "Small Text", label: "Diagram URL", hidden: 1 },
   { fieldname: "print_page_2", fieldtype: "Page Break", label: "Print page 2", description: "Page Break: a new section on screen, a new page in print." },
   { fieldname: "handover_note", fieldtype: "Small Text", label: "Handover note" },
   { fieldname: "more_fold", fieldtype: "Fold", label: "More details", description: "Fold: shown as a section (Desk's “Show more details” fold is a known gap, FT-41)." },
@@ -83,6 +83,23 @@ function seedMoreTypes(site: RefSite) {
   }
 }
 
+/** Every role of the Playground profiles. */
+const PLAYGROUND_ROLES = ["Support Manager", "Support Viewer", "Support Agent", "Support Editor", "Support Lead", "Support Owner"];
+/**
+ * Contact (the Customer link target) readable by every Playground role. The stock Contact meta lets "All" read and
+ * create only its OWN contacts (if_owner), and the reference site was only browsed as the Administrator before: under a
+ * profile the Customer search and Advanced Search would find nobody else's contacts. Creating stays the stock "All"
+ * row (Quick Entry works for every user, as in Frappe). Applied to this site's own (cloned) meta only.
+ */
+function grantContact(site: RefSite) {
+  for (const bundle of Object.values(site.transport.store.meta)) {
+    for (const m of bundle) {
+      if (m.name !== "Contact") continue;
+      m.permissions = [...(m.permissions ?? []), ...PLAYGROUND_ROLES.map((role): DocPerm => ({ role, permlevel: 0, read: 1, select: 1, report: 1 }))];
+    }
+  }
+}
+
 /** The Amended copy of the cancelled SR-0003 (amended_from), as Amend + Save would store it. */
 function seedAmended(site: RefSite) {
   const table = site.transport.store.docs.get(SR);
@@ -107,6 +124,7 @@ export function createFormSite(o: FormSiteOptions): RefSite {
       latency: ds.latency, handlers: { ...mine, ...ds.handlers },
     });
     seedMoreTypes(site);
+    grantContact(site);
     if (o.record === "amended") seedAmended(site);
     return site;
   }, o.state, { scope: "doc", errorStatus: o.errorStatus, doctypes: [SR] });

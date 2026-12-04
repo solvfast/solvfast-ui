@@ -28,6 +28,7 @@ async function open(lang, width) {
     }
   }, [lang]);
   const page = await ctx.newPage();
+  page.setDefaultTimeout(15_000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(`pageerror ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(`console ${m.text()}`); });

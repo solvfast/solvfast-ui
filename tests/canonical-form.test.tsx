@@ -4,7 +4,6 @@
  * emptied table; save answer → failing savedocs; record state → the stored documents) or a real FrappeForm prop, and
  * the page renders the real DS states. SIMULATED backend: nothing here is evidence of a real Frappe site.
  */
-import * as React from "react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -73,6 +72,22 @@ describe("FORM.site the controls change the simulated backend's inputs", () => {
     expect((await getdoc(empty, "SR-0001")).docs ?? []).toHaveLength(0);
     const normal = createFormSite(opts());
     expect(((await getdoc(normal, "SR-0001")).docs![0] as { meter_reading: number }).meter_reading).toBeGreaterThan(2 ** 32);
+  });
+
+  it("FORM.site.5 a normal save of a seeded record is accepted by the simulator (no Data length overflow from the seeded values)", async () => {
+    const site = createFormSite(opts());
+    const doc = (await getdoc(site, "SR-0001")).docs![0];
+    const r = await site.transport("frappe.desk.form.save.savedocs", { doc: JSON.stringify({ ...(doc as Record<string, unknown>), subject: "Saved" }), action: "Save" });
+    expect((r.docs![0] as { subject: string }).subject).toBe("Saved");
+  });
+
+  it("FORM.site.6 under a profile the Customer link target (Contact) is searchable; creating stays the stock 'All' (if_owner) row", async () => {
+    for (const [id, create] of [["full", true], ["read-only", true]] as const) {
+      const site = createFormSite(opts({ profile: PROFILES[id] }));
+      const r = await site.transport("frappe.desk.search.search_link", { doctype: "Contact", txt: "Mona" });
+      expect(JSON.stringify(r), id).toContain("Mona Haddad");
+      expect(site.transport.permissions?.hasPermission("Contact", "create"), id).toBe(create);
+    }
   });
 
   it("FORM.site.3 save answer 417 → savedocs fails with TimestampMismatchError; the data-state handlers stay merged", async () => {
