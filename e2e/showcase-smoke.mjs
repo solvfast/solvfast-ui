@@ -725,9 +725,12 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.getByRole("dialog").getByText("SR-0002").first().waitFor({ timeout: 10_000 });
     await page.keyboard.press("Escape");
     // read-only role: no + Add, no Delete in Actions
-    await sec.getByRole("radio", { name: /Support Viewer|مشاهد الدعم/ }).click();
+    // canonical page: the kit's 8-profile switch (was the page's own Admin / Support Viewer picker)
+    await sec.locator('[data-perm-profile-id="read-only"]').first().click();
     await list.locator("tbody tr").first().waitFor({ timeout: 15_000 });
     if (await list.getByRole("button", { name: /Add Service Request|إضافة/ }).count()) throw new Error("+ Add offered to a read-only role");
+    // the profile is stored in the shared key: put it back so later sections do not run as Read-only
+    await sec.locator('[data-perm-profile-id="full"]').first().click();
   });
   await check("ref-feedback: refusal dialog by kind, network → no dialog, traceback by role, session expiry", async () => {
     const sec = await go(page, "ref-feedback");
