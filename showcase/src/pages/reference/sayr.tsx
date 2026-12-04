@@ -5,14 +5,15 @@
  * The engines (lifecycle, SLA, routing, playbooks, assignment) are Sayr's business logic and are NOT in the DS.
  */
 import * as React from "react";
-import { FrappeProvider, type FrappeDoc } from "@ui/frappe";
+import { FrappeProvider } from "@ui/frappe";
 import { Badge, Card } from "@ui";
-import { PlaybookChecklist, SayrNewRecordPage, SayrRecordPage, SlaCountdown, SlaStateBadge, type ChecklistData, type SlaTargetClock } from "../../../../src/sayr";
-import { REPAIR, SAYR_NOW, FAMILY, createSayrSite, sayrStamp, type SlaScenario } from "../../../../playground/src/demo/sayr-site";
+import { PlaybookChecklist, SayrNewRecordPage, SlaCountdown, SlaStateBadge, type ChecklistData, type SlaTargetClock } from "../../../../src/sayr";
+import { SAYR_NOW, FAMILY, createSayrSite, sayrStamp, type SlaScenario } from "../../../../playground/src/demo/sayr-site";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Picker, Readout } from "../frappe/shared";
 import { Covers, SimulatedBackend, useLog } from "./shared";
+import { SayrRecordDemo } from "./record/SayrRecordDemo";
 
 const ENGINE = l("Sayr engine simulated (fake lifecycle / SLA / playbook / routing)", "محرّك صاير محاكى (دورة حياة وSLA وكتيّب وتوجيه وهمية)");
 const NOTE = l(
@@ -28,7 +29,6 @@ export function RefSayrPage() {
   const [sla, setSla] = React.useState<SlaScenario>("at-risk");
   const site = useSayr(sla);
   const { log, push } = useLog();
-  const now = React.useCallback(() => SAYR_NOW, []);
   return (
     <div className="space-y-10">
       <SimulatedBackendSayr />
@@ -55,11 +55,7 @@ export function RefSayrPage() {
   surface="glass" />`}>
           <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager", "All"] }} key={sla}>
             <div data-testid="ref-sayr-record">
-              <SayrRecordPage doctype={REPAIR} name="RT-0001" typeLabel="Repair" guardUnload={false} railStorageKey="sfui-showcase-sayr-rail"
-                onBack={() => push("onBack → the tickets list")} backLabel={tr(l("Tickets", "التذاكر"))}
-                slaCountdown={{ atRiskRatio: 0.8, now, tickMs: 60_000 }}
-                railExtras={{ followers: true, seenBy: true, website: true, tags: true, share: true, likes: true, headerImage: true }}
-                notify={(m) => push(`notify: ${m}`)} onSaved={(d: FrappeDoc, a) => push(`onSaved ${a} → ${d.name}`)} />
+              <SayrRecordDemo push={push} />
             </div>
           </FrappeProvider>
         </Example>
