@@ -29,6 +29,7 @@ import {
 } from "../../demos/canonical";
 import { PAGES } from "../../routes";
 import { ListTogglesPanel, VIEWS_OF, listCode, useToggles } from "./list/toggles";
+import { LIST_PRESENT } from "./list/present";
 
 const IMPORT = `import { FrappeProvider, FrappeViews, createFrappeClient } from "@solvfast/ui/frappe";   // package entry "@solvfast/ui/frappe"
 import { NavigationProvider, ThemeProvider, createBrowserNavigationAdapter } from "@solvfast/ui";
@@ -191,7 +192,7 @@ export function RefListPage() {
           ["C-11", l("⋯ menu: Import, Export, Export as report (list.menu.reportExport), and for Administrator User / Role Permissions, Customize, List Settings; Toggle Sidebar", "قائمة ⋯: استيراد، تصدير، تصدير كتقرير، وللمدير الصلاحيات والتخصيص وإعدادات القائمة")],
           ["states", l("Data: Loading (skeleton), Empty (Create your first …), Error 500 / 403 (the error state with Retry)", "البيانات: تحميل وفارغ وخطأ 500 / 403")],
         ]} />
-        <PermissionScope profile={profile}>
+        <PermissionScope profile={profile} present={LIST_PRESENT[profile]}>
           <Example title={l("FrappeViews → FrappeListView — Service Request", "FrappeViews ← FrappeListView — طلب الخدمة")} code={listCode(t)} className="p-2 sm:p-4">
             <RefProvider site={site} key={`${profile}|${state}|${errorStatus}`} extra={extra}>
               <div data-testid="ref-list" data-list-state={state} data-list-profile={profile}>
