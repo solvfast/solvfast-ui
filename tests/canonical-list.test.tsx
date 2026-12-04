@@ -80,7 +80,11 @@ describe("LIST.page canonical List View (SIMULATED)", () => {
     fireEvent.click(document.querySelector<HTMLElement>('[data-perm-profile-id="read-only"]')!);
     await waitFor(() => expect(site().transport.store.session?.user).toBe(PROFILES["read-only"].user));
     await ready();
-    expect(document.querySelector("[data-perm-profile]")!.getAttribute("data-perm-profile")).toBe("read-only");
+    const scope = document.querySelector("[data-perm-profile]")!;
+    expect(scope.getAttribute("data-perm-profile")).toBe("read-only");
+    // the list's own present names (only Print for Read-only); the absent list stays the profile's full list
+    expect(scope.getAttribute("data-perm-present")).toBe("Print|طباعة");
+    expect(scope.getAttribute("data-perm-absent")).toBe(PROFILES["read-only"].absent.join("|"));
     expect(within(list()).queryByRole("button", { name: /Add Service Request/ })).toBeNull();
     fireEvent.click(within(rows()[0] as HTMLElement).getByRole("checkbox"));
     const actions = await within(list()).findByRole("button", { name: "Actions" });
