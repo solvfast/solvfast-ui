@@ -28,7 +28,7 @@ import { l, useTr } from "../../i18n";
 import { Readout } from "../frappe/shared";
 import { Covers, RefProvider, RequestLog, SimulatedBackend, simRights, useLog } from "./shared";
 import { AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, useCanonicalProfile, type DataState } from "../../demos/canonical";
-import { createFormSite, RECORDS, simulateOtherUserSave, type RecordKey } from "./form/site";
+import { createFormSite, FORM_PRESENT, RECORDS, simulateOtherUserSave, type RecordKey } from "./form/site";
 import { COMPLETE, GENERIC_FORM_CODE, IMPORT_LINE, LOCAL_CODE, MINIMAL, PROVIDER, VIEW_CODE, configCode, type FormConfig } from "./form/recipe";
 import { FORM_ADVANCED } from "./form/advanced";
 import { Choice, LocalFieldsDemo, PropToggle, useLeaveGuard } from "./form/parts";
@@ -182,7 +182,7 @@ export function RefFormPage() {
           ["Profiles", l("Read-only: no Save / Submit, fields read-only; Limited fields: Estimated cost and Internal notes absent; Restricted actions: Save but no Submit / Delete", "قراءة فقط: لا حفظ ولا اعتماد؛ حقول محدودة؛ إجراءات مقيّدة")],
           ["Editing", l("Read-only = viewOnly (Submit / Cancel / workflow stay); By section / Whole record = sectionEdit + editScope; another user's change → newer copy (realtime), Reload while dirty; Back to the list → the host's UnsavedChangesDialog", "للقراءة = viewOnly؛ التعديل حسب القسم أو السجل؛ تغيير مستخدم آخر؛ تنبيه المغادرة")],
         ]} />
-        <PermissionScope profile={profile} className="space-y-4">
+        <PermissionScope profile={profile} present={FORM_PRESENT[profile]} className="space-y-4">
           <Example title={l("FrappeForm — Service Request", "FrappeForm — طلب الخدمة")} code={configCode(config)} className="p-3 sm:p-6">
             <RefProvider site={site} key={siteKey} extra={{ developerMode: p.developerMode, canSeeTraceback: tracebackRoleCheck() }}>
               <FrappeFormServices value={cfg.fieldControls ? WITH_CONTROLS : NO_CONTROLS}>

@@ -15,7 +15,7 @@ import type { DocPerm, DocTypeMeta, FrappeDoc, FrappeDocField } from "@ui/frappe
 import type { FixtureHandler } from "../../../../../src/frappe/testing";
 import { createReferenceSite, SR, type RefSite } from "../../../../../playground/src/demo/reference-site";
 import { fail } from "../../../../../playground/src/demo/sim-site";
-import { PLAYGROUND_SR, PLAYGROUND_USERS, PLAYGROUND_WORKFLOW, type PlaygroundProfile } from "../../../../../playground/src/demo/permission-profiles";
+import { PLAYGROUND_SR, PLAYGROUND_USERS, PLAYGROUND_WORKFLOW, type PlaygroundProfile, type ProfileId } from "../../../../../playground/src/demo/permission-profiles";
 import { siteForDataState, type DataState } from "../../../demos/canonical";
 
 /** The record states of the picker (radio values). */
@@ -139,3 +139,20 @@ export function simulateOtherUserSave(site: RefSite, name: string): string | und
   site.realtime.emit("doc_update", { doctype: SR, name, modified });
   return modified;
 }
+
+/**
+ * The accessible names the FORM surface must show per profile (`PermissionScope present`): the Playground's present
+ * names that a Service Request form renders on Draft SR-0001 (primary action, ⋯ menu, Parts table). The sidebar, list
+ * and error-panel names (Attach a file, Add a tag, Share, Export, Import, User / Role Permissions, Show traceback) are
+ * not on this surface. `data-perm-absent` stays the profile's full list.
+ */
+export const FORM_PRESENT: Record<ProfileId, readonly string[]> = {
+  full: ["Submit", "اعتماد", "Delete", "حذف", "Duplicate", "Rename", "Add Row", "إضافة صف"],
+  "read-only": [],
+  "restricted-actions": ["Save", "حفظ"],
+  "zero-transitions": ["Save", "حفظ"],
+  "limited-fields": ["Submit", "اعتماد"],
+  "mixed-records": [],
+  admin: ["Submit", "اعتماد", "Customize"],
+  developer: ["Submit", "اعتماد"],
+};
