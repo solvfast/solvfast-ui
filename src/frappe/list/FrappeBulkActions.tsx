@@ -74,8 +74,10 @@ export interface FrappeBulkOptions {
    *  every editable field (Desk). With none left, Edit is not offered. */
   editFieldFilter?: (field: { name: string; label: string; fieldtype: string }) => boolean;
   editableFieldtypes?: readonly string[];
-  /** 0.11.0-rc.2, opt-in: offer Export only with the `export` right — also when the provider has no session (the rights
-   *  are then unknown: no Export). Default: Desk's unconditional Export (owner decision Phase 27 #1). */
+  /** Offer Export only with the `export` right — also when the provider has no session (the rights are then unknown: no
+   *  Export). Added opt-in in 0.11.0-rc.2; **default true since 0.11.0 final acceptance** (an unauthorized action is not
+   *  rendered; reverses Phase 27 #1). `false` restores Desk's unconditional Export (the server refuses without the right,
+   *  exporter.py:116-126). See `listActionsMenu` (bulk.ts). */
   exportNeedsRight?: boolean;
   /**
    * Bulk Print (`bulk_operations.js:7-167`). `settings`: the site's Print Settings (Desk has them in boot; most users

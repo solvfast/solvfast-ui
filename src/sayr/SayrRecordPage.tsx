@@ -27,7 +27,7 @@ import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lif
 import { useShellCrumb } from "../primitives/shell-crumb";
 import { fmt, initials } from "../record/format";
 import { RecordHeaderCard } from "../record/RecordHeaderCard";
-import { PlaybookChecklist, SlaCountdown, useTicker } from "./presentational";
+import { PlaybookChecklist, SlaCountdown, slaDue, slaTiming, useTicker } from "./presentational";
 import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
 import { BackButton } from "../primitives/header-actions";
@@ -41,7 +41,6 @@ import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
 import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
 import { useFrappeMessages } from "../frappe/feedback/messages";
 import { isBlockingRefusalError } from "../frappe/feedback/refusalModel";
-import { systemTimeToEpoch } from "../frappe/services/format";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
 import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
@@ -570,19 +569,11 @@ function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: Reco
   const target = (label: string, clockTarget: SlaTargetClock | undefined, seconds?: number) => {
     // GAP-07 (opt-in): time left on an open target, At risk past the host's threshold
     // only a running clock counts down: a paused one has no running time (Sayr re-plans the due time on resume)
-    const due = countdown && clockTarget?.due && !clockTarget.met_on && clock?.status === "Running" ? systemTimeToEpoch(clockTarget.due, systemTimeZone) : Number.NaN;
-    const left = Number.isNaN(due) ? null : due - nowMs;
-    const overdue = left != null && (left <= 0 || !!clockTarget?.breached);
-    const ratio = countdown?.atRiskRatio;
     // R-DS-4 (ARCH): Sayr measures WORKING minutes; when the server sends its verdict (`at_risk`) or the share used
     // (`used_percent`, 0–100), it wins over the browser's wall-clock ratio, which stays only as the fallback.
-    // Optional fields (DSGAPS adds them to SlaTargetClock); read loosely so either shape compiles.
-    const server = clockTarget as (SlaTargetClock & { at_risk?: boolean | number | null; used_percent?: number | null }) | undefined;
-    const serverRisk = server?.at_risk != null ? !!server.at_risk
-      : server?.used_percent != null && ratio != null ? server.used_percent / 100 >= ratio : null;
-    const atRisk = left != null && !overdue && (serverRisk ?? (
-      (countdown?.atRiskSeconds != null && left <= countdown.atRiskSeconds * 1000)
-      || (ratio != null && !!seconds && 1 - left / (seconds * 1000) >= ratio)));
+    // RP F-3 (Phase 2 canonical): one rule, shared with SlaCountdown (presentational slaDue / slaTiming); no private copy.
+    const due = slaDue(clockTarget, !!countdown && clock?.status === "Running", systemTimeZone);
+    const { left, overdue, atRisk } = slaTiming(clockTarget, due, nowMs, { atRiskRatio: countdown?.atRiskRatio, atRiskSeconds: countdown?.atRiskSeconds, totalSeconds: seconds });
     return (
       <div className="flex items-start justify-between gap-2" data-sla-target={label}>
         <span className="text-muted-foreground">{label}</span>

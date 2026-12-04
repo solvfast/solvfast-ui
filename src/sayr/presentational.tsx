@@ -65,6 +65,36 @@ export function useTicker(on: boolean, tickMs: number, now: () => number): numbe
   return at;
 }
 
+/** @internal The host's fallback thresholds for "At risk" (servers without `at_risk`). */
+export interface SlaTimingOptions {
+  atRiskRatio?: number;
+  atRiskSeconds?: number;
+  /** The target's length in seconds (for `atRiskRatio`). */
+  totalSeconds?: number;
+}
+
+/** @internal An open target's due time (epoch ms) on a running clock; `NaN` when met, without a due time or not running. */
+export function slaDue(target: SlaTargetClock | undefined, running: boolean, systemTimeZone?: string): number {
+  return target?.due && !target.met_on && running ? systemTimeToEpoch(target.due, systemTimeZone) : Number.NaN;
+}
+
+/**
+ * @internal Time left, overdue and At risk for one target at `nowMs` — the ONE rule (Phase 2 canonical, RP F-3) used by
+ * `SlaCountdown` and SayrRecordPage's SLA card. R-DS-4: the server's verdict (`at_risk`) wins, else its share used
+ * (`used_percent`, working minutes) against the host's ratio, else the browser's wall-clock fallback (`atRiskSeconds`
+ * left, or `atRiskRatio` of `totalSeconds` used). Without a due time (`NaN`): `left` null, neither overdue nor at risk.
+ */
+export function slaTiming(target: SlaTargetClock | undefined, due: number, nowMs: number, o: SlaTimingOptions): { left: number | null; overdue: boolean; atRisk: boolean } {
+  if (Number.isNaN(due)) return { left: null, overdue: false, atRisk: false };
+  const left = due - nowMs;
+  const overdue = left <= 0 || !!target?.breached;
+  const server = target?.at_risk != null ? !!target.at_risk
+    : target?.used_percent != null && o.atRiskRatio != null ? target.used_percent / 100 >= o.atRiskRatio : null;
+  const atRisk = !overdue && (server ?? (
+    (o.atRiskSeconds != null && left <= o.atRiskSeconds * 1000) || (o.atRiskRatio != null && !!o.totalSeconds && 1 - left / (o.totalSeconds * 1000) >= o.atRiskRatio)));
+  return { left, overdue, atRisk };
+}
+
 export interface SlaCountdownProps {
   /** The target as the server sent it (`due`, `met_on`, `breached`, and R-DS-4's `at_risk` / `used_percent`). */
   target: SlaTargetClock;
@@ -88,17 +118,12 @@ export interface SlaCountdownProps {
 /** "2 h 15 min left" / "Overdue by 5 min" for one open target; nothing when met, without a due time or not running. */
 export function SlaCountdown({ target, running = true, systemTimeZone, atRiskRatio, atRiskSeconds, totalSeconds, tickMs = 1000, now = Date.now, className }: SlaCountdownProps) {
   const { t } = useLocale();
-  const due = target.due && !target.met_on && running ? systemTimeToEpoch(target.due, systemTimeZone) : Number.NaN;
+  const due = slaDue(target, running, systemTimeZone);
   const nowMs = useTicker(!Number.isNaN(due), tickMs, now);
   if (Number.isNaN(due)) return null;
+  // the same rule as SayrRecordPage's SLA card (slaTiming, RP F-3)
+  const { overdue, atRisk } = slaTiming(target, due, nowMs, { atRiskRatio, atRiskSeconds, totalSeconds });
   const left = due - nowMs;
-  const overdue = left <= 0 || !!target.breached;
-  // the same rule as SayrRecordPage's SLA card (R-DS-4): the server's verdict (`at_risk`), else its share used
-  // (`used_percent`, working minutes) against the host's ratio, else the browser's wall-clock fallback
-  const server = target.at_risk != null ? !!target.at_risk
-    : target.used_percent != null && atRiskRatio != null ? target.used_percent / 100 >= atRiskRatio : null;
-  const atRisk = !overdue && (server ?? (
-    (atRiskSeconds != null && left <= atRiskSeconds * 1000) || (atRiskRatio != null && !!totalSeconds && 1 - left / (totalSeconds * 1000) >= atRiskRatio)));
   return (
     <span className={cn("text-[11px]", overdue ? "text-destructive" : atRisk ? "text-warning" : "text-muted-foreground", className)}
       data-sla-countdown={overdue ? "overdue" : atRisk ? "at-risk" : "ok"} data-sla-at-risk={atRisk || undefined} aria-live="off">

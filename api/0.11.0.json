@@ -56343,6 +56343,9 @@
   "LifecyclePathStep": {
    "kind": "type"
   },
+  "OPEN_CHECKLIST_METHOD": {
+   "kind": "value"
+  },
   "PlaybookChecklist": {
    "kind": "value",
    "props": [
@@ -56563,6 +56566,9 @@
   },
   "SlaTargetClock": {
    "kind": "type"
+  },
+  "TICK_STEP_METHOD": {
+   "kind": "value"
   },
   "TRANSITION_METHOD": {
    "kind": "value"

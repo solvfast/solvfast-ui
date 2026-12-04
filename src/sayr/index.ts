@@ -10,6 +10,8 @@ export type { SayrRailExtras } from "./railExtras";
 export { RECORD_RAIL_CARDS, railOrder } from "./rail";
 export type { SayrRailCardId, RecordRailCard, RecordRailExtraCard } from "./rail";
 export { RECORD_PAGE_METHOD, TRANSITION_METHOD, defaultLifecycleHref, type LifecycleGraphData } from "./recordPage";
+// 0.11.0 (Phase 2 canonical, RP F-9): the playbook checklist methods SayrRecordPage calls, so hosts need not redeclare them
+export { OPEN_CHECKLIST_METHOD, TICK_STEP_METHOD } from "./recordPage";
 export { LifecycleGraphDialog, type LifecycleGraphDialogProps, type LifecyclePathStep } from "./LifecycleGraphDialog";
 export type { RecordPageData, ChecklistData } from "./recordPage";
 export { SayrNewRecordPage } from "./SayrNewRecordPage";
