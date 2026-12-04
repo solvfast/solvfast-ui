@@ -34,6 +34,7 @@ These are the shared controls for the three recommended pages in **Build an Appl
 - This is the `frappe-list-view` scenario picker's mechanism.
 - Handlers replace methods outright, so an error applies to every DocType read through those methods.
 - Rebuild the site when the state changes: put the state in the `useMemo` deps.
+- If the page passes its own `handlers`, merge them so neither side is lost. Spreading `...o` after your own options would drop your handlers in the Error state; spreading it before would switch Error off. Write `createReferenceSite({ ...mine, ...o, handlers: { ...mine.handlers, ...o.handlers } })`, so the failing reads win.
 
 ### Viewport links
 - Desktop = `#<id>`, Tablet = `#vp768-<id>`, Phone = `#vp390-<id>`. They open the existing ViewportDemo.

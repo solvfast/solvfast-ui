@@ -6,6 +6,7 @@
  *   const [profile, setProfile, p] = useCanonicalProfile();
  *   const [state, setState] = React.useState<DataState>("normal");
  *   const site = React.useMemo(() => siteForDataState((o) => createReferenceSite({ permissions: p.permissions, srMeta: PLAYGROUND_SR, ...o }), state, { doctypes: [SR] }), [profile, state]);
+ *   (own handlers? merge them: `handlers: { ...myHandlers, ...o.handlers }` — the failing reads of the Error state win)
  *   <CanonicalControls pageId="ref-list" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
  *     {page-specific toggles}
  *   </CanonicalControls>

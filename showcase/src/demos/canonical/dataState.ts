@@ -68,7 +68,8 @@ export function emptyDocTypes<S extends StoreSite>(site: S, doctypes: string[]):
 }
 
 /**
- * Build a simulated site for a data state: `create` receives the state's options to spread into its own, and in the
+ * Build a simulated site for a data state: `create` receives the state's options to spread into its own (merge `handlers`
+ * with your own: `handlers: { ...mine, ...o.handlers }`), and in the
  * "empty" state the configured DocTypes are cleared afterwards. Pure — call it inside `React.useMemo` with the state in
  * the dependencies:
  *   const site = React.useMemo(() => siteForDataState((o) => createReferenceSite({ permissions, ...o }), state, { doctypes: [SR] }), [state, profile]);

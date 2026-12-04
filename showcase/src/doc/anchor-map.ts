@@ -24,11 +24,11 @@ export interface AnchorMove {
   note: string;
 }
 
-/** Old group ids that no longer exist: build (kept, retitled), plus the ones folded into others. */
+/** How the groups changed. No 28c240c group id was removed: four were retitled, three are new, the library ones kept id and title. */
 export const GROUP_MOVES: { old: string; now: string; note: string }[] = [
   { old: "foundations › Foundations", now: "foundations › Getting started", note: "Same id, retitled; now after Build an Application." },
   { old: "build › Build an app", now: "build › Build an Application", note: "Same id, retitled; first in the sidebar; holds the six recommended pages only." },
-  { old: "responsive › Responsive", now: "responsive › Advanced · Platform", note: "Same id, retitled; responsive-list moved to Advanced · List View; platform pages joined it." },
+  { old: "responsive › Responsive", now: "responsive › Advanced · Platform", note: "Same id, retitled; the platform pages (search, release-010, gallery, RTL / themes) joined the responsive fixtures." },
   { old: "frappe › Frappe layer", now: "frappe › Advanced · Form View", note: "Same id, retitled; its list, record and platform pages moved to adv-list, adv-record and responsive (tests updated)." },
   { old: "(new)", now: "guides › Guides & playgrounds", note: "New group: the playgrounds, the global UI, the coverage map and the Sayr pages." },
   { old: "(new)", now: "adv-list › Advanced · List View", note: "New group: the List View scenarios and the Core list building blocks (from data and frappe)." },
@@ -58,7 +58,7 @@ export const ANCHOR_MAP: AnchorMove[] = [
   { page: "p36b-bulk", old: "Frappe layer › Bulk Submit / Cancel (SIMULATED)", now: "Advanced · List View › Bulk Submit / Cancel (SIMULATED)", note: "Moved." },
   { page: "p36c-views", old: "Frappe layer › Image view actions (SIMULATED)", now: "Advanced · List View › Image view actions (SIMULATED)", note: "Moved." },
   { page: "frappe-import-export", old: "Frappe layer › Import & export", now: "Advanced · List View › Import & export", note: "Moved." },
-  { page: "responsive-list", old: "Responsive › Phone list: List → Record → Linked record → Back", now: "Advanced · List View › Phone list: List → Record → Linked record → Back", note: "Moved." },
+  { page: "responsive-list", old: "Responsive › Phone list: List → Record → Linked record → Back", now: "Advanced · Platform › Phone list: List → Record → Linked record → Back", note: "Moved." },
   { page: "list-view", old: "Data display › List View", now: "Advanced · List View › Core ListView (plain data)", note: "Core (non-Frappe) ListView building block; retitled so it no longer competes with the canonical List View." },
   { page: "list-features", old: "Data display › List View features", now: "Advanced · List View › Core ListView features", note: "Core ListView building block." },
   { page: "list-states", old: "Data display › List View states", now: "Advanced · List View › Core ListView states", note: "Core ListView building block." },

@@ -53,7 +53,7 @@ describe("NAV.routes canonical navigation", () => {
     expect(groupOf("theming")?.id).toBe("foundations");
     for (const id of ["ref-permissions", "ref-global", "ref-coverage", "ref-sayr-create", "ref-optional-fields", "ref-sayr"]) expect(groupOf(id)?.id, id).toBe("guides");
     for (const id of ["list-view", "list-features", "list-states", "filters", "export-import", "frappe-list"]) expect(groupOf(id)?.id, id).toBe("adv-list");
-    for (const id of ["responsive-headers", "responsive-overlays", "release-010", "p36b-search", "frappe-gallery", "frappe-rtl", "frappe-themes"]) expect(groupOf(id)?.id, id).toBe("responsive");
+    for (const id of ["responsive-headers", "responsive-overlays", "responsive-list", "release-010", "p36b-search", "frappe-gallery", "frappe-rtl", "frappe-themes"]) expect(groupOf(id)?.id, id).toBe("responsive");
     expect(GROUPS.find((g) => g.id === "frappe-field-types")!.pages.map((p) => p.id)).toEqual(["fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout"]);
     for (const g of GROUPS.filter((x) => ["components", "data", "overlays", "navigation", "patterns"].includes(x.id))) expect(g.section?.en, g.id).toBe("Component Library");
     for (const g of GROUPS.filter((x) => x.id.startsWith("adv-") || ["frappe", "frappe-field-types", "responsive"].includes(x.id))) expect(g.section?.en, g.id).toBe("Advanced");
