@@ -50,11 +50,18 @@ export function ProfileSwitch({ value, onChange }: { value: ProfileId; onChange:
  * The wrapper around a profile-driven demo: `[data-perm-profile=<id>]` with the profile's `data-perm-absent` /
  * `data-perm-present` lists (from `PROFILES[id]`). It is keyed by the profile, so the demo below remounts on a switch
  * (fresh simulated site, no stale state). Markup identical to the Permissions Playground's own wrapper.
+ *
+ * `present` (optional): the accessible names this *surface* must show for the profile, when the page renders only part
+ * of the Playground (e.g. a list has no form Duplicate / Add Row). It replaces only `data-perm-present`. The `absent`
+ * list always stays the profile's full list — names a surface cannot render are trivially absent, so the
+ * "unauthorized action is not rendered" check is never narrowed.
  */
-export function PermissionScope({ profile, className = "space-y-10", children }: { profile: ProfileId; className?: string; children: React.ReactNode }) {
+export function PermissionScope({ profile, present, className = "space-y-10", children }: {
+  profile: ProfileId; present?: readonly string[]; className?: string; children: React.ReactNode;
+}) {
   const p = PROFILES[profile];
   return (
-    <div key={profile} data-perm-profile={profile} data-perm-absent={p.absent.join("|")} data-perm-present={p.present.join("|")} className={className}>
+    <div key={profile} data-perm-profile={profile} data-perm-absent={p.absent.join("|")} data-perm-present={(present ?? p.present).join("|")} className={className}>
       {children}
     </div>
   );
