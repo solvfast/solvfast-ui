@@ -10,8 +10,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 The 0.11.0 code below plus the final acceptance pass: permissions fail closed across the package, no empty or placeholder
 action menus, touch-target and overflow fixes, duplicate logic consolidated, the Showcase Permissions Playground. API vs
-0.10.0: **208 exports + 269 props added, 0 removed**; nothing removed against rc.5 (4a99cea), dev.14 (2464d86) or the first
-0.11.0 cut (19cd16e; +13 exports, +2 props).
+0.10.0: **210 exports + 269 props added, 0 removed**; nothing removed against rc.5 (4a99cea), dev.14 (2464d86) or the first
+0.11.0 cut (19cd16e; +15 exports, +2 props).
 
 ### Permissions (fail closed)
 - **An unauthorized action is not rendered** — no button, menu item, separator, group, trigger, bar, row/card action or keyboard
@@ -49,6 +49,13 @@ action menus, touch-target and overflow fixes, duplicate logic consolidated, the
   Next-page button no longer overflows the card; the page buttons stay at the end (`ms-auto`, RTL-aware).
 - `Badge` inside a table cell keeps short words whole (`overflow-wrap: break-word` there; `anywhere` elsewhere so a long e-mail
   still wraps inside the badge): status/priority badges no longer split letter by letter in narrow list columns.
+
+### Record page (Phase 2 canonical consolidation, additive)
+- `RecordHeaderCard variant="page"` (and the deprecated `"crm"`) now renders `subtitle` (a line under the title row) and
+  `nameAction` (right after `#name`), placed and marked up as in the default look (`data-record-subtitle`). Before, the page look
+  silently dropped them; output without them is unchanged.
+- `@solvfast/ui/sayr` exports `OPEN_CHECKLIST_METHOD` and `TICK_STEP_METHOD` (the playbook checklist methods `SayrRecordPage`
+  calls), so hosts need not redeclare the strings.
 
 ### Consolidated
 - One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict

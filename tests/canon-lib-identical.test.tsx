@@ -16,6 +16,8 @@ import { statusLabel, statusTone } from "../src/frappe/list/importMapping";
 import { RecordHeaderCard, RecordHeaderIcon, RecordQuickAction, ThemeProvider } from "../src";
 import { SlaCountdown, type RecordPageData, type SlaTargetClock } from "../src/sayr";
 import { slaDue, slaTiming } from "../src/sayr/presentational";
+import * as sayrEntry from "../src/sayr";
+import * as recordPageModule from "../src/sayr/recordPage";
 import { polyfills } from "./helpers/form-harness";
 import { PAGE, mountPage } from "./sayr-parity.test";
 
@@ -228,4 +230,15 @@ describe("RP F-8: RecordHeaderCard page renders subtitle and nameAction like the
       }
     });
   }
+});
+
+// ---- RP F-9: additive ./sayr exports (added with the change) --------------------------------------------------------------
+
+describe("RP F-9: ./sayr exports the checklist method names", () => {
+  it("OPEN_CHECKLIST_METHOD and TICK_STEP_METHOD are the strings SayrRecordPage calls", () => {
+    expect(sayrEntry.OPEN_CHECKLIST_METHOD).toBe(recordPageModule.OPEN_CHECKLIST_METHOD);
+    expect(sayrEntry.TICK_STEP_METHOD).toBe(recordPageModule.TICK_STEP_METHOD);
+    expect(sayrEntry.OPEN_CHECKLIST_METHOD).toBe("sear_product.apis.sear_playbook_checklist.sear_playbook_checklist.open_checklist");
+    expect(sayrEntry.TICK_STEP_METHOD).toBe("sear_product.apis.sear_playbook_checklist.sear_playbook_checklist.tick_step");
+  });
 });
