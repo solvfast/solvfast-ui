@@ -66,11 +66,14 @@ export interface CanonicalControlsProps {
   appearance?: boolean;
   /** Page-specific feature toggles, rendered at the end of the bar. */
   children?: React.ReactNode;
+  /** Stick below the Showcase header from 1024 px (default false: the canonical components have their own sticky
+   *  toolbars, tab bars and rails at the same offset, which a sticky bar would cover while scrolling). */
+  sticky?: boolean;
   className?: string;
 }
 
-/** The sticky control bar. Render it once, at the top of the page body (inside `#<id>-content`). */
-export function CanonicalControls({ pageId, profile, onProfileChange, dataState, onDataStateChange, dataStates = DATA_STATES, viewports = true, appearance = true, children, className }: CanonicalControlsProps) {
+/** The page control bar. Render it once, at the top of the page body (inside `#<id>-content`). */
+export function CanonicalControls({ pageId, profile, onProfileChange, dataState, onDataStateChange, dataStates = DATA_STATES, viewports = true, appearance = true, children, sticky = false, className }: CanonicalControlsProps) {
   const tr = useTr();
   const { language, setLanguage } = useLocale();
   const { theme, setTheme } = useTheme();
@@ -84,7 +87,7 @@ export function CanonicalControls({ pageId, profile, onProfileChange, dataState,
   ];
   return (
     <div role="region" aria-label={tr(l("Page controls", "عناصر التحكم في الصفحة"))} data-canonical-controls={pageId}
-      className={cn("z-20 space-y-3 rounded-2xl border border-border bg-background/85 p-3 shadow-sm backdrop-blur-md lg:sticky lg:top-24", className)}>
+      className={cn("z-20 space-y-3 rounded-2xl border border-border bg-background/85 p-3 shadow-sm backdrop-blur-md", sticky && "lg:sticky lg:top-24", className)}>
       {showProfile && (
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:[&_[role=radio]]:min-h-11 [@media(pointer:coarse)]:[&_[role=radio]]:min-h-11" data-testid="canonical-profile">
           <span className="text-xs font-medium text-muted-foreground">{tr(l("Simulated profile", "الملف المحاكى"))}</span>

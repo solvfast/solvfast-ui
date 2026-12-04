@@ -109,7 +109,7 @@ export function RefRecordPage() {
     <div className="space-y-10">
       <SimulatedBackend engine={variant === "sayr" ? SAYR_ENGINE : undefined} />
       {/* not sticky here: the record's own toolbar, tab bar and sidebar are sticky (lg:top-24) and the bar would cover them */}
-      <CanonicalControls className="lg:static" pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
+      <CanonicalControls pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
         <Choice testId="record-variant" legend={l("Variant", "المتغيّر")} value={variant} onChange={setVariant}
           options={[{ value: "frappe", label: l("Frappe record", "سجل فرابيه") }, { value: "sayr", label: l("Sayr record", "سجل صاير") }]} />
         <Choice testId="record-edit-mode" legend={l("Editing", "التحرير")} value={editMode} onChange={setEditMode}
