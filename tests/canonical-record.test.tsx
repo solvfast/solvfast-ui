@@ -13,7 +13,7 @@ import { RefRecordPage } from "../showcase/src/pages/reference/record";
 import { RefSayrPage } from "../showcase/src/pages/reference/sayr";
 import { PAGES } from "../showcase/src/routes";
 import {
-  REPAIR, SR, VARIANT_STORAGE_KEY, emptyRecordActivity, frappeRecordSite, sayrRecordSite, seedRecordActivity, withDataState,
+  REPAIR, SR, VARIANT_STORAGE_KEY, emptyRecordActivity, presentFor, frappeRecordSite, sayrRecordSite, seedRecordActivity, withDataState,
 } from "../showcase/src/pages/reference/record/sites";
 import { ADVANCED, frappeCode, sayrCode } from "../showcase/src/pages/reference/record/recipe";
 
@@ -258,6 +258,36 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
     expect(screen.getByTestId("record-variant").textContent).toContain("سجل فرابيه");
     expect(screen.getByTestId("record-honest-note").textContent).toContain("لم يُوحَّد بعد");
+  }, 20_000);
+});
+
+describe("RECORD.perm present names of this surface (PermissionScope present); absent never narrowed", () => {
+  it("RECORD.perm.1 Frappe drops list / settings / traceback names and draft-only names off a draft; Sayr names the engine's action", () => {
+    const d = { record: "SR-0001" as const, workflow: false, lifecycle: "In Progress" as const };
+    expect(presentFor("frappe", "full", d)).toEqual(expect.arrayContaining(["Submit", "Delete", "Add a tag"]));
+    for (const n of ["Export", "Import", "تصدير"]) expect(presentFor("frappe", "full", d)).not.toContain(n);
+    expect(presentFor("frappe", "admin", d)).toContain("Customize");
+    expect(presentFor("frappe", "admin", d)).not.toContain("User Permissions");
+    expect(presentFor("frappe", "developer", d)).not.toContain("Show traceback");
+    expect(presentFor("frappe", "full", { ...d, record: "SR-0002" })).not.toContain("Submit");
+    expect(presentFor("frappe", "full", { ...d, workflow: true })).not.toContain("Submit");
+    expect(presentFor("sayr", "full", d)).toEqual(["Resolve", "حل"]);
+    expect(presentFor("sayr", "restricted-actions", d)).toEqual(["Ask the customer", "سؤال العميل"]);
+    expect(presentFor("sayr", "zero-transitions", d)).toEqual([]);
+    expect(presentFor("sayr", "full", { ...d, lifecycle: "Triage" })).toEqual([]);
+  });
+
+  it("RECORD.perm.2 the page's wrapper carries the surface's present list and the profile's full absent list", async () => {
+    renderPage({ profile: "read-only" });
+    await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
+    const w = document.querySelector('[data-perm-profile="read-only"]')!;
+    expect(w.getAttribute("data-perm-absent")).toBe(PROFILES["read-only"].absent.join("|"));
+    cleanup(); localStorage.clear();
+    renderPage({ profile: "full" });
+    await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
+    const f = document.querySelector('[data-perm-profile="full"]')!;
+    expect(f.getAttribute("data-perm-present")).not.toContain("Export");
+    expect(f.getAttribute("data-perm-present")).toContain("Submit");
   }, 20_000);
 });
 
