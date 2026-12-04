@@ -239,6 +239,82 @@ async function run(width, lang, theme = "light") {
     await backToFrappe(sec);
   });
 
+  await check("P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)", async () => {
+    const { sec, rec, openRail, closeRail } = await sayr();
+    await profile(sec, "read-only");
+    const rail = await openRail();
+    await rail.locator('[data-rail-card="lifecycle"]').getByText(t("In Progress", "قيد التنفيذ")).first().waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(800);
+    const absent = (await sec.locator('[data-perm-profile="read-only"]').getAttribute("data-perm-absent")).split("|");
+    const shown = (await names(page)).filter((n) => absent.includes(n) || n === t("Resolve", "حل") || n === t("Ask the customer", "سؤال العميل"));
+    if (shown.length) throw new Error(`rendered: ${shown.join(", ")}`);
+    await closeRail();
+    if (!(await rec.count())) throw new Error("Sayr variant lost");
+    await profile(sec, "full");
+    await backToFrappe(sec);
+  });
+
+  await check("D2 Sayr data states: error → DS error state, empty → No tasks", async () => {
+    const { sec, rec, openRail, closeRail } = await sayr();
+    await dataState(sec, lang, "Error", "خطأ");
+    await rec.locator('[role="alert"]').first().waitFor({ timeout: 10_000 });
+    await dataState(sec, lang, "Empty", "فارغ");
+    await sec.getByTestId("record-empty-note").waitFor({ timeout: 5000 });
+    const rail = await openRail();
+    await rail.locator('[data-rail-card="tasks"]').getByText(t("No tasks", "لا توجد مهام")).waitFor({ timeout: 15_000 });
+    await closeRail();
+    await dataState(sec, lang, "Normal", "عادي");
+    await backToFrappe(sec);
+  });
+
+  await check("W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed", async () => {
+    const sec = await go(page);
+    await radio(sec, "record-workflow", "on");
+    for (const [prof, allowed] of [["full", true], ["zero-transitions", false], ["read-only", false]]) {
+      await profile(sec, prof);
+      const rec = sec.getByTestId("ref-record");
+      await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(600);
+      const SFA = /Send for Approval|إرسال للموافقة/;
+      let reachable = (await names(page)).some((n) => SFA.test(n));
+      const triggers = rec.locator('[aria-haspopup="menu"]');
+      for (let i = 0; i < await triggers.count(); i++) {
+        const tr = triggers.nth(i);
+        if (!(await tr.isVisible())) continue;
+        await tr.click();
+        const menu = page.getByRole("menu");
+        await menu.first().waitFor({ timeout: 5000 });
+        const items = await menu.first().locator('[role^="menuitem"]').allInnerTexts();
+        if (!items.length) throw new Error(`${prof}: empty menu from trigger ${i}`);
+        if (items.some((x) => SFA.test(x))) reachable = true;
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+      }
+      if (reachable !== allowed) throw new Error(`${prof}: Send for Approval ${reachable ? "offered" : "missing"}`);
+    }
+    await profile(sec, "full");
+    await radio(sec, "record-workflow", "off");
+  });
+
+  await check("V2 Sayr with pageTabs on: no sideways scroll", async () => {
+    const { sec } = await sayr();
+    await radio(sec, "record-page-tabs", "on");
+    await sec.getByTestId("ref-record-sayr").locator('[data-page-tab="history"]').waitFor({ timeout: 10_000 });
+    await radio(sec, "record-header-slots", "on");
+    await page.waitForTimeout(500);
+    const o = await overflow(page);
+    if (o > 0) throw new Error(`scrolls sideways by ${o}px`);
+    if (!phone) {
+      // the Phone link opens the stored variant inside the viewport frame
+      await sec.getByTestId("canonical-viewports").locator('a[href="#vp390-ref-record"]').click();
+      const f = page.frameLocator('[data-testid="viewport-frame"]');
+      await f.getByTestId("ref-record-sayr").waitFor({ timeout: 20_000 });
+      await page.goto("about:blank");
+    } else {
+      await backToFrappe(sec);
+    }
+  });
+
   await check("V1 viewport links, no sideways scroll, no page errors", async () => {
     const sec = await go(page);
     if (!(await sec.getByTestId("ref-record").count())) await backToFrappe(sec);
@@ -256,6 +332,7 @@ async function run(width, lang, theme = "light") {
 
 for (const width of [1280, 390]) for (const lang of ["en", "ar"]) await run(width, lang);
 await run(390, "en", "dark");
+await run(360, "ar");
 await browser.close();
 console.log(failed ? `\n${failed} check(s) failed` : `\nall ${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -123,6 +123,21 @@ export function withDataState(base: FixtureTransport, state: DataState, errorKin
   return Object.assign(wrapped, { store: base.store, files: base.files, permissions: base.permissions });
 }
 
+/** The demo Repair Ticket gets two tabs (a family type with wizard steps), so SayrRecordPage's record tab bar — and
+ *  `oneForm`, which folds them into one form — have something to show. Server data (the DocType's meta). */
+export function withTypeTabs(store: FixtureStore): FixtureStore {
+  const meta = store.meta[REPAIR]?.[0];
+  if (!meta || meta.fields.some((f) => f.fieldtype === "Tab Break")) return store;
+  const at = meta.fields.findIndex((f) => f.fieldname === "details_section");
+  meta.fields = [
+    { fieldname: "ticket_tab", fieldtype: "Tab Break", label: "Ticket" },
+    ...meta.fields.slice(0, at),
+    { fieldname: "details_tab", fieldtype: "Tab Break", label: "Details" },
+    ...meta.fields.slice(at),
+  ];
+  return store;
+}
+
 export interface SayrSiteInput {
   profile: ProfileId;
   state: DataState;
@@ -138,8 +153,34 @@ export function sayrRecordSite({ profile, state, errorKind = 500, sla, lifecycle
   const site = createSayrSite({ sla, permissions: p.permissions, perms: PLAYGROUND_PERMS, canAct: p.sayr.canAct, canTick: p.sayr.canTick, extraUsers: PLAYGROUND_USERS });
   const doc = site.transport.store.docs.get(REPAIR)?.get("RT-0001");
   if (doc) doc.workflow_state = lifecycle;
+  withTypeTabs(site.transport.store);
   if (state === "empty") emptyRecordActivity(site.transport.store, REPAIR, "RT-0001");
   if (state === "normal" || state === "empty") return site;
   const transport = withDataState(site.transport, state, errorKind, [RECORD_PAGE_METHOD]);
   return { transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
+}
+
+/** Names a record page cannot render under any profile: list actions (Export / Import), the list settings menu (User
+ *  Permissions, Role Permissions Manager) and the error panel's traceback button (only in the Error state). */
+const NOT_ON_A_RECORD = new Set(["Export", "تصدير", "Import", "استيراد", "User Permissions", "Role Permissions Manager", "Show traceback", "عرض تتبع الخطأ"]);
+/** Names that belong to a draft without a Frappe Workflow (a workflow replaces Submit; a submitted / cancelled record
+ *  has no Submit, Delete, Rename or Add Row). */
+const DRAFT_ONLY = new Set(["Submit", "اعتماد", "Delete", "حذف", "Rename", "Add Row", "إضافة صف"]);
+
+/**
+ * `PermissionScope present`: the accessible names THIS page shows for the profile (the permission harness's P3). The
+ * absent list is never narrowed (PermissionScope keeps the profile's full list).
+ *  - Frappe variant: the Playground's present names minus those no record page renders, minus the draft-only ones on a
+ *    submitted / cancelled record or with the Frappe Workflow on.
+ *  - Sayr variant: the lifecycle action the fake engine lists for the profile in the default status (In Progress:
+ *    Resolve for can_act, Ask the customer for "limited", none for no transitions); nothing in other statuses.
+ */
+export function presentFor(variant: RecordVariant, profile: ProfileId, o: { record: FrappeRecordName; workflow: boolean; lifecycle: SayrStateKey }): string[] {
+  const p = PROFILES[profile];
+  if (variant === "sayr") {
+    if (o.lifecycle !== "In Progress") return [];
+    return p.sayr.canAct === true ? ["Resolve", "حل"] : p.sayr.canAct === "limited" ? ["Ask the customer", "سؤال العميل"] : [];
+  }
+  const draft = o.record === "SR-0001" && !o.workflow;
+  return p.present.filter((n) => !NOT_ON_A_RECORD.has(n) && (draft || !DRAFT_ONLY.has(n)));
 }

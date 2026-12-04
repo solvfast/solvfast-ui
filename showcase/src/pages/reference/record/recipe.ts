@@ -14,10 +14,14 @@ export const IMPORT_SAYR = `import { SayrRecordPage } from "@solvfast/ui/sayr"; 
 export const IMPORT_CORE = `import { RecordPage, RecordHeaderCard, RecordTabs, RecordRail, RecordRailCard, LifecycleRail } from "@solvfast/ui"; // non-Frappe data`;
 
 export const PROVIDER = `import { ThemeProvider } from "@solvfast/ui";
-import "@solvfast/ui/styles.css";            // + "@solvfast/ui/glass.css" for surface="glass"
+import { FrappeProvider, createFrappeClient, createFrappeQueryClient } from "@solvfast/ui/frappe";
+import "@solvfast/ui/full.css";               // no Tailwind (path B); with Tailwind: "@solvfast/ui/theme.css" + "@solvfast/ui/glass.css"
+
+const client = createFrappeClient();           // same origin as the Frappe site (baseUrl / csrfToken optional)
+const queryClient = createFrappeQueryClient();
 
 <ThemeProvider defaultLanguage="ar">           {/* language → dir="rtl", theme → light / dark */}
-  <FrappeProvider client={createFrappeClient({ url: "" })} queryClient={queryClient}
+  <FrappeProvider client={client} queryClient={queryClient}
     session={{ user, fullName, roles }}>      {/* the session decides nothing by itself: rights come from docinfo.permissions */}
     <App />
   </FrappeProvider>
@@ -26,7 +30,7 @@ import "@solvfast/ui/styles.css";            // + "@solvfast/ui/glass.css" for s
 export const MINIMAL = `// 1. A plain Frappe record (no Sayr needed): Desk's form page
 <FrappeForm doctype="Service Request" name={name}
   aside={<FrappeFormSidebar doctype="Service Request" name={name} />} />
-<FrappeTimeline doc={doc} docinfo={docinfo} user={session.user} />
+<FrappeTimeline doc={doc} docinfo={docinfo} user={session.user} />   // doc / docinfo from useDoc(doctype, name)
 
 // 2. A Sayr record (lifecycle, SLA, playbook, tasks, rail)
 <SayrRecordPage doctype="Repair Ticket" name={name} onBack={() => navigate(-1)} />
@@ -40,7 +44,7 @@ const ALL_SECTIONS: FormSidebarSectionId[] = ["assign", "attachments", "tags", "
 export function frappeCode(o: FrappeRecordOptions, workflow: boolean): string {
   const edit = o.editMode === "always" ? "" : `\n  sectionEdit${o.editMode === "record" ? ` editScope="record"` : ""}                 // read first; Edit opens ${o.editMode === "record" ? "the whole record" : "one section"}`;
   const conn = o.connections === "off" ? `\n  connections={false}                               // no Connections tab`
-    : `\n  connections={{ ${o.connections === "hide-empty" ? "hideWhenEmpty: true, " : ""}canRead: (dt) => frappe.model.can_read(dt) }}  // fail closed: only DocTypes the user may read`;
+    : `\n  connections={{ ${o.connections === "hide-empty" ? "hideWhenEmpty: true, " : ""}canRead }}  // canRead from boot user.can_read (fail closed without)`;
   const sections = o.sections && o.sections.length !== ALL_SECTIONS.length ? `\n      sections={${JSON.stringify(o.sections)}}` : "";
   return `// ${workflow ? "The DocType has a Frappe Workflow: FrappeForm shows its actions instead of Submit (server data, no prop)." : "No Frappe Workflow on the DocType: Submit / Cancel / Amend follow docstatus."}
 <FrappeForm doctype="Service Request" name="${o.record}"${edit}${conn}
@@ -56,7 +60,7 @@ export function frappeCode(o: FrappeRecordOptions, workflow: boolean): string {
     {websiteRoute(doc, meta) && <a href={websiteRoute(doc, meta)}>See on Website</a>}
   </>} />
 <FrappeTimeline doc={doc} docinfo={docinfo} bundle={bundle} user={session.user}
-  isSystemManager={session.roles.includes("System Manager")} canDeleteComment={frappe.model.can_delete("Comment")}${o.timelineFilters ? `\n  showFilters` : ""} />`;
+  isSystemManager={session.roles.includes("System Manager")} canDeleteComment={canDeleteComment}  // from boot user.can_delete${o.timelineFilters ? `\n  showFilters` : ""} />`;
 }
 
 export function sayrCode(o: SayrRecordOptions): string {
@@ -70,7 +74,6 @@ export function sayrCode(o: SayrRecordOptions): string {
     ...(o.extraCards ? [`  extraCards={[{ id: "customer", label: "Customer", icon: Building2, render: (doc) => doc?.customer }]}`] : []),
     ...(o.headerSlots ? [`  headerLine={(doc) => \`\${doc.customer} · \${doc.asset_tag}\`}`, `  headerActions={<Button onClick={call}>Call customer</Button>}`] : []),
     ...(o.oneForm ? [`  oneForm                                                // one form, no tab bar`] : []),
-    ...(o.stateInHeader === "toolbar" ? [`  stateInHeader={false}                                  // the state in the toolbar`] : []),
     ...(o.surface === "glass" ? [`  surface="glass"                                        // needs @solvfast/ui/glass.css`] : []),
     `  notify={(m) => toast(m)} />`,
   ];

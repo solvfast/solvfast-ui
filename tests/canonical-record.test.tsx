@@ -4,7 +4,6 @@
  * server data), never page JSX; under the read-only profile no mutation control is drawn; Empty and Error show the DS
  * empty and error states; each feature toggle reaches its component prop; the Recipe prints the props. SIMULATED.
  */
-import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "../src";
@@ -204,6 +203,10 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(screen.getByTestId("sayr-header-action")).toBeTruthy();
     pick("record-surface", "glass");
     await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[data-sayr-record-page][data-surface="glass"]')).toBeTruthy());
+    // oneForm: the demo type has two tabs (server meta) → the record tab bar; oneForm folds them into one form
+    expect(within(screen.getByTestId("ref-record-sayr")).getAllByRole("tab", { name: "Ticket" }).length).toBeGreaterThan(0);
+    pick("record-one-form", "on");
+    await waitFor(() => expect(within(screen.getByTestId("ref-record-sayr")).queryAllByRole("tab", { name: "Ticket" })).toHaveLength(0));
     pick("record-rail-extras", "off");
     await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[data-rail-card="tags"]')).toBeNull());
     pick("record-edit-mode", "section");
@@ -225,6 +228,31 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(screen.getByTestId("ref-record-sayr").querySelector('[data-rail-card="lifecycle"]')?.textContent).not.toContain("Start work");
   }, 30_000);
 
+  it("RECORD.page.9 Sayr × read-only profile: no lifecycle action, no mutation control, playbook not tickable", async () => {
+    renderPage({ variant: "sayr", profile: "read-only" });
+    const wrap = await screen.findByTestId("ref-record-sayr", undefined, { timeout: 10_000 });
+    await waitFor(() => expect(wrap.querySelector('[data-rail-card="lifecycle"]')?.textContent).toContain("In Progress"), { timeout: 10_000 });
+    await waitFor(() => expect(wrap.querySelector('[data-rail-card="playbook"] [role="checkbox"]')).toBeTruthy(), { timeout: 10_000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    expect(wrap.querySelector('[data-rail-card="lifecycle"]')?.textContent).not.toContain("Resolve");
+    for (const name of ["Save", "Submit", "Delete", "Add a tag", "Attach a file", "Share this document", "Edit"]) expect(within(wrap).queryAllByRole("button", { name }), name).toHaveLength(0);
+    for (const cb of wrap.querySelectorAll('[data-rail-card="playbook"] [role="checkbox"]')) expect(cb.hasAttribute("disabled") || cb.getAttribute("aria-disabled") === "true" || cb.getAttribute("data-disabled") !== null).toBe(true);
+  }, 20_000);
+
+  it("RECORD.page.10 Sayr data states: Error → the DS error state, Empty → the Tasks card's empty state, Loading → neither", async () => {
+    renderPage({ variant: "sayr" });
+    await screen.findByTestId("ref-record-sayr", undefined, { timeout: 10_000 });
+    pickState("Error");
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[role="alert"]')).toBeTruthy(), { timeout: 10_000 });
+    pickState("Empty");
+    expect(screen.getByTestId("record-empty-note")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[data-rail-card="tasks"]')?.textContent).toContain("No tasks"), { timeout: 10_000 });
+    pickState("Loading");
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(screen.getByTestId("ref-record-sayr").querySelector('[role="alert"]')).toBeNull();
+    expect(screen.getByTestId("ref-record-sayr").querySelector('[data-rail-card="tasks"]')?.textContent ?? "").not.toContain("No tasks");
+  }, 30_000);
+
   it("RECORD.page.8 Arabic: the page and its controls render translated", async () => {
     renderPage({ lang: "ar" });
     await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
@@ -243,10 +271,9 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     expect(f).toContain('sections={["assign"]}');
     expect(f).toContain("showFilters");
     expect(f).toContain("Frappe Workflow");
-    const s = sayrCode({ editMode: "always", railExtras: true, pageTabs: false, extraCards: false, headerSlots: false, oneForm: true, stateInHeader: "toolbar", surface: "plain" });
+    const s = sayrCode({ editMode: "always", railExtras: true, pageTabs: false, extraCards: false, headerSlots: false, oneForm: true, surface: "plain" });
     expect(s).toContain("railExtras={{");
     expect(s).toContain("oneForm");
-    expect(s).toContain("stateInHeader={false}");
     expect(s).not.toContain("viewFirst");
   });
 

@@ -22,8 +22,6 @@ export interface SayrRecordOptions {
   /** `headerLine` + `headerActions`. */
   headerSlots: boolean;
   oneForm: boolean;
-  /** `stateInHeader`: undefined = automatic (in the header for a Sayr lifecycle), false = in the toolbar. */
-  stateInHeader: "auto" | "toolbar";
   surface: "plain" | "glass";
 }
 
@@ -46,7 +44,6 @@ export function sayrProps(o: SayrRecordOptions, tr: (x: { en: string; ar: string
     headerLine: o.headerSlots ? (doc: FrappeDoc) => <span data-testid="sayr-header-line" dir="auto">{String(doc.customer ?? "")} · <span dir="ltr">{String(doc.asset_tag ?? "")}</span></span> : undefined,
     headerActions: o.headerSlots ? <Button size="sm" variant="outline" className="gap-1.5 max-md:min-h-11" data-testid="sayr-header-action" onClick={() => push("headerActions → call the customer")}><Phone className="size-4" aria-hidden />{tr(l("Call customer", "اتصل بالعميل"))}</Button> : undefined,
     oneForm: o.oneForm || undefined,
-    stateInHeader: o.stateInHeader === "toolbar" ? false : undefined,
     surface: o.surface === "glass" ? "glass" : undefined,
   };
 }

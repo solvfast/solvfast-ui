@@ -25,7 +25,7 @@ import { FrappeRecordDemo, type ConnectionsMode, type EditMode, type FrappeRecor
 import { SayrRecordVariant, type SayrRecordOptions } from "./record/SayrRecordVariant";
 import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, SUPPLIED, frappeCode, sayrCode } from "./record/recipe";
 import {
-  SAYR_STATES, frappeRecordSite, sayrRecordSite, type ErrorKind, type FrappeRecordName, type SayrStateKey, type SlaScenario,
+  SAYR_STATES, frappeRecordSite, presentFor, sayrRecordSite, type ErrorKind, type FrappeRecordName, type SayrStateKey, type SlaScenario,
 } from "./record/sites";
 
 import { VARIANTS, VARIANT_STORAGE_KEY, type RecordVariant } from "./record/sites";
@@ -90,7 +90,6 @@ export function RefRecordPage() {
   const [extraCards, setExtraCards] = React.useState<OnOff>("off");
   const [headerSlots, setHeaderSlots] = React.useState<OnOff>("off");
   const [oneForm, setOneForm] = React.useState<OnOff>("off");
-  const [stateInHeader, setStateInHeader] = React.useState<"auto" | "toolbar">("auto");
   const [surface, setSurface] = React.useState<"plain" | "glass">("plain");
   const { log, push } = useLog();
 
@@ -102,14 +101,15 @@ export function RefRecordPage() {
   };
   const sayrOptions: SayrRecordOptions = {
     editMode, railExtras: railExtras === "on", pageTabs: pageTabs === "on", extraCards: extraCards === "on", headerSlots: headerSlots === "on",
-    oneForm: oneForm === "on", stateInHeader, surface,
+    oneForm: oneForm === "on", surface,
   };
   const code = variant === "frappe" ? frappeCode(frappeOptions, workflow === "on") : sayrCode(sayrOptions);
 
   return (
     <div className="space-y-10">
       <SimulatedBackend engine={variant === "sayr" ? SAYR_ENGINE : undefined} />
-      <CanonicalControls pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
+      {/* not sticky here: the record's own toolbar, tab bar and sidebar are sticky (lg:top-24) and the bar would cover them */}
+      <CanonicalControls className="lg:static" pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
         <Choice testId="record-variant" legend={l("Variant", "المتغيّر")} value={variant} onChange={setVariant}
           options={[{ value: "frappe", label: l("Frappe record", "سجل فرابيه") }, { value: "sayr", label: l("Sayr record", "سجل صاير") }]} />
         <Choice testId="record-edit-mode" legend={l("Editing", "التحرير")} value={editMode} onChange={setEditMode}
@@ -127,7 +127,13 @@ export function RefRecordPage() {
           "لم يُوحَّد بعد: لسجل فرابيه العادي لا يوجد مكوّن صفحة مركّب — تركّب FrappeForm مع aside و FrappeTimeline كما هنا — وعلى الهاتف يتراكم شريطه أسفل النموذج بدل لوحة التفاصيل (الموجودة في SayrRecordPage و RecordPage). قرار المالك RP F-1."))}</span>
       </div>
 
-      <PermissionScope profile={profile}>
+      {state === "empty" && (
+        <p role="note" data-testid="record-empty-note" className="text-xs text-muted-foreground">{tr(l(
+          "Empty on a record page: the record exists, but nothing is attached to it — no comments, e-mails, attachments, assignments or tasks, versions, tags, likes or views. The timeline keeps the record's own created / edited lines; its Comments filter, the Sayr Tasks card and the sidebar show their empty states.",
+          "الفراغ في صفحة السجل: السجل موجود لكن لا شيء مرتبط به — لا تعليقات ولا رسائل ولا مرفقات ولا إسنادات أو مهام ولا نسخ ولا وسوم ولا إعجابات ولا مشاهدات. يبقى في السجل سطرا الإنشاء والتعديل؛ ويعرض مرشّح التعليقات وبطاقة المهام والشريط الجانبي حالاتها الفارغة."))}</p>
+      )}
+
+      <PermissionScope profile={profile} present={presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle })}>
         <Section id="ref-record-page" title={l("A complete record page", "صفحة سجل كاملة")}
           description={variant === "frappe" ? l(
             "Desk's form page from package components: the header (title_field, image, status pill, Submit, custom buttons, ⋯ menu) and the tabs from FrappeForm; the sidebar (Assigned To, Attachments, Tags, Shared With, Likes, comment count, created / modified) in its aside; the activity timeline below with comments (@mentions), an e-mail Communication, field changes and assignment logs. Switch the profile: every right comes from the simulated server.",
@@ -163,8 +169,6 @@ export function RefRecordPage() {
                 <Choice testId="record-extra-cards" legend={l("extraCards", "extraCards")} value={extraCards} onChange={setExtraCards} options={ON_OFF} />
                 <Choice testId="record-header-slots" legend={l("headerLine / headerActions", "headerLine / headerActions")} value={headerSlots} onChange={setHeaderSlots} options={ON_OFF} />
                 <Choice testId="record-one-form" legend={l("oneForm", "oneForm")} value={oneForm} onChange={setOneForm} options={ON_OFF} />
-                <Choice testId="record-state-in-header" legend={l("stateInHeader", "stateInHeader")} value={stateInHeader} onChange={setStateInHeader}
-                  options={[{ value: "auto", label: l("Automatic (header)", "تلقائي (الرأس)") }, { value: "toolbar", label: l("false (toolbar)", "false (شريط الأدوات)") }]} />
                 <Choice testId="record-surface" legend={l("surface", "surface")} value={surface} onChange={setSurface}
                   options={[{ value: "plain", label: l("plain", "plain") }, { value: "glass", label: l("glass", "glass") }]} />
               </div>
