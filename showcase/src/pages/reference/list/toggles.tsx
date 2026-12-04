@@ -70,7 +70,7 @@ export function ListTogglesPanel({ value, onChange }: { value: ListToggles; onCh
   const tr = useTr();
   return (
     <fieldset className="min-w-0 rounded-2xl border border-border bg-card/60 p-3" data-testid="ref-list-toggles">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">{tr(l("Feature toggles: real FrappeViews / FrappeListView props", "مفاتيح الميزات: خصائص FrappeViews / FrappeListView حقيقية"))}</legend>
+      <legend className="px-1 text-xs font-medium text-muted-foreground">{tr(l("Feature toggles: real FrappeViews / FrappeListView props (Error answer: what the simulated server answers in the Error data state)", "مفاتيح الميزات: خصائص FrappeViews / FrappeListView حقيقية («ردّ الخطأ»: ما يجيب به الخادم المحاكى في حالة الخطأ)"))}</legend>
       <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {TOGGLE_SPECS.map((s) => (
           <div key={s.key} className="flex min-w-0 flex-wrap items-center gap-2" data-toggle={s.key}>
