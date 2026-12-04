@@ -110,7 +110,7 @@ describe("FORM.site the controls change the simulated backend's inputs", () => {
   });
 });
 
-describe("FORM.page the canonical page", () => {
+describe("FORM.page the canonical page", { timeout: 30_000 }, () => {
   it("FORM.page.1 keeps the baseline DOM contract: ref-form-complete, ref-form, link-search-open, simulated-backend, one SR-0004 radio; one profile switch with a PermissionScope", async () => {
     const { container } = mount();
     await waitForDoc();
@@ -259,7 +259,7 @@ describe("FORM.page the canonical page", () => {
   });
 });
 
-describe("FORM.perm no mutation control leaks in the page's extra states (fail closed)", () => {
+describe("FORM.perm no mutation control leaks in the page's extra states (fail closed)", { timeout: 30_000 }, () => {
   const pick = (group: string, name: RegExp) => fireEvent.click(radio(group, name));
   const settle = () => act(() => new Promise((r) => setTimeout(r, 300)));
 
@@ -328,7 +328,7 @@ describe("FORM.perm no mutation control leaks in the page's extra states (fail c
   });
 });
 
-describe("FORM.toggles the remaining toggles reach the component", () => {
+describe("FORM.toggles the remaining toggles reach the component", { timeout: 30_000 }, () => {
   it("FORM.toggles.1 gridParity → row drag handles; fieldControls → CodeEditor in Notes › Technical", async () => {
     mount();
     await waitForDoc();

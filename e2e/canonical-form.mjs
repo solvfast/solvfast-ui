@@ -80,7 +80,7 @@ async function run(lang, width) {
     const setPriority = async (v) => { await form.getByRole("combobox", { name: /^Priority/ }).first().click(); await page.getByRole("option", { name: v, exact: true }).click(); };
     if ((await esc.getAttribute("aria-expanded")) !== "true") throw new Error("Escalation not open on an Urgent record");
     await setPriority("Low");
-    await page.waitForFunction(() => document.querySelector('#ref-form [data-testid="ref-form"] button[aria-expanded="false"]')?.textContent?.includes("Escalation"), null, { timeout: 5000 });
+    await form.locator('button[aria-expanded="false"]', { hasText: "Escalation" }).first().waitFor({ timeout: 5000 });
     await sec.locator('[data-prop-toggle="liveCollapsible"]').click();
     await setPriority("Urgent");
     await page.waitForTimeout(500);
