@@ -19,7 +19,7 @@ export function CodeBlock({ label, code }: { label: L; code: string }) {
     <div className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-1.5">
         <span className="text-xs font-medium text-muted-foreground">{tr(label)}</span>
-        <Button variant="ghost" size="xs" className="gap-1.5 max-md:min-h-11" onClick={copy} aria-label={tr(l(`Copy: ${label.en}`, `نسخ: ${label.ar}`))}>
+        <Button variant="ghost" size="xs" className="gap-1.5 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11" onClick={copy} aria-label={tr(l(`Copy: ${label.en}`, `نسخ: ${label.ar}`))}>
           {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
           {copied ? tr(l("Copied", "نُسخ")) : tr(l("Copy", "نسخ"))}
         </Button>

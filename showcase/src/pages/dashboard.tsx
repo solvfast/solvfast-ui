@@ -93,7 +93,7 @@ export function DashboardPage() {
                 <AlertTitle>{tr(l("The dashboard could not load", "تعذّر تحميل لوحة المؤشرات"))}</AlertTitle>
                 <AlertDescription className="flex flex-wrap items-center gap-3">
                   <span dir="ltr">{load.message}</span>
-                  <Button size="sm" variant="outline" className="gap-1.5 max-md:min-h-11" onClick={() => setAttempt((n) => n + 1)}><RefreshCw className="size-4" aria-hidden />{tr(l("Retry", "إعادة المحاولة"))}</Button>
+                  <Button size="sm" variant="outline" className="gap-1.5 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11" onClick={() => setAttempt((n) => n + 1)}><RefreshCw className="size-4" aria-hidden />{tr(l("Retry", "إعادة المحاولة"))}</Button>
                 </AlertDescription>
               </Alert>
             )}

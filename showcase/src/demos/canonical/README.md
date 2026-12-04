@@ -43,6 +43,6 @@ These are the shared controls for the three recommended pages in **Build an Appl
 - These set the Showcase ThemeProvider through `setLanguage` / `setTheme`, the same state as the header buttons.
 
 ### Layout
-- The bar is sticky from 768 px, below the Showcase header and the tablet section bar. On phones it stays in the normal page flow.
-- Every control in the bar is at least 44 px high on phones.
+- The bar is sticky from 1024 px, below the Showcase header. On phones and tablets it stays in the normal page flow (it wraps to several rows there).
+- Every control in the bar is at least 44 px high on phones and on any coarse (touch) pointer.
 - Do not give any element an id that ends in `-content`. The smoke test counts `[id$="-content"]` to find open sections.

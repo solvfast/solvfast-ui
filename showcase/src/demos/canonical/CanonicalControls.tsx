@@ -1,7 +1,8 @@
 /**
  * The control bar of the three canonical pages (List View, Form View, Record Page) and the dashboard: the simulated
  * profile, the data state, the viewport, language and theme, plus a slot for page-specific feature toggles.
- * Sticky below the Showcase header from 768 px; on phones it stays in the flow (it wraps to several rows there).
+ * Sticky below the Showcase header from 1024 px; on phones and tablets it stays in the flow (it wraps to several rows
+ * there). Its targets are 44 px high on phones and on any coarse pointer.
  *
  * Every control drives a real input, never page JSX:
  *  - profile → the 8 Playground profiles (`PROFILES` / `PROFILE_ORDER`), stored with `readProfile` / `storeProfile`
@@ -41,7 +42,7 @@ function Choice<V extends string>({ legend, value, onChange, options, testId }: 
       <span className="text-xs font-medium text-muted-foreground">{tr(legend)}</span>
       <ToggleGroup type="single" value={value} onValueChange={(v) => { if (v) onChange(v as V); }} aria-label={tr(legend)} className="flex-wrap justify-start">
         {options.map((o) => (
-          <ToggleGroupItem key={o.value} value={o.value} size="sm" className="gap-1.5 px-2.5 max-md:min-h-11 max-md:px-3">{o.icon}{tr(o.label)}</ToggleGroupItem>
+          <ToggleGroupItem key={o.value} value={o.value} size="sm" className="gap-1.5 px-2.5 max-md:min-h-11 max-md:px-3 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">{o.icon}{tr(o.label)}</ToggleGroupItem>
         ))}
       </ToggleGroup>
     </div>
@@ -83,9 +84,9 @@ export function CanonicalControls({ pageId, profile, onProfileChange, dataState,
   ];
   return (
     <div role="region" aria-label={tr(l("Page controls", "عناصر التحكم في الصفحة"))} data-canonical-controls={pageId}
-      className={cn("z-20 space-y-3 rounded-2xl border border-border bg-background/85 p-3 shadow-sm backdrop-blur-md md:sticky md:top-[7.25rem] lg:top-24", className)}>
+      className={cn("z-20 space-y-3 rounded-2xl border border-border bg-background/85 p-3 shadow-sm backdrop-blur-md lg:sticky lg:top-24", className)}>
       {showProfile && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:[&_[role=radio]]:min-h-11" data-testid="canonical-profile">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:[&_[role=radio]]:min-h-11 [@media(pointer:coarse)]:[&_[role=radio]]:min-h-11" data-testid="canonical-profile">
           <span className="text-xs font-medium text-muted-foreground">{tr(l("Simulated profile", "الملف المحاكى"))}</span>
           <ProfileSwitch value={profile} onChange={onProfileChange} />
         </div>
@@ -99,7 +100,7 @@ export function CanonicalControls({ pageId, profile, onProfileChange, dataState,
           <div role="group" aria-label={tr(l("Viewport", "حجم الشاشة"))} className="flex flex-wrap items-center gap-2" data-testid="canonical-viewports">
             <span className="text-xs font-medium text-muted-foreground">{tr(l("Viewport", "حجم الشاشة"))}</span>
             {vp.map(({ href, label, Icon, current }) => (
-              <Button key={href} asChild size="sm" variant={current ? "secondary" : "outline"} className="gap-1.5 max-md:min-h-11">
+              <Button key={href} asChild size="sm" variant={current ? "secondary" : "outline"} className="gap-1.5 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11">
                 <a href={href} aria-current={current ? "page" : undefined}><Icon className="size-4" aria-hidden />{tr(label)}</a>
               </Button>
             ))}
