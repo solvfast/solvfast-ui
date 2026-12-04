@@ -10,6 +10,7 @@ import { Button, cn, useLocale, useTheme } from "@ui";
 import { PAGES } from "../routes";
 import { useTr } from "../i18n";
 import { readProfile } from "../../../playground/src/demo/permission-profiles";
+import { PAGE_ALIASES } from "../doc/anchor-map";
 
 export const VIEWPORT_WIDTHS = [360, 375, 390, 414, 430, 768, 1280] as const;
 const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896, 430: 932, 768: 1024, 1280: 900 };
@@ -18,7 +19,8 @@ const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896,
 const parse = () => {
   const plain = /^#vp(\d{3,4})-(.+)$/.exec(decodeURIComponent(location.hash));
   const raw = plain ? `${plain[2]}?w=${plain[1]}` : decodeURIComponent(location.hash.replace(/^#\/?viewport\/?/, ""));
-  const [section = "", query = ""] = raw.split("?");
+  const [typed = "", query = ""] = raw.split("?");
+  const section = Object.prototype.hasOwnProperty.call(PAGE_ALIASES, typed) ? PAGE_ALIASES[typed] : typed;
   const w = Number(new URLSearchParams(query).get("w"));
   return { section: PAGES.some((p) => p.id === section) ? section : "ref-list", width: (VIEWPORT_WIDTHS as readonly number[]).includes(w) ? w : 390 };
 };
