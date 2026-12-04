@@ -40,6 +40,12 @@ describe("LV F3: one import-status implementation, every name answers the same",
     expect(STATUSES.map((s) => statusLabel(s, en))).toEqual(["Success", "Partial Success", "Error", "Timed Out", "Pending", "Pending", "Pending", "Pending"]);
     expect(STATUSES.map((s) => frappe.importStatusLabel(s, ar))).toEqual(["نجاح", "نجاح جزئي", "خطأ", "انتهت المهلة", "معلق", "معلق", "معلق", "معلق"]);
   });
+  it("after F3: one implementation — the ./frappe names are the Core functions themselves (added with the refactor)", () => {
+    expect(statusLabel).toBe(core.importStatusLabel);
+    expect(statusTone).toBe(core.importStatusTone);
+    expect(frappe.importStatusLabel).toBe(core.importStatusLabel);
+    expect(frappe.importStatusTone).toBe(core.importStatusTone);
+  });
   it("tones: every name answers the same, pinned", () => {
     const want = ["success", "warning", "destructive", "warning", "warning", "warning", "warning", "warning"];
     expect(STATUSES.map((s) => core.importStatusTone(s))).toEqual(want);
