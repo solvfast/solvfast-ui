@@ -15,6 +15,7 @@ import * as frappe from "../src/frappe";
 import { statusLabel, statusTone } from "../src/frappe/list/importMapping";
 import { RecordHeaderCard, RecordHeaderIcon, RecordQuickAction, ThemeProvider } from "../src";
 import { SlaCountdown, type RecordPageData, type SlaTargetClock } from "../src/sayr";
+import { slaDue, slaTiming } from "../src/sayr/presentational";
 import { polyfills } from "./helpers/form-harness";
 import { PAGE, mountPage } from "./sayr-parity.test";
 
@@ -179,4 +180,27 @@ describe("RP F-8: RecordHeaderCard existing output is unchanged", () => {
       expect(container.innerHTML).toMatchSnapshot();
     });
   }
+});
+
+// ---- RP F-3: the shared pure helper (added with the refactor) -------------------------------------------------------------
+
+describe("RP F-3: slaDue / slaTiming (internal, one rule for both renderers)", () => {
+  const due = Date.UTC(2026, 10, 11, 10, 0, 0);
+  it("slaDue: NaN when met, without due or not running; else the system-time epoch", () => {
+    expect(slaDue({ due: "2026-11-11 10:00:00", met_on: null, breached: false }, true, "UTC")).toBe(due);
+    expect(slaDue({ due: "2026-11-11 10:00:00", met_on: "2026-11-11 09:00:00", breached: false }, true, "UTC")).toBeNaN();
+    expect(slaDue({ due: "2026-11-11 10:00:00", met_on: null, breached: false }, false, "UTC")).toBeNaN();
+    expect(slaDue(undefined, true, "UTC")).toBeNaN();
+  });
+  it("slaTiming: no due → nothing; overdue at 0; server verdict first; fallbacks", () => {
+    const tg = { due: "x", met_on: null, breached: false };
+    expect(slaTiming(tg, Number.NaN, 0, {})).toEqual({ left: null, overdue: false, atRisk: false });
+    expect(slaTiming(tg, due, due, {})).toEqual({ left: 0, overdue: true, atRisk: false });
+    expect(slaTiming({ ...tg, breached: true }, due, due - 1000, { atRiskSeconds: 3600 })).toEqual({ left: 1000, overdue: true, atRisk: false });
+    expect(slaTiming({ ...tg, at_risk: false }, due, due - 1000, { atRiskSeconds: 3600 }).atRisk).toBe(false);
+    expect(slaTiming({ ...tg, used_percent: 50 }, due, due - 3_000_000, { atRiskRatio: 0.4 }).atRisk).toBe(true);
+    expect(slaTiming(tg, due, due - 1_800_000, { atRiskSeconds: 1800 }).atRisk).toBe(true);
+    expect(slaTiming(tg, due, due - 1_800_000, { atRiskRatio: 0.5, totalSeconds: 3600 }).atRisk).toBe(true);
+    expect(slaTiming(tg, due, due - 1_800_000, { atRiskRatio: 0.5 }).atRisk).toBe(false);
+  });
 });
