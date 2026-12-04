@@ -78,13 +78,16 @@ function SideNav({ active, onNavigate, mini, onToggleMini }: {
         </div>
       </div>
       <nav aria-label={tr({ en: "@solvfast/ui components", ar: "مكوّنات ‎@solvfast/ui‎" })} className="space-y-1">
-        {GROUPS.map((g) => {
-          const pages = g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query));
-          if (!pages.length) return null;
+        {GROUPS.map((g) => ({ g, pages: g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query)) }))
+          .filter(({ pages }) => pages.length > 0)
+          .map(({ g, pages }, i, shown) => {
           const open = query !== "" || !closed.has(g.id);
           const Icon = g.icon;
+          // a sidebar heading (Component Library, Advanced) above the first group of a run with the same section
+          const heading = g.section && g.section.en !== shown[i - 1]?.g.section?.en ? g.section : undefined;
           return (
             <div key={g.id} className="pb-1">
+              {heading && <p className="mt-4 px-2 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground" data-nav-section="">{tr(heading)}</p>}
               <button type="button" aria-expanded={open} onClick={() => setClosed((s) => { const n = new Set(s); n.has(g.id) ? n.delete(g.id) : n.add(g.id); return n; })}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-brand text-sm font-semibold text-foreground hover:bg-accent/50">
                 <Icon className="size-4 text-muted-foreground" aria-hidden />

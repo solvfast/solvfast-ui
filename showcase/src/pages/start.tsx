@@ -3,6 +3,16 @@ import { version } from "../../../package.json";
 import { Cell, Example, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 
+/** "Build an Application": the recommended page per experience (the first sidebar group). */
+const BUILD: [id: string, title: { en: string; ar: string }, what: { en: string; ar: string }][] = [
+  ["app-shell", l("App Shell", "هيكل التطبيق"), l("Sidebar, top bar, app switcher, notifications, phone navigation.", "الشريط الجانبي والعلوي ومبدّل التطبيقات والإشعارات وتنقّل الهاتف.")],
+  ["ref-list", l("List View", "عرض القائمة"), l("The complete Desk list: filters, sort, group-by, bulk actions, views, phone cards.", "قائمة ديسك الكاملة: التصفية والفرز والتجميع والإجراءات الجماعية والعروض وبطاقات الهاتف.")],
+  ["ref-form", l("Form View", "عرض النموذج"), l("One complete FrappeForm: field types, layout, child tables, Save → Submit → Amend.", "نموذج FrappeForm كامل: أنواع الحقول والتخطيط والجداول الفرعية والحفظ ← الاعتماد ← التعديل.")],
+  ["ref-record", l("Record Page", "صفحة السجل"), l("Header, actions, sidebar or rail, activity timeline, lifecycle.", "الرأس والإجراءات والشريط الجانبي والخط الزمني للنشاط ودورة الحياة.")],
+  ["dashboard", l("Dashboard", "لوحة المؤشرات"), l("Stat cards, a chart and empty states, on every screen size.", "بطاقات الإحصاء ورسم بياني والحالات الفارغة، على كل أحجام الشاشة.")],
+  ["ref-feedback", l("Feedback and Errors", "التنبيهات والأخطاء"), l("Server refusals, error states, toasts, confirmations, progress.", "رفض الخادم وحالات الخطأ والتنبيهات والتأكيدات والتقدّم.")],
+];
+
 const ENTRY_POINTS: [string, { en: string; ar: string }][] = [
   ["@solvfast/ui", l("ThemeProvider, primitives, AppShell, ListView and its parts", "‏ThemeProvider والمكوّنات الأساسية و AppShell و ListView وأجزاؤه")],
   ["@solvfast/ui/frappe", l("FrappeListView and the Frappe client — needs @tanstack/react-query 5", "‏FrappeListView وعميل فرابيه — يتطلّب ‎@tanstack/react-query 5‎")],
@@ -36,6 +46,21 @@ export function Overview() {
           </div>
         </CardContent>
       </Card>
+
+      <Section id="overview-build" title={l("Start here: Build an Application", "ابدأ هنا: بناء تطبيق")} description={l(
+        "One recommended, complete page per experience — the first group in the sidebar. Each page has a control bar (simulated profile, data state, viewport, language, theme), the recipe to copy, and links to the scenarios that need their own setup. The rest of the sidebar is the Component Library, the guides and playgrounds, and the advanced scenarios.",
+        "صفحة كاملة موصى بها لكل تجربة — أول مجموعة في الشريط الجانبي. في كل صفحة شريط تحكّم (الملف المحاكى وحالة البيانات وحجم الشاشة واللغة والسمة)، والوصفة للنسخ، وروابط إلى السيناريوهات التي تحتاج إعداداً خاصاً. وبقية الشريط هي مكتبة المكوّنات والأدلة وساحات التجربة والسيناريوهات المتقدّمة.")}>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="overview-build">
+          {BUILD.map(([id, title, what]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="flex h-full min-h-11 flex-col gap-1 rounded-2xl border border-border bg-card/60 p-4 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="font-medium text-foreground">{tr(title)}</span>
+                <span className="text-xs text-muted-foreground">{tr(what)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
       <Section title={l("Entry points", "نقاط الدخول")} description={l("Import only what you use; the core never imports the Frappe layer.", "استورد ما تحتاجه فقط؛ النواة لا تستورد طبقة فرابيه أبداً.")}>
         <div className="overflow-x-auto rounded-2xl border border-border">
