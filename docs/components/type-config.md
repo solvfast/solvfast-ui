@@ -10,7 +10,7 @@ checks and the save gate.
 | Layer | What | Entry |
 |---|---|---|
 | Core UI (`src/record/TypeConfig.tsx`) | `TypeConfigPage`, `TypeConfigSection`, `TypeAppearanceSection`, `TypeSettingsGrid`, `TypeSettingField`, `TypeFormSection`, `TypeWizardToggle`, `TypeFormIssues`, `TypeFieldPicker`, `TypeConfigFooter`, `useFieldImportSummary` | `@solvfast/ui` |
-| Core rules (`src/record/typeConfig.ts`) | `planFieldImport`, `appendImportedSections`, `fieldImportStatus`, `typeFormConflicts`, `typeFormReservedWarnings`, `typeFormFields`, `typeSaveBlock`, `normLabel` | `@solvfast/ui` |
+| Core rules (`src/record/typeConfigRules.ts`) | `planFieldImport`, `appendImportedSections`, `fieldImportStatus`, `typeFormConflicts`, `typeFormReservedWarnings`, `typeFormFields`, `typeSaveBlock`, `normLabel` | `@solvfast/ui` |
 
 **Status:** *Implemented* and *tested* (`tests/type-config.test.tsx`, including a whole non-CRM "Asset Type" page built from
 the parts). First consumer: the CRM's Lead Type, Deal Type and Task Type pages. Showcase: **Type configuration**.

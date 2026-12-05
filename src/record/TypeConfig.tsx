@@ -12,7 +12,7 @@ import { useLocale } from "../theme/ThemeProvider";
 import type { typeConfigEn } from "../theme/messages-ws/typeConfig";
 import { loc, type Localized } from "../lib/localized";
 import { cn } from "../lib/cn";
-import type { FieldImportMode, FieldImportPlan, FieldImportStatus, TypeFieldConflict } from "./typeConfig";
+import type { FieldImportMode, FieldImportPlan, FieldImportStatus, TypeFieldConflict } from "./typeConfigRules";
 import { WizardToggle, type WizardToggleProps } from "./form-builder/WizardToggle";
 import { FormBuilder, type FormBuilderProps } from "./form-builder/FormBuilder";
 import { setWizard } from "./form-builder/model";

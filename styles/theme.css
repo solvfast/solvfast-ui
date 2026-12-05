@@ -523,7 +523,7 @@
   }
 }
 :where(.sf-theme) .sf-popper { max-width: calc(100vw - 1rem); }
-:where(.sf-theme) .sr-only { left: 0; }
+:where(.sf-theme) .sr-only { inset-inline-start: 0; }
 @media (pointer: coarse) {
   :where(.sf-theme) .leaflet-touch .leaflet-bar.leaflet-bar a {
     box-sizing: content-box; width: 30px; height: 30px; line-height: 30px; padding: 7px;

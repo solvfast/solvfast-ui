@@ -57,6 +57,16 @@ action menus, touch-target and overflow fixes, duplicate logic consolidated, the
 - `@solvfast/ui/sayr` exports `OPEN_CHECKLIST_METHOD` and `TICK_STEP_METHOD` (the playbook checklist methods `SayrRecordPage`
   calls), so hosts need not redeclare the strings.
 
+### Release fixes (2026-12-05, no API change)
+- **Packaging:** `src/record/typeConfig.ts` is now `typeConfigRules.ts`, so `dist/record` no longer holds `TypeConfig.d.ts`
+  and `typeConfig.d.ts` (a case-only clash: TS1149 for consumers without `skipLibCheck`, and broken checkouts on
+  case-insensitive file systems). Every export name is unchanged; only the internal file name moved.
+- **Types:** `@types/lodash` is a dependency. `@solvfast/ui/chart` re-exports recharts types, and recharts 2.x's own `.d.ts`
+  imports `lodash` without declaring its types (TS7016 for consumers without `skipLibCheck`).
+- **RTL overflow:** `:where(.sf-theme) .sr-only` is pinned with `inset-inline-start: 0` instead of `left: 0`. The physical `left`
+  put the -1 px `sr-only` margin on the side an RTL page scrolls to: a 1 px horizontal overflow in Arabic while a dialog or
+  sheet was open (the AppShell skip link). LTR output is unchanged.
+
 ### Consolidated
 - One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict
   rule for forms; one list/count invalidation; route history for global search; Back buttons via `BackButton`; panel focus traps.

@@ -39,7 +39,13 @@ for (const f of files) {
     if (!declared.has(name)) problems.push(`${path.relative(root, f)} imports "${spec}", which is not a dependency or peer dependency`);
   }
 }
-for (const d of Object.keys(pkg.dependencies ?? {})) if (!used.has(d)) problems.push(`dependency "${d}" is declared but never imported by dist/`);
+// Types-only dependencies that a peer's own .d.ts needs but does not declare. recharts 2.x types import "lodash"
+// without depending on @types/lodash; dist/chart re-exports recharts types, so consumers need it without skipLibCheck.
+const TYPES_FOR_PEER = { "@types/lodash": "recharts" };
+for (const d of Object.keys(pkg.dependencies ?? {})) {
+  if (TYPES_FOR_PEER[d] && used.has(TYPES_FOR_PEER[d])) continue;
+  if (!used.has(d)) problems.push(`dependency "${d}" is declared but never imported by dist/`);
+}
 
 // 4. tarball contents: no absolute local paths, no credentials, no repository-only folders; 5. maps without source text
 const listing = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }))[0];

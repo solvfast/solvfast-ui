@@ -5,12 +5,14 @@
  */
 import * as React from "react";
 import {
-  Building2, Calendar, CalendarPlus, CheckSquare, ClipboardList, GitBranch, Handshake, Mail, Paperclip, Percent, PhoneCall, ShieldCheck, StickyNote, TrendingUp, User,
+  Building2, Calendar, CalendarPlus, CheckSquare, ClipboardList, GitBranch, Handshake, Mail, Paperclip, Percent, PhoneCall, ShieldCheck, StickyNote, TrendingUp, User, Wrench,
 } from "lucide-react";
 import {
   Button, LifecycleRail, RecordHeaderCard, RecordHeaderIcon, RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordRail, RecordRailArticles,
   RecordRailAssignment, RecordRailFooter, RecordRailLinkedRecord, RecordRailSection, RecordRailTasks, StatusBadge, TabsContent, RecordTabs,
   RecordEditSession, RecordEditableCard, RecordSaveButton, RecordNotSavedPill, RecordInfoTile, RecordInfoRow, RecordScoreRing, RecordInteractions, Input, Label,
+  LifecycleActions, ListView, RecordField, RecordFieldGrid, RecordSectionCard, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom,
+  type ColumnDef, type LifecycleDefinition,
 } from "@ui";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
@@ -107,6 +109,87 @@ export function RecordPageDemoPage() {
           </RecordEditSession>
         </div>
       </Example>
+      <Example title={l("The same parts for another domain: a closed request", "الأجزاء نفسها لمجال آخر: طلب مغلق")}>
+        <div data-demo="record-page-parts"><RequestRecord L={L} /></div>
+      </Example>
     </Section>
+  );
+}
+
+/** Kept from the removed dental example (0.11.0 final): lifecycle helpers, LifecycleActions at a closed stage (renders
+ *  nothing), RecordTabs overflow="scroll", RecordEditableCard + RecordFieldGrid + RecordField required, RecordSectionCard
+ *  and an embedded ListView — package components only, neutral data. */
+type Tr = (en: string, ar: string) => string;
+interface Visit { id: string; date: string; work: string }
+function RequestRecord({ L }: { L: Tr }) {
+  const def = React.useMemo<LifecycleDefinition>(() => ({
+    states: [
+      { id: "new", label: L("New", "جديد"), phase: "open" },
+      { id: "scheduled", label: L("Scheduled", "مجدول"), phase: "open" },
+      { id: "done", label: L("Done", "منجز"), phase: "closed", color: "#16a34a" },
+    ],
+    transitions: [
+      { id: "t1", from: "new", to: "scheduled", label: L("Schedule", "جدولة") },
+      { id: "t2", from: "scheduled", to: "done", label: L("Complete", "إكمال") },
+    ],
+  }), [L]);
+  const [state, setState] = React.useState("done");
+  const [tab, setTab] = React.useState("details");
+  const [contact, setContact] = React.useState("+966 55 000 0000");
+  const [draft, setDraft] = React.useState(contact);
+  const current = def.states.find((s) => s.id === state);
+  const path = lifecyclePath(def, state);
+  const visits: Visit[] = [{ id: "V-2", date: "2026-11-19", work: L("Replace filter", "تبديل الفلتر") }, { id: "V-1", date: "2026-11-05", work: L("Inspection", "فحص") }];
+  const columns: ColumnDef<Visit>[] = [
+    { key: "date", label: { en: "Date", ar: "التاريخ" }, type: "date" },
+    { key: "work", label: { en: "Work", ar: "العمل" }, type: "text" },
+  ];
+  return (
+    <RecordEditSession pageSave commit={(m) => { if (typeof m.contact === "string") setContact(m.contact); return true; }}>
+      <RecordPage
+        back={{ label: L("Back to Requests", "العودة للطلبات"), onClick: () => {} }}
+        actions={<>
+          <RecordSaveButton />
+          <Button size="sm" variant="outline" data-reopen onClick={() => setState("new")}>{L("Reopen (demo)", "إعادة فتح (عرض)")}</Button>
+          <LifecycleActions actions={lifecycleTransitionsFrom(def, state).map((t) => ({ id: t.id, label: t.label ?? t.id }))}
+            onAction={(id) => { const t = def.transitions.find((x) => x.id === id); if (t) setState(t.to); }}
+            labels={{ actions: L("Actions", "الإجراءات"), none: L("No actions from this stage", "لا توجد إجراءات من هذه المرحلة") }} />
+        </>}
+        header={<RecordHeaderCard variant="page" avatar={<RecordHeaderIcon icon={Wrench} />} title={L("AC maintenance", "صيانة المكيّف")} name="REQ-0042"
+          statusNode={<StatusBadge label={current?.label ?? state} tone={lifecycleTone(current)} />} titleExtra={<RecordNotSavedPill />} />}
+        aside={<RecordRail sections={[{ id: "progress", label: L("Progress", "التقدّم"), pinned: true, render: () => (
+          <RecordRailSection title={L("Progress", "التقدّم")} icon={GitBranch} spec={{ kind: "process" }}>
+            <LifecycleRail path={path.map((s) => ({ id: s.id, label: s.label }))}
+              next={lifecycleNext(def, state, path.map((s) => s.id))} ended={lifecycleNext(def, state).length === 0}
+              labels={{ back: L("back", "رجوع"), end: L("Request closed", "أُغلق الطلب"), current: L("Current", "الحالية"), next: L("Next", "التالي") }} />
+          </RecordRailSection>) }]} />}>
+        <RecordTabs value={tab} onValueChange={setTab} overflow="scroll" ariaLabel={L("Request sections", "أقسام الطلب")} tabs={[
+          { value: "details", label: L("Details", "التفاصيل"), icon: ClipboardList },
+          { value: "visits", label: L("Visits", "الزيارات"), icon: Calendar },
+          { value: "parts", label: L("Parts", "القطع"), icon: Wrench },
+          { value: "notes", label: L("Notes", "الملاحظات"), icon: StickyNote },
+          { value: "files", label: L("Files", "الملفات"), icon: Paperclip },
+        ]}>
+          <TabsContent value="details" className="mt-4 space-y-4">
+            <RecordEditableCard cardId="contact" label={L("Contact", "التواصل")} onSave={() => {}} onCancel={() => setDraft(contact)}
+              getPatch={() => (draft.trim() ? { contact: draft } : false)}
+              renderEdit={({ markDirty }) => (
+                <RecordFieldGrid>
+                  <RecordField label={L("Mobile", "الجوال")} htmlFor="req-contact" required>
+                    <Input id="req-contact" dir="ltr" value={draft} onChange={(e) => { setDraft(e.target.value); markDirty(); }} />
+                  </RecordField>
+                </RecordFieldGrid>
+              )}>
+              <RecordInfoRow icon={PhoneCall} label={L("Mobile", "الجوال")} value={contact} dir="ltr" />
+            </RecordEditableCard>
+            <RecordSectionCard cardId="site" label={L("Site", "الموقع")}>
+              <p className="text-sm">{L("Building 4, floor 2", "المبنى 4، الطابق 2")}</p>
+            </RecordSectionCard>
+          </TabsContent>
+          <TabsContent value="visits" className="mt-4"><ListView<Visit> rows={visits} columns={columns} rowKey={(r) => r.id} pageSize={10} /></TabsContent>
+          {(["parts", "notes", "files"] as const).map((v) => <TabsContent key={v} value={v} className="mt-4"><RecordSectionCard label={v}><p className="text-sm text-muted-foreground">—</p></RecordSectionCard></TabsContent>)}
+        </RecordTabs>
+      </RecordPage>
+    </RecordEditSession>
   );
 }

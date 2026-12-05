@@ -182,6 +182,6 @@ describe("responsive fixes found by the stress page (e2e/final-stress)", async (
   it("DataGrid's scroller is the containing block of its visually hidden header; theme.css pins .sr-only to the start", () => {
     const { container } = render(wrap(<DataGrid rows={[{ id: "1" }]} getRowKey={(r) => r.id} columns={[{ key: "id", label: "Id", renderCell: (r: { id: string }) => r.id }]} onDeleteRows={noop} />));
     expect(container.querySelector(".overflow-x-auto")!.className).toContain("relative");
-    expect(fs.readFileSync("styles/theme.css", "utf8")).toContain(":where(.sf-theme) .sr-only { left: 0; }");
+    expect(fs.readFileSync("styles/theme.css", "utf8")).toContain(":where(.sf-theme) .sr-only { inset-inline-start: 0; }");
   });
 });
