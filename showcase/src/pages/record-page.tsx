@@ -5,13 +5,13 @@
  */
 import * as React from "react";
 import {
-  Building2, Calendar, CalendarPlus, CheckSquare, ClipboardList, GitBranch, Handshake, Mail, Paperclip, Percent, PhoneCall, ShieldCheck, StickyNote, TrendingUp, User, Wrench,
+  Building2, Calendar, CalendarPlus, CheckSquare, ClipboardList, GitBranch, Handshake, Mail, Paperclip, Percent, PhoneCall, ShieldCheck, StickyNote, TrendingUp, User, Wrench, Zap,
 } from "lucide-react";
 import {
   Button, LifecycleRail, RecordHeaderCard, RecordHeaderIcon, RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordRail, RecordRailArticles,
   RecordRailAssignment, RecordRailFooter, RecordRailLinkedRecord, RecordRailSection, RecordRailTasks, StatusBadge, TabsContent, RecordTabs,
   RecordEditSession, RecordEditableCard, RecordSaveButton, RecordNotSavedPill, RecordInfoTile, RecordInfoRow, RecordScoreRing, RecordInteractions, Input, Label,
-  LifecycleActions, ListView, RecordField, RecordFieldGrid, RecordSectionCard, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom,
+  LifecycleActions, ListView, RecordField, RecordFieldGrid, RecordSectionCard, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom, useRecordEditSession,
   type ColumnDef, type LifecycleDefinition,
 } from "@ui";
 import { Example, Section } from "../doc/Doc";
@@ -131,6 +131,7 @@ function RequestRecord({ L }: { L: Tr }) {
     transitions: [
       { id: "t1", from: "new", to: "scheduled", label: L("Schedule", "جدولة") },
       { id: "t2", from: "scheduled", to: "done", label: L("Complete", "إكمال") },
+      { id: "t3", from: "scheduled", to: "new", label: L("Missed visit", "فاتت الزيارة"), trigger: "automatic" },
     ],
   }), [L]);
   const [state, setState] = React.useState("done");
@@ -146,6 +147,7 @@ function RequestRecord({ L }: { L: Tr }) {
   ];
   return (
     <RecordEditSession pageSave commit={(m) => { if (typeof m.contact === "string") setContact(m.contact); return true; }}>
+      <RequestActionsGate>{(dirty) => (
       <RecordPage
         back={{ label: L("Back to Requests", "العودة للطلبات"), onClick: () => {} }}
         actions={<>
@@ -153,13 +155,14 @@ function RequestRecord({ L }: { L: Tr }) {
           <Button size="sm" variant="outline" data-reopen onClick={() => setState("new")}>{L("Reopen (demo)", "إعادة فتح (عرض)")}</Button>
           <LifecycleActions actions={lifecycleTransitionsFrom(def, state).map((t) => ({ id: t.id, label: t.label ?? t.id }))}
             onAction={(id) => { const t = def.transitions.find((x) => x.id === id); if (t) setState(t.to); }}
+            blockedReason={dirty ? L("Save your changes first", "احفظ تغييراتك أولاً") : undefined} blockedIcon={Zap}
             labels={{ actions: L("Actions", "الإجراءات"), none: L("No actions from this stage", "لا توجد إجراءات من هذه المرحلة") }} />
         </>}
         header={<RecordHeaderCard variant="page" avatar={<RecordHeaderIcon icon={Wrench} />} title={L("AC maintenance", "صيانة المكيّف")} name="REQ-0042"
           statusNode={<StatusBadge label={current?.label ?? state} tone={lifecycleTone(current)} />} titleExtra={<RecordNotSavedPill />} />}
         aside={<RecordRail sections={[{ id: "progress", label: L("Progress", "التقدّم"), pinned: true, render: () => (
           <RecordRailSection title={L("Progress", "التقدّم")} icon={GitBranch} spec={{ kind: "process" }}>
-            <LifecycleRail path={path.map((s) => ({ id: s.id, label: s.label }))}
+            <LifecycleRail path={path.map((s) => ({ id: s.id, label: s.label, meta: s.id === state ? L("You · now", "أنت · الآن") : undefined }))}
               next={lifecycleNext(def, state, path.map((s) => s.id))} ended={lifecycleNext(def, state).length === 0}
               labels={{ back: L("back", "رجوع"), end: L("Request closed", "أُغلق الطلب"), current: L("Current", "الحالية"), next: L("Next", "التالي") }} />
           </RecordRailSection>) }]} />}>
@@ -171,7 +174,7 @@ function RequestRecord({ L }: { L: Tr }) {
           { value: "files", label: L("Files", "الملفات"), icon: Paperclip },
         ]}>
           <TabsContent value="details" className="mt-4 space-y-4">
-            <RecordEditableCard cardId="contact" label={L("Contact", "التواصل")} onSave={() => {}} onCancel={() => setDraft(contact)}
+            <RecordEditableCard cardId="contact" label={L("Contact", "التواصل")} icon={<PhoneCall className="h-4 w-4 text-primary" />} onSave={() => {}} onCancel={() => setDraft(contact)}
               getPatch={() => (draft.trim() ? { contact: draft } : false)}
               renderEdit={({ markDirty }) => (
                 <RecordFieldGrid>
@@ -182,7 +185,7 @@ function RequestRecord({ L }: { L: Tr }) {
               )}>
               <RecordInfoRow icon={PhoneCall} label={L("Mobile", "الجوال")} value={contact} dir="ltr" />
             </RecordEditableCard>
-            <RecordSectionCard cardId="site" label={L("Site", "الموقع")}>
+            <RecordSectionCard cardId="site" label={L("Site", "الموقع")} icon={<Building2 className="h-4 w-4 text-primary" />} bodyClassName="space-y-1">
               <p className="text-sm">{L("Building 4, floor 2", "المبنى 4، الطابق 2")}</p>
             </RecordSectionCard>
           </TabsContent>
@@ -190,6 +193,13 @@ function RequestRecord({ L }: { L: Tr }) {
           {(["parts", "notes", "files"] as const).map((v) => <TabsContent key={v} value={v} className="mt-4"><RecordSectionCard label={v}><p className="text-sm text-muted-foreground">—</p></RecordSectionCard></TabsContent>)}
         </RecordTabs>
       </RecordPage>
+      )}</RequestActionsGate>
     </RecordEditSession>
   );
+}
+
+/** Reads the surrounding RecordEditSession so the lifecycle actions are blocked while edits are unsaved (blockedReason). */
+function RequestActionsGate({ children }: { children: (dirty: boolean) => React.ReactNode }) {
+  const session = useRecordEditSession();
+  return <>{children(!!session?.dirty)}</>;
 }
