@@ -44,6 +44,9 @@ async function run(lang, width) {
   const fails = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { fails.push(`${name}: ${String(e?.message ?? e).split("\n")[0]}`); } };
   await page.goto(`${BASE}#ref-form`);
+  // App.tsx pin() re-scrolls the deep-linked section for 3.5 s unless the user wheels/touches/types; a user scrolling to
+  // the form ends it, so do the same (otherwise an open Select listbox can be scrolled out of view: timing flake).
+  await page.mouse.move(width / 2, 300); await page.mouse.wheel(0, 1);
   const sec = page.locator("#ref-form");
   const form = sec.getByTestId("ref-form");
   const radioIn = (testId, i) => sec.getByTestId(testId).getByRole("radio").nth(i);
