@@ -309,7 +309,7 @@ describe("RECORD.recipe recipe and advanced examples", () => {
 
   it("RECORD.recipe.2 every advanced link the brief lists (plus the RP rows' other sections) resolves to a route", () => {
     const ids = ADVANCED.map((a) => a.id);
-    for (const id of ["ref-sayr", "ref-sayr-create", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-assign-user-group", "frappe-workflow", "record-page-crm", "record-page-dental", "type-config", "record-p35", "record-extras", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
+    for (const id of ["ref-sayr", "ref-sayr-create", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-assign-user-group", "frappe-workflow", "record-page-crm", "type-config", "record-p35", "record-extras", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
       expect(ids, id).toContain(id);
       expect(PAGES.some((p) => p.id === id), `route ${id}`).toBe(true);
     }

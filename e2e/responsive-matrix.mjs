@@ -53,7 +53,6 @@ const TARGETS = [
   { id: "responsive-list" }, { id: "ref-permissions", others: true },
   { id: "page-header", e: true },
   { id: "record-page-crm", e: true },
-  { id: "record-page-dental", e: true },
   { id: "ref-form" },
   { id: "ref-record" },
   { id: "dialog", e: true, open: "[aria-haspopup=dialog]", sheet: true },

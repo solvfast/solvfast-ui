@@ -10,6 +10,9 @@ import {
 } from "@ui";
 import { version } from "../../../package.json";
 import { GROUPS, PAGES } from "../routes";
+
+/** The sidebar: link-only groups and pages (routes.ts `navHidden`) are left out; they open from their #id. */
+const NAV_GROUPS = GROUPS.filter((g) => !g.navHidden).map((g) => ({ ...g, pages: g.pages.filter((p) => !p.navHidden) }));
 import { useTr, type L } from "../i18n";
 
 const RAIL_KEY = "sfui-showcase-rail";
@@ -57,7 +60,7 @@ function SideNav({ active, onNavigate, mini, onToggleMini }: {
           <RailButton icon={PanelLeftOpen} iconClassName="rtl:rotate-180" label={{ en: "Expand sidebar", ar: "توسيع الشريط الجانبي" }} onClick={onToggleMini} />
           <RailButton icon={Search} label={{ en: "Search", ar: "بحث" }} onClick={onToggleMini} />
           <div className="my-1 h-px w-6 bg-border" />
-          {GROUPS.map((g) => <RailButton key={g.id} icon={g.icon} label={g.title} onClick={onToggleMini} current={g.pages.some((p) => p.id === active)} />)}
+          {NAV_GROUPS.map((g) => <RailButton key={g.id} icon={g.icon} label={g.title} onClick={onToggleMini} current={g.pages.some((p) => p.id === active)} />)}
         </div>
       </TooltipProvider>
     );
@@ -78,7 +81,7 @@ function SideNav({ active, onNavigate, mini, onToggleMini }: {
         </div>
       </div>
       <nav aria-label={tr({ en: "@solvfast/ui components", ar: "مكوّنات ‎@solvfast/ui‎" })} className="space-y-1">
-        {GROUPS.map((g) => ({ g, pages: g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query)) }))
+        {NAV_GROUPS.map((g) => ({ g, pages: g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query)) }))
           .filter(({ pages }) => pages.length > 0)
           .map(({ g, pages }, i, shown) => {
           const open = query !== "" || !closed.has(g.id);

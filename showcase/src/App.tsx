@@ -116,12 +116,15 @@ function DocPage({ hash }: { hash: string }) {
   const [open, setOpen] = React.useState<Set<string>>(() => new Set(first ? [first] : []));
   const [active, setActive] = React.useState(first ?? HERO);
   const hero = PAGES.find((p) => p.id === HERO)!;
+  // Link-only pages (routes.ts navHidden) render once their #id is opened, then stay (collapsing keeps them mounted).
+  const [revealed, setRevealed] = React.useState<Set<string>>(() => new Set(first ? [first] : []));
 
   const show = React.useCallback((target: string) => {
     const hit = pageOf(target);
     if (!hit) return;
     const [id, inner] = hit;
     setOpen((s) => (s.has(id) ? s : new Set(s).add(id)));
+    setRevealed((s) => (s.has(id) ? s : new Set(s).add(id)));
     setActive(id);
     // keep an inner-section or alias address as typed (a plain #name stays shareable)
     if (!inner && location.hash !== `#${id}` && !/^#perm-/.test(location.hash)) history.replaceState(null, "", `#${id}`);
@@ -148,7 +151,7 @@ function DocPage({ hash }: { hash: string }) {
         <section id={HERO} className="scroll-mt-32 lg:scroll-mt-24">
           <React.Suspense fallback={<Loading />}><hero.Component /></React.Suspense>
         </section>
-        {PAGES.filter((p) => p.id !== HERO).map((p) => (
+        {PAGES.filter((p) => p.id !== HERO && (!(p.navHidden || p.group.navHidden) || revealed.has(p.id))).map((p) => (
           <DocSection key={p.id} id={p.id} title={p.title} description={p.description} open={open.has(p.id)} onToggle={() => toggle(p.id)}>
             <React.Suspense fallback={<Loading />}><p.Component /></React.Suspense>
           </DocSection>

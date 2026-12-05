@@ -18,6 +18,14 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
 // responsive pages (RESPLIST / RESPLAYOUT files, wired by import.meta.glob in routes.ts): their ids come from the file names
 // (responsive-layout.tsx's three sections are listed in routes.ts with their ids and found by the regex above)
 PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && !PAGES.includes(id)));
+// Link-only pages (routes.ts `navHidden`, on the page line or on its group's line): no sidebar item, so no current nav item.
+const LINK_ONLY = new Set();
+{ let hidden = false;
+  for (const line of fs.readFileSync(new URL("../showcase/src/routes.ts", import.meta.url), "utf8").split("\n")) {
+    if (/^  \{ id: "/.test(line)) hidden = /navHidden: true/.test(line);
+    const m = /^    \{ id: "([a-z0-9-]+)"/.exec(line);
+    if (m && (hidden || /navHidden: true/.test(line))) LINK_ONLY.add(m[1]);
+  } }
 const HERO = "overview";
 // ONLY=<regex> limits the per-section passes and the interactive checks to matching section ids (quick local runs);
 // CHROME=<path> picks the browser binary when playwright-core's own build is not installed.
@@ -77,7 +85,8 @@ for (const theme of ["light", "dark"]) {
         if (s.dir !== (lang === "ar" ? "rtl" : "ltr") || s.lang !== lang) fail(where, `dir ${s.dir} lang ${s.lang}`);
         const over = await overflow(page);
         if (over > 0) fail(where, `horizontal overflow ${over}px`);
-        if (s.current !== 1) fail(where, `${s.current} current nav items`);
+        const wantCurrent = LINK_ONLY.has(id) ? 0 : 1;
+        if (s.current !== wantCurrent) fail(where, `${s.current} current nav items (want ${wantCurrent})`);
         if (s.open !== (id === HERO ? 0 : 1)) fail(where, `${s.open} sections open (expected only this one)`);
         const box = await sec.boundingBox();
         const atEnd = await page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2);
