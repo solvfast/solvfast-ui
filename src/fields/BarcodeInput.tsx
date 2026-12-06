@@ -1,6 +1,7 @@
 /**
- * BarcodeInput — shows a stored barcode (P36e ftypes). PARTIAL: it displays and clears; it cannot create or change a
- * barcode, because the stored value is the SVG a barcode generator drew and this package has none.
+ * BarcodeInput — shows a stored barcode (P36e ftypes): it displays and clears; with `generate` (0.11.0-rc.3) it also
+ * creates / changes one — a CODE128 SVG drawn by the package's own generator (`lib/code128.ts`). Without `generate` it
+ * cannot create one (the stored value is the SVG a barcode generator drew).
  *
  * Native reference (Frappe 15.110 `form/controls/barcode.js`):
  * - the value is the SVG markup JsBarcode draws from the typed text, with `data-barcode-value="<text>"` and
@@ -21,6 +22,8 @@ import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
 import { FIELD_INVALID, interpolate } from "./FieldShell";
 import { sanitizeSvg } from "./lib/svg";
+import { code128Svg } from "./lib/code128";
+import { Input } from "../primitives/input";
 
 export interface ParsedBarcode {
   /** The sanitized SVG markup, or null (no SVG, or nothing safe left). */
@@ -69,9 +72,13 @@ export interface BarcodeInputProps {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  /** 0.11.0-rc.3 (A-01 FT-33), opt-in: a text box whose text is drawn as a CODE128 barcode and stored as Desk stores it
+   *  (the SVG with `data-barcode-value`, `code128Svg`). Text that Code 128 cannot hold (outside printable ASCII) is
+   *  refused with a message. Default: display + Clear only. */
+  generate?: boolean;
 }
 
-export function BarcodeInput({ id, value, onChange, readOnly, disabled, invalid, labels, className, ...aria }: BarcodeInputProps) {
+export function BarcodeInput({ id, value, onChange, readOnly, disabled, invalid, labels, className, generate, ...aria }: BarcodeInputProps) {
   const { t } = useLocale();
   const L = {
     empty: labels?.empty ?? t("ftBarcodeEmpty"), image: labels?.image ?? t("ftBarcodeImage"), notRendered: labels?.notRendered ?? t("ftBarcodeNotRendered"),
@@ -80,6 +87,16 @@ export function BarcodeInput({ id, value, onChange, readOnly, disabled, invalid,
   const parsed = React.useMemo(() => parseBarcodeValue(value), [value]);
   const editable = !readOnly && !disabled && !!onChange;
   const empty = !(value ?? "").trim();
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [refused, setRefused] = React.useState(false);
+  const commit = (text: string) => {
+    setDraft(null);
+    if (text === parsed.text) return;
+    if (!text.trim()) { setRefused(false); onChange?.(""); return; }
+    const svg = code128Svg(text);
+    setRefused(!svg);
+    if (svg) onChange?.(svg);
+  };
 
   return (
     <div id={id} role="group" {...aria} className={cn("w-full space-y-1.5", className)} data-barcode="">
@@ -100,7 +117,14 @@ export function BarcodeInput({ id, value, onChange, readOnly, disabled, invalid,
         )}
         {!empty && !parsed.isSvg && <p className="mt-0.5 text-xs text-muted-foreground">{L.notRendered}</p>}
       </div>
-      {editable && (
+      {editable && generate ? (
+        <div className="space-y-1">
+          <Input dir="ltr" value={draft ?? parsed.text} aria-label={t("ftBarcodeText")} data-barcode-input=""
+            onChange={(e) => setDraft(e.target.value)} onBlur={(e) => commit(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit((e.target as HTMLInputElement).value); } }} />
+          {refused ? <p role="alert" className="text-xs text-destructive" data-barcode-refused="">{t("ftBarcodeRefused")}</p> : null}
+        </div>
+      ) : editable && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground" data-barcode-no-generator="">{L.noGenerator}</p>
           {!empty && (

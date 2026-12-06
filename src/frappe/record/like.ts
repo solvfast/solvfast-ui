@@ -36,6 +36,11 @@ export function nextLikedBy(current: string[], user: string, like: boolean): str
  * `locals`, like.js:36-50), the cached rows of this DocType's lists (as FrappeListView does), and `docinfo`
  * invalidated (the Like comment lands in `like_logs`; Desk gets it by the `docinfo_update` realtime event, comment.py:78-97).
  */
+/** 0.11.0-rc.3: only the cached document's `_liked_by` (a list's heart keeps an open record page in step). */
+export function applyLikeToDoc(qc: QueryClient, doctype: string, name: string, user: string, like: boolean): void {
+  qc.setQueryData<FrappeDoc>(frappeKeys.doc(doctype, name), (d) => (d ? { ...d, _liked_by: JSON.stringify(nextLikedBy(likedByOf(d), user, like)) } : d));
+}
+
 export async function applyLikeToCaches(qc: QueryClient, doctype: string, name: string, user: string, like: boolean): Promise<void> {
   qc.setQueryData<FrappeDoc>(frappeKeys.doc(doctype, name), (d) => (d ? { ...d, _liked_by: JSON.stringify(nextLikedBy(likedByOf(d), user, like)) } : d));
   qc.setQueriesData<InfiniteData<{ rows: Record<string, unknown>[] }>>({ queryKey: ["sf-frappe", "list", doctype] }, (data) => {

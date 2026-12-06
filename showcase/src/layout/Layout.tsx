@@ -3,13 +3,16 @@
  *  with search and collapsible groups that collapses to an icon strip; on small screens a sticky bar with the current
  *  section and a menu drawer. Every control is a @solvfast/ui component. */
 import * as React from "react";
-import { ChevronDown, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { ChevronDown, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Smartphone, Sun } from "lucide-react";
 import {
   Button, Input, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipProvider,
   TooltipTrigger, cn, useLocale, useTheme,
 } from "@ui";
 import { version } from "../../../package.json";
 import { GROUPS, PAGES } from "../routes";
+
+/** The sidebar: link-only groups and pages (routes.ts `navHidden`) are left out; they open from their #id. */
+const NAV_GROUPS = GROUPS.filter((g) => !g.navHidden).map((g) => ({ ...g, pages: g.pages.filter((p) => !p.navHidden) }));
 import { useTr, type L } from "../i18n";
 
 const RAIL_KEY = "sfui-showcase-rail";
@@ -19,7 +22,7 @@ function Brand() {
     <a href="#overview" className="flex items-center gap-2.5" aria-label="@solvfast/ui">
       <span className="grid size-8 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(var(--brand-violet)), hsl(var(--brand-flame)))" }} aria-hidden>S</span>
       <span className="font-brand text-xl font-bold leading-none text-foreground">solvfast<span className="text-primary">/ui</span></span>
-      <span className="hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline" dir="ltr">{version}</span>
+      <span className="hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline" dir="ltr" title="final combined pre-publication build">{version} · pre-publication</span>
     </a>
   );
 }
@@ -57,7 +60,7 @@ function SideNav({ active, onNavigate, mini, onToggleMini }: {
           <RailButton icon={PanelLeftOpen} iconClassName="rtl:rotate-180" label={{ en: "Expand sidebar", ar: "توسيع الشريط الجانبي" }} onClick={onToggleMini} />
           <RailButton icon={Search} label={{ en: "Search", ar: "بحث" }} onClick={onToggleMini} />
           <div className="my-1 h-px w-6 bg-border" />
-          {GROUPS.map((g) => <RailButton key={g.id} icon={g.icon} label={g.title} onClick={onToggleMini} current={g.pages.some((p) => p.id === active)} />)}
+          {NAV_GROUPS.map((g) => <RailButton key={g.id} icon={g.icon} label={g.title} onClick={onToggleMini} current={g.pages.some((p) => p.id === active)} />)}
         </div>
       </TooltipProvider>
     );
@@ -78,13 +81,16 @@ function SideNav({ active, onNavigate, mini, onToggleMini }: {
         </div>
       </div>
       <nav aria-label={tr({ en: "@solvfast/ui components", ar: "مكوّنات ‎@solvfast/ui‎" })} className="space-y-1">
-        {GROUPS.map((g) => {
-          const pages = g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query));
-          if (!pages.length) return null;
+        {NAV_GROUPS.map((g) => ({ g, pages: g.pages.filter((p) => !query || `${p.title.en} ${p.title.ar}`.toLowerCase().includes(query)) }))
+          .filter(({ pages }) => pages.length > 0)
+          .map(({ g, pages }, i, shown) => {
           const open = query !== "" || !closed.has(g.id);
           const Icon = g.icon;
+          // a sidebar heading (Component Library, Advanced) above the first group of a run with the same section
+          const heading = g.section && g.section.en !== shown[i - 1]?.g.section?.en ? g.section : undefined;
           return (
             <div key={g.id} className="pb-1">
+              {heading && <p className="mt-4 px-2 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground" data-nav-section="">{tr(heading)}</p>}
               <button type="button" aria-expanded={open} onClick={() => setClosed((s) => { const n = new Set(s); n.has(g.id) ? n.delete(g.id) : n.add(g.id); return n; })}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-brand text-sm font-semibold text-foreground hover:bg-accent/50">
                 <Icon className="size-4 text-muted-foreground" aria-hidden />
@@ -130,6 +136,8 @@ export function Layout({ active, onNavigate, children }: { active: string; onNav
     return () => window.removeEventListener("scroll", on);
   }, []);
   const current = PAGES.find((p) => p.id === active);
+  // inside the viewport switcher's frame the switcher itself is hidden
+  const framed = typeof window !== "undefined" && window.self !== window.top;
 
   return (
     <div className="sf-app relative min-h-screen">
@@ -142,6 +150,13 @@ export function Layout({ active, onNavigate, children }: { active: string; onNav
             scrolled ? "sf-glass-pane sf-glass-pane--airy max-w-[1200px] rounded-full px-5 py-2" : "max-w-[1440px] px-4 py-3 md:px-10")}>
             <Brand />
             <div className="flex items-center gap-2">
+              {!framed && (
+                <Button variant="outline" size="sm" className="gap-1.5" asChild>
+                  <a href={`#vp390-${active}`} aria-label={tr({ en: "View at phone / tablet widths", ar: "العرض بعرض الهاتف / الجهاز اللوحي" })} data-testid="viewport-switcher">
+                    <Smartphone className="h-4 w-4" /><span className="hidden sm:inline">{tr({ en: "Viewports", ar: "أحجام الشاشة" })}</span>
+                  </a>
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="gap-1.5" onClick={toggleLanguage} aria-label={tr({ en: "Switch to Arabic", ar: "التبديل إلى الإنجليزية" })}>
                 <Languages className="h-4 w-4" /> {language === "ar" ? "EN" : "ع"}
               </Button>

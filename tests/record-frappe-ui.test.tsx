@@ -125,14 +125,20 @@ describe("FrappeStatusIndicator", () => {
 describe("FrappeAssignTo", () => {
   it("lists docinfo.assignments, adds then re-reads docinfo (not the 5-row return), removes only when allowed", async () => {
     const c = stub();
-    mount(<FrappeAssignTo doc={doc} user="me@x" variant="list" />);
+    const u = mount(<FrappeAssignTo doc={doc} user="me@x" variant="list" />);
+    await screen.findByText("Bob Ray");
+    // 0.11.0 (fail closed): nothing known about the user's rights on this record → no "Add assignment"
+    expect(screen.queryByRole("button", { name: "Add assignment" })).toBeNull();
+    u.unmount();
+    mount(<FrappeAssignTo doc={doc} user="me@x" variant="list" canAssign />);
     await screen.findByText("Bob Ray");
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull(); // not the assignee, no write
     fireEvent.click(screen.getByRole("button", { name: "Add assignment" }));
     fireEvent.click(await screen.findByRole("option", { name: "Cy" }));
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(c.addAssignment).toHaveBeenCalledWith("Deal", "D1", ["cy@x"], {}));
-    await waitFor(() => expect(c.getDocInfo).toHaveBeenCalledTimes(2));
+    // two mounts (unknown rights, then canAssign) read docinfo once each; the add re-reads it once more
+    await waitFor(() => expect(c.getDocInfo).toHaveBeenCalledTimes(3));
   });
   it("assignee and writers can remove", async () => {
     const c = stub();

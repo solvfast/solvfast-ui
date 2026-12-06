@@ -74,9 +74,11 @@ export function AttachmentList({ items, hasMore, onShowAll, onRemove, canRemove,
                   <a href={href} title={`${state} · ${fmt(L.openFile, item.fileName)}`} aria-label={`${state} · ${fmt(L.openFile, item.fileName)}`}
                     className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{icon}</a>
                 ) : <span className="shrink-0 text-muted-foreground" title={state} role="img" aria-label={state}>{icon}</span>}
-                <a href={item.fileUrl} target="_blank" rel="noreferrer noopener" title={item.fileName} dir="auto"
-                  className="min-w-0 flex-1 truncate text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
-                  {item.fileName}
+                {/* rc.4 (responsive matrix): the file link fills the row's free width and, on a coarse pointer, the 44 px row
+                    height (data-sf-touch) — the row is the touch target, not a 16 px line of text */}
+                <a href={item.fileUrl} target="_blank" rel="noreferrer noopener" title={item.fileName} dir="auto" data-sf-touch=""
+                  className="flex min-w-0 flex-1 items-center self-stretch text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
+                  <span className="truncate">{item.fileName}</span>
                 </a>
                 {removable ? (
                   <button type="button" disabled={removing === item.id} onClick={() => setPending(item)} aria-label={fmt(L.remove, item.fileName)} title={fmt(L.remove, item.fileName)}

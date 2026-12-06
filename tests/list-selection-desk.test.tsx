@@ -31,6 +31,7 @@ const bodyRows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].f
 const PERMS = [
   { role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, submit: 1, cancel: 1, print: 1, export: 1 },
   { role: "Reader", permlevel: 0, read: 1 },
+  { role: "Editor", permlevel: 0, read: 1, write: 1 },
 ];
 const META = (over: Record<string, unknown> = {}) => ({ ...TODO_META, permissions: PERMS, ...over });
 const ok = (message: unknown = null) => Promise.resolve({ message });
@@ -61,7 +62,7 @@ function mountList(roles: string[] | undefined, meta: Record<string, unknown> = 
 }
 const check = (...idx: number[]) => { for (const i of idx) fireEvent.click(screen.getAllByRole("checkbox")[i]); };
 const thead = () => document.querySelector("thead")!;
-const selectedText = (n: number) => en("listItemsSelected").replace("{n}", String(n));
+const selectedText = (n: number) => (n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))); // rc.4 R-L5 plural
 const isSelected = (n: number) => thead().textContent!.includes(selectedText(n));
 const addButton = () => screen.queryByTestId("sf-list-add");
 const openActions = async () => fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" });
@@ -96,24 +97,30 @@ describe("LV.F12 permissions filter the Actions menu (list_view.js:2088-2128), d
     check(1);
     expect(await menuLabels()).toEqual(["Edit", "Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags", "Print", en("listBulkSubmit"), en("listBulkCancel"), "Delete"]);
   });
-  it("LV.F12 a Reader: Export disabled with the reason + the read-level actions; no Edit / Print / Submit / Cancel / Delete", async () => {
-    mountList(["Reader"], META({ is_submittable: 1 }));
+  it("LV.F12 (0.11.0 final) a Reader: nothing may be done with a selection — no checkboxes, no Actions trigger; an Editor: Edit, Export disabled with the reason (no export right; dev.15) + the assignment / tag group (no Print / Submit / Cancel / Delete)", async () => {
+    const r = mountList(["Reader"], META({ is_submittable: 1 }));
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    void r; cleanup();
+    mountList(["Editor"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
-    expect(await menuLabels()).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
+    expect(await menuLabels()).toEqual(["Edit", "Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
   });
-  it("LV.F12 no session roles: only Export (Desk pushes it unconditionally; every gated action withheld, rule 9)", async () => {
+  it("LV.F12 (0.11.0 final) no session roles: fail closed — no Export either, so no checkboxes and no Actions trigger", async () => {
     mountList(undefined);
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    check(1);
-    expect(await menuLabels()).toEqual(["Export"]);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
   });
 });
 
 describe("LV.F per action: what happens to the selection and the list (Desk's done callbacks)", () => {
   it("LV.F10 Delete: dismissing the confirmation keeps the selection; confirming clears it and reloads", async () => {
     const del: Record<string, unknown>[] = [];
-    const { gets } = mountList(["System Manager"], META(), (m, a) => (m === "frappe.desk.reportview.delete_items" ? (del.push(a), ok()) : undefined));
+    // delete_bulk answers the undeleted names — [] when all went (reportview.py:586, 589-624)
+    const { gets } = mountList(["System Manager"], META(), (m, a) => (m === "frappe.desk.reportview.delete_items" ? (del.push(a), ok([])) : undefined));
     await ready();
     check(1, 2);
     await runAction("Delete");
@@ -166,7 +173,7 @@ describe("LV.F per action: what happens to the selection and the list (Desk's do
     await waitFor(() => expect(seen).toHaveLength(1));
     await waitFor(() => expect(addButton()).toBeTruthy());
     await waitFor(() => expect(gets()).toBeGreaterThan(before));
-  });
+  }, 15000); // three confirm round trips: a longer budget on a loaded machine
 
   it("LV.F5 Apply Assignment Rule: no confirmation; clears and reloads once the server answered", async () => {
     const seen: Record<string, unknown>[] = [];

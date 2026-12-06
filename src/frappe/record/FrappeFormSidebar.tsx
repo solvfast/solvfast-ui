@@ -10,6 +10,7 @@
  *
  * Desk hides the sidebar of an unsaved document (form_sidebar.js:71-74): nothing is rendered for one.
  */
+import { permitted } from "../services/permissions";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FormSidebar, type FormSidebarSectionId, type FormSidebarUserAction } from "../../record/FormSidebar";
@@ -92,7 +93,7 @@ export function FrappeFormSidebar({
     <FormSidebar
       className={className} sections={sections} userActions={userActions} now={now}
       assign={
-        <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={givenInfo} user={user} userFullName={session?.fullName} canAssign={!readOnly} canWrite={!readOnly && perms.can("write")} {...assignProps} />
+        <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={givenInfo} user={user} userFullName={session?.fullName} canAssign={readOnly ? false : undefined} canWrite={!readOnly && permitted(perms, "write")} {...assignProps} />
       }
       attachments={<FrappeAttachments doctype={doctype} name={doc.name} doc={doc} bundle={bundle} docinfo={givenInfo} readOnly={readOnly} onOpenFileList={onOpenFileList} fileRecordHref={fileRecordHref} />}
       tags={<FrappeDocTags doctype={doctype} name={doc.name} doc={doc} bundle={bundle} docinfo={givenInfo} readOnly={readOnly} />}

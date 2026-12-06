@@ -1,0 +1,5 @@
+{
+  "note": "Documented API removals in 0.11.0 relative to the published 0.10.0 (api/0.10.0.json). Empty: 0.11.0-rc.1 removes no export and no component prop. Behavioural changes: see CHANGELOG (dev.1 header no longer shows the creator; dev.4 section save; rc.1 List Filter keyed by DocType).",
+  "removed": [],
+  "removedProps": []
+}

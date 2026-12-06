@@ -6,11 +6,12 @@
 // a text title goes to the top bar instead of an in-page <h1>.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cn } from "../lib/cn";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
-import { Button } from "./button";
+import { useIsPhone } from "../theme/breakpoints";
+import { hasVisibleActions, isActionAllowed } from "../lib/actions";
+import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack, type HeaderAction, type HeaderBack } from "./header-actions";
 
 /* ---- The shell's page title: PageHeaders publish, AppShell shows it in its top bar ------------------------------ */
 
@@ -71,6 +72,14 @@ export interface PageHeaderProps {
   onBack?: () => void;
   /** The back button's accessible name and tooltip (default: the "back" message — "Back" / "رجوع"). */
   backLabel?: string;
+  /** 0.11.0-rc.4 (R3): Back through the app's navigation (NavigationProvider): one history step when the app has a
+   *  previous entry, else `fallbackHref`; hidden when there is neither. `onBack` wins. */
+  back?: HeaderBack;
+  /** 0.11.0-rc.4 (R3): the main action — a button at every width (on phones icon-only when it has an icon). */
+  primaryAction?: HeaderAction;
+  /** 0.11.0-rc.4 (R3): other actions — outline buttons on tablet / desktop, the ⋯ overflow menu on phones, so the
+   *  phone header stays one line. */
+  secondaryActions?: readonly HeaderAction[];
   className?: string;
 }
 
@@ -80,8 +89,13 @@ export interface PageHeaderProps {
  * <h1>) while this header is mounted, and the header shows only the back button, subtitle, meta and actions — nothing
  * when none is set. A non-text title (a node) always stays in place. AppShell's own `title` prop still wins.
  */
-export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, className, titleInShell }: PageHeaderProps) {
-  const { t, isRTL, language } = useLocale();
+export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, className, titleInShell, back, primaryAction: primaryGiven, secondaryActions: secondaryGiven }: PageHeaderProps) {
+  // 0.11.0: hidden / unpermitted actions are dropped before any container is drawn (no empty ⋯, no empty action row)
+  const primaryAction = primaryGiven && isActionAllowed(primaryGiven) ? primaryGiven : undefined;
+  const secondaryActions = hasVisibleActions(secondaryGiven) ? secondaryGiven : undefined;
+  const { t, language } = useLocale();
+  const phone = useIsPhone();
+  const backNav = useHeaderBack({ onBack, back });
   const shell = React.useContext(ShellTitleContext);
   const id = React.useId();
   const text = isLocalized(title) ? title : null;
@@ -105,18 +119,41 @@ export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, 
   const portal = nodeToShell ? createPortal(<>{title as React.ReactNode}</>, shell!.slot!) : null;
   const inShell = !!shell;
 
-  const Back = isRTL ? ArrowRight : ArrowLeft;
-  const label = backLabel ?? t("back");
-  if ((toShell || nodeToShell) && !onBack && !subtitle && !meta && !actions) return portal;
+  const label = backLabel ?? backNav.label ?? t("back");
+  const structured = !!primaryAction || !!secondaryActions?.length;
+  const hasActions = !!actions || structured;
+  if ((toShell || nodeToShell) && !backNav.show && !subtitle && !meta && !hasActions) return portal;
+  const fullTitle = text !== null ? loc(text, language) : undefined;
+
+  if (phone) {
+    // R3: one line on phones — back · title (truncated; the full title stays in the accessible name and the tooltip) ·
+    // primary · ⋯. Meta goes under the title row. A plain `actions` node stays on the row without wrapping (it scrolls
+    // sideways inside its own box when too wide); pass primaryAction / secondaryActions for the overflow menu.
+    return (
+      <div className={cn("border-b border-border bg-card px-3 py-2", className)}>
+        <div className="flex min-h-11 flex-nowrap items-center gap-1.5" data-sf-header="page">
+          {backNav.show && <BackButton onClick={backNav.onClick} label={label} />}
+          <div className="min-w-0 flex-1">
+            {!toShell && !nodeToShell && (inShell
+              ? <h2 className="truncate text-base font-semibold tracking-tight" title={fullTitle} dir="auto">{title as React.ReactNode}</h2>
+              : <h1 className="truncate text-base font-semibold tracking-tight" title={fullTitle} dir="auto">{fullTitle ?? (title as React.ReactNode)}</h1>)}
+            {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          {actions && <div className="flex min-w-0 max-w-[60%] shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto">{actions}</div>}
+          {primaryAction && <HeaderPrimaryButton action={primaryAction} compact />}
+          {secondaryActions?.length ? <HeaderOverflowMenu actions={secondaryActions} /> : null}
+        </div>
+        {meta && <div className="mt-1 min-w-0">{meta}</div>}
+        {portal}
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 md:px-6", className)}>
       <div className="flex min-w-0 items-center gap-2.5">
-        {onBack && (
-          <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={onBack} aria-label={label} title={label}>
-            <Back className="h-4 w-4" aria-hidden />
-          </Button>
-        )}
+        {/* DEDUP C3: one Back implementation (BackButton) at every width — same ghost icon-sm button as before */}
+        {backNav.show && <BackButton onClick={backNav.onClick} label={label} />}
         <div className="min-w-0">
           {!toShell && !nodeToShell && (inShell
             // inside a shell the top bar's <h1> is the page title: a node title here is a sub-heading (Run 1 G19)
@@ -126,7 +163,13 @@ export function PageHeader({ title, subtitle, meta, actions, onBack, backLabel, 
           {meta && <div className={cn(!(toShell && !subtitle) && "mt-1.5")}>{meta}</div>}
         </div>
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {hasActions && (
+        <div className="flex shrink-0 items-center gap-2">
+          {secondaryActions?.length ? <HeaderSecondaryButtons actions={secondaryActions} /> : null}
+          {actions}
+          {primaryAction && <HeaderPrimaryButton action={primaryAction} />}
+        </div>
+      )}
       {portal}
     </div>
   );

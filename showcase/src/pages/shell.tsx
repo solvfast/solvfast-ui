@@ -7,6 +7,7 @@ import { l, useTr } from "../i18n";
 
 export function AppShellPage() {
   const tr = useTr();
+  const [crumbsDemo, setCrumbsDemo] = React.useState(false);
   const { theme } = useTheme();
   const { language } = useLocale();
   return (
@@ -27,7 +28,7 @@ export function AppShellPage() {
   {page}
 </AppShell>`}>
           {/* keyed so the frame reloads with the showcase's theme and language */}
-          <iframe key={`${theme}-${language}`} src="./#/demo/app-shell" title={tr(l("App shell demo", "عرض هيكل التطبيق"))} className="block h-[640px] w-full" />
+          <iframe key={`${theme}-${language}`} src="./#demo-app-shell" title={tr(l("App shell demo", "عرض هيكل التطبيق"))} className="block h-[640px] w-full" />
         </Example>
         <Props rows={[
           ["brand · items · currentPath · onNavigate", "", l("Identity, navigation tree, the active path, and your router. The shell never navigates by itself.", "الهوية وشجرة التنقّل والمسار النشط والموجّه الخاص بك. الهيكل لا ينتقل من تلقاء نفسه.")],
@@ -35,6 +36,31 @@ export function AppShellPage() {
           ["notifications", "{ items, onItemClick, onMarkAllRead }", l("The bell and its panel.", "الجرس ولوحته.")],
           ["collapsed · defaultCollapsed · collapsedStorageKey", "", l("Rail state, controlled or remembered.", "حالة الشريط، متحكَّم بها أو محفوظة.")],
           ["title · sidebarBody · search · help · actions", "", l("Override the page title, replace the nav list, and add top-bar parts.", "تجاوز عنوان الصفحة واستبدال قائمة التنقّل وإضافة أجزاء للشريط العلوي.")],
+        ]} />
+      </Section>
+      <Section title={l("Breadcrumbs and the site's assistant", "مسار التنقّل ومساعد الموقع")} description={l("breadcrumbs: the menu path before the top bar's title, each step a link; a record page adds its own title with useShellCrumb. Desktop and tablet only — on a phone the bar stays one line and Back goes to the trail's last step. assistant: the floating button (48 px on a phone, above the bottom bar and the safe areas) opens the assistant's own page in a side panel; Ctrl/⌘+J toggles it. Open Calendars › Working Hours, open a record, then narrow the window.", "breadcrumbs: مسار القائمة قبل عنوان الشريط العلوي، وكل خطوة رابط؛ وتضيف صفحة السجل عنوانها بـ useShellCrumb. على الحاسوب واللوحي فقط — على الجوال يبقى الشريط سطرًا واحدًا ويعود زر الرجوع إلى آخر خطوة. assistant: الزر العائم (48 بكسل على الجوال، فوق الشريط السفلي والمناطق الآمنة) يفتح صفحة المساعد في لوحة جانبية؛ Ctrl/⌘+J يبدّلها. افتح التقاويم › ساعات العمل ثم افتح سجلًا وضيّق النافذة.")}>
+        <Example className="p-0" code={`<AppShell … breadcrumbs
+  assistant={{ url: "/ai-copilot/panel", label: { en: "Assistant", ar: "المساعد" } }}  // default: window.__sf_boot.assistant
+>
+  {page}
+</AppShell>
+
+// a record page — its title is the trail's last step
+function TicketPage({ doc }) { useShellCrumb(doc?.subject); … }
+
+// an app's own shell collects the same crumbs
+const [crumb, api] = useShellCrumbHost();
+<ShellCrumbContext.Provider value={api}>{pages}</ShellCrumbContext.Provider>`}>
+          {/* mounted on demand: an AppShell's sidebar scrolls its active item into view, which would scroll this page
+              to a frame further down while it loads */}
+          {crumbsDemo
+            ? <iframe key={`crumbs-${theme}-${language}`} src="./#demo-app-shell-breadcrumbs" title={tr(l("Breadcrumbs and assistant demo", "عرض مسار التنقّل والمساعد"))} className="block h-[560px] w-full" data-demo-crumbs="" />
+            : <div className="flex h-24 items-center justify-center"><Button variant="outline" size="sm" onClick={() => setCrumbsDemo(true)}>{tr(l("Show the demo", "عرض المثال"))}</Button></div>}
+        </Example>
+        <Props rows={[
+          ["breadcrumbs", "boolean", l("The trail before the title (the Breadcrumbs component, trailing). Off by default.", "المسار قبل العنوان (مكوّن Breadcrumbs بنمط trailing). معطّل افتراضيًا.")],
+          ["assistant", "ShellAssistant | false", l("{ url, label?, icon? } — a same-origin page. Default: the page boot's (window.__sf_boot.assistant); false hides it.", "{ url, label?, icon? } — صفحة من نفس الأصل. الافتراضي: ما يعلنه الإقلاع (window.__sf_boot.assistant)؛ false يخفيه.")],
+          ["useShellCrumb(label) · useShellCrumbHost() · ShellCrumbContext", "", l("A page's own last step; an app's own shell collects it.", "آخر خطوة تنشرها الصفحة؛ ويجمعها هيكل التطبيق الخاص.")],
         ]} />
       </Section>
     </div>

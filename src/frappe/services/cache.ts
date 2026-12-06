@@ -9,10 +9,17 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { frappeKeys, type DocInfo, type FrappeDoc, type RealtimeEvent } from "../contract";
 
-const listAndCount = (qc: QueryClient, doctype: string) => Promise.all([
-  qc.invalidateQueries({ queryKey: frappeKeys.list(doctype) }),
-  qc.invalidateQueries({ queryKey: frappeKeys.count(doctype) }),
-]);
+/**
+ * Reload a DocType's lists and counts (or, without `doctype`, every Frappe list and count) — the ONE implementation of
+ * the list invalidation rule (0.11.0 final acceptance dedup: `invalidateFrappeList` delegates here).
+ */
+export async function invalidateListAndCount(qc: QueryClient, doctype?: string): Promise<void> {
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: doctype ? frappeKeys.list(doctype) : [frappeKeys.all[0], "list"] }),
+    qc.invalidateQueries({ queryKey: doctype ? frappeKeys.count(doctype) : [frappeKeys.all[0], "count"] }),
+  ]);
+}
+const listAndCount = invalidateListAndCount;
 
 /**
  * save / submit / update / cancel / amend / workflow action: set `doc`, invalidate `docinfo`, `list`, `count`.

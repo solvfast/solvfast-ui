@@ -53,7 +53,7 @@ export function EmptyState({ title, description, icon = Inbox, action, size = "m
     >
       {iconEl}
       <Title className={cn(sm ? "text-muted-foreground" : "font-medium text-foreground")}>{text(title, language)}</Title>
-      {description != null ? <p className={cn("max-w-prose text-muted-foreground", sm ? "text-[11px]" : "text-xs")}>{text(description, language)}</p> : null}
+      {description != null ? <p className={cn("max-w-prose text-muted-foreground [overflow-wrap:anywhere]", sm ? "text-[11px]" : "text-xs")}>{text(description, language)}</p> : null}
       {action ? <div className={sm ? "mt-1" : "mt-2"}>{action}</div> : null}
     </div>
   );

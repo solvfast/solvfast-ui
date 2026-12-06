@@ -39,9 +39,17 @@ import { typeConfigEn, typeConfigAr } from "./typeConfig";
 import { formBuilderEn, formBuilderAr } from "./formBuilder";
 // SchedulingCalendar
 import { scheduleEn, scheduleAr } from "./schedule";
-// AssistantLauncher
+// 0.11.0-rc.1 Sayr UI parity A–G
+import { parityAGEn, parityAGAr } from "./parityAG";
+import { round2En, round2Ar } from "./round2";
+// 0.11.0-rc.4 R-Y2: gender-neutral "New {0}", plural forms
+import { r4dsgapsEn, r4dsgapsAr } from "./r4dsgaps";
+// 0.11.0-rc.4 R3 mobile layout
+import { r4layoutEn, r4layoutAr } from "./r4layout";
+
+// 0.11.0-dev.7 AssistantLauncher; 0.11.0-dev.11 Desk feedback (merged from the dev.7 … dev.14 line)
 import { assistantEn, assistantAr } from "./assistant";
 import { feedbackEn, feedbackAr } from "./feedback";
 
-export const wsEn = { ...formEn, ...recordEn, ...listEn, ...viewsEn, ...coreEn, ...searchEn, ...sidebarEn, ...socialEn, ...fieldsEn, ...historyEn, ...ftypesEn, ...printEn, ...submitEn, ...lifecycleEn, ...familyEn, ...designerEn, ...recordPageEn, ...recordRailEn, ...recordEditSessionEn, ...recordAboutEn, ...run1En, ...parityEn, ...typeConfigEn, ...formBuilderEn, ...scheduleEn, ...assistantEn, ...feedbackEn };
-export const wsAr: { [K in keyof typeof wsEn]: string } = { ...formAr, ...recordAr, ...listAr, ...viewsAr, ...coreAr, ...searchAr, ...sidebarAr, ...socialAr, ...fieldsAr, ...historyAr, ...ftypesAr, ...printAr, ...submitAr, ...lifecycleAr, ...familyAr, ...designerAr, ...recordPageAr, ...recordRailAr, ...recordEditSessionAr, ...recordAboutAr, ...run1Ar, ...parityAr, ...typeConfigAr, ...formBuilderAr, ...scheduleAr, ...assistantAr, ...feedbackAr };
+export const wsEn = { ...formEn, ...recordEn, ...listEn, ...viewsEn, ...coreEn, ...searchEn, ...sidebarEn, ...socialEn, ...fieldsEn, ...historyEn, ...ftypesEn, ...printEn, ...submitEn, ...lifecycleEn, ...familyEn, ...designerEn, ...recordPageEn, ...recordRailEn, ...recordEditSessionEn, ...recordAboutEn, ...run1En, ...parityEn, ...typeConfigEn, ...formBuilderEn, ...scheduleEn, ...parityAGEn, ...round2En, ...r4dsgapsEn, ...r4layoutEn, ...assistantEn, ...feedbackEn };
+export const wsAr: { [K in keyof typeof wsEn]: string } = { ...formAr, ...recordAr, ...listAr, ...viewsAr, ...coreAr, ...searchAr, ...sidebarAr, ...socialAr, ...fieldsAr, ...historyAr, ...ftypesAr, ...printAr, ...submitAr, ...lifecycleAr, ...familyAr, ...designerAr, ...recordPageAr, ...recordRailAr, ...recordEditSessionAr, ...recordAboutAr, ...run1Ar, ...parityAr, ...typeConfigAr, ...formBuilderAr, ...scheduleAr, ...parityAGAr, ...round2Ar, ...r4dsgapsAr, ...r4layoutAr, ...assistantAr, ...feedbackAr };

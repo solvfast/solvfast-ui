@@ -13,7 +13,7 @@ import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useLocale } from "../theme/ThemeProvider";
 import { NavTarget } from "./NavTarget";
-import { deepestActive, defaultIsActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { deepestActive, defaultIsActive, loc, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
 
 export interface MobileNavProps {
   items: NavItem[];
@@ -34,8 +34,12 @@ export interface MobileNavProps {
   ariaLabel?: string;
 }
 
-export function MobileNav({ items, currentPath, onNavigate, isActive = defaultIsActive, brand, exit, maxItems = 4, primary: chosen, ariaLabel }: MobileNavProps) {
+export function MobileNav({ items: givenItems, currentPath, onNavigate, isActive = defaultIsActive, brand, exit, maxItems = 4, primary: givenPrimary, ariaLabel }: MobileNavProps) {
   const { language, t } = useLocale();
+  // 0.11.0 final acceptance (owner task §6.14): the same visible tree as the Sidebar — hidden / unpermitted items and empty
+  // groups never reach the bottom bar or the "More" sheet
+  const items = React.useMemo(() => visibleNavItems(givenItems), [givenItems]);
+  const chosen = React.useMemo(() => (givenPrimary ? visibleNavItems(givenPrimary) : undefined), [givenPrimary]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const sheetId = React.useId();
   if (!items.length) return null;
@@ -79,22 +83,22 @@ export function MobileNav({ items, currentPath, onNavigate, isActive = defaultIs
               <NavTarget key={item.id} href={hrefOf(item)} onGo={() => go(item)} aria-current={active ? "page" : undefined}
                 className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors ${active ? "text-brand-flame font-medium" : "text-muted-foreground"}`}>
                 {Icon && <Icon className="h-5 w-5 shrink-0" />}
-                <span className="max-w-full truncate text-[10px] leading-none">{loc(item.label, language)}</span>
+                <span className="max-w-full truncate text-[11px] leading-none">{loc(item.label, language)}</span>
               </NavTarget>
             );
           })}
           <button onClick={() => setMoreOpen(true)} aria-expanded={moreOpen} aria-haspopup="dialog" aria-controls={moreOpen ? sheetId : undefined}
             className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors ${overflowActive ? "text-brand-flame font-medium" : "text-muted-foreground"}`}>
             <MoreHorizontal className="h-5 w-5 shrink-0" />
-            <span className="text-[10px] leading-none">{t("more")}</span>
+            <span className="text-[11px] leading-none">{t("more")}</span>
           </button>
         </div>
       </nav>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        {/* `side="left"` is the logical START edge (the Sheet uses start-0); the rtl: classes make the slide come from
-            that edge too. `sf-app` repeats the app scope on this portal, as Sear does with `sear-studio`. */}
-        <SheetContent id={sheetId} side="left" className="sf-app flex w-72 flex-col pb-8 pt-4 rtl:data-[state=open]:slide-in-from-right rtl:data-[state=closed]:slide-out-to-right">
+        {/* `side="left"` is the logical START edge (the Sheet uses start-0 and already slides from that edge in RTL).
+            `sf-app` repeats the app scope on this portal, as Sear does with `sear-studio`. */}
+        <SheetContent id={sheetId} side="left" className="sf-app flex w-72 flex-col pb-8 pt-4">
           <SheetTitle className="sr-only">{t("more")}</SheetTitle>
           <SheetDescription className="sr-only">{brandName}</SheetDescription>
           <div className="flex items-center gap-3 px-3 pb-3">

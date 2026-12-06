@@ -28,9 +28,11 @@ import {
 import { WizardToggle } from "./WizardToggle";
 
 // Literal class maps (Tailwind keeps them): 1–3 field columns; the 4-column case collapses 4 → 2 → 1.
-const gridCols = (c: number) => (c === 4 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : c === 3 ? "grid-cols-3" : c === 2 ? "grid-cols-2" : "");
-const colStart = (c: number) => (c === 3 ? "col-start-3" : c === 2 ? "col-start-2" : "col-start-1");
-const colSpanAll = (c: number) => (c === 4 ? "col-span-full" : c === 3 ? "col-span-3" : "col-span-2");
+// rc.4 (responsive matrix, 360 px): on phones (< 768 px, the DS phone breakpoint) every section is ONE column — 2 / 3
+// columns side by side left ~95 px per field preview and clipped its text; the column placement applies from md up.
+const gridCols = (c: number) => (c === 4 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : c === 3 ? "grid-cols-1 md:grid-cols-3" : c === 2 ? "grid-cols-1 md:grid-cols-2" : "");
+const colStart = (c: number) => (c === 3 ? "md:col-start-3" : c === 2 ? "md:col-start-2" : "md:col-start-1");
+const colSpanAll = (c: number) => (c === 4 ? "col-span-full" : c === 3 ? "md:col-span-3" : "md:col-span-2");
 const rowSpan = (count: number) => (count >= 3 ? "md:col-span-2" : count === 2 ? "md:col-span-3" : "md:col-span-6");
 const COLS: FieldCol[] = [1, 2, 3, 4];
 const COL_ICON = { 1: Square, 2: Columns2, 3: Columns3, 4: Columns4 } as const;

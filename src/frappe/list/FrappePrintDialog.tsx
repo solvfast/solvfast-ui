@@ -36,15 +36,18 @@ export interface FrappePrintDialogProps {
   settings?: PrintSettingsInput;
   /** Wait for `task_complete:<task_id>` (background printing). */
   subscribeTask?: PrintTaskSubscriber;
+  /** 0.11.0-rc.2: stop waiting for `task_complete` after this many ms and say the PDF will be in the user's files
+   *  (default 300000 = 5 min; 0 = wait forever, as before). */
+  taskTimeoutMs?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** After the server answered: the PDF (sync) or the queued task (background). */
   onDone?: (result: { file?: DownloadedFile; taskId?: string }) => void;
 }
 
-type Phase = { kind: "form" } | { kind: "queued"; taskId: string; waiting: boolean } | { kind: "ready"; fileUrl?: string };
+type Phase = { kind: "form" } | { kind: "queued"; taskId: string; waiting: boolean; timedOut?: boolean } | { kind: "ready"; fileUrl?: string };
 
-export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, open, onOpenChange, onDone }: FrappePrintDialogProps) {
+export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, taskTimeoutMs = 300000, open, onOpenChange, onDone }: FrappePrintDialogProps) {
   const { t } = useLocale();
   const s = { ...PRINT_SETTINGS_DEFAULTS, ...settings };
   const formats = React.useMemo(() => printFormatOptions(meta, settings), [meta, settings]);
@@ -91,10 +94,16 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
         onDone?.({ taskId });
         if (subscribeTask) {
           setPhase({ kind: "queued", taskId, waiting: true });
-          unsubscribe.current = subscribeTask(taskId, (data) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          let done = false;
+          const off = subscribeTask(taskId, (data) => {
+            done = true; if (timer) clearTimeout(timer);
             unsubscribe.current?.(); unsubscribe.current = null;
             setPhase({ kind: "ready", fileUrl: typeof data?.file_url === "string" ? data.file_url : undefined });
           });
+          // rc.2: the completion event may never come (socket down): stop waiting and say where the PDF goes
+          if (taskTimeoutMs > 0 && !done) timer = setTimeout(() => { unsubscribe.current?.(); unsubscribe.current = null; setPhase({ kind: "queued", taskId, waiting: false, timedOut: true }); }, taskTimeoutMs);
+          if (!done) unsubscribe.current = () => { if (timer) clearTimeout(timer); off(); };
         } else setPhase({ kind: "queued", taskId, waiting: false });
       } else {
         const file = await downloadMultiPdf(api, args);
@@ -108,7 +117,7 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
   };
 
   const status = phase.kind === "queued"
-    ? <p role="status" className="text-sm">{phase.waiting ? t("listPrintQueued") : t("listPrintQueuedNoLink")}</p>
+    ? <p role="status" className="text-sm">{phase.waiting ? t("listPrintQueued") : phase.timedOut ? t("listPrintTimeout") : t("listPrintQueuedNoLink")}</p>
     : phase.kind === "ready" ? (
       <div role="status" className="space-y-2 text-sm">
         <p>{t("listPrintReady")}</p>

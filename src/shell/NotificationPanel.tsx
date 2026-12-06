@@ -15,6 +15,7 @@ import { Button } from "../primitives/button";
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider";
 import { relativeTime, timeGroup, type TimeGroup } from "../lib/relative-time";
 import { loc, type Localized } from "./nav";
+import { useFocusTrap } from "./focusTrap";
 
 export interface NotificationItem {
   id: string;
@@ -67,6 +68,8 @@ export function NotificationPanel({ items, onItemClick, onMarkAllRead, top = 56,
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
+  // 0.11.0 final acceptance (L7): Tab stays inside the open panel
+  useFocusTrap(panelRef, open);
   const [filter, setFilter] = React.useState<"all" | "unread">("all");
 
   const unread = items.reduce((n, x) => n + (x.read ? 0 : 1), 0);
@@ -110,7 +113,8 @@ export function NotificationPanel({ items, onItemClick, onMarkAllRead, top = 56,
       {open && createPortal(
         <>
           {/* Click-catcher — starts BELOW the header so the header stays clickable. No dim. */}
-          <div className="fixed inset-x-0 bottom-0 z-40" style={{ top }} onClick={() => setOpen(false)} aria-hidden />
+          {/* z above the phone bottom bar (MobileNav z-50): the open panel is never half under it */}
+          <div className="fixed inset-x-0 bottom-0 z-[54]" style={{ top }} onClick={() => setOpen(false)} aria-hidden />
           <aside
             ref={panelRef}
             id={panelId}
@@ -118,7 +122,8 @@ export function NotificationPanel({ items, onItemClick, onMarkAllRead, top = 56,
             dir={isRTL ? "rtl" : "ltr"}
             style={{ top }}
             aria-label={t("notifications")}
-            className="!fixed sf-glass-pane sf-glass-pane--airy rounded-[20px] bottom-0 end-0 z-40 flex outline-none w-[360px] max-w-[92vw] flex-col border-s border-black/10 dark:border-white/10 shadow-2xl"
+            role="dialog"
+            className="!fixed sf-glass-pane sf-glass-pane--airy rounded-[20px] bottom-0 end-0 z-[55] flex outline-none w-[360px] max-w-[92vw] flex-col border-s border-black/10 pb-[env(safe-area-inset-bottom,0px)] dark:border-white/10 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-black/10 dark:border-white/10">
               <h2 className="text-sm font-semibold text-foreground dark:text-white">{t("notifications")}</h2>

@@ -21,7 +21,7 @@ export const viewsEn = {
   viewReasonNotTree: "This record type is not a tree",
   viewReasonNoGeolocation: "This record type has no location fields",
   viewReasonNotCommunication: "Only for Communication",
-  viewReasonNeedsServerConfig: "Needs a server setting this record type does not have",
+  viewReasonNeedsServerConfig: "Needs server configuration that this record type does not carry",
   // image view
   imageOpen: "Open {title}",
   imageSelect: "Select {title}",
@@ -77,7 +77,7 @@ export const viewsAr: { [K in keyof typeof viewsEn]: string } = {
   viewReasonNotTree: "نوع السجل هذا ليس شجرة",
   viewReasonNoGeolocation: "لا يحتوي نوع السجل هذا على حقول موقع",
   viewReasonNotCommunication: "لمستندات المراسلات فقط",
-  viewReasonNeedsServerConfig: "يحتاج إلى إعداد على الخادم لا يملكه نوع السجل هذا",
+  viewReasonNeedsServerConfig: "يحتاج إلى إعداد على الخادم لا يحمله نوع السجل هذا",
   imageOpen: "فتح {title}",
   imageSelect: "تحديد {title}",
   imageGridLabel: "السجلات كصور",

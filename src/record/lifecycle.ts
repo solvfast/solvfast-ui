@@ -149,3 +149,13 @@ export function lifecycleGraph(def: LifecycleDefinition, currentId: string | und
     edges: def.transitions.map((t) => ({ id: t.id, from: t.from, to: t.to, label: t.label, taken: taken.has(t.id) })),
   };
 }
+
+/**
+ * 0.11.0 (DEDUP R11): the record's OWN path for a lifecycle rail — the states it entered (from its history: workflow log /
+ * versions, `{ at }` per state), oldest first, without the current one, then the current state. Unlike `lifecyclePath`
+ * (the graph's shortest path) this is what happened to the record. Ids are whatever the history is keyed by.
+ */
+export function visitedLifecyclePath(history: ReadonlyMap<string, { at: number }>, currentId: string | undefined): string[] {
+  const visited = [...history.entries()].sort((a, b) => a[1].at - b[1].at).map(([id]) => id).filter((id) => id !== currentId);
+  return currentId ? [...visited, currentId] : visited;
+}

@@ -2,10 +2,11 @@
  * @solvfast/ui/frappe — the optional Frappe layer. Requires `@tanstack/react-query` ^5 and a page served by the
  * Frappe site (same origin). The core entry never imports this. See docs/FRAPPE.md.
  */
-export { createFrappeClient, FrappeError, toFrappeError } from "./client";
+export { createFrappeClient, FrappeError, toFrappeError, frappeResponseError } from "./client";
 export type { FrappeClient, FrappeClientOptions, FrappeTransport, FrappeResponse, DocField, DocMeta, GetListArgs, FrappeFilesTransport, DownloadedFile, UploadFileOptions } from "./client";
-export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
-export type { FrappeProviderProps, FrappeSettings } from "./FrappeProvider";
+export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useDeniedControls, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
+export { guestNow } from "./FrappeProvider";
+export type { DeniedControls, FrappeProviderProps, FrappeSettings } from "./FrappeProvider";
 export { useFrappeMeta, useFrappeList, frappeLinkSearch, invalidateFrappeList } from "./useFrappeList";
 export type { FrappeListOptions } from "./useFrappeList";
 export { FrappeListView } from "./FrappeListView";
@@ -29,10 +30,10 @@ export { fetchListSettings, applyColumnSettings } from "./list/settings";
 export type { ListViewSettings } from "./list/settings";
 export { queryToTuples, tuplesToQuery, UnstorableQueryError } from "./list/tuples";
 export { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
-export { bulkMenu, bulkDelete, bulkSubmitCancelOrUpdate, bulkAssign } from "./list/bulk";
+export { bulkMenu, bulkDelete, bulkSubmitCancelOrUpdate, bulkAssign, bulkDeleteChunked, bulkSubmitCancelOrUpdateChunked } from "./list/bulk";
 export type { BulkKind, BulkPermissions, BulkOutcome } from "./list/bulk";
-export { FrappeBulkActions, useFrappeBulkActions } from "./list/FrappeBulkActions";
-export type { FrappeBulkOptions, FrappeBulkActionsProps } from "./list/FrappeBulkActions";
+export { FrappeBulkActions, useFrappeBulkActions, printTaskSubscriberOf } from "./list/FrappeBulkActions";
+export type { FrappeBulkOptions, FrappeBulkActionsProps, BulkLabel } from "./list/FrappeBulkActions";
 export { useDoctypeRealtime, useListRealtime, type DoctypeRealtimeOptions } from "./list/realtime";
 
 // 0.4.0 — record (A4): workflow actions, assignment, timeline, status. docs/CONTRACT-0.4.md
@@ -159,3 +160,11 @@ export * from "./search";
 // Families — a family's screens over stock methods: new record of a type, a record from its parent row, a type's form
 // (docs/components/family.md)
 export * from "./family";
+// 0.11.0-rc.1 — realtime for apps (GAP-04 / GAP-17), opt-in
+export { useFrappeRealtime, useRealtimeEvent, useFrappeProgress, FrappeProgressDialog, progressOf, useFrappeNotifications, notificationHref, NOTIFICATION_LOGS_METHOD, NOTIFICATION_MARK_READ_METHOD, NOTIFICATION_MARK_ALL_READ_METHOD } from "./realtime";
+export type { FrappeProgressState, UseFrappeProgressOptions, FrappeProgressDialogProps, NotificationLog, UseFrappeNotificationsOptions, FrappeNotificationsState } from "./realtime";
+// 0.11.0-rc.4 (round 3, RESPLIST M1): Desk's list-route filters as a `useUrlListState` codec
+export { frappeUrlFilterCodec, useFrappeUrlListState } from "./list/urlListState";
+// 0.11.0-rc.4 (DSGAPS, GAP-29 app request) — whether a DocType gets Desk's Quick Entry (decide a header button without mounting the list)
+export { quickEntryFields } from "./form/model/quickEntry";
+export type { QuickEntryFields, QuickEntryReason } from "./form/model/quickEntry";

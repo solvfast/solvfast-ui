@@ -41,9 +41,15 @@ export class FrappeError extends Error implements FrappeErrorInfo {
   readonly messages: FrappeMessage[];
   /** Last line of the server traceback (only when the site allows tracebacks). */
   readonly exception?: string;
+  /** 0.11.0-rc.1: the full traceback(s) from `exc` (only when the site allows tracebacks). Plain text, never HTML. */
   readonly traceback?: string;
+  /** 0.11.0-rc.2: an error the PACKAGE raises (not the server) names its chrome message, so it reads in the UI language
+   *  (`FrappeErrorState`); `message` stays English for logs. `{0}`… are `messageArgs`. */
+  readonly messageKey?: string;
+  readonly messageArgs?: string[];
+  /** 0.11.0-dev.11: Desk's "Possible source of error" (`_exc_source`). */
   readonly excSource?: string;
-  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string; excSource?: string } = {}) {
+  constructor(message: string, status: number, excType?: string, info: { kind?: FrappeErrorKind; messages?: FrappeMessage[]; exception?: string; traceback?: string; excSource?: string; messageKey?: string; messageArgs?: string[] } = {}) {
     super(message);
     this.name = "FrappeError";
     this.status = status;
@@ -52,6 +58,8 @@ export class FrappeError extends Error implements FrappeErrorInfo {
     this.messages = info.messages ?? [];
     this.exception = info.exception;
     this.traceback = info.traceback;
+    this.messageKey = info.messageKey;
+    this.messageArgs = info.messageArgs;
     this.excSource = info.excSource;
   }
 }
@@ -132,16 +140,6 @@ const plain = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g,
  * ones when present), `_error_message`, `exception`, `message`, `exc_type`, "HTTP <status>". On 403 Desk shows
  * `_error_message` instead of the server messages (request.js 403 handler), so it comes first there.
  */
-/** The response's `exc`: a JSON list of tracebacks (utils/response.py `frappe.local.error_log`), joined as Desk does. */
-function tracebackOf(exc: unknown): string | undefined {
-  if (typeof exc !== "string" || !exc) return undefined;
-  try {
-    const list = JSON.parse(exc) as unknown;
-    if (Array.isArray(list)) return list.map(String).join("\n").trim() || undefined;
-  } catch { /* a plain string */ }
-  return exc;
-}
-
 export function toFrappeError(status: number, data: Record<string, unknown>): FrappeError {
   const sessionExpired = !!data.session_expired;
   const excType = typeof data.exc_type === "string" ? data.exc_type : undefined;
@@ -157,6 +155,15 @@ export function toFrappeError(status: number, data: Record<string, unknown>): Fr
     kind: frappeErrorKind(status, excType, data), messages, exception: exceptionLine,
     traceback: tracebackOf(data.exc), excSource: typeof data._exc_source === "string" && data._exc_source ? data._exc_source : undefined,
   });
+}
+
+/** `exc` is a JSON list of traceback strings (utils/response.py `_make_logs_v1`); a plain string is kept as is. */
+function tracebackOf(exc: unknown): string | undefined {
+  if (exc == null || exc === "") return undefined;
+  let v: unknown = exc;
+  if (typeof exc === "string") { try { v = JSON.parse(exc); } catch { v = exc; } }
+  const text = Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join("\n\n") : typeof v === "string" ? v : JSON.stringify(v);
+  return text.trim() || undefined;
 }
 
 export interface FrappeClientOptions {
@@ -178,6 +185,36 @@ export interface FrappeClientOptions {
   session?: SessionUser | (() => SessionUser | undefined);
   /** Replace the binary transport (`download` / `uploadFile`) — tests, another auth scheme. Default: fetch, like `transport`. */
   files?: FrappeFilesTransport;
+  /**
+   * 0.11.0-rc.1 (GAP-03): query parameters added to every request URL of the default transports (JSON calls,
+   * downloads, uploads) — e.g. `() => ({ _lang: currentLanguage() })`, so the server answers in the language on
+   * screen. Read on every request when a function. Never put in the body: Frappe's list methods pass body keys on to the
+   * query. With it a host keeps the package's own transport (FrappeError with `exc_type`, `_server_messages`,
+   * `_error_message`, session expiry) instead of injecting a `transport` of its own.
+   */
+  searchParams?: Record<string, string> | (() => Record<string, string> | undefined);
+}
+
+/** `/api/method/<method>` with the client's `searchParams` (0.11.0-rc.1). */
+function methodUrl(opts: FrappeClientOptions, method: string): string {
+  const extra = typeof opts.searchParams === "function" ? opts.searchParams() : opts.searchParams;
+  const q = extra ? new URLSearchParams(Object.entries(extra).filter(([, v]) => v != null && v !== "")).toString() : "";
+  return `${opts.baseUrl ?? ""}/api/method/${method}${q ? `?${q}` : ""}`;
+}
+
+/**
+ * 0.11.0-rc.1 (GAP-03): the package's failure rule for one HTTP answer, for a host that keeps its own `fetch` (a
+ * custom `transport`) but wants the package's error semantics. Returns the `FrappeError` the default transport would
+ * throw — when the status is not 2xx, the body names an `exc_type`, or it says `session_expired` — else `null`.
+ * `body` is the parsed JSON (`{}` when empty; `{ message: text }` when the answer was not JSON).
+ *
+ *   const res = await fetch(url, init); const body = await res.json().catch(() => ({}));
+ *   const err = frappeResponseError(res.status, body); if (err) throw err; return body;
+ */
+export function frappeResponseError(status: number, body: Record<string, unknown> | null | undefined): FrappeError | null {
+  const data = body ?? {};
+  const ok = status >= 200 && status < 300;
+  return !ok || typeof data.exc_type === "string" || data.session_expired ? toFrappeError(status, data) : null;
 }
 
 export interface SessionUser { user: string; fullName?: string }
@@ -277,7 +314,7 @@ function fetchTransport(opts: FrappeClientOptions): FrappeTransport {
     if (token) headers["X-Frappe-CSRF-Token"] = token;
     let res: Response;
     try {
-      res = await (opts.fetch ?? fetch)(`${opts.baseUrl ?? ""}/api/method/${method}`, {
+      res = await (opts.fetch ?? fetch)(methodUrl(opts, method), {
         method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args),
       });
     } catch (e) {
@@ -286,7 +323,8 @@ function fetchTransport(opts: FrappeClientOptions): FrappeTransport {
     const text = await res.text();
     let data: Record<string, unknown> = {};
     try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { data = { message: text.slice(0, 200) }; }
-    if (!res.ok || typeof data.exc_type === "string" || data.session_expired) throw toFrappeError(res.status, data);
+    const failed = frappeResponseError(res.status, data);
+    if (failed) throw failed;
     return data as FrappeResponse;
   };
 }
@@ -312,7 +350,7 @@ function fetchFilesTransport(opts: FrappeClientOptions): FrappeFilesTransport {
       const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "*/*" };
       const t = token(); if (t) headers["X-Frappe-CSRF-Token"] = t;
       let res: Response;
-      try { res = await doFetch(`${opts.baseUrl ?? ""}/api/method/${method}`, { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args) }); } catch (e) { throw network(e); }
+      try { res = await doFetch(methodUrl(opts, method), { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: JSON.stringify(args) }); } catch (e) { throw network(e); }
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok || type.includes("application/json")) return failed(res);
       return { blob: await res.blob(), filename: filenameOf(res, method.split(".").pop() ?? "download"), contentType: type };
@@ -332,7 +370,7 @@ function fetchFilesTransport(opts: FrappeClientOptions): FrappeFilesTransport {
       const headers: Record<string, string> = { Accept: "application/json" };
       const t = token(); if (t) headers["X-Frappe-CSRF-Token"] = t;
       let res: Response;
-      try { res = await doFetch(`${opts.baseUrl ?? ""}/api/method/upload_file`, { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: form }); } catch (e) { throw network(e); }
+      try { res = await doFetch(methodUrl(opts, "upload_file"), { method: "POST", credentials: opts.credentials ?? "same-origin", headers, body: form }); } catch (e) { throw network(e); }
       const text = await res.text();
       let data: Record<string, unknown> = {};
       try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { data = { message: text.slice(0, 200) }; }
@@ -356,7 +394,7 @@ function defaultSession(): SessionUser | undefined {
 export function toMetaBundle(doctype: string, res: FrappeResponse): MetaBundle {
   const docs = arr<DocTypeMeta>(res.docs).filter((d) => d && typeof d.name === "string");
   const meta = docs.find((d) => d.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for DocType "${doctype}"`, 404, "DoesNotExistError");
+  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
   const children: Record<string, DocTypeMeta> = {};
   for (const d of docs) if (d !== meta) children[d.name] = d;
   const top = res.__messages && typeof res.__messages === "object" ? (res.__messages as Record<string, string>) : undefined;
@@ -505,7 +543,7 @@ export function createDocumentApis(call: FrappeTransport, session: FrappeClientO
 export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
   const transport = opts.transport ?? fetchTransport(opts);
   const files = opts.files ?? (opts.transport
-    ? { download: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0); }, upload: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0); } }
+    ? { download: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); }, upload: async () => { throw new FrappeError("This client has no file transport (createFrappeClient({ files }))", 0, undefined, { messageKey: "feNoFileTransport" }); } }
     : fetchFilesTransport(opts));
   const listeners = new Set<ServerMessagesListener>();
   const errorListeners = new Set<ServerErrorListener>();
@@ -529,7 +567,7 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
       const res = await call("frappe.desk.form.load.getdoctype", { doctype });
       const docs = (res.docs ?? []) as DocMeta[];
       const meta = docs.find((d) => d?.name === doctype);
-      if (!meta) throw new FrappeError(`No metadata for DocType "${doctype}"`, 404, "DoesNotExistError");
+      if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
       return meta;
     },
     async getList(doctype, a) {

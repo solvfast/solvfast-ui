@@ -50,7 +50,7 @@ type Status = "idle" | "loading" | "ready" | "error";
 export function GlobalSearchDialog({
   open, onOpenChange, source, onSelect, initialQuery = "", debounceMs = 300, minChars = 2, sectionSize = 4, pageSize = 20,
 }: GlobalSearchDialogProps) {
-  const { t } = useLocale();
+  const { t, tn } = useLocale();
   const [query, setQuery] = React.useState(initialQuery);
   const [status, setStatus] = React.useState<Status>("idle");
   const [groups, setGroups] = React.useState<SearchResultGroup[]>([]);
@@ -282,7 +282,7 @@ export function GlobalSearchDialog({
                 {!done[current.id] && (current.kind === "remote" ? current.items.length > pageSize && (shown[current.id] ?? 0) >= pageSize : current.items.length > (shown[current.id] ?? 0))
                   && moreLink(() => void loadMore(current), moreBusy === current.id)}
                 {done[current.id] && (
-                  <p className="mt-1 text-sm text-primary">{t("globalSearchResultsFound").replace("{n}", String(shown[current.id] ?? 0))}</p>
+                  <p className="mt-1 text-sm text-primary">{tn("globalSearchResultsFound", shown[current.id] ?? 0)}</p>
                 )}
               </section>
             )}

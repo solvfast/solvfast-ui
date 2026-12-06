@@ -32,6 +32,41 @@ export interface CurrencyInfo {
   symbol_on_right?: boolean | 0 | 1;
   number_format?: string | null;
   fraction_units?: number | null;
+  /** 0.11.0-rc.3: the Currency's `smallest_currency_fraction_value` (e.g. 0.05), kept for rounding displays. */
+  smallest_currency_fraction_value?: number | null;
+}
+
+/**
+ * 0.11.0-rc.3 (E-06): a Frappe `Currency` record (geo/doctype/currency: `name`, `symbol`, `symbol_on_right`,
+ * `number_format`, `fraction_units`, `smallest_currency_fraction_value`, as Desk's boot `:Currency` docs carry them,
+ * boot.py:466-480) → the `CurrencyInfo` the formatters read. Most users cannot read Currency (System Manager and the
+ * Accounts / Sales / Purchase roles only), so the host sends the records from its own boot. Nothing is hard-coded.
+ */
+export function currencyInfoFromRecord(record: Record<string, unknown>): CurrencyInfo {
+  const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+  return {
+    symbol: typeof record.symbol === "string" && record.symbol ? record.symbol : null,
+    symbol_on_right: Number(record.symbol_on_right ?? 0) ? 1 : 0,
+    number_format: typeof record.number_format === "string" && record.number_format ? record.number_format : null,
+    fraction_units: num(record.fraction_units),
+    smallest_currency_fraction_value: num(record.smallest_currency_fraction_value),
+  };
+}
+
+/** 0.11.0-rc.3: `ctx` with these Currency records added to `ctx.currencies` (by `name`); `defaultCurrency` also sets
+ *  `ctx.currency` (sysdefaults.currency). */
+export function withCurrencyRecords(ctx: FormatContext, records: readonly Record<string, unknown>[], defaultCurrency?: string): FormatContext {
+  const currencies = { ...ctx.currencies };
+  for (const r of records) if (typeof r.name === "string" && r.name) currencies[r.name] = currencyInfoFromRecord(r);
+  return { ...ctx, currencies, ...(defaultCurrency ? { currency: defaultCurrency } : {}) };
+}
+
+/** 0.11.0-rc.3: the currency's symbol (unless `hideCurrencySymbol`) and side — the input adornment of a Currency field. */
+export function currencySymbolOf(currency: string | undefined, ctx: FormatContext = {}): { symbol: string; right: boolean } | null {
+  if (!currency || ctx.hideCurrencySymbol) return null;
+  const info = ctx.currencies?.[currency];
+  const symbol = info?.symbol || currency;
+  return { symbol: ctx.translate ? ctx.translate(symbol) : symbol, right: !!Number(info?.symbol_on_right ?? 0) };
 }
 
 /**
@@ -254,6 +289,28 @@ export function convertZone(p: Parts, from: string, to: string): Parts {
     return zoneParts(instant, to);
   } catch {
     return p; // unknown zone name: no conversion
+  }
+}
+
+/**
+ * 0.11.0-rc.1 (GAP-07): a server datetime ("YYYY-MM-DD HH:mm:ss[.ffffff]", naive, in the site's SYSTEM time zone —
+ * Frappe stores and sends system time) → epoch ms. With `systemTimeZone` the wall time is read in that zone (so a
+ * countdown is right whatever the browser's zone); without it, as browser-local time (what `Date.parse` does). NaN when
+ * unparsable.
+ */
+export function systemTimeToEpoch(value: string | null | undefined, systemTimeZone?: string): number {
+  if (!value) return Number.NaN;
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value);
+  if (!m) return Date.parse(value);
+  const p: Parts = { y: +m[1]!, mo: +m[2]!, d: +m[3]!, h: +m[4]!, mi: +m[5]!, s: +(m[6] ?? 0) };
+  if (!systemTimeZone) return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime();
+  try {
+    const guess = asUtc(p);
+    let instant = guess - (asUtc(zoneParts(guess, systemTimeZone)) - guess);
+    instant = guess - (asUtc(zoneParts(instant, systemTimeZone)) - instant);
+    return instant;
+  } catch {
+    return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime();
   }
 }
 

@@ -208,7 +208,7 @@ describe("SL.pages — View full lifecycle", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const ours = warn.mock.calls.filter((c) => String(c[0]).includes("lifecycleHref"));
     expect(ours.length).toBe(1);
-    expect(String(ours[0]![0])).toMatch(/SayrRecordPage.*deprecated since 0\.10\.0.*0\.11\.0/);
+    expect(String(ours[0]![0])).toMatch(/SayrRecordPage.*deprecated since 0\.10\.0.*0\.12\.0/);
   });
 
   it("SL.pages.3 SayrNewRecordPage without lifecycleHref: the type's diagram in place, nothing reached; no new tab", async () => {

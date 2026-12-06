@@ -619,7 +619,7 @@ describe("FrappeDataImport — start, progress, result (data_import.js:6-52, 85-
 
   it("Partial Success (Update): headline from the server's counts, Export Errored Rows → download_errored_template, failure messages + traceback; Retry restarts with the new marker", async () => {
     const sim = makeSim({ logs: LOGS });
-    mount(sim, { importType: "Update Existing Records" });
+    mount(sim, { importType: "Update Existing Records", showTraceback: true });
     await uploadAndPreview();
     expect(JSON.parse(String(sim.sent(DATA_IMPORT_METHODS.save)?.doc))).toMatchObject({ import_type: "Update Existing Records" });
     sim.state = ON_SERVER("m7", { status: "Partial Success", success: 1, failed: 1, total_records: 2 }, { import_type: "Update Existing Records" });
@@ -659,6 +659,9 @@ describe("FrappeDataImport — start, progress, result (data_import.js:6-52, 85-
     await screen.findByRole("region", { name: L.importLog });
     expect(screen.getByRole("button", { name: L.retry })).toBeTruthy();
     expect(screen.queryByRole("button", { name: L.exportErroredRows })).toBeNull();
+    // rc.3 owner rule: the raw traceback only for an authorized viewer (showTraceback / provider canSeeTraceback)
+    expect(screen.getByText("Mandatory")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: L.showTraceback })).toBeNull();
 
     cleanup();
     const sim2 = makeSim();

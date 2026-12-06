@@ -17,6 +17,18 @@
  *  - `alert(text)`: Desk's `show_alert` ("Saved") — the alert region, or the host's `onAlert`;
  *  - the progress dialog of `frappe.publish_progress` (the realtime `progress` event, `[n, total]` or `percent`),
  *    closed at 100 % as Desk's `hide_on_completion`, and closable at any time.
+ *
+ * Merged with rc.1–rc.5 (one decision path):
+ *  - `showError` builds its dialog with the refusal policy's builder (`buildRefusalMessages`: "Not permitted" for a 403,
+ *    business DocType names from the nearest `FrappeDoctypeNames`), and an error already shown — by
+ *    `createRefusalDialogs` or by an earlier `showError` — is not shown twice (`feedback/shown.ts`);
+ *  - showError opens the dialog ONLY for a blocking refusal (`isBlockingRefusalError`, the rc.4 classifier): a 500, a
+ *    network error or an expired session stays the caller's own error state (round-2 rule);
+ *  - the Server Error dialog (traceback, its possible source, "Copy error") opens ONLY for a viewer the host authorised
+ *    (owner decision D-D2: `FrappeProvider developerMode` AND `canSeeTraceback`, resolved by the provider into
+ *    `canSeeTraceback` here); for anyone else nothing extra opens;
+ *  - the progress dialog is `realtime/progress.tsx` (the same as `FrappeProgressDialog`, which takes over while an app
+ *    mounts one).
  */
 import * as React from "react";
 import { Copy, X } from "lucide-react";
@@ -26,15 +38,19 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeError, visibleMessages, type FrappeApi } from "../client";
 import type { FrappeMessage, RealtimePort } from "../contract";
 import { Button } from "../../primitives/button";
-import { Progress } from "../../primitives/progress";
 import { ServerHtml } from "./ServerHtml";
+import { ProgressDialogView, ProgressOwnerContext, progressOf as progressStateOf, useProgressState } from "../realtime/progress";
+import { buildRefusalMessages, isBlockingRefusalError } from "./refusalModel";
+import { markErrorShown, wasErrorShown } from "./shown";
+import { useDoctypeLabels } from "./doctypeNames";
 import { TONE_DOT, indicatorTone } from "./tone";
 
 export interface FrappeMessagesApi {
   /** Show messages with msgprint semantics. `replace`: drop what the dialog currently shows (a new server response). */
   show(messages: FrappeMessage[], opts?: { replace?: boolean }): void;
-  /** A refused action: its server messages (or its message) in the dialog. Not for an expired session (handled by the
-   *  provider) or a 500 that brought its traceback (the Server Error dialog shows it). */
+  /** A refused action: its server messages (or its message) in the dialog — only for a BLOCKING refusal
+   *  (`isBlockingRefusalError`: validation, mandatory, link, duplicate, timestamp, permission, not_found, csrf, or an
+   *  app's own `{ messages }`); anything else is ignored and stays the caller's own state. */
   showError?(error: unknown): void;
   /** Desk's `show_alert`: a short note that goes away ("Saved"). */
   alert?(text: string, indicator?: string): void;
@@ -50,11 +66,14 @@ const fallback: FrappeMessagesApi = {
 
 /** The messages a refused action shows: the visible server messages, else the error's text (Sear-style errors carry
  *  `messages` as strings). Undefined: nothing to show here. */
-export function errorMessages(error: unknown): FrappeMessage[] | undefined {
+export function errorMessages(error: unknown, o: { labels?: Readonly<Record<string, string>>; title?: string; body?: Record<string, unknown>; notPermittedTitle?: string; notPermittedMessage?: string } = {}): FrappeMessage[] | undefined {
   if (error instanceof FrappeError) {
     if (error.kind === "session_expired" || (error.status >= 500 && error.traceback)) return undefined;
-    const visible = visibleMessages(error.messages.filter((m) => m && m.message && !m.alert));
-    return (visible.length ? visible : [{ message: error.message }]).map((m) => ({ indicator: "red", ...m }));
+    return buildRefusalMessages(error, {
+      messages: error.messages.filter((m) => m && m.message && !m.alert),
+      labels: o.labels, title: o.title, body: o.body,
+      notPermittedTitle: o.notPermittedTitle ?? "Not permitted", notPermittedMessage: o.notPermittedMessage ?? "You are not permitted to do this.",
+    });
   }
   const own = (error as { messages?: unknown; title?: unknown } | null)?.messages;
   const title = typeof (error as { title?: unknown } | null)?.title === "string" ? (error as { title: string }).title : undefined;
@@ -65,13 +84,12 @@ export function errorMessages(error: unknown): FrappeMessage[] | undefined {
 
 interface ProgressState { title: string; percent: number; description?: string }
 
-/** The `progress` event's payload → percent (Desk socketio_client.js:76-89: `progress: [n, total]` wins over `percent`). */
+/** The `progress` event's payload → percent (Desk socketio_client.js:76-89: `progress: [n, total]` wins over `percent`).
+ *  The message host's shape over the one parser (`realtime/progress.tsx` `progressOf`); nothing at 0. */
 export function progressOf(data: unknown): ProgressState | null {
-  const d = (data ?? {}) as { percent?: unknown; progress?: unknown; title?: unknown; description?: unknown };
-  let percent = Number(d.percent);
-  if (Array.isArray(d.progress) && Number(d.progress[1])) percent = (Number(d.progress[0]) / Number(d.progress[1])) * 100;
-  if (!Number.isFinite(percent) || percent <= 0) return null;
-  return { title: typeof d.title === "string" ? d.title : "", percent: Math.min(100, percent), description: typeof d.description === "string" ? d.description : undefined };
+  const s = progressStateOf(data);
+  if (!s || s.percent <= 0) return null;
+  return { title: s.title ?? "", percent: s.percent, description: s.description };
 }
 
 /** The nearest message host (FrappeProvider renders one by default). Without one, `show` only warns once. */
@@ -86,20 +104,29 @@ export interface FrappeMessagesProviderProps {
   /** Show the messages of this client's successful responses (FrappeApi.subscribeMessages), and the Server Error
    *  dialog for its failed ones (`subscribeErrors`, when the client has it). */
   source?: Pick<FrappeApi, "subscribeMessages"> & Partial<Pick<FrappeApi, "subscribeErrors">>;
-  /** The site's realtime connection: `publish_progress` shows the progress dialog (needs `subscribeEvent`). */
+  /** The site's realtime connection: `publish_progress` shows the progress dialog (named events: `on` / `subscribeEvent`). */
   realtime?: RealtimePort;
+  /** The viewer may see a server traceback (owner decision D-D2). FrappeProvider passes `developerMode && canSeeTraceback`;
+   *  default false: the Server Error dialog then shows the generic sentence only. */
+  canSeeTraceback?: boolean;
   /** Route alerts elsewhere (e.g. sonner's `toast`). Default: the built-in alert region. */
   onAlert?: (message: FrappeMessage) => void;
   children: React.ReactNode;
 }
 
-export function FrappeMessagesProvider({ source, onAlert, realtime, children }: FrappeMessagesProviderProps) {
-  const { t } = useLocale();
+export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceback = false, children }: FrappeMessagesProviderProps) {
+  const { t, isRTL } = useLocale();
   const [dialog, setDialog] = React.useState<FrappeMessage[]>([]);
   const [serverError, setServerError] = React.useState<FrappeError | null>(null);
   const [traceOpen, setTraceOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
-  const [progress, setProgress] = React.useState<ProgressState | null>(null);
+  const labels = useDoctypeLabels();
+  const labelsRef = React.useRef(labels);
+  labelsRef.current = labels;
+  const tRef = React.useRef(t);
+  tRef.current = t;
+  const rtlRef = React.useRef(isRTL);
+  rtlRef.current = isRTL;
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
   const nextId = React.useRef(0);
   const onAlertRef = React.useRef(onAlert);
@@ -129,8 +156,18 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, children }: 
       if (toDialog.length || opts.replace) setDialog((d) => (opts.replace ? toDialog : [...d, ...toDialog]));
     },
     showError(error) {
-      const messages = errorMessages(error);
-      if (messages) self.show(messages, { replace: true });
+      // one decision (round-2 rule, rc.4 classifier): only a blocking refusal opens the dialog — a 500, a network
+      // error, an expired session stay the caller's own state. Callers check `isBlockingRefusalError` first.
+      if (wasErrorShown(error) || !isBlockingRefusalError(error)) return;
+      const rtl = rtlRef.current;
+      const messages = errorMessages(error, {
+        labels: labelsRef.current ?? undefined, notPermittedTitle: tRef.current("feErrPermission"),
+        // the same fallback sentence as createRefusalDialogs (no key of its own in rc.4)
+        notPermittedMessage: rtl ? "غير مسموح لك بهذا الإجراء." : "You are not permitted to do this.",
+      });
+      if (!messages) return;
+      self.show(messages, { replace: true });
+      markErrorShown(error);
     },
     alert(text, indicator = "green") {
       self.show([{ message: text, indicator, alert: true }]);
@@ -141,17 +178,18 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, children }: 
 
   React.useEffect(() => source?.subscribeMessages((messages) => api.show(messages, { replace: true })), [source, api]);
   React.useEffect(() => source?.subscribeErrors?.((error) => {
-    if (error.status >= 500 && error.traceback) { setTraceOpen(false); setCopied(false); setServerError(error); }
-  }), [source]);
-  React.useEffect(() => (outerHost ? undefined : realtime?.subscribeEvent?.("progress", (data) => {
-    const next = progressOf(data);
-    if (!next) return;
-    // Desk's hide_on_completion: the dialog closes when the work reports 100 %.
-    setProgress(next.percent >= 100 ? null : next);
-  })), [realtime, outerHost]);
+    // only for a viewer the host authorised (D-D2); anyone else: the caller's own error state, as before dev.11
+    if (canSeeTraceback && error.status >= 500 && error.traceback) { setTraceOpen(false); setCopied(false); setServerError(error); }
+  }), [source, canSeeTraceback]);
+  // The site-wide progress dialog: the outermost host only, and not while an app's own FrappeProgressDialog is mounted.
+  const outerClaim = React.useContext(ProgressOwnerContext);
+  const [owned, setOwned] = React.useState(0);
+  const claim = React.useCallback((on: boolean) => setOwned((n) => Math.max(0, n + (on ? 1 : -1))), []);
+  const progress = useProgressState(realtime, { enabled: !outerHost && !owned, clearAfterMs: 0 });
+  const showTrace = canSeeTraceback && !!serverError?.traceback;
 
   const copyError = async () => {
-    if (!serverError) return;
+    if (!serverError || !showTrace) return;
     const text = [serverError.exception ?? serverError.message, serverError.excSource ? `Source: ${serverError.excSource}` : "", "", serverError.traceback ?? ""].join("\n").trim();
     try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setTraceOpen(true); }
   };
@@ -160,7 +198,7 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, children }: 
   const tone = indicatorTone(dialog[dialog.length - 1]?.indicator);
   return (
     <MessagesContext.Provider value={api}>
-      {children}
+      <ProgressOwnerContext.Provider value={outerHost ? outerClaim : claim}>{children}</ProgressOwnerContext.Provider>
       <Dialog open={dialog.length > 0} onOpenChange={(open) => { if (!open) setDialog([]); }}>
         <DialogContent className="sm:max-w-lg">
           <DialogTitle className="flex items-center gap-2">
@@ -187,30 +225,29 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, children }: 
           </DialogTitle>
           <DialogDescription asChild>
             <div className="min-w-0 space-y-3 text-sm text-foreground">
-              <p className="break-words">{serverError?.exception ?? serverError?.message}</p>
-              {serverError?.excSource ? <p className="text-muted-foreground">{t("feErrorSource").replace("{0}", serverError.excSource)}</p> : null}
-              <details open={traceOpen} onToggle={(e) => setTraceOpen((e.currentTarget as HTMLDetailsElement).open)}>
-                <summary className="cursor-pointer text-xs text-muted-foreground">{t("feShowTraceback")}</summary>
-                <pre dir="ltr" data-traceback="" className="mt-2 max-h-72 overflow-auto whitespace-pre rounded-md bg-muted p-3 text-[11px] leading-snug">{serverError?.traceback}</pre>
-              </details>
+              {showTrace ? (
+                <>
+                  <p className="break-words">{serverError?.exception ?? serverError?.message}</p>
+                  {serverError?.excSource ? <p className="text-muted-foreground">{t("feErrorSource").replace("{0}", serverError.excSource)}</p> : null}
+                  <details open={traceOpen} onToggle={(e) => setTraceOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">{t("feShowTraceback")}</summary>
+                    <pre dir="ltr" data-traceback="" className="mt-2 max-h-72 overflow-auto whitespace-pre rounded-md bg-muted p-3 text-[11px] leading-snug">{serverError?.traceback}</pre>
+                  </details>
+                </>
+              ) : (
+                // not authorised (D-D2): no traceback, no exception line, no source — the generic sentence
+                <p className="break-words">{t("feErrServer")}</p>
+              )}
             </div>
           </DialogDescription>
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="outline" onClick={() => void copyError()}><Copy aria-hidden />{copied ? t("feCopied") : t("feCopyError")}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={!!progress} onOpenChange={(open) => { if (!open) setProgress(null); }}>
-        <DialogContent className="sm:max-w-md" data-progress-dialog="">
-          <DialogTitle>{progress?.title || t("feProgress")}</DialogTitle>
-          <DialogDescription asChild>
-            <div className="space-y-2 text-sm">
-              <Progress value={progress?.percent ?? 0} aria-label={progress?.title || t("feProgress")} />
-              {progress?.description ? <p className="text-xs text-muted-foreground">{progress.description}</p> : null}
+          {showTrace ? (
+            <div className="flex justify-end">
+              <Button type="button" size="sm" variant="outline" onClick={() => void copyError()}><Copy aria-hidden />{copied ? t("feCopied") : t("feCopyError")}</Button>
             </div>
-          </DialogDescription>
+          ) : null}
         </DialogContent>
       </Dialog>
+      {!outerHost && !owned ? <ProgressDialogView state={progress} /> : null}
       {alerts.length > 0 && (
         <div className="pointer-events-none fixed bottom-4 end-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
           {alerts.map(({ id, message }) => (

@@ -27,6 +27,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc, usePermissions } from "../hooks";
+import { permitted } from "../services/permissions";
 import { applyDocInfoChange } from "../services/cache";
 import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
 import {
@@ -51,11 +52,17 @@ export interface FrappeSidebarShareProps {
   heading?: boolean;
   labels?: ShareDialogLabels & { heading?: string; open?: string };
   className?: string;
+  /** 0.11.0-rc.3 (D-B1): the app's whitelisted, permission-checked methods instead of `frappe.share.get_users` /
+   *  `add` / `set_permission` — same arguments and answers as Frappe's (share.py). */
+  methods?: ShareMethods;
 }
+
+/** 0.11.0-rc.3: host replacements for Frappe's share methods (same arguments / answers). */
+export interface ShareMethods { getUsers?: string; add?: string; setPermission?: string }
 
 const isNewName = (name?: string) => !name || name.startsWith("new-");
 
-export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDisabled, searchUsers, maxAvatars = 5, heading = true, labels, className }: FrappeSidebarShareProps) {
+export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDisabled, searchUsers, maxAvatars = 5, heading = true, labels, className, methods }: FrappeSidebarShareProps) {
   const { t } = useLocale();
   const api = useRecordApi();
   const qc = useQueryClient();
@@ -65,8 +72,11 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
   const loaded = useDoc(unsaved ? undefined : doctype, unsaved ? undefined : name);
   const meta = useRecordMeta(doctype);
   const perms = usePermissions(meta.data, loaded.data?.doc, info.data);
-  const canShare = !readOnly && !unsaved && canShareDocument({ share: perms.can("share"), user: session?.user, sharingDisabled });
-  const canGrant = { write: perms.can("write"), submit: perms.can("submit") };
+  // 0.11.0 (owner task §5.2 / §5.5): the share right of THIS document, fail closed — only once the document and its docinfo
+  // are read (not the role rows alone while they load: an if_owner share right is not a grant on someone else's record)
+  const known = !!info.data && !!loaded.data;
+  const canShare = !readOnly && !unsaved && known && canShareDocument({ share: permitted(perms, "share"), user: session?.user, sharingDisabled });
+  const canGrant = { write: known && permitted(perms, "write"), submit: known && permitted(perms, "submit") };
 
   const [open, setOpen] = React.useState(false);
   const [rows, setRows] = React.useState<DocShareRow[]>([]);
@@ -78,7 +88,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
     setOpen(true); setLoading(true); setLoadError("");
     const id = ++seq.current;
     try {
-      const res = await api.call(SHARE_GET_USERS_METHOD, { doctype, name });
+      const res = await api.call(methods?.getUsers ?? SHARE_GET_USERS_METHOD, { doctype, name });
       if (id === seq.current) setRows(shareRows(res.message));
     } catch (e) {
       if (id === seq.current) setLoadError(e instanceof Error ? e.message : String(e));
@@ -91,12 +101,12 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
   const entries = React.useMemo(() => shareEntries(rows, userInfo), [rows, userInfo]);
 
   const onAdd = async (user: string, rights: ShareRights) => {
-    const res = await api.call(SHARE_ADD_METHOD, shareAddArgs(doctype, name, user, rights));
+    const res = await api.call(methods?.add ?? SHARE_ADD_METHOD, shareAddArgs(doctype, name, user, rights));
     setRows((r) => mergeShareAnswer(r, { user }, (res.message as DocShareRow | undefined) ?? null, "add"));
     await applyDocInfoChange(qc, doctype, name);
   };
   const onSetRight = async (entry: ShareEntry, right: ShareRight, value: boolean) => {
-    const res = await api.call(SHARE_SET_PERMISSION_METHOD, setPermissionArgs(doctype, name, entry, right, value));
+    const res = await api.call(methods?.setPermission ?? SHARE_SET_PERMISSION_METHOD, setPermissionArgs(doctype, name, entry, right, value));
     setRows((r) => mergeShareAnswer(r, entry, (res.message as DocShareRow | undefined) ?? null, "set"));
     await applyDocInfoChange(qc, doctype, name);
   };
@@ -123,7 +133,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       {heading ? (
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden />{headingText}</span>
-          {!unsaved ? (
+          {canShare ? (
             <button type="button" onClick={() => void show()} aria-label={labels?.open ?? t("socShareOpen")} title={labels?.open ?? t("socShareOpen")}
               className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -134,6 +144,14 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       {info.isLoading ? <Skeleton className="h-6 w-24" /> : info.error ? <p role="alert" className="text-xs text-destructive">{info.error.message}</p> : (
         <SharedAvatars users={avatars} everyone={everyone} max={maxAvatars} onOpen={unsaved ? undefined : () => void show()} />
       )}
+      {/* rc.3: without the heading row (a rail card) the "+" is gone — an explicit button keeps sharing reachable, also
+          before anyone is shared with (the avatars are then empty) */}
+      {!heading && canShare ? (
+        <button type="button" onClick={() => void show()} data-share-open=""
+          className="inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Plus className="h-3 w-3" aria-hidden />{labels?.open ?? t("socShareOpen")}
+        </button>
+      ) : null}
       {!unsaved ? (
         <ShareDialog
           open={open} onOpenChange={(o) => { setOpen(o); if (!o) seq.current++; }} docName={name} entries={entries} loading={loading}

@@ -127,11 +127,12 @@ export function rowMetaColumns(o: RowMetaColumnOptions): { indicator?: ColumnDef
   const hiddenOf = (key: string) => (typeof o.hidden === "function" ? o.hidden(key) : o.hidden);
   const base = { sortable: false, filterable: false, hidden: o.hidden === true };
   const col = (key: string) => ({ ...base, key, hidden: hiddenOf(key) });
+  // rc.4 (R3 cards): the indicator is the card's status badge; tag / comment / like counts stay off the phone card
   const trailing: ColumnDef<Record<string, unknown>>[] = [];
-  if (o.tags) trailing.push({ ...col("_user_tags"), label: o.labels.tags ?? "Tags", render: (r) => <TagsCell value={r._user_tags} /> });
+  if (o.tags) trailing.push({ ...col("_user_tags"), label: o.labels.tags ?? "Tags", mobile: false, render: (r) => <TagsCell value={r._user_tags} /> });
   if (o.assignees) trailing.push({ ...col("_assign"), label: o.labels.assigned, render: (r) => <AssigneesCell value={r._assign} userInfo={o.userInfo} /> });
-  if (o.comments) trailing.push({ ...col("_comments"), label: o.labels.comments, render: (r) => <CommentsCell row={r} /> });
-  if (o.likes) trailing.push({ ...col("_liked_by"), label: o.labels.likes, render: (r) => <LikesCell value={r._liked_by} /> });
+  if (o.comments) trailing.push({ ...col("_comments"), label: o.labels.comments, mobile: false, render: (r) => <CommentsCell row={r} /> });
+  if (o.likes) trailing.push({ ...col("_liked_by"), label: o.labels.likes, mobile: false, render: (r) => <LikesCell value={r._liked_by} /> });
   const cfg = o.indicator;
-  return { indicator: cfg ? { ...col("__indicator"), label: o.labels.indicator, render: (r) => <IndicatorCell row={r} config={cfg} /> } : undefined, trailing };
+  return { indicator: cfg ? { ...col("__indicator"), label: o.labels.indicator, mobile: "status" as const, render: (r) => <IndicatorCell row={r} config={cfg} /> } : undefined, trailing };
 }

@@ -23,7 +23,7 @@
  * P36e ftypes: Signature (SignatureInput: canvas → PNG data URL, signature.js), Icon (FrappeIconField: a name from
  * Frappe's sprite, icon.js), and the PARTIAL Barcode (BarcodeInput: the stored JsBarcode SVG, sanitized, plus Clear;
  * no generator, barcode.js) and Geolocation (GeolocationInput: the GeoJSON features as a list; no map, geolocation.js).
- * Not implemented: Code editor (a monospace textarea), Phone country picker.
+ * Not implemented: Code editor (a monospace textarea). Phone country picker: 0.11.0-rc.3 with `fieldTypeParity` (FrappePhoneField).
  */
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -33,7 +33,7 @@ import { Textarea } from "../../primitives/textarea";
 import { Button } from "../../primitives/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../primitives/select";
 import { DateField, DateTimeField } from "../../primitives/date-time-field";
-import { datetimeFromUserInput, datetimeToUserInput, parseUserDate } from "../services/format";
+import { currencySymbolOf, datetimeFromUserInput, datetimeToUserInput, fieldCurrency, parseUserDate } from "../services/format";
 import { RichTextEditor, RichText, sanitizeHtml } from "../../primitives/rich-text-editor";
 import { FieldShell, FIELD_INPUT, FIELD_INVALID, interpolate } from "../../fields/FieldShell";
 import { NumberInput } from "../../fields/NumberInput";
@@ -49,6 +49,7 @@ import { ColorInput } from "../../fields/ColorInput";
 import { SignatureInput } from "../../fields/SignatureInput";
 import { BarcodeInput } from "../../fields/BarcodeInput";
 import { GeolocationInput } from "../../fields/GeolocationInput";
+import { FrappePhoneField } from "./FrappePhoneField";
 import { FrappeIconField } from "./FrappeIconField";
 import { numberFormatInfo } from "../../fields/lib/number";
 import type { FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, ValidateLinkResult } from "../contract";
@@ -60,6 +61,7 @@ import { FrappeChildTable, type TableController } from "./FrappeChildTable";
 import { FrappeTableMultiSelect } from "./FrappeTableMultiSelect";
 import type { LinkQuery } from "./events";
 import { useFrappeMessages } from "../feedback/messages";
+import { CODE_LIKE, CodeLikeExtras, PasswordExtras, isValidJson } from "./fieldExtras";
 
 export interface FrappeFieldProps {
   df: EffectiveField;
@@ -91,6 +93,17 @@ export interface FrappeFieldProps {
 const TEXTAREA_TYPES = new Set(["Small Text", "Text", "Long Text", "Code", "JSON", "HTML Editor", "Markdown Editor"]);
 const MONO_TYPES = new Set(["Code", "JSON", "HTML Editor", "Markdown Editor"]);
 const MAXLEN_TYPES = new Set(["Data", "Link", "Dynamic Link", "Password", "Read Only"]);
+/** rc.3 (A-01 FT-24): a Date field's `options` JSON (Desk passes it to the datepicker, date.js:91, 180-195) — the
+ *  `minDate` / `maxDate` keys as "YYYY-MM-DD"; Desk's DocField `min_date` / `max_date` too (date.js:67-68). Bad JSON → none. */
+export function dateOptionBounds(df: { options?: unknown; min_date?: unknown; max_date?: unknown }): { minDate?: string; maxDate?: string } {
+  let o: Record<string, unknown> = {};
+  if (typeof df.options === "string" && df.options.trim().startsWith("{")) { try { o = JSON.parse(df.options) as Record<string, unknown>; } catch { o = {}; } }
+  const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined);
+  const minDate = day(o.minDate) ?? day(df.min_date);
+  const maxDate = day(o.maxDate) ?? day(df.max_date);
+  return { ...(minDate ? { minDate } : {}), ...(maxDate ? { maxDate } : {}) };
+}
+
 const NUMBER_KIND: Record<string, "int" | "float" | "currency" | "percent"> = { Int: "int", "Long Int": "int", Float: "float", Currency: "currency", Percent: "percent" };
 
 // Desk's client patterns, verbatim (frappe.utils.validate_type, utils.js:450-480). JS `\w` is ASCII-only, as in Desk.
@@ -234,6 +247,18 @@ export function FrappeField(props: FrappeFieldProps) {
       </FieldShell>
     );
 
+  // ---- 0.11.0-rc.4 (R-Y3): a control the app registered for this fieldtype (FormServices.fieldControls) wins ----
+  const Registered = s.fieldControls?.[ft];
+  if (Registered) {
+    const raw = value == null || value === "" ? null : typeof value === "string" ? value : JSON.stringify(value);
+    return shell(
+      <Registered id={id} value={raw} onChange={(v) => onChange(v ?? "")} readOnly={read} invalid={invalid} placeholder={placeholder}
+        df={{ fieldtype: ft, options: df.options == null ? null : str(df.options), label, fieldname: df.fieldname }}
+        {...(onlyInput ? aria : { "aria-labelledby": `${id}-label` })} {...(error || description ? { "aria-describedby": errId } : {})} />,
+      { noLabelFor: true },
+    );
+  }
+
   // ---- no control for this fieldtype: the stored value, read-only (reported by the form) ----
   if (!SUPPORTED_FIELDTYPES.has(ft)) {
     const raw = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
@@ -275,14 +300,14 @@ export function FrappeField(props: FrappeFieldProps) {
         placeholder={placeholder} {...(onlyInput || read ? aria : {})} {...(read && !onlyInput ? named : {})} {...described} />, { noLabelFor: read });
     }
     if (ft === "Barcode") {
-      return shell(<BarcodeInput id={id} value={str(value)} onChange={(v) => onChange(v)} readOnly={read} invalid={invalid} {...named} {...described} />, { noLabelFor: true });
+      return shell(<BarcodeInput id={id} value={str(value)} onChange={(v) => onChange(v)} readOnly={read} invalid={invalid} generate={!!s.fieldTypeParity} {...named} {...described} />, { noLabelFor: true });
     }
     return shell(<GeolocationInput id={id} value={value} readOnly={read} {...named} {...described} />, { noLabelFor: true });
   }
 
   // ---- read-only display ----
   if (read && ft !== "Link" && ft !== "Dynamic Link") {
-    if (ft === "Check") return shell(<Checkbox id={id} checked={!!Number(value)} disabled aria-readonly {...aria} />, { inline: true });
+    if (ft === "Check") return shell(<CheckTouch><Checkbox id={id} checked={!!Number(value)} disabled aria-readonly {...aria} /></CheckTouch>, { inline: true });
     if (ft === "Text Editor") return shell(<RichText value={str(value)} profile="desk" />, { noLabelFor: true });
     if (ft === "Rating") { const max = Number(df.options) || 5; return shell(<Rating id={id} value={(num(value) ?? 0) * max} max={max} onChange={() => {}} readOnly {...aria} aria-labelledby={onlyInput ? undefined : `${id}-label`} />, { noLabelFor: true }); }
     const text = s.formatValue(value, df, rowDoc);
@@ -312,10 +337,14 @@ export function FrappeField(props: FrappeFieldProps) {
     const precision = kind === "int" ? 0
       : kind === "currency" ? dfPrecision ?? fc.currencyPrecision ?? numberFormatInfo(fc.numberFormat).precision
       : dfPrecision ?? fc.floatPrecision ?? null;
+    // rc.3 (A-01 FT-20, opt-in fieldTypeParity): the field's currency symbol in the box, on its side (Currency record from
+    // the host's formatContext.currencies; the code when none; nothing with hide_currency_symbol)
+    const sym = kind === "currency" && s.fieldTypeParity ? currencySymbolOf(fieldCurrency(df, rowDoc, fc), fc) : null;
+    const adorn = sym ? <span className="text-xs text-muted-foreground" data-currency-symbol={sym.symbol}>{sym.symbol}</span> : undefined;
     return shell(
       <NumberInput {...common} kind={kind} value={num(value)} onChange={(v) => onChange(v)} precision={precision}
         numberFormat={fc.numberFormat} rounding={fc.roundingMethod} onUnparsable="clear" invalid={invalid}
-        selectOnFocus placeholder={placeholder} />,
+        selectOnFocus placeholder={placeholder} {...(sym ? (sym.right ? { suffix: adorn } : { prefix: adorn }) : {})} />,
     );
   }
 
@@ -330,9 +359,13 @@ export function FrappeField(props: FrappeFieldProps) {
   }
   switch (ft) {
     case "Check":
-      return shell(<Checkbox {...common} checked={!!Number(value)} onCheckedChange={(c) => onChange(c === true ? 1 : 0)} />, { inline: true });
+      return shell(<CheckTouch><Checkbox {...common} checked={!!Number(value)} onCheckedChange={(c) => onChange(c === true ? 1 : 0)} /></CheckTouch>, { inline: true });
     case "Select": {
-      const opts = str(df.options).split("\n");
+      const raw = str(df.options).split("\n");
+      // rc.3 (A-01 FT-12, opt-in fieldTypeParity): Desk's `sort_options` sorts by the shown label (select.js:118-120)
+      const opts = s.fieldTypeParity && Number(df.sort_options ?? 0)
+        ? [...raw].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : s.translate(bundle, a).localeCompare(s.translate(bundle, b))))
+        : raw;
       const EMPTY = "\u0000";
       const cur = str(value);
       return shell(
@@ -351,7 +384,7 @@ export function FrappeField(props: FrappeFieldProps) {
       // Run 1 C-24: Desk's date control can be cleared, typed in the user's format and set to Today (date.js:138-179)
       return shell(<DateField {...common} value={str(value).slice(0, 10)} onChange={(v) => onChange(v || null)} error={undefined} invalid={invalid}
         clearable showToday parseDisplay={(text) => parseUserDate(text, fc)} parseHint={(fc.dateFormat || "yyyy-mm-dd")}
-        formatDisplay={(v) => s.formatValue(v, df, rowDoc)} weekStartsOn={weekStartsOn(fc.firstDayOfWeek)} />);
+        formatDisplay={(v) => s.formatValue(v, df, rowDoc)} weekStartsOn={weekStartsOn(fc.firstDayOfWeek)} {...(s.fieldTypeParity ? dateOptionBounds(df) : {})} />);
     case "Datetime":
       // Run 1 C-25: every minute, seconds kept, Clear / Now; edited in the user's time zone, stored in the system's
       // (datetime.js:1-102) — the conversion is simulator-tested only (real site: pending)
@@ -380,22 +413,40 @@ export function FrappeField(props: FrappeFieldProps) {
   }
 
   if (TEXTAREA_TYPES.has(ft)) {
-    return shell(
+    // A-01 (opt-in): JSON that does not parse is flagged like Desk's soft checks (the value is kept)
+    const jsonBad = !!s.fieldTypeParity && ft === "JSON" && !isValidJson(str(value));
+    const area = (
       <DebouncedText {...common} multiline debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)} placeholder={placeholder}
-        className={cn(MONO_TYPES.has(ft) && "font-mono", invalid && FIELD_INVALID)} {...(MONO_TYPES.has(ft) ? { dir: "ltr" } : {})} />,
+        className={cn(MONO_TYPES.has(ft) && "font-mono", (invalid || jsonBad) && FIELD_INVALID)} {...(MONO_TYPES.has(ft) ? { dir: "ltr" } : {})}
+        {...(jsonBad ? { "aria-invalid": true } : {})} />
     );
+    return shell(s.fieldTypeParity && !onlyInput && CODE_LIKE.has(ft) ? <CodeLikeExtras fieldtype={ft} value={str(value)}>{area}</CodeLikeExtras> : area);
   }
   // Data and the string types without their own control. P36D.fields: Desk's Data control is ALWAYS `<input type="text"
   // autocomplete="off">` (data.js:4-5, :15) — options Email / Phone / URL / Name only change the validation, not the
   // input type (a type="email" input would strip newlines from an address list and change the mobile keyboard).
   // Password (password.js) and the Phone fieldtype (not a Data option) keep their own types.
+  // rc.3 (A-01 FT-27, opt-in fieldTypeParity): Desk's Phone control — country picker + number, stored "+isd-number"
+  if (ft === "Phone" && s.fieldTypeParity && !read) {
+    return shell(<FrappePhoneField {...common} value={str(value)} onChange={(v) => onChange(v)} invalid={invalid} placeholder={placeholder} />);
+  }
   const type = ft === "Password" ? "password" : ft === "Phone" ? "tel" : "text";
   const ltr = ft === "Phone" || (ft === "Data" && ["Email", "Phone", "URL"].includes(str(df.options)));
+  const input = (inputType: string) => (
+    <DebouncedText {...common} type={inputType} autoComplete="off" maxLength={maxLength} onPaste={onPaste} debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)}
+      className={cn(invalid && FIELD_INVALID, ft === "Password" && s.fieldTypeParity && "pe-10")} {...(ltr ? { dir: "ltr" } : {})} placeholder={placeholder} />
+  );
   return shell(
     <>
-      <DebouncedText {...common} type={type} autoComplete="off" maxLength={maxLength} onPaste={onPaste} debounce={!onlyInput} value={str(value)} onChange={(v) => onChange(v)}
-        className={cn(invalid && FIELD_INVALID)} {...(ltr ? { dir: "ltr" } : {})} placeholder={placeholder} />
+      {ft === "Password" && s.fieldTypeParity ? <PasswordExtras render={input} /> : input(type)}
       {softInvalid && !onlyInput && <span className="sr-only" role="status">{interpolate(t("formInvalidFormat"), { type: str(df.options) })}</span>}
     </>,
   );
+}
+
+/** 0.11.0 (§6.11): a Check field's box sits in a 44 px cell on a coarse pointer (`data-sf-touch`), so its 44 px hit area
+ *  stays inside its own row and never covers the controls above / below (a child table's "Add row", a row card's
+ *  "Edit row N"). Mouse geometry unchanged (the attribute only acts under `pointer: coarse`). */
+function CheckTouch({ children }: { children: React.ReactNode }) {
+  return <span data-sf-touch="" data-sf-check-cell="" className="inline-flex shrink-0 items-center justify-center">{children}</span>;
 }

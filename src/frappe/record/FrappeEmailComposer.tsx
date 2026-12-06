@@ -17,10 +17,27 @@ import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, DocTypeMeta, FrappeDoc } from "../contract";
 import { useFrappeApi } from "../FrappeProvider";
+import type { FrappeApi } from "../client";
 import { applyDocInfoChange } from "../services/cache";
 import { printFormatOptions, type PrintSettingsInput } from "../list/print";
 import { EMAIL_MAKE_METHOD, EMAIL_TEMPLATE_METHOD, emailDefaults, emailMakeArgs } from "./email";
 import { useRecordDocInfo } from "./data";
+
+/** The method Desk's composer searches recipients with (frappe/email/__init__.py `get_contact_list`). */
+export const CONTACT_LIST_METHOD = "frappe.email.get_contact_list";
+
+/** 0.11.0-rc.1 (A-18): recipient suggestions from `frappe.email.get_contact_list` — `{ value: email, label: email,
+ *  description: full name }`. `extraFilters` are Desk's `get_email_recipient_filters` (JSON filter list). */
+export function contactRecipientSearch(api: { call: FrappeApi["call"] }, o: { pageLength?: number; extraFilters?: unknown[] } = {}): SearchFn {
+  return async (txt) => {
+    const res = await api.call(CONTACT_LIST_METHOD, { txt, page_length: o.pageLength ?? 20, ...(o.extraFilters ? { extra_filters: JSON.stringify(o.extraFilters) } : {}) });
+    const rows = Array.isArray(res.message) ? (res.message as Array<{ value?: unknown; label?: unknown; description?: unknown }>) : [];
+    return rows.filter((r) => r && (r.value || r.label)).map((r) => ({
+      value: String(r.value ?? r.label), label: String(r.label ?? r.value),
+      ...(r.description ? { description: String(r.description) } : {}),
+    }));
+  };
+}
 
 export interface FrappeEmailComposerProps {
   doc: FrappeDoc;
@@ -34,8 +51,12 @@ export interface FrappeEmailComposerProps {
   initial?: Partial<EmailDraft>;
   /** Email Template names. Default: read from the server (`frappe.client.get_list("Email Template")`); [] = no picker. */
   templates?: string[];
-  /** Recipient suggestions (e.g. contacts). */
-  searchRecipients?: SearchFn;
+  /** Recipient suggestions (e.g. contacts). 0.11.0-rc.1 (GAP-10 / A-18), opt-in: `"contacts"` searches Frappe's
+   *  contacts as Desk's composer does (`frappe.email.get_contact_list`, communication.js:285-300 — Contact e-mails by
+   *  name, company or address, the Contact's permission rules apply). Default: none (addresses are typed). */
+  searchRecipients?: SearchFn | "contacts";
+  /** 0.11.0-rc.1 (A-18), opt-in: the composer's Preview (Core `EmailComposer preview`). */
+  preview?: boolean;
   /** `usePermissions().can("email")`; false → sending refused with Desk's message. */
   canEmail?: boolean;
   printSettings?: PrintSettingsInput;
@@ -43,9 +64,11 @@ export interface FrappeEmailComposerProps {
   onSent?: (result: { name: string; emailsNotSentTo: string }) => void;
 }
 
-export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, initial, templates, searchRecipients, canEmail, printSettings, onSent }: FrappeEmailComposerProps) {
+export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, initial, templates, searchRecipients, canEmail, printSettings, onSent, preview }: FrappeEmailComposerProps) {
   const { t } = useLocale();
   const api = useFrappeApi();
+  const contacts = React.useMemo(() => contactRecipientSearch(api), [api]);
+  const search = searchRecipients === "contacts" ? contacts : searchRecipients;
   const qc = useQueryClient();
   const info = useRecordDocInfo(open && !doc.__islocal ? doc.doctype : undefined, doc.name, docinfo);
   const [names, setNames] = React.useState<string[] | undefined>(templates);
@@ -92,7 +115,8 @@ export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, in
             templates={names?.length ? names : undefined}
             loadTemplate={names?.length ? loadTemplate : undefined}
             printFormats={formats}
-            searchRecipients={searchRecipients}
+            searchRecipients={search}
+            preview={preview}
             disabledReason={canEmail === false ? t("r35EmailNotAllowed") : undefined}
             onSend={send}
             onDiscard={() => onOpenChange(false)}

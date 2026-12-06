@@ -66,8 +66,11 @@ SQL or every permission rule. These behaviours have **only** simulator (or stub)
   `_link_titles` and the MandatoryError body (both shaped in the tests from Frappe's source), `download_template` and
   `export_query` (unapproved read / writes an Access Log).
 - **Not simulated at all:** `frappe.utils.print_format.download_pdf` (form PDF — only the URL shape is tested).
-- **Realtime:** the tests use a fake port. `createSocketRealtime` follows Frappe 15.117's room protocol
-  (`realtime/handlers/frappe_handlers.js`); a live session on a site has not been run by the package's tests.
+- **Realtime:** the tests use a fake port / host-fed hub. `createSocketRealtime` follows Frappe 15.117's room protocol
+  (`realtime/handlers/frappe_handlers.js`); a live socket.io session on a site has not been run by the package's tests.
+  0.11.0-rc.1 adds named events (`on` / `subscribeEvent`, `subscribeTask`), `createManualRealtime`, `FrappeProvider
+  realtime` (lists, views, forms, the provider's progress dialog), `FrappeProgressDialog` and `useFrappeNotifications`;
+  no nginx path has been exercised.
 - **Permissions with restricted users, User Permissions and sharing:** simulator and recorded role lists only.
 
 ## Not implemented
@@ -158,7 +161,8 @@ ungrouped lists (they page).
   `get_attached_images` are still not reproduced.
 - **Form Sidebar** (`FrappeFormSidebar`, since 0.7.0-dev.3): the host places it (`FrappeFormView` does not mount it);
   not hidden on phones; no sidebar image, Follow / Followed by, Reviews (energy points), auto-repeat, page views or
-  sidebar extension; uploads show waiting / uploading / uploaded / failed but no percentage
+  sidebar extension (0.11.0-rc.1: Follow / Followed by, Seen by + view count, header image change and See on Website exist
+  as opt-in `SayrRecordPage railExtras`, not in `FrappeFormSidebar`; simulator only); uploads show waiting / uploading / uploaded / failed but no percentage
   (`fetch` has no upload progress); no Google Drive; the Library tab is a text search
   (`get_files_by_search_text`), not Desk's folder tree. Attach "+" and tag editing are offered to every reader, as Desk;
   the server refuses without write. `disable_document_sharing` is not read from the site: pass `sharingDisabled`.
@@ -406,3 +410,11 @@ Documented with screenshots in docs/VALIDATION.md and docs/FEATURES.md.
   System Settings → First Day of the Week gets that day on the server (FrappeListView) but Sunday in client mode.
 - Labels outside dates keep the package's wording ("Contains", "Not equals", "Is set" shown as Is → Set / Not Set);
   only the date operators use Frappe's labels.
+
+## 0.11.0-rc.3 notes
+- Field types still missing with `fieldTypeParity`: a syntax-highlighting code editor (Code stays a monospace textarea),
+  a Geolocation map (read-only feature list), Link Advanced Search, Barcode formats other than CODE128, Phone flags (Desk
+  loads them from an outside site), Desk's paste progress dialog for large pastes.
+- Views: Gantt, Dashboard, Map, Tree and Inbox are not implemented (`availableViews` says so).
+- `bulk.rowGuard` sees only loaded rows (`row` is `undefined` otherwise); bulk Edit's fields are chosen with `editFieldFilter`.
+- Tracebacks need `FrappeProvider canSeeTraceback` as well as `developerMode`.

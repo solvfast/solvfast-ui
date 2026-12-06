@@ -39,6 +39,28 @@ import {
   parseDateTimeValue, toDateTimeValue,
 } from "../lib/datetime";
 
+/**
+ * 0.11.0-rc.4 (R-Y5): how DateField / TimeField / DateTimeField SHOW a value, for a whole subtree — e.g. a site's
+ * System Settings formats (the Frappe layer's `FrappeDateDisplay` provides them from its FormatContext). Display only:
+ * values, `onChange` and the pickers are unchanged. A field's own `formatDisplay` wins. Replaces apps' deep imports of
+ * the package's internal date formatter.
+ */
+export interface DateDisplay {
+  /** "YYYY-MM-DD" → text. */
+  date?: (value: string) => string;
+  /** "HH:mm" → text. */
+  time?: (value: string) => string;
+  /** "YYYY-MM-DDTHH:mm[:ss]" → text. */
+  dateTime?: (value: string) => string;
+  /** First day of the week for the calendars (0 = Sunday … 6), when a field does not set `weekStartsOn`. */
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+}
+const DateDisplayContext = React.createContext<DateDisplay | null>(null);
+export function DateDisplayProvider({ value, children }: { value: DateDisplay; children: React.ReactNode }) {
+  return <DateDisplayContext.Provider value={value}>{children}</DateDisplayContext.Provider>;
+}
+export const useDateDisplay = () => React.useContext(DateDisplayContext);
+
 /** The DS trigger treatment — input-family styling + trailing icon (StyleGuide `DateTimeInput`). */
 const TRIGGER =
   "sf-field-fill flex h-9 w-full items-center justify-between gap-2 rounded-md px-3 text-sm outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -139,8 +161,11 @@ function AidButtons({ children }: { children: React.ReactNode }) {
 
 export function DateField({
   value, onChange, placeholder, disabled, error, className, id, captionLayout, startMonth, endMonth, weekStartsOn, formatDisplay,
-  clearable, invalid, showToday, parseDisplay, parseHint, ...rest
+  clearable, invalid, showToday, parseDisplay, parseHint, minDate, maxDate, ...rest
 }: BaseProps & CalendarOptions & EditingAids & {
+  /** 0.11.0-rc.3: the earliest / latest day that may be picked or typed ("YYYY-MM-DD"); days outside are disabled. */
+  minDate?: string;
+  maxDate?: string;
   value: string; onChange: (v: string) => void; placeholder?: string;
   /** The text shown for a selected value ("YYYY-MM-DD" in), e.g. a site's date format so the field reads the same as its
    *  read-only display. Display only: the value, `onChange` and the calendar are unchanged. Default: the DS format. */
@@ -156,19 +181,25 @@ export function DateField({
   const [open, setOpen] = React.useState(false);
   const [typed, setTyped] = React.useState("");
   const [typedError, setTypedError] = React.useState(false);
+  const display = useDateDisplay();
+  weekStartsOn = weekStartsOn ?? display?.weekStartsOn;
   const selected = parseDateValue(value);
-  const shown = selected ? (formatDisplay?.(toDateValue(selected)) || formatDate(selected, isRTL)) : null;
+  const shown = selected ? (formatDisplay?.(toDateValue(selected)) || display?.date?.(toDateValue(selected)) || formatDate(selected, isRTL)) : null;
   const label = shown ?? (placeholder ?? (isRTL ? "اختر تاريخًا" : "Pick a date"));
   const a11y = triggerA11y(id, rest["aria-label"], isRTL ? "التاريخ" : "Date", shown);
   const bad = !!error || !!invalid;
   const commit = (v: string) => { onChange(v); setOpen(false); };
+  const outOfRange = (v: string) => (!!minDate && v < minDate) || (!!maxDate && v > maxDate);
+  const minD = minDate ? parseDateValue(minDate) : undefined;
+  const maxD = maxDate ? parseDateValue(maxDate) : undefined;
+  const disabledDays = [...(minD ? [{ before: minD }] : []), ...(maxD ? [{ after: maxD }] : [])];
   const onTypedKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const text = typed.trim();
     if (!text) { if (clearable) commit(""); return; }
     const v = parseDisplay?.(text) ?? null;
-    if (v) commit(v); else setTypedError(true);
+    if (v && !outOfRange(v)) commit(v); else setTypedError(true);
   };
   const aids = clearable || showToday;
 
@@ -209,10 +240,11 @@ export function DateField({
             startMonth={startMonth}
             endMonth={endMonth}
             weekStartsOn={weekStartsOn}
+            {...(disabledDays.length ? { disabled: disabledDays } : {})}
           />
           {aids ? (
             <AidButtons>
-              {showToday ? <Button variant="ghost" size="sm" onClick={() => commit(toDateValue(new Date()))}>{t("dtToday")}</Button> : <span />}
+              {showToday ? <Button variant="ghost" size="sm" disabled={outOfRange(toDateValue(new Date()))} onClick={() => commit(toDateValue(new Date()))}>{t("dtToday")}</Button> : <span />}
               {clearable && selected ? <Button variant="ghost" size="sm" onClick={() => commit("")}>{t("dtClear")}</Button> : null}
             </AidButtons>
           ) : null}
@@ -243,8 +275,9 @@ export function TimeField({
   };
 
   const preview = new Date(2000, 0, 1, pm ? (h % 12) + 12 : h % 12, m);
+  const display = useDateDisplay();
   const label = parsed
-    ? formatTime(new Date(2000, 0, 1, parsed.h, parsed.m), isRTL)
+    ? (display?.time?.(toTimeValue(parsed.h, parsed.m)) || formatTime(new Date(2000, 0, 1, parsed.h, parsed.m), isRTL))
     : (isRTL ? "اختر الوقت" : "Pick a time");
   const a11y = triggerA11y(id, rest["aria-label"], isRTL ? "الوقت" : "Time", parsed ? label : null);
 
@@ -343,7 +376,8 @@ export function DateTimeField({
   const preview = tDate
     ? new Date(tDate.getFullYear(), tDate.getMonth(), tDate.getDate(), pm ? (h % 12) + 12 : h % 12, m)
     : null;
-  const label = committed ? formatDateTime(committed, isRTL) : (isRTL ? "اختر التاريخ والوقت" : "Select date and time");
+  const display = useDateDisplay();
+  const label = committed ? (display?.dateTime?.(value) || formatDateTime(committed, isRTL)) : (isRTL ? "اختر التاريخ والوقت" : "Select date and time");
   const a11y = triggerA11y(id, rest["aria-label"], isRTL ? "التاريخ والوقت" : "Date and time", committed ? label : null);
   const bad = !!error || !!invalid;
   const emit = (d: Date, seconds: number) => {

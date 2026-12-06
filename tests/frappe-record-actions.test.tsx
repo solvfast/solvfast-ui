@@ -76,13 +76,13 @@ function site(permissions?: SimulatedPermissions, extraDocs: Record<string, Frap
 const stored = (t: FixtureTransport, doctype: string, name: string) => t.store.docs.get(doctype)?.get(name);
 const calls = (t: FixtureTransport, method: string) => t.store.calls.filter((c) => c.method === method);
 
-function mount(t: FixtureTransport, ui: React.ReactElement) {
+function mount(t: FixtureTransport, ui: React.ReactElement, deniedControls?: "disable" | "hide") {
   const client = createFrappeClient({ transport: t, files: t.files });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const s = t.store.session ?? { user: "Administrator", roles: ["System Manager"] };
   return render(
     <QueryClientProvider client={qc}>
-      <FrappeProvider client={client} queryClient={qc} session={s} serverMessages={false}><ThemeProvider>{ui}</ThemeProvider></FrappeProvider>
+      <FrappeProvider client={client} queryClient={qc} session={s} serverMessages={false} deniedControls={deniedControls}><ThemeProvider>{ui}</ThemeProvider></FrappeProvider>
     </QueryClientProvider>,
   );
 }
@@ -157,6 +157,23 @@ describe("FrappeRecordMenu on the SIMULATED backend", () => {
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Customize" }));
     expect(onCustomize).toHaveBeenCalledWith("/app/customize-form?doc_type=Deal");
   });
+  it("FV.K3b rc.3 D-C3 menuTargets: Customize only with a host destination (strict); the destination is used; never for a Sales User", async () => {
+    const t = site({ user: "sara@x.org", roles: ["System Manager"] });
+    const onCustomize = vi.fn();
+    const { unmount } = mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} menuTargets={{}} />);
+    await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    expect(labels(await openMenu())).not.toContain("Customize");
+    unmount();
+    mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} menuTargets={{ customize: (dt) => `/setup/types/${dt}` }} onCustomize={onCustomize} />);
+    const menu = await openMenu();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Customize" }));
+    expect(onCustomize).toHaveBeenCalledWith("/setup/types/Deal");
+    cleanup();
+    const t2 = site({ user: "lina@x.org", roles: ["Sales User"] });
+    mount(t2, <FrappeRecordMenu bundle={bundle} doc={stored(t2, "Deal", "D-1")!} menuTargets={{ customize: "/setup" }} />);
+    await waitFor(() => expect(calls(t2, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    expect(labels(await openMenu())).not.toContain("Customize");
+  });
   it("FV.K9 Delete asks 'Permanently delete {title} ({name})?', then frappe.client.delete removes it (SIMULATED store) and onDeleted runs", async () => {
     const t = site({ user: "sara@x.org", roles: ["System Manager"] });
     const onDeleted = vi.fn();
@@ -186,6 +203,19 @@ describe("FrappeRecordMenu on the SIMULATED backend", () => {
     expect(labels(vm)).not.toContain("Print");
     expect(labels(vm)).not.toContain("Email");
     expect(denied(vm).map(([l]) => l)).toEqual(expect.arrayContaining(["Rename", "Delete"]));
+  });
+  it("0.11.0 unified: deniedControls=\"hide\" leaves the refused entries out (0.11.0 final acceptance) — a Sales User gets no Delete, a Viewer no Rename / Delete", async () => {
+    const t = site({ user: "lina@x.org", roles: ["Sales User"] });
+    mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} />, "hide");
+    await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    const menu = await openMenu();
+    expect(labels(menu)).toEqual(["Print", "Email", "Copy to Clipboard", "Rename", "Remind Me"]);
+    expect(denied(menu)).toEqual([]);
+    cleanup();
+    const v = site({ user: "vic@x.org", roles: ["Viewer"] });
+    mount(v, <FrappeRecordMenu bundle={bundle} doc={stored(v, "Deal", "D-1")!} />, "hide");
+    await waitFor(() => expect(calls(v, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    expect(labels(await openMenu())).toEqual(["Copy to Clipboard", "Remind Me"]);
   });
   it("FV.K9 a server refusal surfaces: the client believes it may delete, the SIMULATED server (Sales User) answers 403 — error shown, doc kept, onDeleted not called", async () => {
     const t = site({ user: "lina@x.org", roles: ["Sales User"] });
@@ -372,18 +402,18 @@ describe("Connections: meta.__dashboard + get_open_count", () => {
   });
   it("FV.M5 FV.M6 a new document asks to save first (no request); the server's READ check refuses an outsider → error with the server's reason", async () => {
     const t = site({ user: "out@x.org", roles: ["Outsider"] });
-    mount(t, <FrappeConnections meta={DEAL} doc={{ doctype: "Deal", name: "new-deal-1", __islocal: 1 }} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={{ doctype: "Deal", name: "new-deal-1", __islocal: 1 }} canRead={() => true} />);
     expect(screen.getByRole("status").textContent).toBe("Save the document to see its connections.");
     expect(calls(t, "frappe.desk.notifications.get_open_count")).toHaveLength(0);
     cleanup();
-    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} canRead={() => true} />);
     expect(await screen.findByText(/No permission for Deal/)).toBeTruthy(); // the simulator's permission engine (P35 integration)
     expect(screen.getByRole("button", { name: "Open the Deal Note list" })).toBeTruthy();
   });
   it("FV.M3 the Deal dashboard counts Deal Notes per deal (SIMULATED get_open_count) and opens the filtered list", async () => {
     const t = site();
     const onOpenList = vi.fn();
-    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onOpenList={onOpenList} />);
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onOpenList={onOpenList} canRead={() => true} />);
     await waitFor(() => expect(document.querySelector('[data-connection="Deal Note"] [data-count]')?.textContent).toBe("2"));
     fireEvent.click(screen.getByRole("button", { name: "Open the Deal Note list" }));
     expect(onOpenList).toHaveBeenCalledWith("Deal Note", { deal: "D-1" });
@@ -440,5 +470,18 @@ describe("FrappeEmailComposer on the SIMULATED backend", () => {
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo").length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe("Connections fail closed (0.11.0, security compatibility change)", () => {
+  it("without canRead nothing is listed (counts are not target-permission filtered); without canCreate no '+'", async () => {
+    const t = site();
+    const a = mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onNew={() => {}} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Deal Note")).toBeNull();
+    a.unmount();
+    mount(t, <FrappeConnections meta={DEAL} doc={stored(t, "Deal", "D-1")!} onNew={() => {}} canRead={() => true} />);
+    expect(await screen.findByText(/Deal Note/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /New|Create|\+/ })).toBeNull();
   });
 });

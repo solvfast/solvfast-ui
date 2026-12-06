@@ -9,6 +9,8 @@ import { X } from "lucide-react"
 
 import { cn } from "../lib/cn"
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider"
+import { useIsPhone } from "../theme/breakpoints"
+import { compose, usePhoneSheet } from "./phone-sheet"
 
 const Sheet = SheetPrimitive.Root
 
@@ -41,11 +43,14 @@ const sheetVariants = cva(
     variants: {
       side: {
         top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+        // 0.11.0-rc.4 (R3): a real bottom sheet — drag handle, rounded top only, safe-area padding, height capped to the
+        // visible viewport (above the virtual keyboard), scrolls inside (`sf-bottom-sheet`, sf-components.css)
         bottom:
-          "inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-        left: "inset-y-0 start-0 h-full w-3/4 border-e data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
+          "sf-bottom-sheet inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+        // 0.11.0-rc.4 (R3): `start`/`end` anchoring already followed the direction; the slide now does too (RTL)
+        left: "inset-y-0 start-0 h-full w-3/4 border-e data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left rtl:data-[state=closed]:slide-out-to-right rtl:data-[state=open]:slide-in-from-right sm:max-w-sm",
         right:
-          "inset-y-0 end-0 h-full w-3/4 border-s data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
+          "inset-y-0 end-0 h-full w-3/4 border-s data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right rtl:data-[state=closed]:slide-out-to-left rtl:data-[state=open]:slide-in-from-left sm:max-w-sm",
       },
     },
     defaultVariants: {
@@ -59,24 +64,37 @@ interface SheetContentProps
     VariantProps<typeof sheetVariants> {
   /** Where focus goes when the sheet closes (Run 1 B-42). Default: the element that opened it. */
   returnFocus?: ReturnFocusTarget
+  /** 0.11.0-rc.4 (R3): the side used below 768 px (e.g. a desktop side panel that becomes a bottom sheet on phones:
+   *  `side="right" phoneSide="bottom"`). Default: `side` at every width. */
+  phoneSide?: "top" | "bottom" | "left" | "right"
 }
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, returnFocus, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+>(({ side = "right", phoneSide, className, children, returnFocus, onOpenAutoFocus, onCloseAutoFocus, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onFocus, ...props }, ref) => {
   const focus = useReturnFocus({ returnFocus, onOpenAutoFocus, onCloseAutoFocus })
   const { t } = useLocale()
+  const isPhone = useIsPhone()
+  const effective = (isPhone && phoneSide) || side || "right"
+  const bottom = effective === "bottom"
+  const sheet = usePhoneSheet({ presentation: bottom ? "sheet" : "dialog" })
   return (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
-      className={cn(sheetVariants({ side }), className)}
+      className={cn(sheetVariants({ side: effective }), className)}
+      data-side={phoneSide ? effective : undefined}
+      onPointerDown={compose(onPointerDown, sheet.onPointerDown)}
+      onPointerMove={compose(onPointerMove, sheet.onPointerMove)}
+      onPointerUp={compose(onPointerUp, sheet.onPointerUp)}
+      onPointerCancel={compose(onPointerCancel, sheet.onPointerCancel)}
+      onFocus={compose(onFocus, sheet.onFocus)}
       {...focus}
       {...props}
     >
-      <SheetPrimitive.Close className="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+      <SheetPrimitive.Close className="sf-dialog-close absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">{t("close")}</span>
       </SheetPrimitive.Close>

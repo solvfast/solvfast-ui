@@ -50,17 +50,23 @@ export interface FrappeKanbanViewProps {
   /** A board was picked in the board menu. */
   onBoardChange?: (board: string) => void;
   onOpen?: (row: Row) => void;
-  /** Shows "Add card" under each column. */
+  /** Shows "Add card" under each column — only when the user may create (level-0 `create`; 0.11.0 final acceptance). */
   onAddCard?: (column: string) => void;
   /** Card body. Default: the board's card fields (`fields`), "Label: value". */
   renderCard?: (row: Row) => React.ReactNode;
   /** A card moved on the server (the document's new column). */
   onCardMoved?: (row: Row, column: string) => void;
+  /** 0.11.0-rc.4 (COMPAT request): the host's move guard per card and target column (e.g. Sayr lifecycle transitions):
+   *  `false` or a reason refuses the move; combined with the built-in rule (write right, docstatus / allow_on_submit).
+   *  The server stays authoritative. */
+  canMove?: (card: Row, toColumn: string) => boolean | string | undefined;
   controls?: ViewToolbarControls;
   toolbarLeading?: React.ReactNode;
   toolbarActions?: React.ReactNode;
   storage?: UseListStateOptions<Row>["storage"];
   initialQuery?: FilterQuery;
+  /** rc.4: search text to start with (e.g. from the URL / the previous view). */
+  initialSearch?: string;
   defaultSort?: SortState;
   /** The applied list state after each change (to carry filters / sort to another view). */
   onQueryStateChange?: (state: ListQueryState) => void;
@@ -115,7 +121,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
 }) {
   const onState = v.listProps.onStateChange;
   const onStateChange = React.useCallback((s: ListQueryState) => { onState(s); p.onQueryStateChange?.(s); }, [onState, p.onQueryStateChange]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:kanban`, storage: p.storage, initialQuery: p.initialQuery, defaultSort: p.defaultSort });
+  const s = useListState<Row>({ ...v.listProps, onStateChange, viewKey: `${p.doctype}:kanban`, storage: p.storage, initialQuery: p.initialQuery, initialSearch: p.initialSearch, defaultSort: p.defaultSort });
   const perms = usePermissions(v.bundle);
   const canWrite = perms.can("write", df?.permlevel ?? 0);
   const [board, setBoard] = React.useState(p.boardDoc);
@@ -168,7 +174,9 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
       <KanbanBoard<Row>
         columns={columns} rows={s.rows} rowKey={s.rowKey} columnOf={(r) => String(r[field] ?? "")}
         title={(r) => String(r[titleField] ?? r.name ?? "")} renderCard={renderCard} order={order}
-        onMove={canWrite ? onMove : undefined} canMove={movable} onOpen={p.onOpen} onAddCard={p.onAddCard}
+        onMove={canWrite ? onMove : undefined} canMove={movable} canMoveTo={p.canMove} onOpen={p.onOpen}
+        // 0.11.0 final acceptance: "Add card" creates a document — only with the create right (unknown rights: none)
+        onAddCard={perms.can("create") ? p.onAddCard : undefined}
         loading={v.listProps.loading} error={v.listProps.error} onRetry={v.refetch}
         readOnlyReason={!canWrite && perms.known ? t("kanbanReadOnly").replace("{doctype}", p.doctype) : undefined} />
     </div>

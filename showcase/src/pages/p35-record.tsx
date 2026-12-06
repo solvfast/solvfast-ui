@@ -14,6 +14,7 @@ import { TRAVEL, TRAVEL_COMPANION } from "../../../playground/src/demo/sim-site"
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 import { Picker, Readout, SessionBadge, SimProvider, SimulatedPermissionStrip, StatusStrip, sessionPermissions, useSimSite, type SessionKey } from "./frappe/shared";
+import { simRights } from "./reference/shared";
 
 const T = "2026-11-02 09:00:00.000000";
 /** Travel Request with `allow_rename`, a print format and a dashboard: ToDos whose reference is this request
@@ -45,7 +46,7 @@ function useRecordSite(session: SessionKey) {
   }, [site]);
 }
 
-function MenuNextToForm({ onLog }: { onLog: (s: string) => void }) {
+function MenuNextToForm({ onLog, rights }: { onLog: (s: string) => void; rights: ReturnType<typeof simRights> }) {
   return (
     <FrappeForm doctype="Travel Request" name="TR-0001" guardUnload={false}
       menu={{
@@ -57,7 +58,7 @@ function MenuNextToForm({ onLog }: { onLog: (s: string) => void }) {
         emailProps: { onSent: (r) => onLog(`email.make → Communication ${r.name} recorded by the simulator (nothing was sent)`) },
         onReminderCreated: (r) => onLog(`create_new_reminder → Reminder ${r.name ?? ""} at ${r.remindAt} (stored by the simulator; nothing scheduled)`),
       }}
-      connections={{ onOpenList: (d, f) => onLog(`onOpenList(${d}, ${JSON.stringify(f)})`), onNew: (d, f) => onLog(`onNew(${d}, ${JSON.stringify(f)})`) }} />
+      connections={{ ...rights, onOpenList: (d, f) => onLog(`onOpenList(${d}, ${JSON.stringify(f)})`), onNew: (d, f) => onLog(`onNew(${d}, ${JSON.stringify(f)})`) }} />
   );
 }
 
@@ -102,8 +103,8 @@ export function RecordActionsPage() {
         <SessionBadge session={session} />
         <Example code={`<FrappeForm doctype="Travel Request" name="TR-0001"
   menu={{ onOpened, onRenamed: goTo, onDeleted: back }}          // default ON; menu={false} removes it
-  connections={{ onOpenList: openList, onNew: newLinked }} />    // default ON with a dashboard; connections={false}`}>
-          <SimProvider site={site} key={session}><MenuNextToForm onLog={onLog} /></SimProvider>
+  connections={{ canRead, canCreate, onOpenList: openList, onNew: newLinked }} />    // canRead / canCreate from boot (fail closed without); connections={false}`}>
+          <SimProvider site={site} key={session}><MenuNextToForm onLog={onLog} rights={simRights(site.transport)} /></SimProvider>
         </Example>
         <Readout label="callbacks:">{log.length ? log.join("\n") : "—"}</Readout>
       </Section>

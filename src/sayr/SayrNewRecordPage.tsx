@@ -1,3 +1,4 @@
+import { safeErrorText } from "../frappe/feedback/FrappeErrorState";
 import * as React from "react";
 /**
  * SayrNewRecordPage — a new family record laid out like SayrRecordPage: Back and Create on top, a header card holding the
@@ -26,7 +27,7 @@ import { Skeleton } from "../primitives/skeleton";
 export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps, "layout" | "aside" | "typeHelp"> {
   /** Where "View full lifecycle" opens, in a new tab (0.9.0's behaviour). Without it the type's lifecycle diagram opens
    *  in place (`LifecycleGraphDialog`).
-   *  @deprecated since 0.10.0 — removed in 0.11.0. The first use warns once in development. */
+   *  @deprecated since 0.10.0 — removed in 0.12.0 (kept through 0.11.x). The first use warns once in development. */
   lifecycleHref?: (lifecycle: string) => string;
   /** A decision tree (Sayr Studio › Routing) behind "Not sure? Find the right type" under the type picker. None: no link. */
   decisionTree?: string | null;
@@ -88,7 +89,9 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
   return (
     <>
       {doctype ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : null}
-      {preview.error ? <p role="alert" className="text-xs text-destructive">{preview.error.message || t("rpLoadFailed")}</p> : null}
+      {/* 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
+          its own (no permission-reason placeholder); any other failure without the raw server text */}
+      {preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null}
       <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
         {!doctype ? choose : loading ? <Skeleton className="h-16" /> : !lc ? <Empty>{t("rpNoLifecycle")}</Empty> : (
           <div className="space-y-2">

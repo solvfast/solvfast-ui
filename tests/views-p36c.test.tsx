@@ -128,7 +128,7 @@ const cardsReady = async (n = 6) => waitFor(() => expect(cards()).toHaveLength(n
 const cardBox = (name: string) => screen.getAllByRole("checkbox").find((c) => new RegExp(`${name}$`).test(c.getAttribute("aria-label") ?? ""))!;
 const checkCard = (name: string) => fireEvent.click(cardBox(name));
 const strip = () => screen.queryByTestId("sf-image-selection");
-const imgSelected = (n: number) => strip()?.textContent?.includes(en("listItemsSelected").replace("{n}", String(n))) ?? false;
+const imgSelected = (n: number) => strip()?.textContent?.includes(n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))) ?? false; // rc.4 R-L5 plural
 const ADD = "Add Bulk Invoice";
 const addButton = <button type="button">{ADD}</button>;
 
@@ -369,7 +369,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     const box = screen.getAllByRole("checkbox").find((c) => /INV-1$/.test(c.getAttribute("aria-label") ?? ""))!;
     fireEvent.click(box);
     expect(await screen.findByTestId("sf-list-actions")).toBeTruthy();
-    expect(strip()!.textContent).toContain(defaultMessages.ar.listItemsSelected.replace("{n}", "1"));
+    expect(strip()!.textContent).toContain("عنصر واحد محدد") /* rc.4 R-L5: Arabic plural form */;
     await openActions();
     expect(await screen.findByRole("menuitem", { name: defaultMessages.ar.listBulkSubmit })).toBeTruthy();
   });
@@ -431,7 +431,7 @@ const bodyRows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].f
 const rowsOf = (name: string) => bodyRows().filter((tr) => tr.textContent?.includes(`ref:${name}`));
 /** Check EVERY row of these documents (each is shown twice). */
 const checkDocs = (...names: string[]) => { for (const n of names) for (const tr of rowsOf(n)) fireEvent.click(within(tr).getAllByRole("checkbox")[0]); };
-const rowsSelected = (n: number) => document.querySelector("thead")?.textContent?.includes(en("listItemsSelected").replace("{n}", String(n))) ?? false;
+const rowsSelected = (n: number) => document.querySelector("thead")?.textContent?.includes(n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))) ?? false; // rc.4 R-L5 plural
 async function mountTwins(s: Site, props: Record<string, unknown> = {}) {
   mount("report", s, { bulk: {}, ...props }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport: twinRows(s) });
   await waitFor(() => expect(bodyRows()).toHaveLength(12));
@@ -509,7 +509,9 @@ describe("P36C.views decision 3: Report view — a document on several rows is s
     await confirm();
     await waitFor(() => expect(s.calls("frappe.desk.reportview.delete_items")).toHaveLength(1));
     expect(sentNames(s, "frappe.desk.reportview.delete_items", "items")).toEqual(["INV-1", "INV-2"]);
-    await waitFor(() => expect(status()).toContain(en("listBulkRequested").replace("{action}", en("listBulkDelete")).replace("{n}", "2")));
+    // 0.11.0 final acceptance (§5.9 item 12): an inline delete (≤ 10) is CHECKED — the server's undeleted list, or (as
+    // here: the simulator answers nothing) a read-back of the names that still exist — so the line is a real count
+    await waitFor(() => expect(status()).toContain(en("listBulkResult").replace("{ok}", "2").replace("{failed}", "0")));
   });
 
   it("P36C.views.25 Edit (update): docnames once; selection kept", async () => {
@@ -606,9 +608,12 @@ describe("P36C.views decision 3: Report view — a document on several rows is s
     const s = site({ workflow: true, docs: DOCS().map((d) => ({ ...d, workflow_state: Number(d.docstatus) === 0 ? "Draft" : "Approved" })) });
     await mountTwins(s);
     checkDocs("INV-1", "INV-2");
+    // 0.11.0 final: the workflow's actions are asked per selection (so the trigger is drawn only when one applies)
+    await waitFor(() => expect(s.calls(WORKFLOW_BULK_METHODS.commonActions).length).toBeGreaterThan(0));
+    const before = s.calls(WORKFLOW_BULK_METHODS.commonActions).length;
     await openActions();
-    await waitFor(() => expect(s.calls(WORKFLOW_BULK_METHODS.commonActions)).toHaveLength(1));
-    expect((JSON.parse(String(s.calls(WORKFLOW_BULK_METHODS.commonActions)[0].args.docs)) as { name: string }[]).map((d) => d.name)).toEqual(["INV-1", "INV-2"]);
+    await waitFor(() => expect(s.calls(WORKFLOW_BULK_METHODS.commonActions).length).toBe(before + 1));
+    expect((JSON.parse(String(s.calls(WORKFLOW_BULK_METHODS.commonActions)[before].args.docs)) as { name: string }[]).map((d) => d.name)).toEqual(["INV-1", "INV-2"]);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));
     await waitFor(() => expect(s.calls(WORKFLOW_BULK_METHODS.approve)).toHaveLength(1));
     expect(sentNames(s, WORKFLOW_BULK_METHODS.approve, "docnames")).toEqual(["INV-1", "INV-2"]);

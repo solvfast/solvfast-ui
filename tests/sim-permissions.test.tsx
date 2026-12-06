@@ -443,9 +443,9 @@ describe("submit / cancel / workflow / assignment / comments", () => {
     expect((await refused(del(t, "Comment", c.name))).status).toBe(403);
     expect((await refused(t("frappe.desk.form.utils.add_comment", { reference_doctype: "Approval Memo", reference_name: "AM-1", content: "no", comment_email: "lina@example.com", comment_by: "Lina" }))).status).toBe(403);
   });
-  it("delete_items: failures are not in the answer — they are published as the realtime msgprint (reportview.py:588-616)", async () => {
+  it("delete_items: up to 10 names run inline — the answer lists the undeleted names (reportview.py:582-586, 610-624) and the realtime msgprint says the same", async () => {
     const t = site(SCENARIOS.readOnly);
-    expect(await t("frappe.desk.reportview.delete_items", { doctype: "Travel Request", items: JSON.stringify(["TR-0001", "TR-0002"]) })).toEqual({});
+    expect(await t("frappe.desk.reportview.delete_items", { doctype: "Travel Request", items: JSON.stringify(["TR-0001", "TR-0002"]) })).toEqual({ message: ["TR-0002", "TR-0001"] });
     expect(t.store.published.at(-1)).toEqual({ event: "msgprint", title: "Bulk Operation Failed", message: "Failed to delete 2 documents: TR-0002, TR-0001" });
     expect(t.store.docs.get("Travel Request")!.size).toBe(4);
   });

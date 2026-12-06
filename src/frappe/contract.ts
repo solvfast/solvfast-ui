@@ -209,9 +209,12 @@ export interface FrappeErrorInfo {
   messages: FrappeMessage[];
   /** Last line of the server traceback, when the site allows tracebacks. */
   exception?: string;
-  /** The whole traceback (the response's `exc`), when the site sends it (System Settings "Allow Error Traceback"). */
+  /** 0.11.0-rc.1 (GAP-16 / D-08): the full server traceback(s) (`exc`, sent only when System Settings allow tracebacks
+   *  — utils/response.py `_make_logs_v1`). Plain text; shown only to a viewer the host authorised (`FrappeProvider
+   *  developerMode` AND `canSeeTraceback`). */
   traceback?: string;
-  /** Desk's "Possible source of error" (`_exc_source`: the app or the Server Script). */
+  /** 0.11.0-dev.11: Desk's "Possible source of error" (`_exc_source`: the app or the Server Script) — shown with the
+   *  traceback, under the same right. */
   excSource?: string;
 }
 

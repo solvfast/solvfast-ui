@@ -55,3 +55,5 @@ export type { BarcodeInputProps, BarcodeInputLabels, ParsedBarcode } from "./Bar
 export { GeolocationInput, parseGeolocation } from "./GeolocationInput";
 export type { GeolocationInputProps, GeoFeatureKind, GeoFeatureSummary, ParsedGeolocation } from "./GeolocationInput";
 export { sanitizeSvg } from "./lib/svg";
+// 0.11.0-rc.4 (DSGAPS, A-01) — the contract of pluggable field controls (CodeEditor, GeolocationMap)
+export type { FieldControlProps } from "./controlContract";

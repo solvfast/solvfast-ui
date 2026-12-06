@@ -1,8 +1,12 @@
 import * as React from "react";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { defaultMessages, type Language, type Messages } from "./messages";
+import { pluralMessage } from "../lib/plural";
 
 export type Theme = "light" | "dark";
+/** 0.11.0-rc.1 (GAP-15 / E-07): what the user chose — a theme, or "auto" (follow the operating system, also when it
+ *  changes later). `theme` stays the resolved light / dark everywhere. */
+export type ThemePreference = Theme | "auto";
 export type Direction = "ltr" | "rtl";
 
 /** localStorage keys, read in order (first hit wins) and all written on change. */
@@ -13,13 +17,17 @@ export interface StorageKeys {
 
 export interface ThemeProviderProps {
   children: React.ReactNode;
-  /** Initial theme when nothing is stored. Default: the OS `prefers-color-scheme`. */
-  defaultTheme?: Theme;
+  /** Initial theme when nothing is stored. Default: the OS `prefers-color-scheme` (read once). 0.11.0-rc.1: "auto"
+   *  follows the OS while nothing else is chosen. */
+  defaultTheme?: ThemePreference;
   /** Initial language when nothing is stored. Default: "en". */
   defaultLanguage?: Language;
   /** Controlled theme / language (pair with the change callbacks). */
-  theme?: Theme;
+  theme?: ThemePreference;
   onThemeChange?: (theme: Theme) => void;
+  /** 0.11.0-rc.1: called with the user's choice, "auto" included (e.g. to save it on the user). `onThemeChange` still
+   *  gets the resolved light / dark. */
+  onThemePreferenceChange?: (preference: ThemePreference) => void;
   language?: Language;
   onLanguageChange?: (language: Language) => void;
   /** Persistence keys. Default `{ theme: "sf-theme", language: "sf-lang" }`; pass `null` to disable. */
@@ -48,6 +56,9 @@ export const isRtlLanguage = (code: string | null | undefined): boolean =>
 interface ThemeContextValue {
   theme: Theme;
   setTheme: (t: Theme) => void;
+  /** 0.11.0-rc.1: the choice ("auto" = follow the OS) and its setter. */
+  themePreference: ThemePreference;
+  setThemePreference: (p: ThemePreference) => void;
   toggleTheme: () => void;
   language: Language;
   direction: Direction;
@@ -55,6 +66,9 @@ interface ThemeContextValue {
   setLanguage: (l: Language) => void;
   toggleLanguage: () => void;
   t: (key: keyof Messages) => string;
+  /** 0.11.0-rc.4 (R-Y2): the message in the plural form for `n` (`key_one`, `key_two`, `key_few`, `key_many`,
+   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان". */
+  tn: (key: keyof Messages, n: number) => string;
   /** Run 1 (A-22): the user's language code (`locale`), or the chrome language when none is set. */
   locale: string;
   /** Run 1 (A-22): set the user's language code (direction from Frappe's RTL list; chrome Arabic for "ar*", else
@@ -96,12 +110,33 @@ function systemTheme(): Theme {
   }
 }
 
+const isPreference = (v: unknown): v is ThemePreference => v === "light" || v === "dark" || v === "auto";
+
+/** The OS theme, followed while `enabled` (a `prefers-color-scheme` change listener). */
+function useSystemTheme(enabled: boolean): Theme {
+  const [sys, setSys] = React.useState<Theme>(() => (enabled ? systemTheme() : "light"));
+  React.useEffect(() => {
+    if (!enabled) return;
+    setSys(systemTheme());
+    let mq: MediaQueryList | undefined;
+    try { mq = window.matchMedia("(prefers-color-scheme: dark)"); } catch { return; }
+    if (!mq) return;
+    const on = (e: MediaQueryListEvent) => setSys(e.matches ? "dark" : "light");
+    // Safari < 14 has only the deprecated addListener / removeListener
+    const legacy = mq as MediaQueryList & { addEventListener?: MediaQueryList["addEventListener"]; removeEventListener?: MediaQueryList["removeEventListener"] };
+    if (typeof legacy.addEventListener === "function") legacy.addEventListener("change", on); else legacy.addListener?.(on);
+    return () => { if (typeof legacy.removeEventListener === "function") legacy.removeEventListener("change", on); else legacy.removeListener?.(on); };
+  }, [enabled]);
+  return sys;
+}
+
 export function ThemeProvider({
   children,
   defaultTheme,
   defaultLanguage = "en",
   theme: themeProp,
   onThemeChange,
+  onThemePreferenceChange,
   language: languageProp,
   onLanguageChange,
   storageKeys = DEFAULT_KEYS,
@@ -113,30 +148,35 @@ export function ThemeProvider({
   const themeKeys = storageKeys ? asList(storageKeys.theme ?? DEFAULT_KEYS.theme) : [];
   const langKeys = storageKeys ? asList(storageKeys.language ?? DEFAULT_KEYS.language) : [];
 
-  const [themeState, setThemeState] = React.useState<Theme>(() => {
+  // The stored choice wins; "auto" is honoured only when stored or asked for (0.10.0 hosts never store it).
+  const [themeState, setThemeState] = React.useState<ThemePreference>(() => {
     const v = store.read(themeKeys);
-    return v === "dark" || v === "light" ? v : defaultTheme ?? systemTheme();
+    return isPreference(v) ? v : defaultTheme ?? systemTheme();
   });
   const [langState, setLangState] = React.useState<Language>(() => {
     const v = store.read(langKeys);
     return v === "ar" || v === "en" ? v : defaultLanguage;
   });
   const [localeState, setLocaleState] = React.useState<string | undefined>(undefined);
-  const theme = themeProp ?? themeState;
+  const themePreference: ThemePreference = themeProp ?? themeState;
+  const sys = useSystemTheme(themePreference === "auto");
+  const theme: Theme = themePreference === "auto" ? sys : themePreference;
   const language = languageProp ?? (localeProp ? (localeProp.toLowerCase().startsWith("ar") ? "ar" : "en") : langState);
   const locale = localeProp ?? localeState ?? language;
   // Run 1 A-22: the direction follows Frappe's RTL list (he / fa / ps users read right-to-left with English chrome)
   const direction: Direction = isRtlLanguage(locale) ? "rtl" : "ltr";
 
-  const setTheme = React.useCallback(
-    (t: Theme) => {
-      if (themeProp === undefined) setThemeState(t);
-      store.write(themeKeys, t);
-      onThemeChange?.(t);
+  const setThemePreference = React.useCallback(
+    (p: ThemePreference) => {
+      if (themeProp === undefined) setThemeState(p);
+      store.write(themeKeys, p);
+      onThemeChange?.(p === "auto" ? systemTheme() : p);
+      onThemePreferenceChange?.(p);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [themeProp, onThemeChange, themeKeys.join("|")],
+    [themeProp, onThemeChange, onThemePreferenceChange, themeKeys.join("|")],
   );
+  const setTheme = React.useCallback((t: Theme) => setThemePreference(t), [setThemePreference]);
   const applyLanguage = React.useCallback(
     (l: Language) => {
       if (languageProp === undefined) setLangState(l);
@@ -177,6 +217,8 @@ export function ThemeProvider({
     () => ({
       theme,
       setTheme,
+      themePreference,
+      setThemePreference,
       toggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"),
       language,
       direction,
@@ -184,10 +226,11 @@ export function ThemeProvider({
       setLanguage,
       toggleLanguage: () => setLanguage(language === "ar" ? "en" : "ar"),
       t: (key) => merged[key] ?? String(key),
+      tn: (key, n) => pluralMessage(merged as Record<string, string | undefined>, String(key), n, language),
       locale,
       setLocale,
     }),
-    [theme, setTheme, language, direction, setLanguage, merged, locale, setLocale],
+    [theme, setTheme, themePreference, setThemePreference, language, direction, setLanguage, merged, locale, setLocale],
   );
 
   const [portalHost, setPortalHost] = React.useState<HTMLElement | null>(null);
@@ -215,9 +258,10 @@ function fallback(): ThemeContextValue {
   const direction: Direction = isRtlLanguage(lang) ? "rtl" : "ltr";
   const noop = () => {};
   return {
-    theme, setTheme: noop, toggleTheme: noop, locale: lang, setLocale: noop,
+    theme, setTheme: noop, toggleTheme: noop, locale: lang, setLocale: noop, themePreference: theme, setThemePreference: noop,
     language, direction, isRTL: direction === "rtl", setLanguage: noop, toggleLanguage: noop,
     t: (key) => defaultMessages[language][key] ?? String(key),
+    tn: (key, n) => pluralMessage(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language),
   };
 }
 
@@ -227,14 +271,14 @@ function useThemeContext(): ThemeContextValue {
 
 /** Theme state and setters. Safe outside a provider (read-only fallback). */
 export function useTheme() {
-  const { theme, setTheme, toggleTheme } = useThemeContext();
-  return { theme, setTheme, toggleTheme, isDark: theme === "dark" };
+  const { theme, setTheme, toggleTheme, themePreference, setThemePreference } = useThemeContext();
+  return { theme, setTheme, toggleTheme, isDark: theme === "dark", themePreference, setThemePreference };
 }
 
 /** Language, direction and the package's translated chrome strings. Safe outside a provider. */
 export function useLocale() {
-  const { language, direction, isRTL, setLanguage, toggleLanguage, t, locale, setLocale } = useThemeContext();
-  return { language, direction, isRTL, setLanguage, toggleLanguage, t, locale, setLocale };
+  const { language, direction, isRTL, setLanguage, toggleLanguage, t, tn, locale, setLocale } = useThemeContext();
+  return { language, direction, isRTL, setLanguage, toggleLanguage, t, tn, locale, setLocale };
 }
 
 /** Where popups should portal to: the element-scope host, or undefined (document.body). */

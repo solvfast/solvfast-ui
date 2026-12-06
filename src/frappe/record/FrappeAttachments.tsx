@@ -22,6 +22,7 @@ import { useFrappeApi } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks";
 import { useRecordDocInfo } from "./data";
 import { usePermissions } from "../hooks/usePermissions";
+import { permitted } from "../services/permissions";
 import { attachmentLimitReached, attachmentsToRemove, attachmentsToShow, attachmentUrl, canDeleteAttachment } from "./attachments";
 import { searchFiles, useFormSidebarActions } from "./useFormSidebarActions";
 
@@ -64,9 +65,10 @@ export function FrappeAttachments({ doctype, name, readOnly, doc: givenDoc, bund
   const meta = (bundle?.meta ?? {}) as Record<string, unknown>;
   const max = Number(meta.max_attachments ?? 0) || 0;
   const reached = attachmentLimitReached(list.length, max);
-  // Desk offers "+" to every reader and lets the server refuse (form_sidebar.html:68, attachments.js:55 hides it only when
-  // max_attachments is reached; upload_file → check_write_permission is the authority) — P36b integration: native, no client gate
-  const canAdd = !readOnly && !reached;
+  // 0.11.0 (owner task §5.2 / §5.4): "+" only with WRITE on this document, fail closed (unknown / loading → hidden) —
+  // upload_file → check_write_permission refuses a reader anyway (attachments.js:55 also hides it at max_attachments).
+  // Viewing the files is unaffected.
+  const canAdd = !readOnly && !reached && permitted(perms, "write");
   const canRemove = !readOnly && canDeleteAttachment({ protectAttachedFiles: meta.protect_attached_files as 0 | 1, docstatus: doc?.docstatus, perms: perms.levels });
   const { rows, hasMore } = attachmentsToShow(list, showAll);
   const ref = { doctype, name };

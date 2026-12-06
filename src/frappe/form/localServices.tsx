@@ -95,7 +95,7 @@ export function localModeError(method: string): FrappeError {
   // a 4xx status: React Query's frappeRetry never retries it (the refusal is final, not a transient outage)
   return new FrappeError(`Not available without a Frappe server: ${method}`, 400, "LocalModeError", { kind: "unavailable" });
 }
-const notFound = (doctype: string) => new FrappeError(`DocType ${doctype} not found`, 404, "DoesNotExistError");
+const notFound = (doctype: string) => new FrappeError(`${doctype} not found`, 404, "DoesNotExistError", { messageKey: "feNotFoundNamed", messageArgs: [doctype] });
 
 /** A client that never touches the network: every method is refused with a LocalModeError. */
 export function createNoServerClient(): FrappeClient {
@@ -225,6 +225,7 @@ export function createLocalFormServices(source: LocalLinkSource, opts: LocalForm
     validateLink: async (doctype, value, fetch) => localValidateLink(target(doctype), value, fetch),
     getLinkTitle: async (doctype, name) => { const t = source(doctype); return t ? localLinkTitle(t, name) : null; },
     canCreate: () => false,
+    linkAdvancedSearch: false, // rc.4 R-Y7: the link selector dialog needs a server
     linkHref: opts.linkHref ?? (() => undefined),
     ...(opts.onOpenLink ? { onOpenLink: opts.onOpenLink } : {}),
   };

@@ -11,11 +11,15 @@
  * 32×32, ≥ WCAG 2.5.8's 24px); desktop (`md:px-6`, `md:gap-1`) is unchanged.
  */
 import * as React from "react";
-import { Globe, Moon, Search, Sun } from "lucide-react";
+import { Globe, Monitor, Moon, Search, Sun, X } from "lucide-react";
+import { useIsPhone } from "../theme/breakpoints";
+import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, type HeaderAction } from "../primitives/header-actions";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from "../primitives/breadcrumb";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { useLocale, useTheme } from "../theme/ThemeProvider";
+import { Breadcrumbs } from "./Breadcrumbs";
+import { ThemeChoiceItems } from "./ThemeChoice";
 import { NotificationPanel, type NotificationPanelProps } from "./NotificationPanel";
 import { CompanyLogo, type CompanyLogoProps } from "./CompanyLogo";
 import { UserMenu, type ShellUser } from "./UserMenu";
@@ -53,24 +57,132 @@ export interface NavbarProps {
   /** Bell + panel props, a custom node, or `false` (default: hidden). */
   notifications?: NotificationPanelProps | React.ReactNode | false;
   showLanguageToggle?: boolean;
-  showThemeToggle?: boolean;
+  /** The theme button. `true` (default) toggles light / dark, as before. 0.11.0-rc.1 (GAP-15 / E-07), opt-in:
+   *  `"with-auto"` opens a menu — Light · Dark · Automatic (system), which follows the operating system. */
+  showThemeToggle?: boolean | "with-auto";
   /** Extra controls after the built-in ones. */
   actions?: React.ReactNode;
   /** 0.7.0-dev.7: the customer's logo before the title, desktop only (phones show the app logo). */
   companyLogo?: CompanyLogoProps & { onClick?: () => void };
   /** 0.7.0-dev.7: the signed-in user's menu (photo, My Profile, Log out), last in the bar. */
   user?: ShellUser;
+  /** 0.11.0-rc.4 (R3), phones: a Back button in place of the logo (AppShell wires it to the navigation contract). */
+  back?: { onClick: () => void; label?: string };
+  /** 0.11.0-rc.4 (R3): the page's plain-text title — the tooltip of the truncated phone title. */
+  titleText?: string;
+  /** 0.11.0-rc.4 (R3), phones: the page's main action, kept visible in the bar (icon-only when it has an icon). */
+  primaryAction?: HeaderAction;
+  /** 0.11.0-rc.4 (R3), phones: actions for the bar's ⋯ menu (the language and theme switches join them there). */
+  overflowActions?: readonly HeaderAction[];
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !React.isValidElement(v) && !Array.isArray(v);
 
-export function Navbar({
+export function Navbar(props: NavbarProps) {
+  const phone = useIsPhone();
+  return phone ? <PhoneNavbar {...props} /> : <DesktopNavbar {...props} />;
+}
+
+/**
+ * R3 (TASK-2026-03241): the phone bar — one line, 44 px targets: [Back | logo] title (truncated, full title as tooltip
+ * and in the heading) · search (an icon that expands into a field over the bar) · primary · bell · ⋯ (page actions,
+ * language, theme) · user. Nothing wraps.
+ */
+function PhoneNavbar({
+  title, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions, user,
+  back, titleText, primaryAction, overflowActions,
+}: NavbarProps) {
+  const { t, toggleLanguage } = useLocale();
+  const { isDark, toggleTheme, themePreference, setThemePreference } = useTheme();
+  const [searching, setSearching] = React.useState(false);
+  const searchRef = React.useRef<HTMLInputElement>(null);
+  const openerRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => { if (searching) searchRef.current?.focus(); }, [searching]);
+  const closeSearch = () => { setSearching(false); requestAnimationFrame(() => openerRef.current?.focus()); };
+
+  let searchEl: React.ReactNode = null;
+  let searchBox: React.ReactNode = null;
+  if (isPlainObject(search) && "slot" in search) {
+    searchEl = (search as unknown as NavbarSearchSlot).slot; // the slot manages its own phone layout
+  } else if (search === undefined || isPlainObject(search)) {
+    const s = (search ?? {}) as NavbarSearch;
+    const name = s.placeholder ?? t("search");
+    searchEl = (
+      <Button ref={openerRef} variant="ghost" size="icon-sm" className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={name}
+        aria-expanded={searching} onClick={() => setSearching(true)} data-phone-search-open="">
+        <Search className="h-4 w-4" aria-hidden />
+      </Button>
+    );
+    if (searching) {
+      searchBox = (
+        <div className="absolute inset-0 z-10 flex items-center gap-1.5 px-3 sf-glass-pane sf-glass-pane--airy" data-phone-search="">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Input ref={searchRef} type="search" placeholder={name} aria-label={name} value={s.value} defaultValue={s.defaultValue}
+            onChange={s.onChange ? (e) => s.onChange!(e.target.value) : undefined}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.preventDefault(); closeSearch(); }
+              else if (e.key === "Enter" && s.onSubmit) s.onSubmit((e.target as HTMLInputElement).value);
+            }}
+            className="min-w-0 flex-1 border-none bg-muted/50 text-base focus-visible:ring-1 focus-visible:ring-ring" />
+          <Button variant="ghost" size="icon-sm" className="!rounded-lg shrink-0" aria-label={t("rlSearchClose")} onClick={closeSearch}>
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
+      );
+    }
+  }
+
+  let notificationsEl: React.ReactNode = null;
+  if (isPlainObject(notifications) && Array.isArray((notifications as NotificationPanelProps).items)) {
+    notificationsEl = <NotificationPanel {...(notifications as NotificationPanelProps)} />;
+  } else if (notifications !== false) {
+    notificationsEl = notifications as React.ReactNode;
+  }
+
+  const menu: HeaderAction[] = [...(overflowActions ?? [])];
+  if (showLanguageToggle) menu.push({ id: "language", label: t("toggleLanguage"), icon: Globe, onSelect: toggleLanguage, separatorBefore: menu.length > 0 });
+  if (showThemeToggle === "with-auto") {
+    const first = menu.length > 0 && !showLanguageToggle;
+    menu.push(
+      { id: "theme-light", label: `${t("themeLight")}${themePreference === "light" ? " ✓" : ""}`, icon: Sun, onSelect: () => setThemePreference("light"), separatorBefore: first },
+      { id: "theme-dark", label: `${t("themeDark")}${themePreference === "dark" ? " ✓" : ""}`, icon: Moon, onSelect: () => setThemePreference("dark") },
+      { id: "theme-auto", label: `${t("themeAuto")}${themePreference === "auto" ? " ✓" : ""}`, icon: Monitor, onSelect: () => setThemePreference("auto") },
+    );
+  } else if (showThemeToggle) {
+    menu.push({ id: "theme", label: t("toggleTheme"), icon: isDark ? Sun : Moon, onSelect: toggleTheme, separatorBefore: menu.length > 0 && !showLanguageToggle });
+  }
+
+  return (
+    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-2" data-sf-header="shell">
+      {back ? <BackButton onClick={back.onClick} label={back.label} /> : logo && (
+        <button type="button" onClick={logo.onClick} aria-label={logo.alt} className="shrink-0 rounded-lg p-1.5 hover:opacity-80 transition-opacity" data-sf-touch="">
+          <img src={logo.src} alt={logo.alt} className="h-8 w-8 object-contain" />
+        </button>
+      )}
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <h1 className="min-w-0 truncate text-base font-medium text-foreground" title={titleText}>{title}</h1>
+        {help}
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {searchEl}
+        {primaryAction ? <HeaderPrimaryButton action={primaryAction} compact /> : null}
+        {notificationsEl}
+        {actions}
+        <HeaderOverflowMenu actions={menu} />
+        {user && <UserMenu user={user} />}
+      </div>
+      {searchBox}
+    </div>
+  );
+}
+
+function DesktopNavbar({
   title, breadcrumbs, help, logo, search, notifications = false, showLanguageToggle = true, showThemeToggle = true, actions,
   companyLogo, user,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, themePreference } = useTheme();
 
   let searchEl: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
@@ -118,21 +230,10 @@ export function Navbar({
         ) : (
           <CompanyLogo {...companyLogo} className={["hidden md:block shrink-0", companyLogo.className ?? "h-7 max-w-[120px] me-1"].join(" ")} />
         ))}
+        {/* 0.11.0-dev.13 AppShell breadcrumbs, desktop / tablet only (phones: one line — the trail is the Back target) */}
         {breadcrumbs?.length ? (
-          <Breadcrumb className="hidden md:block shrink-0 max-w-[50%]" data-shell-breadcrumbs="">
-            <BreadcrumbList className="flex-nowrap text-lg sm:gap-1.5">
-              {breadcrumbs.map((c) => (
-                <React.Fragment key={c.id}>
-                  <BreadcrumbItem className="min-w-0">
-                    {c.onClick
-                      ? <button type="button" onClick={c.onClick} className="truncate hover:text-foreground transition-colors">{c.label}</button>
-                      : <span className="truncate">{c.label}</span>}
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                </React.Fragment>
-              ))}
-            </BreadcrumbList>
-          </Breadcrumb>
+          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
+            items={breadcrumbs.map((c) => ({ id: c.id, label: c.label, onSelect: c.onClick }))} />
         ) : null}
         <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
         {help}
@@ -145,7 +246,18 @@ export function Navbar({
             <Globe className="h-4 w-4" />
           </Button>
         )}
-        {showThemeToggle && (
+        {showThemeToggle === "with-auto" ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("toggleTheme")} data-theme-menu="">
+                {themePreference === "auto" ? <Monitor className="h-4 w-4" /> : isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <ThemeChoiceItems />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : showThemeToggle && (
           <Button variant="ghost" size="icon-sm" onClick={toggleTheme} className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("toggleTheme")}>
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>

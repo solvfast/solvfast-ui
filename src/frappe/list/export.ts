@@ -80,7 +80,9 @@ function pickerFields(meta: DocTypeMeta, importType: ImportType, levels: DocPerm
   // the DocType's fields: not layout / display / table, not lft / rgt, not virtual (data_exporter.js:314-326); and, the
   // package's addition, only fields at a permlevel the user may read (the server strips the others — `readableFields`)
   let fields: FrappeDocField[] = (meta.fields ?? []).filter((df) => !NOT_EXPORTABLE.has(df.fieldtype) && df.fieldname !== "lft" && df.fieldname !== "rgt" && !truthy(df.is_virtual));
-  if (levels?.[0]?.read) fields = readableFields(fields, levels); // same guard as `restrictMetaToReadable`: rights known and level 0 readable
+  // rights known and level 0 readable: the readable permlevels (`readableFields`). 0.11.0 final acceptance (DEDUP L2, fail
+  // closed): rights unknown — only permlevel-0 fields (before: every exportable field; the server strips the rest anyway)
+  fields = levels?.[0]?.read ? readableFields(fields, levels) : fields.filter((df) => !(Number(df.permlevel) || 0));
   const mandatory = (df: Pick<FrappeDocField, "fieldname" | "reqd">) =>
     (truthy(df.reqd) && importType === "Insert New Records") || df.fieldname === autoname || df.fieldname === "name";
   const id: ExportPickerField[] = autoname ? [] : [{ fieldname: "name", label: tr("ID"), fieldtype: "Data", reqd: true, mandatory: true }];
@@ -90,7 +92,7 @@ function pickerFields(meta: DocTypeMeta, importType: ImportType, levels: DocPerm
 /**
  * The groups of the Export dialog: the DocType, then one per table field (`frappe.meta.get_table_fields`) that has a
  * child meta in the bundle. `levels` (the user's rights per permlevel) restricts every group to readable fields; without
- * them (roles unknown) every exportable field is offered, as Desk does — the server still strips unreadable ones.
+ * them (roles unknown) only permlevel-0 fields are offered (0.11.0 final acceptance; before, every exportable field as Desk).
  */
 export function exportPickerGroups(bundle: MetaBundle, o: { importType?: ImportType; levels?: DocPermissions; /** Run 1 B-39: labels in the session language (Desk __(label, null, doctype)). */ translate?: (text: string, context?: string) => string } = {}): ExportPickerGroup[] {
   const importType = o.importType ?? "Insert New Records";

@@ -31,20 +31,12 @@ export { DATA_IMPORT_LABELS_EN, DATA_IMPORT_LABELS_AR, fmt } from "../../list/io
 export type { DataImportLabels } from "../../list/io/importLabels";
 import { fmt, type DataImportLabels } from "../../list/io/importLabels";
 
-export function statusLabel(status: DataImportStatus | string | undefined, L: DataImportLabels): string {
-  switch (status) {
-    case "Success": return L.statusSuccess;
-    case "Partial Success": return L.statusPartialSuccess;
-    case "Error": return L.statusError;
-    case "Timed Out": return L.statusTimedOut;
-    default: return L.statusPending;
-  }
-}
-
-/** Desk's Data Import indicator colours (`data_import_list.js:15-31`): Success green, Error red, the rest orange. */
-export function statusTone(status: DataImportStatus | string | undefined): "success" | "destructive" | "warning" {
-  return status === "Success" ? "success" : status === "Error" ? "destructive" : "warning";
-}
+/**
+ * The import status's label and Desk indicator tone. Phase 2 canonical (LV F3): ONE implementation, Core's
+ * `importStatusLabel` / `importStatusTone` (list/io/importLabels); these names are aliases of it (same output for every
+ * status; `DataImportStatus` is a string union, so the Core signature accepts everything these did).
+ */
+export { importStatusLabel as statusLabel, importStatusTone as statusTone } from "../../list/io/importLabels";
 
 // ---- the column picker (data_exporter.js:311-357 + import_preview.js:334-358) --------------------------------------
 

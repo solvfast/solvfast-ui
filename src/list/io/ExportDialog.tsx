@@ -89,11 +89,14 @@ export interface ExportDialogProps {
   renderError?: (error: unknown) => React.ReactNode;
   labels?: Partial<ExportDialogLabels>;
   className?: string;
+  /** 0.11.0-rc.3 (G-13): show each field's technical name under its label (Desk's look). Default true; `false` = labels
+   *  only (the mandatory mark and notes stay). */
+  showFieldnames?: boolean;
 }
 
 export function ExportDialog({
   open, onOpenChange, groups, onExport, onDone, description, selectedCount, counts, recordOptions = ALL_RECORDS, filtered, defaultRecords, fileTypes = ["Excel", "CSV"],
-  defaultFileType = "CSV", showSelectMandatory = true, unselectKeeps, defaultSelection, lockMandatory = false, renderError, labels, className,
+  defaultFileType = "CSV", showSelectMandatory = true, unselectKeeps, defaultSelection, lockMandatory = false, renderError, labels, className, showFieldnames = true,
 }: ExportDialogProps) {
   const L = useExportDialogLabels(labels);
   const hasSelection = !!selectedCount;
@@ -196,7 +199,9 @@ export function ExportDialog({
                     <Checkbox id={id} checked={on} disabled={isLocked} onCheckedChange={(v) => toggle(g.key, f.fieldname, v === true)} aria-label={`${g.label}: ${f.label}`} />
                     <label htmlFor={id} className="leading-tight">
                       <span className={f.mandatory ? "text-destructive" : undefined}>{f.label}</span>
-                      <span className="block text-xs text-muted-foreground">{f.fieldname} {f.reqd ? L.mandatory : ""}{f.note ? <span data-export-note=""> {f.note}</span> : null}</span>
+                      {showFieldnames || f.reqd || f.note ? (
+                        <span className="block text-xs text-muted-foreground">{showFieldnames ? `${f.fieldname} ` : null}{f.reqd ? L.mandatory : ""}{f.note ? <span data-export-note=""> {f.note}</span> : null}</span>
+                      ) : null}
                     </label>
                   </div>
                 );

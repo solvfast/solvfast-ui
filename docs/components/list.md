@@ -268,6 +268,7 @@ apply (drafts allowed, cancelled not). The dialog: Letter Head (`frappe.client.g
 height / width in mm, both > 0), Background Print (forced above 25). Sync: `api.download("frappe.utils.print_format.download_multi_pdf", {doctype, name, format,
 no_letterhead, letterhead, options})` — the server's PDF handed to the browser (`saveFile`), a refusal shown in the dialog. Background:
 `download_multi_pdf_async` → `{task_id}`; the link arrives on realtime `task_complete:<task_id>`, which the contract's `RealtimePort` does not carry — pass
+(0.11.0-rc.1: or give `FrappeProvider realtime` a hub with named events — `createSocketRealtime` / `createManualRealtime` — and it is used; `printTaskSubscriberOf`)
 `bulk.print.subscribeTask(taskId, onComplete)` (e.g. over your Socket.IO client) and the dialog offers "Download PDF" with the server's `file_url`; without it
 the dialog says the job is queued (the server saves the PDF as a private File) — **NOT REPRODUCED** beyond that.
 
@@ -421,6 +422,7 @@ Since 0.11.0-dev.10, give the site's connection once, to the provider: every lis
 ```tsx
 import { io } from "socket.io-client";
 const port = createSocketRealtime(io(`${location.origin}/${site}`, { withCredentials: true })); // site = frappe.local.site
+// or, without importing socket.io-client yourself: const port = useFrappeSocketRealtime({ … }) (rc.4, R-DS-1)
 <FrappeProvider realtime={port}>…</FrappeProvider>
 <FrappeListView doctype="ToDo" realtime={false} />   // one list that should not follow
 ```
@@ -587,3 +589,17 @@ the browser, not in plain Node; dates come back as Excel serial numbers; `.xls` 
 - Saved filters cannot store OR conjunctions. Realtime is a full reload, not Desk's by-name refresh. "Edit DocType" (System Manager + developer mode) is not in the menu (the session carries no `developer_mode`).
 - Owner columns resolve names through a `User` read; a site that hides the User list shows ids.
 - Simulated only: all behaviour above is tested against recorded shapes and the fixture transport, never a live site. New P35 server calls (`get_group_by_count`, `get_sidebar_stats`, `save_listview_settings`) have SIMULATED handlers only.
+
+
+## 0.11.0-rc.3 additions (all opt-in)
+- `bulk.rowGuard(kind, row, name)` — the host's veto per checked document (a reason or `true` leaves it out; never sent;
+  named in the outcome line). `row` is `undefined` for a document whose row is not loaded. `bulk.docstatusAware` — Submit
+  only drafts, Cancel only submitted. `bulk.tagsMethod` — the app's permission-checked Add Tags method. `BulkOutcome.skipped`.
+- `menuTargets` — strict setup entries: Import, User Permissions, Role Permissions and Customize show only with the right
+  AND a host destination (URL, `{ onSelect }`, `false`); without `menuTargets` Desk's URLs as before.
+- `create.quickEntry: false` — "Add" always goes to `onOpenFullForm` (the host's own flow).
+- A like from the list also updates the cached document (an open record page shows it).
+- `linkTitleDoctypes` (or `FrappeProvider linkTitleDoctypes`, Desk's `boot.link_title_doctypes`): Link cells show the linked
+  record's title (`show_title_field_in_link`); the stored name stays the filter / sort value.
+- Server saved filters show only the user's own and global filters, and never delete another user's (P36 F3).
+- Row checkboxes need `bulk` or `selectable`; `selectionMode` alone does not turn selection on.
