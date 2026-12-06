@@ -152,7 +152,7 @@ export type { ListViewProps, ListViewControls, RowAction } from "./list/ListView
 export { useListState } from "./list/useListState";
 export type { UseListStateOptions, ListQueryState, ListState } from "./list/useListState";
 export { ListTable, GroupedListTable, DefaultCell } from "./list/parts/ListTable";
-export type { ListTableProps, ListLikeConfig } from "./list/parts/ListTable";
+export type { ListTableProps, ListLikeConfig, ListActivity } from "./list/parts/ListTable";
 export { FilterBuilder, FilterValueInput } from "./list/parts/FilterBuilder";
 export type { FilterBuilderProps, LoadOptions } from "./list/parts/FilterBuilder";
 export { SavedFilters, ColumnManager, QuickFilters, SortMenu, GroupByMenu } from "./list/parts/Toolbar";

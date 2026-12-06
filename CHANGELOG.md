@@ -6,6 +6,26 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.17 — Desk's header count, row activity and row checkboxes on every Frappe list
+
+Owner decisions 2026-12-06:
+- `FrappeListView`: row checkboxes and Desk's Actions on every list by default — `bulk` defaults to `{}` (the actions the
+  user's own rights allow). `bulk={false}` = none (no checkboxes unless `selectable`). **Visual change** for lists that
+  passed no `bulk`.
+- `FrappeListView` ⋯ menu: **Customize** (Desk's Customize Form) is offered to the `Administrator` user only, no longer to
+  every System Manager. User Permissions, Role Permissions Manager and List Settings: unchanged.
+
+- `FrappeListView`: Desk's "20 of 24" before the header heart, and each row's last modified (Desk's short form, "1 w")
+  and comment count ("💬 0 ·") before its heart (list_view.js:658-684, 946-998). Read in the site's system time zone;
+  comment counts follow `disable_comment_count`, the count `disable_count`; a capped "1,000+" counts exactly on click.
+- The rows never wait for the count: while it is counted (first load, a filter change, an exact count) the header shows
+  a placeholder and the footer "Total: Counting…", and Next stays enabled. A count that fails no longer replaces the
+  rows with an error; the list stays, without a total.
+- `ListTable` / `ListView`: the last cell (heart) is also drawn for `activity` alone, wider (no fixed `w-10`) when it
+  carries activity; its header cell has `data-list-end`. Without `like` and `activity`: unchanged.
+- Additive: `FrappeListView bulk={false}`, `ListView totalPending` (no "Select all matching" while the total is counted), `ListView activity` / `ListTableProps.activity` (`ListActivity`: `header`, `row`), `datetimeEpoch` in the
+  Frappe format service, messages `listCountOf`, `listCounting`, `listAgo*`.
+
 ## 0.11.0-dev.16 — the record menu and the family Create follow the same rule
 
 - `FrappeRecordMenu` / `FrappeForm` menu: with the rights known, Duplicate, Rename and Delete the user may not use stay

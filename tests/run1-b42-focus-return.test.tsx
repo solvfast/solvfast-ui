@@ -115,7 +115,7 @@ describe("B-42 Frappe list dialogs (SIMULATED)", () => {
       </ThemeProvider>,
     );
   }
-  const rows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].filter((tr) => tr.querySelectorAll("td").length > 1);
+  const rows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].filter((tr) => !tr.hasAttribute("aria-hidden") && tr.querySelectorAll("td").length > 1);
 
   for (const [entry, name] of [["Export", /^\s*Export\s*$/], ["Export as report", /Export as report/], ["List Settings", /List Settings/]] as const) {
     it(`⋯ → ${entry} → Escape: focus is back on the ⋯ trigger`, async () => {

@@ -17,7 +17,7 @@ import { useLocale } from "../theme/ThemeProvider";
 import type { ColumnDef } from "./model/columns";
 import { FilterBuilder, type LoadOptions } from "./parts/FilterBuilder";
 import { BulkActionBar, ListActionsMenu, ListPagination, resolveBulkActions, type BulkAction, type BulkActionContext } from "./parts/ListFooter";
-import { GroupedListTable, ListTable, type ListLikeConfig } from "./parts/ListTable";
+import { GroupedListTable, ListTable, type ListActivity, type ListLikeConfig } from "./parts/ListTable";
 import { ColumnManager, GroupByMenu, QuickFilters, SavedFilters, SortMenu } from "./parts/Toolbar";
 import { useListState, type UseListStateOptions } from "./useListState";
 import type { FiscalYear, Operator } from "./model/filters";
@@ -54,6 +54,8 @@ export interface ListViewControls {
 export interface ListViewProps<T> extends UseListStateOptions<T> {
   /** Desk's Like heart per row and "Liked by me" header toggle (`ListTable`'s `like`). */
   like?: ListLikeConfig<T>;
+  /** Desk's header count and row activity in the last cell, before the heart (`ListTable`'s `activity`). */
+  activity?: ListActivity<T>;
   onRowClick?: (row: T) => void;
   rowClassName?: (row: T) => string | undefined;
   rowActions?: RowAction<T>[];
@@ -108,6 +110,8 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
   onLoadMore?: () => void;
   /** Server mode: text shown instead of the numeric total (e.g. "1,000+", or "" when the count is off). */
   totalLabel?: string;
+  /** Server mode: the total is still being counted — no "Select all matching" until it is known. */
+  totalPending?: boolean;
   /** Server mode: more rows may follow the current page even though `total` says otherwise (capped or unknown count). */
   hasMore?: boolean;
   /** Empty list with nothing filtered: a button under the message (e.g. "Create your first …"). */
@@ -195,8 +199,8 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
 export function ListView<T>(props: ListViewProps<T>) {
   const { t } = useLocale();
   const {
-    like, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
-    emptyMessage, toolbarActions, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout, savedFiltersGlobal,
+    like, activity, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
+    emptyMessage, toolbarActions, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout, savedFiltersGlobal,
   } = props;
   const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
   const totalsCfg = props.totals ? (props.totals === true ? {} : props.totals) : null;
@@ -213,11 +217,11 @@ export function ListView<T>(props: ListViewProps<T>) {
   const tableProps = {
     selectionHeader: selectable && selectionMode === "header" ? {
       count: s.selected.size, onClear: s.clearSelection,
-      matching: selectAllMatching && !s.grouped ? { total: s.total, label: totalLabel || undefined, active: s.allMatching, onSelect: s.selectAllMatching } : undefined,
+      matching: selectAllMatching && !s.grouped && !totalPending ? { total: s.total, label: totalLabel || undefined, active: s.allMatching, onSelect: s.selectAllMatching } : undefined,
     } : undefined,
     layout,
     totals: totalsCfg && s.showTotals ? { rows: s.totalRows, label: totalsCfg.label } : undefined,
-    columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowClassName, like,
+    columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowClassName, like, activity,
     selection: selectable ? { isSelected: s.isSelected, toggleRow: s.toggleRow, setRowsSelected: s.setRowsSelected } : undefined,
     loading, error, onRetry,
     // Desk (list_view.js:497-537): "no matching records" (with a way out) is not "you have none yet" (with the create action)

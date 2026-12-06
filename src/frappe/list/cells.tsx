@@ -10,6 +10,8 @@ import { getIndicator, type IndicatorConfig } from "./indicator";
 import { commentCount, type ReportviewUser } from "./reportview";
 import { useLocale } from "../../theme/ThemeProvider";
 import { DOCSTATUS_DESCRIPTION_KEY, toDocStatus } from "../../record/docstatus";
+import { fmt } from "../../record/format";
+import { absoluteTime } from "../../record/Timeline";
 
 const parseList = (v: unknown): string[] => { try { const l = JSON.parse(String(v || "[]")) as unknown; return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
@@ -107,6 +109,59 @@ export function LikesCell({ value }: { value: unknown }) {
   const users = parseList(value);
   if (!users.length) return <span className="text-muted-foreground">—</span>;
   return <span className="inline-flex items-center gap-1 text-sm" title={users.join(", ")} dir="ltr"><Heart className="h-3.5 w-3.5 fill-current text-destructive" aria-hidden />{users.length}</span>;
+}
+
+type ShortTimeKey = "listAgoNow" | "listAgoMinutes" | "listAgoHours" | "listAgoDays" | "listAgoWeeks" | "listAgoMonths" | "listAgoYears";
+/** Frappe's prettyDate short form (pretty_date.js:23-43), what Desk's list rows show for `modified`. */
+export function deskShortTime(at: number, t: (key: ShortTimeKey) => string, now: number = Date.now()): string {
+  const diff = (now - at) / 1000;
+  const n = new Date(now); const d = new Date(at);
+  const dayDiff = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86_400_000);
+  if (Number.isNaN(dayDiff) || dayDiff < 0) return "";
+  if (dayDiff === 0) {
+    if (diff < 60) return t("listAgoNow");
+    if (diff < 3600) return fmt(t("listAgoMinutes"), Math.floor(diff / 60));
+    return fmt(t("listAgoHours"), Math.floor(diff / 3600));
+  }
+  if (dayDiff < 7) return fmt(t("listAgoDays"), dayDiff);
+  if (dayDiff < 31) return fmt(t("listAgoWeeks"), Math.floor(dayDiff / 7));
+  if (dayDiff < 365) return fmt(t("listAgoMonths"), Math.floor(dayDiff / 30));
+  return fmt(t("listAgoYears"), Math.floor(dayDiff / 365));
+}
+
+/** Desk's row activity before the heart (list_view.js:946-998): last modified, then the comment count and a dot.
+ *  `comments` undefined = comment counts are off (List View Settings). */
+export function RowActivity({ at, comments }: { at: number; comments?: number }) {
+  const { t, language } = useLocale();
+  const when = Number.isNaN(at) ? "" : deskShortTime(at, t);
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground" data-row-activity="">
+      {when && <span title={absoluteTime(at, language)} data-modified="">{when}</span>}
+      {comments !== undefined && (
+        <>
+          <span className="inline-flex items-center gap-1" title={t("listComments")} data-comment-count={comments}>
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden /><span dir="ltr" className="tabular-nums">{comments > 99 ? "99+" : comments}</span>
+          </span>
+          <span aria-hidden>·</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Desk's header count (list_view.js:658-684, 1001-1030): "20 of 24", the total a placeholder while it is counted, so
+ *  the rows never wait for it; a capped total ("1,000+") is a button that counts exactly. */
+export function ListCount({ shown, total, counting, onExact }: { shown: string; total: string; counting: boolean; onExact?: () => void }) {
+  const { t } = useLocale();
+  const [before, after = ""] = t("listCountOf").replace("{shown}", shown).split("{total}");
+  const value = counting ? <span role="status" aria-label={t("listCounting")} title={t("listCounting")} className="sf-skeleton-shimmer inline-block h-3 w-6 rounded-md align-middle" />
+    : onExact ? <button type="button" className="rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={t("listCountExact")} onClick={onExact}>{total}</button>
+    : total;
+  return (
+    <span className="whitespace-nowrap text-xs font-normal normal-case tracking-normal tabular-nums" aria-busy={counting || undefined} data-list-count={counting ? "counting" : total}>
+      {before}{value}{after}
+    </span>
+  );
 }
 
 export interface RowMetaColumnOptions {

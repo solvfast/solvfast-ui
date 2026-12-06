@@ -17,17 +17,17 @@ import { FrappeError, type DocMeta, type FrappeClient } from "./client";
 import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
-import { parseTags, rowMetaColumns } from "./list/cells";
+import { ListCount, parseTags, RowActivity, rowMetaColumns } from "./list/cells";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
 import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
-import { formatValue, type FormatContext } from "./services/format";
+import { datetimeEpoch, formatValue, type FormatContext } from "./services/format";
 import { useFormatContext } from "./FrappeProvider";
 import type { DocPerm, MetaBundle, RealtimePort } from "./contract";
 import { useListRealtime } from "./list/realtime";
 import { rolePermissions } from "./services/permissions";
 import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
-import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
+import { commentCount, COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
 import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields } from "./list/settings";
 import { filtersToUrl, parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
 import { reportExportFields } from "./list/reportExport";
@@ -402,7 +402,12 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     const merged = Object.assign({}, ...(list.data?.pages.map((p) => p.userInfo) ?? []));
     if (Object.keys(merged).length) setUserInfo((prev) => (sameJson(prev, { ...prev, ...merged }) ? prev : { ...prev, ...merged }));
   }, [list.data]);
-  const err = m.error ?? list.error ?? count.error;
+  // The count runs beside the rows and never holds them up: while it is counted (or recounted after a filter change)
+  // the header and footer show a placeholder, and a count that fails leaves the rows on screen without a total.
+  const err = m.error ?? list.error;
+  const counting = !countOff && !count.error && (count.isPending || count.isPlaceholderData);
+  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const countText = count.data?.capped ? `${countNumber(count.data.count - 1)}+` : countNumber(count.data?.count ?? rows.length);
   // A list still loading after a few seconds asks again for what it is waiting on (a request may have gone unanswered);
   // a little later it offers Reload, which drops the list's requests and remounts it — what a page refresh would do.
   const loadingNow = !err && (m.loading || !state || list.isPending);
@@ -498,9 +503,16 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       rows,
       total: count.data?.count ?? rows.length,
       // Desk: "1,000+" at the 1001 bound (click to count exactly); no count at all when List View Settings disable it
-      totalLabel: countOff ? "" : count.data?.capped ? `${(count.data.count - 1).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}+` : undefined,
-      hasMore: countOff || !!count.data?.capped,
-      onTotalClick: count.data?.capped ? () => setExactCount(true) : undefined,
+      totalLabel: countOff || count.error ? "" : counting ? t("listCounting") : count.data?.capped ? countText : undefined,
+      totalPending: counting,
+      hasMore: countOff || counting || !!count.error || !!count.data?.capped,
+      onTotalClick: count.data?.capped && !counting ? () => setExactCount(true) : undefined,
+      // Desk's "20 of 24" before the header heart, and each row's last modified · comment count before its heart
+      activity: {
+        header: countOff || count.error || list.isPending ? undefined
+          : <ListCount shown={countNumber(rows.length)} total={countText} counting={counting} onExact={count.data?.capped && !counting ? () => setExactCount(true) : undefined} />,
+        row: (row: T) => <RowActivity at={datetimeEpoch((row as Row).modified, formatCtx)} comments={commentsOff ? undefined : commentCount(row as Row)} />,
+      },
       loading: loadingNow && !slow,
       // FrappeErrorState: the server's message and one action per error kind (Retry only when retrying can help)
       error: err ? <FrappeErrorState error={err} onRetry={() => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } }} />

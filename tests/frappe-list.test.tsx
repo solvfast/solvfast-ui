@@ -64,14 +64,14 @@ describe("rows through reportview.get", () => {
     mount(mock.transport, { columnLimit: false }); // uncapped set; Desk's width cap is tested in list-query
     await waitFor(() => expect(bodyRows()).toHaveLength(5));
     expect(calls(mock, "frappe.client.get_list")).toHaveLength(0);
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim())).toEqual(["Description", "Status", "Priority", "Due Date", "Reference Type"]) // Desk: the subject (title field) always comes first;
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim())).toEqual(["Description", "Status", "Priority", "Due Date", "Reference Type"]) // Desk: the subject (title field) always comes first;
   });
 
   it("rowMeta: assignees (avatars with the response's user_info), comment count from with_comment_count, likes", async () => {
     const mock = withMeta();
     mount(mock.transport, { rowMeta: true });
     await waitFor(() => expect(bodyRows()).toHaveLength(5));
-    const heads = [...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim());
+    const heads = [...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim());
     expect(heads).toEqual(expect.arrayContaining([en("listAssigned"), en("listComments"), en("listLikes")]));
     // full names from user_info, one per avatar
     const first = bodyRows().find((r) => [...r.querySelectorAll("[data-assignee]")].map((a) => a.getAttribute("aria-label")).join() === "sara,omar")!;
@@ -86,7 +86,7 @@ describe("rows through reportview.get", () => {
     const mock = withMeta();
     mount(mock.transport, { rowMeta: { assignees: true }, columnLimit: false });
     await waitFor(() => expect(bodyRows()).toHaveLength(5));
-    const heads = [...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim());
+    const heads = [...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim());
     expect(heads).toContain(en("listAssigned"));
     expect(heads).not.toContain(en("listComments"));
     expect(heads).not.toContain(en("listLikes"));
@@ -98,7 +98,7 @@ describe("rows through reportview.get", () => {
     mount(mock.transport, { rowMeta: true });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     expect(calls(mock, "frappe.desk.reportview.get").at(-1)!.args).toMatchObject({ with_comment_count: 0 });
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim())).not.toContain(en("listComments"));
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim())).not.toContain(en("listComments"));
     expect(calls(mock, "frappe.desk.reportview.get_count")).toHaveLength(0);
     expect(screen.queryByText(/Total:/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Next page" })); // page count unknown: next is offered while pages are full
@@ -112,9 +112,29 @@ describe("rows through reportview.get", () => {
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     await screen.findByText("Total: 1,000+");
     expect(calls(mock, "frappe.desk.reportview.get_count").at(-1)!.args.limit).toBe(1001);
-    fireEvent.click(screen.getByTitle(en("listCountExact")));
+    expect(document.querySelector("[data-list-count]")?.textContent).toBe("20 of 1,000+");
+    fireEvent.click(screen.getAllByTitle(en("listCountExact"))[0]);
     await screen.findByText("Total: 1200");
+    expect(document.querySelector("[data-list-count]")?.textContent).toBe("20 of 1,200");
     expect(calls(mock, "frappe.desk.reportview.get_count").at(-1)!.args.limit).toBeUndefined();
+  });
+});
+
+describe("exact count keeps the page", () => {
+  it("on page 2, clicking “1,000+” recounts without leaving the page", async () => {
+    const rows = Array.from({ length: 1200 }, (_, i) => ({ ...todoRows()[i % 45], name: `r${i}` }));
+    const mock = createMockFrappe({ rows });
+    mount(mock.transport);
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    await screen.findByText("Total: 1,000+");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(calls(mock, "frappe.desk.reportview.get").at(-1)!.args.start).toBe(20));
+    const n = calls(mock, "frappe.desk.reportview.get").length;
+    fireEvent.click(screen.getAllByTitle(en("listCountExact"))[0]);
+    await screen.findByText("Total: 1200");
+    await pause();
+    expect(calls(mock, "frappe.desk.reportview.get").slice(n).every((c) => c.args.start === 20)).toBe(true);
+    expect(document.querySelector("[data-list-count]")?.textContent).toBe("20 of 1,200");
   });
 });
 
@@ -592,7 +612,7 @@ describe("User links show full names; number and date cells never wrap", () => {
     const mock = createMockFrappe();
     mount(mock.transport, { columnLimit: false }); // uncapped set; Desk's width cap is tested in list-query
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    const dateCell = [...document.querySelectorAll("tbody td span[dir=ltr]")][0];
+    const dateCell = [...document.querySelectorAll("tbody td:not([data-like-cell]) span[dir=ltr]")][0];
     expect(dateCell?.className).toContain("whitespace-nowrap");
   });
 });
@@ -602,7 +622,7 @@ describe("Desk's list conventions: subject first, empty states, selection bar pl
     const mock = createMockFrappe();
     mount(mock.transport);
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim()).slice(0, 2)).toEqual(["Description", "Status"]);
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim()).slice(0, 2)).toEqual(["Description", "Status"]);
   });
   it("empty: 'you haven't created a …' + the create action; with filters: 'no … found' + Clear filters", async () => {
     const mock = createMockFrappe({ rows: [] });
@@ -629,5 +649,66 @@ describe("Desk's list conventions: subject first, empty states, selection bar pl
     const bar = await screen.findByRole("region", { name: /1/ });
     const table = document.querySelector("table")!;
     expect(bar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("Desk's header count and row activity (list_view.js:658-684, 946-998)", () => {
+  const stamp = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.000000`; };
+
+  it("the rows never wait for the count: a placeholder in the header and footer until it answers, then “20 of 45”", async () => {
+    const mock = createMockFrappe();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    mount(async (method, args) => { if (method === "frappe.desk.reportview.get_count") await gate; return mock.transport(method, args); });
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(document.querySelector("[data-list-count]")?.getAttribute("data-list-count")).toBe("counting");
+    expect(document.querySelector("[data-list-count]")?.textContent).toBe("20 of ");
+    expect(screen.getByText(`Total: ${en("listCounting")}`)).toBeTruthy();
+    release();
+    await waitFor(() => expect(document.querySelector("[data-list-count]")?.textContent).toBe("20 of 45"));
+    expect(screen.getByText("Total: 45")).toBeTruthy();
+  });
+
+  it("a count that fails leaves the rows on screen, without a total", async () => {
+    const mock = createMockFrappe();
+    mount(async (method, args) => { if (method === "frappe.desk.reportview.get_count") throw new Error("timeout"); return mock.transport(method, args); });
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    await pause();
+    expect(bodyRows()).toHaveLength(20);
+    expect(document.querySelector("[data-list-count]")).toBeNull();
+  });
+
+  it("each row shows its last modified (short form) and comment count before the heart", async () => {
+    const now = Date.now();
+    const rows = [
+      { ...todoRows()[0], name: "a", modified: stamp(now - 15 * 86_400_000), _comments: JSON.stringify([{ name: "c1" }, { name: "c2" }]) },
+      { ...todoRows()[1], name: "b", modified: stamp(now - 5 * 60_000), _comments: null },
+    ];
+    mount(createMockFrappe({ rows }).transport, {}, "ToDo", { user: "sara@example.com" });
+    await waitFor(() => expect(bodyRows()).toHaveLength(2));
+    const activity = [...document.querySelectorAll("[data-row-activity]")];
+    expect(activity.map((a) => a.querySelector("[data-modified]")?.textContent)).toEqual(["5 m", "2 w"]); // modified desc
+    expect(activity.map((a) => a.querySelector("[data-comment-count]")?.textContent)).toEqual(["0", "2"]);
+    expect(activity[0].closest("td")?.querySelector("[aria-pressed]")).toBeTruthy(); // the heart shares the cell
+  });
+
+  it("comment counts follow List View Settings (disable_comment_count)", async () => {
+    mount(createMockFrappe({ listSettings: { disable_comment_count: 1 } }).transport);
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(document.querySelector("[data-row-activity] [data-modified]")).toBeTruthy();
+    expect(document.querySelector("[data-comment-count]")).toBeNull();
+  });
+});
+
+describe("row checkboxes on every list (Desk), 0.11.0-dev.17", () => {
+  it("on by default with Desk's actions; bulk={false} turns them off", async () => {
+    const first = mount(createMockFrappe().transport);
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(bodyRows()[0].querySelector('[role="checkbox"]')).toBeTruthy();
+    expect(document.querySelector("thead [data-list-select]")).toBeTruthy();
+    first.unmount();
+    mount(createMockFrappe().transport, { bulk: false });
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(bodyRows()[0].querySelector('[role="checkbox"]')).toBeNull();
   });
 });

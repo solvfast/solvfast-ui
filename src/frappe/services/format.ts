@@ -245,16 +245,30 @@ function zoneParts(epochMs: number, timeZone: string): Parts {
 }
 const asUtc = (p: Parts) => Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
 
+function instantIn(p: Parts, zone: string): number {
+  const guess = asUtc(p);
+  const instant = guess - (asUtc(zoneParts(guess, zone)) - guess);
+  return guess - (asUtc(zoneParts(instant, zone)) - instant);
+}
+
 /** Wall time in `from` → wall time in `to` (Intl only, no dependency). */
 export function convertZone(p: Parts, from: string, to: string): Parts {
   try {
-    const guess = asUtc(p);
-    let instant = guess - (asUtc(zoneParts(guess, from)) - guess);
-    instant = guess - (asUtc(zoneParts(instant, from)) - instant);
-    return zoneParts(instant, to);
+    return zoneParts(instantIn(p, from), to);
   } catch {
     return p; // unknown zone name: no conversion
   }
+}
+
+/** A stored Datetime (system time zone) → epoch ms, as Desk's `convert_to_user_tz` before `prettyDate`; browser-local
+ *  when the system zone is unknown. NaN when unparsable. */
+export function datetimeEpoch(value: unknown, ctx: FormatContext = {}): number {
+  const p = value ? parseDate(String(value)) : null;
+  if (!p) return NaN;
+  const local = () => new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime();
+  const system = ctx.timeZone?.system;
+  if (!system) return local();
+  try { return instantIn(p, system); } catch { return local(); }
 }
 
 /**

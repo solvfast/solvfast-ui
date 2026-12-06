@@ -37,7 +37,7 @@ import { newDoc, type DefaultsContext } from "./form/model/defaults";
 import { quickEntryFields } from "./form/model/quickEntry";
 
 type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange" | "loading" | "error" | "onRetry" | "onLoadMore"
-  | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like";
+  | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like" | "activity" | "totalPending";
 
 export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>, FrappeListOptions<T> {
   /** Default: the document `name`. */
@@ -60,6 +60,8 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * Desk's Actions on the selection, in Desk's order (`list_view.js:2088-2128`): Edit, Export, Assign To, Clear
    * Assignment, Apply Assignment Rule, Add Tags, Print, Submit, Cancel, Delete, then the workflow's actions — each offered
    * only when `permissions` allow it (Export always). Turns `selectable` on. Runs next to the app's own `bulkActions`.
+   * Default (0.11.0-dev.17): on, as in Desk — every list has its row checkboxes and the Actions the user's rights allow;
+   * `false` = no Desk actions (and no checkboxes unless `selectable`).
    * `bulk.print` passes the site's Print Settings and a background-print task subscriber; `bulk.hasWorkflow` defaults to
    * the DocType's active Workflow (`__workflow_docs`).
    *
@@ -72,7 +74,7 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * Assignment's confirmation clears it too (Desk's reject action). `selectionMode="bar"` (opt-in, not Desk) shows the
    * same actions as buttons in a bar above the table.
    */
-  bulk?: FrappeBulkOptions;
+  bulk?: FrappeBulkOptions | false;
   /** Offers "Create your first {DocType}" in the empty list — only when the user may create (level-0 `create`, from
    *  `session.roles`; unknown rights → not offered, rule 9). */
   onCreate?: () => void;
@@ -118,8 +120,8 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * P35 — Desk's other menu entries (list_view.js:1714-1785), each on by default and offered only to System Managers
    * (the Administrator user included): `userPermissions` (`/app/user-permission?allow=<doctype>`), `rolePermissions`
    * (`/app/permission-manager?doctype=<doctype>`), `customize` (`/app/customize-form?doc_type=<doctype>`, or the DocType
-   * form for a custom DocType — Desk gates it on creating Custom Field and Property Setter, which stock Frappe grants to
-   * System Manager / Administrator only), `listSettings` (the List Settings dialog, `save_listview_settings`). `false`
+   * form for a custom DocType; since 0.11.0-dev.17 offered to the Administrator user only, as it leaves the app for
+   * Desk), `listSettings` (the List Settings dialog, `save_listview_settings`). `false`
    * turns one off; `menu={false}` turns every entry off.
    */
   menu?: boolean | { import?: boolean; export?: boolean; reportExport?: boolean; userPermissions?: boolean; rolePermissions?: boolean; customize?: boolean; listSettings?: boolean };
@@ -231,11 +233,15 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // Desk: `frappe.user_roles.includes("System Manager")` (list_view.js:1714-1733, 1772-1776); Customize needs create on
   // Custom Field + Property Setter (:1735-1754) — System Manager / Administrator in stock Frappe
   const sysManager = actsAsSystemManagerFor(session) && !!f.bundle;
+  // Customize opens Desk's Customize Form: offered to the Administrator only (owner decision 2026-12-06), not to every
+  // System Manager as in Desk
+  const administrator = session?.user === "Administrator" && !!f.bundle;
+  const bulkOn = bulk === false ? undefined : bulk ?? {};
   const navEntries = ([
     ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), userPermissionsUrl(doctype)],
     ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), rolePermissionsUrl(doctype)],
     ["customize", menuOn.customize, t("listMenuCustomize"), customizeUrl(doctype, !!(f.bundle?.meta as { custom?: unknown } | undefined)?.custom)],
-  ] as const).filter(([, on]) => on !== false && sysManager);
+  ] as const).filter(([key, on]) => on !== false && (key === "customize" ? administrator : sysManager));
   const showListSettings = menuOn.listSettings !== false && sysManager && !!f.meta;
   const [listSettingsOpen, setListSettingsOpen] = React.useState(false);
   const navigate = (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => {
@@ -259,7 +265,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // header Actions menu (default) or the opt-in bar, the dialogs and the outcome line
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<T>({
-    client: c, doctype, meta: f.meta, bundle: f.bundle, perms, allowEdit: !!f.settings?.allow_edit, rows: (data.rows ?? []) as T[], rowKey: effectiveRowKey, bulk,
+    client: c, doctype, meta: f.meta, bundle: f.bundle, perms, allowEdit: !!f.settings?.allow_edit, rows: (data.rows ?? []) as T[], rowKey: effectiveRowKey, bulk: bulkOn,
     exportAction: showExport ? { label: L.exportEntry, open: setExporting, denied: exportDenied } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
@@ -378,7 +384,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       // the DocType's description under the first-record message
       emptyFilteredAction={rest.emptyFilteredAction ?? (mayCreate && startCreate ? { label: t("formCreateNew").replace("{doctype}", doctypeLabel), onClick: startCreate } : undefined)}
       emptyDescription={rest.emptyDescription ?? (f.bundle?.meta.description ? f.translate(String(f.bundle.meta.description), null) : undefined)}
-      selectable={rest.selectable ?? (bulk ? true : undefined)}
+      selectable={rest.selectable ?? (bulkOn ? true : undefined)}
       primaryAction={rest.primaryAction ?? addButton}
       pageSizes={rest.pageSizes ?? DESK_PAGE_SIZES}
       // Desk offers "Is Global" to System Managers / the Administrator only (list_filter.js:6)

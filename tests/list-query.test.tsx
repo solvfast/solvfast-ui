@@ -190,7 +190,7 @@ function mountHook(transport: FrappeTransport, props: Partial<FrappeListOptions<
     </ThemeProvider>,
   );
 }
-const headers = () => [...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim());
+const headers = () => [...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim());
 const setWidth = (w: number) => act(() => { Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: w }); window.dispatchEvent(new Event("resize")); });
 
 // ---------------------------------------------------------------------------------------------------------------------

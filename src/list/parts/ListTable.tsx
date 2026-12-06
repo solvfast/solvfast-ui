@@ -84,6 +84,11 @@ export interface ListLikeConfig<T> {
   filter?: { active: boolean; onChange: (active: boolean) => void };
 }
 
+export interface ListActivity<T> {
+  header?: React.ReactNode;
+  row?: (row: T) => React.ReactNode;
+}
+
 export interface ListTableProps<T> {
   columns: ColumnDef<T>[];
   rows: T[];
@@ -106,6 +111,9 @@ export interface ListTableProps<T> {
   partial?: boolean;
   /** Desk's Like heart and "Liked by me" toggle (omit: no extra column, markup unchanged). */
   like?: ListLikeConfig<T>;
+  /** Desk's activity in the same last cell, before the heart (list_view.js:729-735, 946-998): `header` in the header
+   *  row (the count, "20 of 24"), `row` in each row (last modified, comment count). Hidden below 768 px with the heart. */
+  activity?: ListActivity<T>;
   /**
    * Desk's header in selection mode (list_view.js:1613-1634, 740-760): with `count > 0` the column titles give way to
    * "{n} items selected" and a Clear button, in the same header row (no extra row). Omit: the header never changes.
@@ -189,7 +197,7 @@ function usePhone(enabled: boolean): boolean {
  */
 export function ListTable<T>({
   columns, rows, rowKey, sort, onSortToggle, onRowClick, rowClassName, selection, loading, error, onRetry, empty, className,
-  groups, partial, like, selectionHeader, layout = "table", totals,
+  groups, partial, like, activity, selectionHeader, layout = "table", totals,
 }: ListTableProps<T>) {
   const { language, t } = useLocale();
   const phone = usePhone(layout === "auto");
@@ -198,8 +206,9 @@ export function ListTable<T>({
   const toggleGroup = (key: string) => setCollapsed((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
   const shown = groups ? groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.rows)) : rows;
   const any = groups ? groups.some((g) => g.rows.length > 0) : rows.length > 0;
-  const colCount = Math.max(columns.length, 1) + (selection ? 1 : 0) + (like ? 1 : 0);
-  const likeCell = "hidden w-10 px-2 md:table-cell";
+  const endCell = !!(like || activity);
+  const colCount = Math.max(columns.length, 1) + (selection ? 1 : 0) + (endCell ? 1 : 0);
+  const likeCell = cn("hidden px-2 md:table-cell", activity ? "w-px whitespace-nowrap" : "w-10");
   const allOn = !!selection && shown.length > 0 && shown.every((r) => selection.isSelected(r));
   const someOn = !!selection && !allOn && shown.some((r) => selection.isSelected(r));
 
@@ -298,10 +307,13 @@ export function ListTable<T>({
             {linked(c, row, c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />)}
           </td>
         ))}
-        {like && (
-          <td className={cn(likeCell, "py-2")} onClick={(e) => e.stopPropagation()} data-like-cell="">
-            <LikeToggle liked={like.isLiked(row)} title={like.likedByTitle?.(row)} disabled={like.disabled?.(row)}
-              onToggle={(next) => like.onToggle(row, next)} onError={(err) => like.onError?.(err, row)} />
+        {endCell && (
+          <td className={cn(likeCell, "py-2")} onClick={like ? (e) => e.stopPropagation() : undefined} data-like-cell="">
+            <div className="flex items-center justify-end gap-2">
+              {activity?.row?.(row)}
+              {like && <LikeToggle liked={like.isLiked(row)} title={like.likedByTitle?.(row)} disabled={like.disabled?.(row)}
+                onToggle={(next) => like.onToggle(row, next)} onError={(err) => like.onError?.(err, row)} />}
+            </div>
           </td>
         )}
       </tr>
@@ -321,7 +333,7 @@ export function ListTable<T>({
                 aria-label={t("selectGroup").replace("{group}", g.label)} />
             </td>
           )}
-          <td colSpan={Math.max(columns.length, 1) + (like ? 1 : 0)} className="px-4 py-2">
+          <td colSpan={Math.max(columns.length, 1) + (endCell ? 1 : 0)} className="px-4 py-2">
             <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={open} className="flex items-center gap-2 rounded-md text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4 rtl:rotate-180" />}
               <span>{g.label}</span>
@@ -425,12 +437,12 @@ export function ListTable<T>({
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               {selection && (
-                <th className="w-10 px-3 py-2.5">
+                <th className="w-10 px-3 py-2.5" data-list-select="">
                   <Checkbox checked={allOn ? true : someOn ? "indeterminate" : false} onCheckedChange={(c) => selection.setRowsSelected(shown, c === true)} aria-label={t("selectAll")} />
                 </th>
               )}
               {selecting && (
-                <th colSpan={Math.max(columns.length, 1) + (like ? 1 : 0)} className="px-4 py-1.5 text-start font-medium normal-case tracking-normal" data-selection-header="">
+                <th colSpan={Math.max(columns.length, 1) + (endCell ? 1 : 0)} className="px-4 py-1.5 text-start font-medium normal-case tracking-normal" data-selection-header="">
                   <SelectionHeaderContent count={selectionHeader!.count} onClear={selectionHeader!.onClear} matching={selectionHeader!.matching} allShownSelected={allOn} />
                 </th>
               )}
@@ -448,9 +460,11 @@ export function ListTable<T>({
                   </th>
                 );
               })}
-              {like && !selecting && (
-                <th className={cn(likeCell, "py-1.5")}>
-                  {like.filter ? (
+              {endCell && !selecting && (
+                <th className={cn(likeCell, "py-1.5")} data-list-end="">
+                  <div className="flex items-center justify-end gap-2">
+                  {activity?.header}
+                  {!like ? null : like.filter ? (
                     <button type="button" aria-pressed={like.filter.active} aria-label={t("likedByMe")} title={t("likedByMe")}
                       onClick={() => like.filter!.onChange(!like.filter!.active)}
                       className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -458,6 +472,7 @@ export function ListTable<T>({
                       <Heart className={cn("h-4 w-4", like.filter.active && "fill-current")} aria-hidden />
                     </button>
                   ) : <span className="sr-only">{t("like")}</span>}
+                  </div>
                 </th>
               )}
             </tr>
@@ -469,7 +484,7 @@ export function ListTable<T>({
                   <tr key={i} className="border-b border-border last:border-0" aria-hidden>
                     {selection && <td className="px-3 py-3" />}
                     {columns.map((c) => <td key={c.key} className="px-4 py-3"><Skeleton className="h-4 w-24" /></td>)}
-                    {like && <td className={likeCell} />}
+                    {endCell && <td className={likeCell} />}
                   </tr>
                 ))}
               {!loading && React.isValidElement(error) && (
@@ -508,7 +523,7 @@ export function ListTable<T>({
                     </td>
                   );
                 })}
-                {like && <td className={likeCell} />}
+                {endCell && <td className={likeCell} />}
               </tr>
             </tfoot>
           ) : null}

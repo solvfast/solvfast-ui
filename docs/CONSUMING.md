@@ -253,6 +253,11 @@ const columns: ColumnDef<Task>[] = [
 - **Frappe DocTypes:** `<FrappeListView doctype="ToDo" />` from `@solvfast/ui/frappe` fills all of the above from the
   DocType (columns, filters, quick filters, search, sort, link search, server paging, chunked grouping). Needs
   `@tanstack/react-query` ^5 and a page served by the Frappe site. See docs/FRAPPE.md.
+  Since 0.11.0-dev.17 it also draws Desk's "20 of 24" before the header heart and, on each row, the last modified
+  ("1 w") and comment count before the heart; the count loads beside the rows (a placeholder until it answers).
+  An app's own `ListView` can put its own content there with `activity={{ header, row }}`. Every `FrappeListView` has
+  row checkboxes and Desk's Actions (as the user's rights allow) unless it passes `bulk={false}`; Customize in the ⋯
+  menu is offered to the Administrator only.
 
 ## 5. Table, RadioGroup, Stepper and toasts
 ```tsx

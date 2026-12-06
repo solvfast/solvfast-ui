@@ -602,9 +602,17 @@ describe("LV.C9 saved filters on the server: per-save Is Global (System Manager 
 describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manager entries and List Settings", () => {
   const menuItems = async () => { openMenu(await screen.findByTestId("sf-list-menu")); return (await screen.findAllByRole("menuitem")).map((m) => m.textContent!.trim()); };
 
-  it("LV.J4 / LV.J5 / LV.J6 / LV.J11 a System Manager gets User Permissions, Role Permissions Manager, Customize, List Settings; each navigates to Desk's route", async () => {
+  it("LV.J6 owner decision 2026-12-06: a System Manager is not offered Customize (it leaves the app for Desk)", async () => {
+    mountSim(simBackend(), {});
+    await waitFor(() => expect(bodyRows()).toHaveLength(4));
+    const items = await menuItems();
+    expect(items).toEqual(expect.arrayContaining([t("listMenuUserPermissions"), t("listMenuRolePermissions"), t("listMenuListSettings")]));
+    expect(items).not.toContain(t("listMenuCustomize"));
+  });
+
+  it("LV.J4 / LV.J5 / LV.J6 / LV.J11 the Administrator gets User Permissions, Role Permissions Manager, Customize, List Settings; each navigates to Desk's route", async () => {
     const onNavigate = vi.fn();
-    mountSim(simBackend(), { onNavigate });
+    mountSim(simBackend(), { onNavigate }, { user: "Administrator", roles: ["Administrator", "System Manager"] });
     await waitFor(() => expect(bodyRows()).toHaveLength(4));
     const items = await menuItems();
     expect(items).toEqual(expect.arrayContaining([t("listMenuUserPermissions"), t("listMenuRolePermissions"), t("listMenuCustomize"), t("listMenuListSettings")]));
@@ -622,7 +630,7 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
   it("LV.J6 Customize on a custom DocType opens the DocType form (list_view.js:1745-1747); Import goes through onNavigate too", async () => {
     const onNavigate = vi.fn();
     const transport = createFixtureTransport({ meta: { Memo: [{ ...MEMO, custom: 1, allow_import: 1 } as DocTypeMeta] }, docs: { Memo: MEMOS, User: USERS }, user: "u@x.com" } as never);
-    mountSim(transport, { onNavigate });
+    mountSim(transport, { onNavigate }, { user: "Administrator", roles: ["Administrator", "System Manager"] });
     await waitFor(() => expect(bodyRows()).toHaveLength(4));
     openMenu(await screen.findByTestId("sf-list-menu"));
     fireEvent.click(await screen.findByRole("menuitem", { name: t("listMenuCustomize") }));
@@ -675,7 +683,7 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
     expect(transport.store.meta.Memo[0].fields.find((f) => f.fieldname === "amount")!.in_list_view).toBe(1);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(parsed(lastGet().fields)).toContain("amount"));
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent!.trim())).toEqual(["Title", "Status", "Amount"]);
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent!.trim())).toEqual(["Title", "Status", "Amount"]);
   });
 });
 
@@ -794,7 +802,7 @@ describe("LV.F8 / LV.F9 / LV.A9 test-only gaps (B gap 11)", () => {
     const transport = orders();
     mountSim(transport, { doctype: "Order" });
     await waitFor(() => expect(bodyRows()).toHaveLength(3));
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent!.trim())).toContain("Region");
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent!.trim())).toContain("Region");
     const quick = screen.getByRole("combobox", { name: "Region" });
     openMenu(quick);
     fireEvent.click(await screen.findByRole("option", { name: "South" }));

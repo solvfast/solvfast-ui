@@ -313,7 +313,7 @@ describe("FrappeListView (F31 data mode)", () => {
     // Desk's row source, with its standard row fields (docs 13 §1.2) and comment counts
     expect(lastList(mock)).toMatchObject({ doctype: "ToDo", fields: ["name", "description", "status", "priority", "date", "reference_type", "docstatus", "owner", "modified", "_assign", "_comments", "_liked_by", "_user_tags"], filters: [], or_filters: [], order_by: "modified desc", limit_start: 0, limit_page_length: 20, with_comment_count: 1, view: "List" });
     expect(lastCount(mock)).toEqual({ doctype: "ToDo", filters: [], or_filters: [], fields: [], limit: 1001 }); // capped count (Desk's count_upper_bound)
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim())).toEqual(["Description", "Status", "Priority", "Due Date", "Reference Type"]) // Desk: the subject (title field) always comes first;
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim())).toEqual(["Description", "Status", "Priority", "Due Date", "Reference Type"]) // Desk: the subject (title field) always comes first;
     for (const name of ["Status", "Priority", "Allocated To"]) expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0); // in_standard_filter
     expect(screen.getByText("Total: 45")).toBeTruthy();
   });
@@ -462,7 +462,7 @@ describe("FrappeListView (F31 data mode)", () => {
       fieldLabels: { status: { en: "Status", ar: "الحالة" }, priority: { en: "Priority", ar: "الأولوية" } },
     }, { lang: "ar" });
     await loaded();
-    expect([...document.querySelectorAll("thead th")].map((h) => h.textContent?.trim()).slice(0, 3)).toEqual(["المهمة", "الحالة", "الأولوية"]);
+    expect([...document.querySelectorAll("thead th:not([data-list-end]):not([data-list-select])")].map((h) => h.textContent?.trim()).slice(0, 3)).toEqual(["المهمة", "الحالة", "الأولوية"]);
     expect(bodyRows()[0].querySelector("td")!.textContent).not.toMatch(/<p>/);
     // the curated column's label also names the title field in the field picker (and the C2 search note)
     fireEvent.click(btn("تصفية"));
