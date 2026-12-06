@@ -6,6 +6,16 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.16 — the record menu and the family Create follow the same rule
+
+- `FrappeRecordMenu` / `FrappeForm` menu: with the rights known, Duplicate, Rename and Delete the user may not use stay
+  in the menu, **disabled** with a lock and the reason ("You don't have permission to delete this record", …) instead
+  of being left out. Rights unknown: left out, as before.
+- `FrappeNewFamilyRecord`: no create right on the chosen type's DocType → Create shown disabled with "You don't have
+  permission to create {type}".
+- Additive: `RecordMenuItem.denied`, `FormMenuInput.known`, `FormMenuEntry.deniedRight`,
+  `FrappeRecordMenu permissions.known`.
+
 ## 0.11.0-dev.15 — controls the user may not use are shown disabled, with the reason
 
 Owner decision 2026-12-06 (reverses Phase 27 #1 "Export always offered" and the hiding of Add / Save):

@@ -44,7 +44,7 @@ export interface FrappeRecordMenuProps {
   /** The form has unsaved changes (Reload asks first; Print warns). */
   dirty?: boolean;
   /** Rights. Default: `usePermissions(bundle, doc, docinfo)`. */
-  permissions?: { can(ptype: PermType): boolean };
+  permissions?: { can(ptype: PermType): boolean; /** true: entries the user may not use show disabled (default: left out). */ known?: boolean };
   printSettings?: PrintSettingsInput;
   onDuplicate?: (copy: FrappeDoc) => void;
   onRenamed?: (newName: string) => void;
@@ -103,13 +103,14 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const info = useRecordDocInfo(doc.__islocal ? undefined : doc.doctype, doc.name, props.docinfo);
   const own = usePermissions(bundle, doc, info.data);
   const can = props.permissions?.can ?? own.can;
+  const known = props.permissions ? props.permissions.known === true : own.known;
   const [dialog, setDialog] = React.useState<null | "rename" | "print" | "email" | "remind">(null);
   const [notice, setNotice] = React.useState("");
   const messages = useFrappeMessages();
   const roles = session?.user === "Administrator" ? [...(session.roles ?? []), "Administrator"] : session?.roles;
 
   const entries = formMenuItems({
-    meta, doc, can, dirty, printSettings, roles, exclude,
+    meta, doc, can, dirty, printSettings, roles, exclude, known,
     undo: props.undo ? { canUndo: props.undo.canUndo, canRedo: props.undo.canRedo } : undefined,
     has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew },
   });
@@ -147,6 +148,8 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const items: RecordMenuItem[] = [
     ...entries.map((e): RecordMenuItem => ({
       id: e.id, group: e.group, shortcut: e.shortcut, destructive: e.destructive, disabled: e.disabled,
+      denied: !!e.deniedRight,
+      disabledReason: e.deniedRight === "delete" ? t("rpNoDeleteRight") : e.deniedRight === "create" ? t("listNoCreateRight").replace("{doctype}", meta.name) : e.deniedRight ? t("rpNoWriteRight") : undefined,
       label: e.id === "new" ? fmt(t("r35New"), meta.name) : t(LABEL[e.id]),
       confirm: !e.confirm ? undefined
         : e.id === "delete" ? { title: fmt(t("r35DeleteConfirm"), deleteTitle), body: t("r35ConfirmBody"), confirmLabel: t("r35Delete") }

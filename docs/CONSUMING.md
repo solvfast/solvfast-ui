@@ -239,6 +239,7 @@ const columns: ColumnDef<Task>[] = [
   (no `session.roles`) refuse nothing; the server decides.
   - `FrappeListView` does it itself from the DocType's rights: "Add {DocType}", Export (menu, Actions, bar) and Import.
   - `FrappeForm` / `SayrRecordPage`: Save, the record's Edit and each section's Edit.
+  - The record menu (0.11.0-dev.16): Duplicate, Rename and Delete, with a lock; `FrappeNewFamilyRecord`'s Create.
   - `ListView` (an app's own data): `permissions={{ create: false, createDeniedReason? }}` disables `primaryAction` and
     the empty-state actions.
   - An app's own buttons: `const can = useCan("SRF Lead")` (`@solvfast/ui/frappe`) then

@@ -224,13 +224,15 @@ describe("P35 integration — FrappeForm menu + connections (SIMULATED)", () => 
     expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
   });
 
-  it("FV.K16 permission negative: a Viewer (read only) gets no Duplicate, Rename, Delete, Print, Email, Customize or New", async () => {
+  it("FV.K16 permission negative: a Viewer (read only) gets no Print, Email, Customize or New; Duplicate, Rename, Delete disabled with the reason", async () => {
     const t = site({ user: "viv@x.org", roles: ["Viewer"] });
     mount(t);
     await titleInput();
     const menu = await openMenu();
     const l = labels(menu);
-    for (const x of ["Duplicate", "Rename", "Delete", "Print", "Email", "Customize", "New Deal"]) expect(l).not.toContain(x);
+    for (const x of ["Print", "Email", "Customize", "New Deal"]) expect(l).not.toContain(x);
+    const off = within(menu).getAllByRole("menuitem").filter((m) => m.hasAttribute("data-denied")).map((m) => m.querySelector("span")!.textContent);
+    expect(off).toEqual(expect.arrayContaining(["Duplicate", "Rename", "Delete"]));
     expect(l).toEqual(expect.arrayContaining(["Links", "Copy to Clipboard", "Reload"]));
   });
 });

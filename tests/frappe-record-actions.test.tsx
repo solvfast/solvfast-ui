@@ -91,6 +91,9 @@ async function openMenu() {
   return screen.findByRole("menu");
 }
 const labels = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((m) => m.querySelector("span")!.textContent);
+/** 0.11.0-dev.16: entries the user is KNOWN not to be allowed stay in the menu, disabled, with the reason. */
+const usable = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").filter((m) => m.getAttribute("aria-disabled") !== "true").map((m) => m.querySelector("span")!.textContent);
+const denied = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").filter((m) => m.hasAttribute("data-denied")).map((m) => [m.querySelector("span")!.textContent, m.getAttribute("data-denied")]);
 
 // ---------------------------------------------------------------------------------------------------------------------
 describe("formMenuItems — Desk toolbar.js make_menu_items rules (pure)", () => {
@@ -119,6 +122,14 @@ describe("formMenuItems — Desk toolbar.js make_menu_items rules (pure)", () =>
     expect(ids({ doc: { doctype: "Deal", name: "new-deal-1", __islocal: 1 }, has: { new: true } })).toEqual(["copy"]);
     expect(ids({ has: { new: true }, meta: { ...DEAL, in_create: 1 } })).not.toContain("new");
     expect(ids({ has: { new: true }, can: can(["read"]) })).not.toContain("new");
+  });
+  it("0.11.0-dev.16 known rights: Duplicate / Rename / Delete the user lacks are kept, disabled, with the missing right; unknown → left out", () => {
+    const ro = can(["read"]);
+    const k = formMenuItems({ meta: DEAL, doc: { doctype: "Deal", name: "D-1", docstatus: 0 }, can: ro, has: { duplicate: true }, known: true });
+    expect(k.filter((e) => e.deniedRight).map((e) => [e.id, e.deniedRight, e.disabled])).toEqual([["duplicate", "create", true], ["rename", "write", true], ["delete", "delete", true]]);
+    expect(ids({ can: ro, has: { duplicate: true } })).not.toEqual(expect.arrayContaining(["duplicate"]));
+    expect(ids({ can: ro })).not.toContain("delete");
+    expect(ids({ doc: { doctype: "Deal", name: "D-2", docstatus: 1 }, can: ro, known: true })).not.toContain("delete");
   });
   it("FV.K6 FV.K11 FV.K14 Duplicate hidden by allow_copy ('Hide Copy'); Customize for System Manager only (custom DocType → its DocType form); Undo / Redo disabled from host state; exclude", () => {
     expect(ids({ has: { duplicate: true }, meta: { ...DEAL, allow_copy: 1 } })).not.toContain("duplicate");
@@ -159,17 +170,22 @@ describe("FrappeRecordMenu on the SIMULATED backend", () => {
     expect(stored(t, "Deal", "D-1")).toBeUndefined();
     expect(screen.getByRole("status").textContent).toBe("Deleted D-1");
   });
-  it("FV.K9 permission negative: a Sales User (no delete right) sees no Delete and no Customize; a Viewer gets no Print / Email / Rename", async () => {
+  it("FV.K9 permission negative: a Sales User (no delete right) gets Delete disabled with the reason and no Customize; a Viewer gets no Print / Email, Rename / Delete disabled", async () => {
     const t = site({ user: "lina@x.org", roles: ["Sales User"] });
     mount(t, <FrappeRecordMenu bundle={bundle} doc={stored(t, "Deal", "D-1")!} />);
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
     const menu = await openMenu();
-    expect(labels(menu)).toEqual(["Print", "Email", "Copy to Clipboard", "Rename", "Remind Me"]);
+    expect(usable(menu)).toEqual(["Print", "Email", "Copy to Clipboard", "Rename", "Remind Me"]);
+    expect(denied(menu)).toEqual([["Delete", "You don't have permission to delete this record"]]);
     cleanup();
     const v = site({ user: "vic@x.org", roles: ["Viewer"] });
     mount(v, <FrappeRecordMenu bundle={bundle} doc={stored(v, "Deal", "D-1")!} />);
     await waitFor(() => expect(calls(v, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
-    expect(labels(await openMenu())).toEqual(["Copy to Clipboard", "Remind Me"]);
+    const vm = await openMenu();
+    expect(usable(vm)).toEqual(["Copy to Clipboard", "Remind Me"]);
+    expect(labels(vm)).not.toContain("Print");
+    expect(labels(vm)).not.toContain("Email");
+    expect(denied(vm).map(([l]) => l)).toEqual(expect.arrayContaining(["Rename", "Delete"]));
   });
   it("FV.K9 a server refusal surfaces: the client believes it may delete, the SIMULATED server (Sales User) answers 403 — error shown, doc kept, onDeleted not called", async () => {
     const t = site({ user: "lina@x.org", roles: ["Sales User"] });
