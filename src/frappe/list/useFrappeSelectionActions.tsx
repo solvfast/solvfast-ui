@@ -21,6 +21,7 @@ import { Download } from "lucide-react";
 import type { ListViewProps } from "../../list/ListView";
 import type { BulkAction } from "../../list/parts/ListFooter";
 import { Button } from "../../primitives/button";
+import { Denied } from "../../primitives/denied";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { FrappeClient } from "../client";
 import type { MetaBundle } from "../contract";
@@ -67,7 +68,8 @@ export interface FrappeSelectionActionsInput<T> {
   /** Desk's Actions (`FrappeBulkOptions`); omitted → only Export (when `exportAction`) and the host's actions. */
   bulk?: FrappeBulkOptions;
   /** Export in Desk's position (list_view.js:2092); the host owns the exporter dialog. */
-  exportAction?: { label: string; open: (target: { names?: string[]; allMatching?: boolean }) => void };
+  /** `denied`: the user's export right is known to be missing — Export stays in the Actions menu, disabled with this reason. */
+  exportAction?: { label: string; open: (target: { names?: string[]; allMatching?: boolean }) => void; denied?: string };
   /** The host's own ListView props this composes with (kept, run next to Desk's). */
   host: HostProps<T>;
 }
@@ -120,16 +122,16 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
           {bulk ? (
             <FrappeBulkActions client={client} meta={meta} doctype={doctype} keys={names} rows={ctx.rows} docMeta={bundle?.meta} roles={session?.roles} clear={ctx.clear} onBusy={setBusy} onMessage={setMessage}
               // Desk's Actions → Export: the exporter preset to "by_filter" on the checked names (bulk_operations.js:463-474), in Desk's position
-              onExport={openExport ? () => openExport({ names }) : undefined} exportLabel={exportLabel}
+              onExport={openExport ? () => openExport({ names }) : undefined} exportLabel={exportLabel} exportDenied={exportAction?.denied}
               options={{ allowEdit, ...bulk, hasWorkflow, permissions }} />
           ) : openExport ? (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openExport({ names })}><Download className="h-4 w-4" /> {exportLabel}</Button>
+            <Denied reason={exportAction?.denied}><Button size="sm" variant="outline" className="gap-1.5" onClick={() => openExport({ names })}><Download className="h-4 w-4" /> {exportLabel}</Button></Denied>
           ) : null}
           {host.renderBulkActions?.(ctx)}
         </>
       );
     };
-  }, [bulk, showExport, meta, host.renderBulkActions, nameByKey, client, doctype, bundle, session?.roles, openExport, exportLabel, allowEdit, hasWorkflow, permissions, t]);
+  }, [bulk, showExport, meta, host.renderBulkActions, nameByKey, client, doctype, bundle, session?.roles, openExport, exportLabel, exportAction?.denied, allowEdit, hasWorkflow, permissions, t]);
 
   // Desk's header mode (the default; "bar" is the explicit opt-in): the same actions as data for the ListView's Actions
   // menu (selection keys → document names)
@@ -140,11 +142,13 @@ export function useFrappeSelectionActions<T>({ client, doctype, meta, bundle, pe
   const hb = useFrappeBulkActions<T>({
     client, meta: meta ?? EMPTY_LIST_META, doctype, keys: names, rows: selectedKeys.map((k) => rowByKey.get(k)).filter((r): r is T => r !== undefined),
     docMeta: bundle?.meta, roles: session?.roles, clear: () => clearRef.current(), onBusy: setBusy, onMessage: setMessage,
-    onExport: openExport ? () => openExport({ names }) : undefined, exportLabel,
+    onExport: openExport ? () => openExport({ names }) : undefined, exportLabel, exportDenied: exportAction?.denied,
     options: { allowEdit, ...bulk, hasWorkflow, permissions },
   });
   const headerActions: BulkAction<T>[] | undefined = header && meta && (bulk || showExport)
-    ? [...hb.actions.map((a): BulkAction<T> => (a.key === "export"
+    ? [...hb.actions.map((a): BulkAction<T> => (a.key === "export" && exportAction?.denied
+      ? { ...a, allMatching: true, disabled: () => exportAction.denied! }
+      : a.key === "export"
       // "Select all {n} matching": Export is the one Desk action that can act on the query — the exporter by the current
       // filters (exporter.py; `FrappeExportDialog` without names). Every other Frappe bulk method takes document names.
       ? { ...a, allMatching: true, disabled: sel.missing.length ? (ctx) => (ctx.allMatching ? false : t("listBulkUnresolved")) : a.disabled, run: (k, r, ctx) => (ctx?.allMatching ? openExport?.({ allMatching: true }) : a.run(k, r, ctx)) }

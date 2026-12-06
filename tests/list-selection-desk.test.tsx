@@ -96,11 +96,11 @@ describe("LV.F12 permissions filter the Actions menu (list_view.js:2088-2128), d
     check(1);
     expect(await menuLabels()).toEqual(["Edit", "Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags", "Print", en("listBulkSubmit"), en("listBulkCancel"), "Delete"]);
   });
-  it("LV.F12 a Reader: Export + the read-level actions; no Edit / Print / Submit / Cancel / Delete", async () => {
+  it("LV.F12 a Reader: Export disabled with the reason + the read-level actions; no Edit / Print / Submit / Cancel / Delete", async () => {
     mountList(["Reader"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
-    expect(await menuLabels()).toEqual(["Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
+    expect(await menuLabels()).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
   });
   it("LV.F12 no session roles: only Export (Desk pushes it unconditionally; every gated action withheld, rule 9)", async () => {
     mountList(undefined);

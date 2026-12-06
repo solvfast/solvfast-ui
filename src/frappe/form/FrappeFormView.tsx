@@ -45,6 +45,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
 import { DESK_INDICATOR_COLOURS, statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
+import { Denied } from "../../primitives/denied";
 import { Tabs, TabsList, TabsTrigger } from "../../primitives/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import {
@@ -657,6 +658,10 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     workflowActionsShown: props.workflowActionsShown, alreadyAmended: props.alreadyAmended,
   });
   const actions = actionsFor(doc);
+  // Rights known and refused (owner decision 2026-12-06): Save / Edit stay visible, disabled with the reason, instead of
+  // vanishing; unknown rights keep the old behaviour (nothing offered, rule 9).
+  const saveDenied = !permissionsUnknown && !props.saveDisabled && !props.workflowActionsShown && (doc.docstatus ?? 0) === 0
+    && (doc.__islocal ? !can("create") && !can("write") : !can("write")) ? t("rpNoWriteRight") : undefined;
 
   const flash = (msg: string) => { setNotice(msg); setTimeout(() => setNotice((n) => (n === msg ? null : n)), 4000); };
 
@@ -976,7 +981,14 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
         <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
       </Button>
-    )) : null;
+    )) : !recordScope && sectionEdit && saveDenied && sectionFields(sec).length > 0 ? (
+      <Denied reason={saveDenied}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" data-section-edit={sec.key}
+          aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
+        </Button>
+      </Denied>
+    ) : null;
     const body = sectionEdit && !isOpen ? (
       // Read: the fields as rows (a description list). Desk's columns stay columns, side by side from `sm` up, each read
       // top to bottom; a one-column section lays its rows two to a line, in order.
@@ -1061,10 +1073,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     setFieldErrors({});
   };
   // editScope "record": the record's Edit (in the host's header when it places it, else in the toolbar) and its Cancel.
-  const editAction = recordScope && !recordEditing && editableSections().length > 0 ? (
-    <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={openRecord} data-record-edit>
-      <Pencil className="h-3.5 w-3.5" aria-hidden />{t("rpEdit")}
-    </Button>
+  const editAction = recordScope && !recordEditing && (editableSections().length > 0 || !!saveDenied) ? (
+    <Denied reason={editableSections().length > 0 ? undefined : saveDenied}>
+      <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={openRecord} data-record-edit>
+        <Pencil className="h-3.5 w-3.5" aria-hidden />{t("rpEdit")}
+      </Button>
+    </Denied>
   ) : undefined;
   const headerPlacesEdit = typeof props.header === "function";
   const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing }) : props.header;
@@ -1138,6 +1152,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               data-primary-held={held ? "" : undefined} onClick={() => (held ? runHeld(held) : runPrimary(primary))}>
               {actionLabel(primary)}
             </Button>
+          )}
+          {!primary && saveDenied && !viewOnly && !sectionEdit && (
+            <Denied reason={saveDenied}><Button type="button" data-save-denied="">{actionLabel("Save")}</Button></Denied>
           )}
           {typeof props.menu === "function" ? props.menu(liveCtx()) : props.menu}
         </div>

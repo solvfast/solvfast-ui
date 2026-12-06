@@ -302,7 +302,7 @@ describe("SIMULATED missing permission information denies (P2-1)", () => {
     expect(button(en.formSave)).toBeTruthy();
     expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);
     r.rerender(<Live info={docinfo({ read: 1, write: 0 })} />);
-    expect(button(en.formSave)).toBeNull();
+    expect((button(en.formSave) as HTMLButtonElement | null)?.disabled).toBe(true); // known AND denied: shown disabled
     expect(screen.queryAllByRole("textbox")).toEqual([]);
     expect(unknownNotice()).toBeNull(); // known AND denied — not "unknown"
   });

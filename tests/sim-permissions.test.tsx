@@ -235,7 +235,9 @@ describe("read-only role (Sales User: read / report / print / email / select)", 
       </ThemeProvider>,
     );
     await waitFor(() => expect(document.querySelector('[data-sf-readonly][id^="sf-ff-purpose"]')?.textContent).toBe("Riyadh offsite"));
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement; // shown, disabled with the reason
+    expect(save.disabled).toBe(true);
+    expect(save.closest("[data-denied]")?.getAttribute("title")).toBe("You don't have permission to change this record");
     expect(screen.queryByText("Internal notes")).toBeNull();
   });
 });

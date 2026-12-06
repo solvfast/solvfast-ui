@@ -102,13 +102,13 @@ describe("FrappeListView selectionMode='header'", () => {
     expect(del[0]).toEqual({ doctype: "ToDo", items: JSON.stringify(firstNames(1)) });
   });
 
-  it("a Reader: Export + the read-level actions only (no Edit / Print / Delete)", async () => {
+  it("a Reader: Export disabled with the reason (no export right) + the read-level actions only (no Edit / Print / Delete)", async () => {
     mountList(["Reader"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     openMenu(await screen.findByTestId("sf-list-actions"));
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
-    expect(items).toEqual(["Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
+    expect(items).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
   });
 
   it("workflow: the actions are appended to the menu and asked from the server on every opening", async () => {

@@ -1,6 +1,10 @@
 /** Chrome strings added by the P35 "list" workstream (en + ar; the ar object must have every en key). */
 export const listEn = {
   listAddDoctype: "Add {doctype}",
+  listNoCreateRight: "You don't have permission to create {doctype}",
+  listNoCreateRightAny: "You don't have permission to create",
+  listNoExportRight: "You don't have permission to export {doctype}",
+  listNoImportRight: "You don't have permission to import {doctype}",
   listTags: "Tags",
   listNoTags: "No Tags",
   listNotSet: "Not Set",
@@ -41,6 +45,10 @@ export const listEn = {
 };
 export const listAr: { [K in keyof typeof listEn]: string } = {
   listAddDoctype: "إضافة {doctype}",
+  listNoCreateRight: "ليست لديك صلاحية إنشاء {doctype}",
+  listNoCreateRightAny: "ليست لديك صلاحية الإنشاء",
+  listNoExportRight: "ليست لديك صلاحية تصدير {doctype}",
+  listNoImportRight: "ليست لديك صلاحية استيراد {doctype}",
   listTags: "الوسوم",
   listNoTags: "بلا وسوم",
   listNotSet: "غير محدد",

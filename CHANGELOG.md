@@ -6,6 +6,18 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.15 — controls the user may not use are shown disabled, with the reason
+
+Owner decision 2026-12-06 (reverses Phase 27 #1 "Export always offered" and the hiding of Add / Save):
+- `FrappeListView`: with the user's rights known and refused, "Add {DocType}" stays, **disabled** with "You don't have
+  permission to create {DocType}"; Export (menu, Actions menu, selection bar) and Import are disabled with their reason
+  instead of offered or hidden. Rights unknown (no `session.roles`): as before.
+- `FrappeForm` / `SayrRecordPage`: no write right → Save, the record's Edit and each section's Edit are shown disabled
+  with "You don't have permission to change this record" instead of hidden.
+- New, additive: `Denied` (wraps a control: disabled + the reason, focusable), `ListView permissions` (`create: false`
+  disables `primaryAction` and the empty-state actions), `useCan(doctype)` in `@solvfast/ui/frappe`
+  (`can(ptype)`, `known`, `denied(ptype, reason)`), `FrappeBulkActions exportDenied`.
+
 ## 0.11.0-dev.14 — crumbs for an app's own shell
 
 New, additive:

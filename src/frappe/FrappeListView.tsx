@@ -18,11 +18,12 @@ import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import { useFrappeSelectionActions } from "./list/useFrappeSelectionActions";
 import type { RealtimePort } from "./contract";
 import { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
-import { Download, FileSpreadsheet, MoreHorizontal, PanelLeft, Plus, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
+import { Download, FileSpreadsheet, Lock, MoreHorizontal, PanelLeft, Plus, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
 import { FrappeListSettingsDialog } from "./list/FrappeListSettingsDialog";
 import { hasIndicator as hasIndicatorFn, indicatorWorkflowFromMeta } from "./list/indicator";
 import { DEFAULT_SIDEBAR_GROUP_BY, FrappeGroupBySidebar } from "./list/FrappeGroupBySidebar";
 import { Button } from "../primitives/button";
+import { Denied } from "../primitives/denied";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { useFrappeSettings } from "./FrappeProvider";
 import { withFrappeApi } from "./client";
@@ -240,8 +241,16 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const navigate = (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => {
     if (onNavigate) onNavigate(url, entry); else if (typeof location !== "undefined") location.assign(url);
   };
-  const showImport = menuOn.import !== false && canImport(f.bundle?.meta, session, perms.levels[0]);
+  // Rights known and refused → the entry is shown DISABLED with the reason (owner decision 2026-12-06: a user sees what
+  // exists but cannot use it); rights unknown → as before (Import hidden, Export offered and the server decides).
+  const rightsKnown = perms.known && !!f.bundle;
+  const doctypeName = f.translate(doctype, null);
+  const importOffered = menuOn.import !== false && !!f.bundle && !!Number((f.bundle.meta as { allow_import?: unknown }).allow_import ?? 0);
+  const importAllowed = canImport(f.bundle?.meta, session, perms.levels[0]);
+  const importDenied = importOffered && rightsKnown && !importAllowed ? t("listNoImportRight").replace("{doctype}", doctypeName) : undefined;
+  const showImport = menuOn.import !== false && (importAllowed || !!importDenied);
   const showExport = menuOn.export !== false && !!f.bundle;
+  const exportDenied = showExport && rightsKnown && !canExport(session, perms.levels[0]) ? t("listNoExportRight").replace("{doctype}", doctypeName) : undefined;
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
   const [reportExporting, setReportExporting] = React.useState(false);
@@ -251,7 +260,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<T>({
     client: c, doctype, meta: f.meta, bundle: f.bundle, perms, allowEdit: !!f.settings?.allow_edit, rows: (data.rows ?? []) as T[], rowKey: effectiveRowKey, bulk,
-    exportAction: showExport ? { label: L.exportEntry, open: setExporting } : undefined,
+    exportAction: showExport ? { label: L.exportEntry, open: setExporting, denied: exportDenied } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const selectedCount = sa.selectedCount;
@@ -269,8 +278,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
         <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="h-4 w-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {showImport && <DropdownMenuItem onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}</DropdownMenuItem>}
-        {showExport && <DropdownMenuItem onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}</DropdownMenuItem>}
+        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{importDenied && <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden /><span className="sr-only">{importDenied}</span></>}</DropdownMenuItem>}
+        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{exportDenied && <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden /><span className="sr-only">{exportDenied}</span></>}</DropdownMenuItem>}
         {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
         {(navEntries.length > 0 || sidebarCfg || showListSettings) && (showImport || showExport || showReportExport) && <DropdownMenuSeparator />}
         {navEntries.map(([key, , label, url]) => (
@@ -284,6 +293,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
 
   // Create: Desk shows "Add {DocType}" and the empty-state create only with `frappe.model.can_create` (list_view.js:279-296, 497-537)
   const mayCreate = create !== false && perms.can("create");
+  // Known and refused → "Add {DocType}" stays, disabled with the reason; unknown → hidden as before (rule 9)
+  const createDenied = create !== false && !mayCreate && rightsKnown ? t("listNoCreateRight").replace("{doctype}", doctypeName) : undefined;
   // Run 1 B-61: the DocType's name in the session language (Desk __(doctype)) wherever the list says it
   const doctypeLabel = f.translate(doctype, null);
   const [creating, setCreating] = React.useState(false);
@@ -316,8 +327,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     return client ? <FrappeProvider client={client} serverMessages={false}>{qe}</FrappeProvider> : qe;
   } : undefined);
   const startCreate = toFullForm ?? (renderCreate ? () => setCreating(true) : (createCfg?.onCreate ?? onCreate));
-  const addButton = mayCreate && createCfg && startCreate ? (
-    <Button className="gap-1.5 shrink-0" onClick={startCreate} data-testid="sf-list-add"><Plus className="h-4 w-4" aria-hidden /> {createCfg.label ?? t("listAddDoctype").replace("{doctype}", doctypeLabel)}</Button>
+  const addButton = (mayCreate || createDenied) && createCfg && startCreate ? (
+    <Denied reason={createDenied}>
+      <Button className="gap-1.5 shrink-0" onClick={startCreate} data-testid="sf-list-add"><Plus className="h-4 w-4" aria-hidden /> {createCfg.label ?? t("listAddDoctype").replace("{doctype}", doctypeLabel)}</Button>
+    </Denied>
   ) : undefined;
   const createdNode = mayCreate && renderCreate ? renderCreate({
     open: creating, onOpenChange: setCreating,
