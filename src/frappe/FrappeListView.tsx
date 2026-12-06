@@ -186,7 +186,12 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   );
   // Known only once the selection exists, below; the realtime refresh reads it when a change arrives.
   const realtimePaused = React.useRef(false);
-  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref });
+  // 0.11.0-dev.19: the app's `rowHref` is the Subject's link too (not Desk's /app/… URL); read through a ref, the
+  // generated columns keep their first `formHref`
+  const rowHrefRef = React.useRef(rest.rowHref);
+  rowHrefRef.current = rest.rowHref;
+  const rowFormHref = React.useCallback((_name: string, row: Record<string, unknown>) => rowHrefRef.current?.(row as T) ?? "", []);
+  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref: formHref ?? (rest.rowHref ? rowFormHref : undefined) });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;

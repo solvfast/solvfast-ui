@@ -199,6 +199,7 @@ const columns: ColumnDef<Task>[] = [
   rows={tasks} columns={columns} rowKey={(t) => t.name}
   viewKey="Task"                                   // persists columns, sort, group-by, quick filters, saved filters
   onRowClick={(t) => navigate(`/tasks/${t.name}`)}
+  rowHref={(t) => `${BASENAME}/tasks/${t.name}`}  // the first column is a real link: new tab, copy link, Ctrl/⌘, middle click
   rowActions={[{ key: "delete", label: { en: "Delete", ar: "حذف" }, icon: Trash2, tone: "destructive",
                  confirm: { title: { en: "Delete this task?", ar: "حذف هذه المهمة؟" } }, onSelect: remove }]}
   primaryAction={<Button onClick={create}>New task</Button>}   // gives way to the Actions menu while rows are selected

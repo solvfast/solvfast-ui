@@ -96,6 +96,10 @@ export interface ListTableProps<T> {
   sort: SortState;
   onSortToggle: (key: string) => void;
   onRowClick?: (row: T) => void;
+  /** 0.11.0-dev.19: the row's URL. The primary column (`ColumnDef.mobile: "primary"`, else the first column) becomes a
+   *  link to it, so a new tab / new window / copy link work from the browser's menu, Ctrl/⌘ and the middle button; a
+   *  plain click still opens the row with `onRowClick`. A column's own `href` wins. */
+  rowHref?: (row: T) => string | undefined;
   rowClassName?: (row: T) => string | undefined;
   /** Selection (omit to hide the checkbox column). */
   selection?: { isSelected: (row: T) => boolean; toggleRow: (row: T) => void; setRowsSelected: (rows: T[], on: boolean) => void };
@@ -196,7 +200,7 @@ function usePhone(enabled: boolean): boolean {
  * so columns didn't line up from group to group. The header's select-all covers the rows on screen (expanded groups).
  */
 export function ListTable<T>({
-  columns, rows, rowKey, sort, onSortToggle, onRowClick, rowClassName, selection, loading, error, onRetry, empty, className,
+  columns, rows, rowKey, sort, onSortToggle, onRowClick, rowHref, rowClassName, selection, loading, error, onRetry, empty, className,
   groups, partial, like, activity, selectionHeader, layout = "table", totals,
 }: ListTableProps<T>) {
   const { language, t } = useLocale();
@@ -267,11 +271,15 @@ export function ListTable<T>({
 
   // Run 1 B-02: a column with `href` is a link; a plain click opens the row in the app (the browser's navigation is
   // prevented) when the list opens rows, else the browser follows it
+  const primary = columns.find((c) => c.mobile === "primary") ?? columns.find((c) => c.mobile !== false && !c.key.startsWith("__")) ?? columns[0];
   const linked = (c: ColumnDef<T>, row: T, content: React.ReactNode) => {
-    const href = c.href?.(row);
+    const own = c.href?.(row);
+    const href = own ?? (c === primary ? rowHref?.(row) : undefined);
     if (!href) return content;
+    // the row link fills the cell (the whole cell answers the browser's link menu); the row is already the Tab stop
     return (
-      <a href={href} className="text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+      <a href={href} tabIndex={own === undefined ? -1 : undefined}
+        className={cn("rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", own === undefined ? "block min-w-0" : "hover:underline")}
         onClick={(e) => { if (onRowClick && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) e.preventDefault(); }}>
         {content}
       </a>
@@ -348,9 +356,8 @@ export function ListTable<T>({
 
   if (cards) {
     // phones (D-crm G1): a card per row — the primary column as the title, the others as label / value lines
-    const primary = columns.find((c) => c.mobile === "primary") ?? columns.find((c) => c.mobile !== false && c.key !== "__actions") ?? columns[0];
     const details = columns.filter((c) => c !== primary && c.mobile !== false);
-    const cell = (c: ColumnDef<T>, row: T) => (c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />);
+    const cell = (c: ColumnDef<T>, row: T) => linked(c, row, c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />);
     const renderCard = (row: T, group?: string) => {
       const on = !!selection?.isSelected(row);
       return (

@@ -19,9 +19,14 @@ points not traced are **UNVERIFIED**. Strings come from the `frappe:list` messag
 import { FrappeProvider, FrappeListView, createFrappeClient } from "@solvfast/ui/frappe";
 
 <FrappeProvider client={createFrappeClient()} session={{ user: "a@x.com", roles: ["Sales User"] }}>
-  <FrappeListView doctype="Serve Fast Deal" onRowClick={(row) => navigate(String(row.name))} />
+  <FrappeListView doctype="Serve Fast Deal" onRowClick={(row) => navigate(String(row.name))}
+    rowHref={(row) => `/servefast/deals/${row.name}`} />
 </FrappeProvider>
 ```
+
+`rowHref` (0.11.0-dev.19) gives each row a URL: the first column becomes a real link, so the browser's menu (open in a
+new tab / window, copy link), Ctrl/⌘-click and the middle button work; a plain click still runs `onRowClick`. Give the
+full URL, the router's basename included. On a Frappe list it is also the Subject's link (instead of Desk's `/app/…`).
 
 Works without a provider too (it creates one with the default same-origin client). Everything not listed below is a `ListView` prop (section 8).
 

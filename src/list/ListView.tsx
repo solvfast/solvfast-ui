@@ -60,6 +60,8 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
    *  An `activity.header` wins. */
   count?: boolean;
   onRowClick?: (row: T) => void;
+  /** 0.11.0-dev.19: the row's URL — the primary column becomes a real link (`ListTable`'s `rowHref`). */
+  rowHref?: (row: T) => string | undefined;
   rowClassName?: (row: T) => string | undefined;
   rowActions?: RowAction<T>[];
   selectable?: boolean;
@@ -202,7 +204,7 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
 export function ListView<T>(props: ListViewProps<T>) {
   const { t, language } = useLocale();
   const {
-    like, activity: activityProp, count, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
+    like, activity: activityProp, count, onRowClick, rowHref, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
     emptyMessage, toolbarActions, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout, savedFiltersGlobal,
   } = props;
   const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
@@ -228,7 +230,7 @@ export function ListView<T>(props: ListViewProps<T>) {
     } : undefined,
     layout,
     totals: totalsCfg && s.showTotals ? { rows: s.totalRows, label: totalsCfg.label } : undefined,
-    columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowClassName, like, activity,
+    columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowHref, rowClassName, like, activity,
     selection: selectable ? { isSelected: s.isSelected, toggleRow: s.toggleRow, setRowsSelected: s.setRowsSelected } : undefined,
     loading, error, onRetry,
     // Desk (list_view.js:497-537): "no matching records" (with a way out) is not "you have none yet" (with the create action)

@@ -6,6 +6,16 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.19 — row links: open a record in a new tab
+
+- `ListView` / `ListTable rowHref?: (row) => string | undefined`: the row's primary column (`mobile: "primary"`, else the
+  first column) is a real link to that URL, filling the cell — the browser's menu (open in a new tab / window, copy
+  link), Ctrl/⌘-click and the middle button work like any link; a plain click still opens the row with `onRowClick`
+  (no browser navigation). Phone cards link their title the same way. A column's own `href` wins; an empty URL draws
+  no link; without `rowHref` the markup is unchanged.
+- `FrappeListView`: an app's `rowHref` is also the generated Subject's link (before: Desk's `/app/<doctype>/<name>`),
+  and it now links lists with curated `columns`, which had no link at all.
+
 ## 0.11.0-dev.18 — the same row furniture on an app's own document lists
 
 - New `useFrappeClientList({ doctype, rows, rowKey, nameOf?, onChanged?, bulk? })` (`@solvfast/ui/frappe`): for a
