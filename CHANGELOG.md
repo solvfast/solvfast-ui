@@ -6,6 +6,12 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.12.0-dev.2 — print dropdowns readable over the preview
+
+- `PrintView`, `PrintViewDialog` and `PrintDocumentsDialog`: their dropdowns (Print Format, Letter Head, Page Size,
+  Language) open on a solid popover surface (`sf-popper-solid`, `hsl(var(--popover) / 0.96)`). The popper glass let the
+  white print preview show through, so dark-mode option text sat on a near-white blur. Every other popper keeps the glass.
+
 ## 0.12.0-dev.1 — 0.11.0 stable and the dev.17 … dev.19 line in one main
 
 GitHub `main` (0.11.0, final acceptance pass) merged with the local dev.17 / dev.18 / dev.19 commits; both histories

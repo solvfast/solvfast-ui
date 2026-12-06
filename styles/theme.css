@@ -534,3 +534,4 @@
 @media (pointer: coarse) {
   :where(.sf-theme) [role="radiogroup"].grid > :not(button) { min-height: 2.75rem; }
 }
+.sf-popper.sf-glass-elevated.sf-glass-flush.sf-popper-solid { background-color: hsl(var(--popover) / 0.96); }

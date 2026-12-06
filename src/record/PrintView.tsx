@@ -69,21 +69,21 @@ function Selectors(p: PrintViewProps) {
       <label className="space-y-1 text-sm"><span className="block">{t("r35PrintFormat")}</span>
         <Select value={p.format} onValueChange={p.onFormatChange}>
           <SelectTrigger className="w-full min-w-44 sm:w-52" aria-label={t("r35PrintFormat")}><SelectValue /></SelectTrigger>
-          <SelectContent>{p.formats.map((f) => <SelectItem key={f} value={f}>{fmtLabel(f)}</SelectItem>)}</SelectContent>
+          <SelectContent className="sf-popper-solid">{p.formats.map((f) => <SelectItem key={f} value={f}>{fmtLabel(f)}</SelectItem>)}</SelectContent>
         </Select>
       </label>
       {p.languages && p.languages.length > 0 && p.onLanguageChange && (
         <label className="space-y-1 text-sm"><span className="block">{t("prLanguage")}</span>
           <Select value={p.language ?? p.languages[0].value} onValueChange={p.onLanguageChange}>
             <SelectTrigger className="w-full min-w-36 sm:w-40" aria-label={t("prLanguage")}><SelectValue /></SelectTrigger>
-            <SelectContent>{p.languages.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            <SelectContent className="sf-popper-solid">{p.languages.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
           </Select>
         </label>
       )}
       <label className="space-y-1 text-sm"><span className="block">{t("r35Letterhead")}</span>
         <Select value={p.letterhead} onValueChange={p.onLetterheadChange}>
           <SelectTrigger className="w-full min-w-44 sm:w-52" aria-label={t("r35Letterhead")}><SelectValue /></SelectTrigger>
-          <SelectContent>{p.letterheads.map((o) => <SelectItem key={o} value={o}>{lhLabel(o)}</SelectItem>)}</SelectContent>
+          <SelectContent className="sf-popper-solid">{p.letterheads.map((o) => <SelectItem key={o} value={o}>{lhLabel(o)}</SelectItem>)}</SelectContent>
         </Select>
       </label>
     </div>

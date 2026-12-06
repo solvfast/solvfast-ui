@@ -106,20 +106,20 @@ export function PrintDocumentsDialog(p: PrintDocumentsDialogProps) {
       <label className="block space-y-1 text-sm"><span>{t("listPrintLetterhead")}</span>
         <Select value={v.letterhead} onValueChange={(x) => set({ letterhead: x })}>
           <SelectTrigger aria-label={t("listPrintLetterhead")}><SelectValue /></SelectTrigger>
-          <SelectContent>{p.letterheads.map((o) => <SelectItem key={o} value={o}>{lhLabel(o)}</SelectItem>)}</SelectContent>
+          <SelectContent className="sf-popper-solid">{p.letterheads.map((o) => <SelectItem key={o} value={o}>{lhLabel(o)}</SelectItem>)}</SelectContent>
         </Select>
       </label>
       {p.letterheadNote ? <p className="text-xs text-muted-foreground">{p.letterheadNote}</p> : null}
       <label className="block space-y-1 text-sm"><span>{t("listPrintFormat")}</span>
         <Select value={v.format} onValueChange={(x) => set({ format: x })}>
           <SelectTrigger aria-label={t("listPrintFormat")}><SelectValue /></SelectTrigger>
-          <SelectContent>{p.formats.map((o) => <SelectItem key={o} value={o}>{fmtLabel(o)}</SelectItem>)}</SelectContent>
+          <SelectContent className="sf-popper-solid">{p.formats.map((o) => <SelectItem key={o} value={o}>{fmtLabel(o)}</SelectItem>)}</SelectContent>
         </Select>
       </label>
       <label className="block space-y-1 text-sm"><span>{t("listPrintPageSize")}</span>
         <Select value={v.pageSize} onValueChange={(x) => set({ pageSize: x })}>
           <SelectTrigger aria-label={t("listPrintPageSize")}><SelectValue /></SelectTrigger>
-          <SelectContent>{sizes.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+          <SelectContent className="sf-popper-solid">{sizes.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
         </Select>
       </label>
       {v.pageSize === "Custom" && (
@@ -134,7 +134,7 @@ export function PrintDocumentsDialog(p: PrintDocumentsDialogProps) {
         <label className="block space-y-1 text-sm"><span>{t("prLanguage")}</span>
           <Select value={v.language ?? p.languages[0].value} onValueChange={(x) => set({ language: x })}>
             <SelectTrigger aria-label={t("prLanguage")}><SelectValue /></SelectTrigger>
-            <SelectContent>{p.languages.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            <SelectContent className="sf-popper-solid">{p.languages.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
           </Select>
         </label>
       )}

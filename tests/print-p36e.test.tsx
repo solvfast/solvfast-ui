@@ -21,6 +21,7 @@ import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import type { DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
 import { createFixtureTransport } from "../src/frappe/testing";
 import { FrappeFormPrint } from "../src/frappe/record/FrappeFormPrint";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../src/primitives/select";
 const { en: enMsgs, ar: arMsgs } = defaultMessages;
 
 beforeAll(() => {
@@ -241,5 +242,28 @@ describe("FrappeFormPrint on the Core PrintView (SIMULATED backend)", () => {
     expect(t.store.calls.some((c) => c.method === "frappe.www.printview.get_html_and_style")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Form" }));
     expect(onBack).toHaveBeenCalled();
+  });
+});
+
+describe("print dropdowns over the preview", () => {
+  it("P36E.print.12 every print dropdown (PrintView, PrintViewDialog, PrintDocumentsDialog) opens on the solid surface; other selects keep the glass", async () => {
+    const pv = { title: "Lead L-1", formats: ["Standard"], format: "Standard", letterheads: ["Brand"], letterhead: "Brand", onFormatChange: () => {}, onLetterheadChange: () => {} };
+    const listbox = async (name: string) => {
+      fireEvent.click(screen.getByRole("combobox", { name }));
+      const l = await screen.findByRole("listbox");
+      fireEvent.keyDown(l, { key: "Escape" });
+      return l;
+    };
+    let r = mount(<PrintView {...pv} />);
+    for (const n of ["Print Format", "Letter Head"]) expect((await listbox(n)).classList.contains("sf-popper-solid")).toBe(true);
+    r.unmount();
+    r = mount(<PrintViewDialog open onOpenChange={() => {}} {...pv} />);
+    expect((await listbox("Print Format")).classList.contains("sf-popper-solid")).toBe(true);
+    r.unmount();
+    r = mount(<DocsHarness languages />);
+    for (const n of [en("listPrintLetterhead"), en("listPrintFormat"), en("listPrintPageSize"), "Language"]) expect((await listbox(n)).classList.contains("sf-popper-solid")).toBe(true);
+    r.unmount();
+    mount(<Select value="a"><SelectTrigger aria-label="Other"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="a">A</SelectItem></SelectContent></Select>);
+    expect((await listbox("Other")).classList.contains("sf-popper-solid")).toBe(false);
   });
 });
