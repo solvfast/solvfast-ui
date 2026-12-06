@@ -32,12 +32,37 @@ import type { GroupByOption } from "../model/group";
 import type { SortState } from "../model/sort";
 import type { SaveFilterOptions, SavedFilter } from "../model/storage";
 
-export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, canSaveGlobal }: {
+
+/** 0.11.0-rc.4 (R3): a titled list of choices with 44 px rows — the phone sheet's form of a menu. */
+function InlineChoices({ title, items }: { title: React.ReactNode; items: { key: string; label: React.ReactNode; active?: boolean; trailing?: React.ReactNode; onSelect: () => void }[] }) {
+  return (
+    <div role="group" aria-label={typeof title === "string" ? title : undefined} className="space-y-1">
+      <div className="px-1 text-xs font-medium text-muted-foreground">{title}</div>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((i) => (
+          <button key={i.key} type="button" aria-pressed={!!i.active} onClick={i.onSelect}
+            className={cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              i.active ? "border-primary bg-primary/10 text-foreground" : "border-border text-foreground hover:bg-accent")}>
+            <span className="truncate">{i.label}</span>{i.trailing}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, canSaveGlobal, canDelete, inline }: {
   saved: SavedFilter[]; activeCount: number; onApply: (f: SavedFilter) => void; onSave: (label: string, opts?: SaveFilterOptions) => void; onDelete: (id: string) => void;
   /** Offer Desk's "Is Global" checkbox (System Managers, list_filter.js:6, 40-46, 142-144). */
   canSaveGlobal?: boolean;
+  /** 0.11.0-rc.4 (R3 decision): whether a saved filter offers Remove. Default: every filter except a GLOBAL one unless
+   *  `canSaveGlobal` (global saved filters are deleted by authorized administrators only). */
+  canDelete?: (f: SavedFilter) => boolean;
+  /** 0.11.0-rc.4: the panel in place (no trigger, no popover) — the phone's filter sheet. */
+  inline?: boolean;
 }) {
   const { t } = useLocale();
+  const deletable = (f: SavedFilter) => (canDelete ? canDelete(f) : !f.global || !!canSaveGlobal);
   const [label, setLabel] = React.useState("");
   const [global, setGlobal] = React.useState(false);
   const [removing, setRemoving] = React.useState<SavedFilter | null>(null);
@@ -46,22 +71,19 @@ export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, ca
   // Desk: "Duplicate Filter Name" and Enter does nothing (list_filter.js:127, 135-137)
   const duplicate = !!name && saved.some((s) => s.label === name);
   const save = () => { if (!name || duplicate || activeCount === 0) return; onSave(name, global ? { global: true } : undefined); setLabel(""); setGlobal(false); };
-  return (
-    // the confirmation takes the focus; the list of saved filters stays open behind it
-    <Popover open={open} onOpenChange={(o) => { if (!o && removing) return; setOpen(o); }}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5"><Bookmark className="h-4 w-4" /> {t("saved")}</Button>
-      </PopoverTrigger>
-      <PopoverContent className={cn("w-64 p-2", SURFACE)} align="end">
+  const body = (
+      <>
         {saved.length > 0 ? (
           <div className="mb-2 space-y-0.5">
             {saved.map((s) => (
               <div key={s.id} className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-accent" data-saved-filter={s.id}>
-                <button className="flex-1 truncate text-start text-sm" onClick={() => onApply(s)}>{s.label}</button>
+                <button className={cn("flex-1 truncate text-start text-sm", inline && "min-h-11")} onClick={() => onApply(s)}>{s.label}</button>
                 {s.global && <span title={t("listSavedGlobal")} className="text-muted-foreground" data-global=""><Globe className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">{t("listSavedGlobal")}</span></span>}
-                <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => setRemoving(s)} aria-label={`${t("remove")} ${s.label}`}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                {deletable(s) && (
+                  <Button variant="ghost" size="icon" className={cn("text-muted-foreground hover:text-destructive", inline ? "h-11 w-11" : "h-6 w-6")} onClick={() => setRemoving(s)} aria-label={`${t("remove")} ${s.label}`}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             ))}
           </div>
@@ -80,8 +102,10 @@ export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, ca
             <label className="flex items-center gap-2 px-1 text-xs"><Checkbox checked={global} onCheckedChange={(c) => setGlobal(c === true)} aria-label={t("listSavedIsGlobal")} /> {t("listSavedIsGlobal")}</label>
           )}
         </div>
-      </PopoverContent>
-      {/* Desk confirms before removing a saved filter (list_filter.js:104-117) */}
+      </>
+  );
+  const confirm = (
+      // Desk confirms before removing a saved filter (list_filter.js:104-117)
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -96,6 +120,18 @@ export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, ca
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+  );
+  if (inline) return <div className="space-y-1" data-saved-filters="inline"><div className="px-1 text-xs font-medium text-muted-foreground">{t("saved")}</div>{body}{confirm}</div>;
+  return (
+    // the confirmation takes the focus; the list of saved filters stays open behind it
+    <Popover open={open} onOpenChange={(o) => { if (!o && removing) return; setOpen(o); }}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5"><Bookmark className="h-4 w-4" /> {t("saved")}</Button>
+      </PopoverTrigger>
+      <PopoverContent className={cn("w-64 p-2", SURFACE)} align="end" collisionPadding={8}>
+        {body}
+      </PopoverContent>
+      {confirm}
     </Popover>
   );
 }
@@ -331,18 +367,37 @@ export function QuickFilters({ fields, shown, onShownChange, customizable, query
   );
 }
 
-export function SortMenu<T>({ columns, sort, onChange, directionToggle, clearable = true }: {
+export function SortMenu<T>({ columns, sort, onChange, directionToggle, clearable = true, inline }: {
   columns: ColumnDef<T>[]; sort: SortState; onChange: (s: SortState) => void;
   /** Run 1 (B-26): a separate button flips the direction (Desk sort_selector.js), named with the current one. */
   directionToggle?: boolean;
   /** Run 1 (B-26): false = no Clear (Desk has none). Default true. */
   clearable?: boolean;
+  /** 0.11.0-rc.4: the choices in place (the phone's filter sheet): fields, then direction, then Clear. */
+  inline?: boolean;
 }) {
   const { language, t } = useLocale();
   const sortable = columns.filter((c) => c.sortable !== false);
   const active = columns.find((c) => c.key === sort.key);
   const Dir = sort.dir === "asc" ? ArrowUp : ArrowDown;
   const dirName = sort.dir === "asc" ? t("sortAscending") : t("sortDescending");
+  if (inline) {
+    return (
+      <div className="space-y-2" data-sort-selector="inline">
+        <InlineChoices title={t("sortBy")} items={sortable.map((c) => ({
+          key: c.key, label: loc(c.label, language), active: sort.key === c.key, trailing: sort.key === c.key ? <Dir className="h-3.5 w-3.5" aria-hidden /> : undefined,
+          onSelect: () => onChange(sort.key === c.key ? { key: c.key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: directionToggle ? sort.dir : "asc" }),
+        }))} />
+        {sort.key && (
+          <div className="flex flex-wrap gap-1.5">
+            <Button variant="outline" className="min-h-11 gap-1.5" aria-label={t("sortToggleDirection").replace("{dir}", dirName)}
+              onClick={() => onChange({ key: sort.key, dir: sort.dir === "asc" ? "desc" : "asc" })}><Dir className="h-4 w-4" aria-hidden /> {dirName}</Button>
+            {clearable && <Button variant="ghost" className="min-h-11" onClick={() => onChange({ key: null, dir: "desc" })}>{t("clearSort")}</Button>}
+          </div>
+        )}
+      </div>
+    );
+  }
   const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -383,10 +438,11 @@ export function SortMenu<T>({ columns, sort, onChange, directionToggle, clearabl
   );
 }
 
-export function GroupByMenu<T>({ options, value, onChange }: { options: GroupByOption<T>[]; value: string; onChange: (key: string) => void }) {
+export function GroupByMenu<T>({ options, value, onChange, inline }: { options: GroupByOption<T>[]; value: string; onChange: (key: string) => void; /** 0.11.0-rc.4: choices in place (phone sheet). */ inline?: boolean }) {
   const { t } = useLocale();
   const active = options.find((o) => o.key === value);
   const all = [{ key: "none", label: t("groupNone") }, ...options];
+  if (inline) return <InlineChoices title={t("groupBy")} items={all.map((o) => ({ key: o.key, label: o.label, active: value === o.key, onSelect: () => onChange(o.key) }))} />;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

@@ -27,7 +27,7 @@ const isEmpty = (v: React.ReactNode) => v == null || v === "" || v === false;
 export function ReadOnlyValue({ value, emptyText = "", align = "start", multiline, href, onLinkClick, bold, id, className, ...aria }: ReadOnlyValueProps) {
   const empty = isEmpty(value);
   const content = empty ? <span className="text-muted-foreground">{emptyText}</span>
-    : href ? <a href={href} onClick={onLinkClick} className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{value}</a>
+    : href ? <a href={href} onClick={onLinkClick} className="text-primary [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{value}</a>
     : value;
   return (
     <div

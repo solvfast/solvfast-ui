@@ -13,12 +13,13 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { useRecordDocInfo } from "./data";
 import { stateEntries } from "./stateHistory";
 import { useWorkflow } from "./useWorkflow";
 import { lifecycleActions, lifecycleStates, workflowLifecycle } from "./workflow";
 import { LifecycleActions } from "../../record/LifecycleActions";
-import { lifecycleNext } from "../../record/lifecycle";
+import { lifecycleNext, visitedLifecyclePath } from "../../record/lifecycle";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useFrappeApi } from "../FrappeProvider";
@@ -83,6 +84,28 @@ export interface FrappeWorkflowActionsProps {
   checkMandatory?: boolean;
 }
 
+/** What `useWorkflow` gives that decides whether FrappeWorkflowActions draws anything. */
+type WorkflowView = Pick<ReturnType<typeof useWorkflow>, "workflow" | "isLoading" | "error" | "transitions" | "heldTransitions" | "needsSave" | "transitionsKnown">;
+
+/**
+ * 0.11.0 (owner task §5.2 / §5.6): does FrappeWorkflowActions draw anything for this workflow state? One rule, used by
+ * the component and by FrappeForm (so the phone toolbar strip is not rendered empty):
+ *  - `actions`: only when the user has transitions (the server's answer) — while the page has unsaved edits, only when
+ *    the saved version had some (then a disabled "save first" trigger) — or the transitions failed to load (the error
+ *    with Retry, never a menu). Loading / zero / unknown user → nothing.
+ *  - `compact`: the state badge (unless `hideCurrent`), the actions as above, or the error / "Read only" notice.
+ *  - `rail`: always (the path is display).
+ * @internal
+ */
+export function workflowActionsDrawn(w: WorkflowView, variant: "compact" | "actions" | "rail" = "compact", hideCurrent = false): boolean {
+  if (!w.workflow) return false;
+  if (variant === "rail") return true;
+  const offered = w.needsSave ? w.heldTransitions.length > 0 : w.transitions.length > 0;
+  if (variant === "actions") return offered || !!w.error;
+  if (w.isLoading || !hideCurrent || offered || !!w.error) return true;
+  return !w.transitionsKnown && !w.needsSave;
+}
+
 /**
  * Workflow state + the actions the user may apply (Desk’s Actions menu). Renders nothing for new documents or DocTypes without a workflow.
  * For unsaved documents the actions are disabled with the reason (Desk hides them; `apply_workflow` discards unsaved edits).
@@ -105,9 +128,12 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   const services = useFormServices();
   const api = useFrappeApi();
   const [missing, setMissing] = React.useState<MandatoryLine[] | null>(null);
+  const messages = useFrappeMessages();
   if (doc.__islocal) return <>{fallback}</>;
-  if (w.isLoading && !w.workflow) return <Skeleton className="h-8 w-40" />;
+  // `actions` (a header's menu): nothing until the transitions are known — no skeleton, no trigger flashing in (fail closed)
+  if (w.isLoading && !w.workflow) return variant === "actions" ? null : <Skeleton className="h-8 w-40" />;
   if (!w.workflow) return <>{fallback}</>;
+  if (!workflowActionsDrawn(w, variant, hideCurrent)) return null;
   const base = lifecycleStates(w.workflow, translate);
   const entries = withHistory ? stateEntries({ doc, docinfo: info.data, stateField: w.workflow.workflow_state_field, states: base.map((b) => b.id), translate }) : undefined;
   const actions = lifecycleActions(w.transitions, translate, (tr) => (typeof confirm === "function" ? confirm(tr.action) : confirm));
@@ -131,22 +157,35 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
         if (!check.ok) { setMissing(check.lines); return; }
       }
     }
-    const saved = await w.apply(actionId);
+    let saved: FrappeDoc;
+    try {
+      saved = await w.apply(actionId);
+    } catch (e) {
+      // §5.6 D/E: a refused transition (403 PermissionError, WorkflowTransitionError, ValidationError …) — e.g. a stale
+      // action after the user's rights changed — opens the one refusal dialog, and the transitions are read again so the
+      // stale action disappears. A 500 / network error stays the bar's own line (re-thrown).
+      if (isBlockingRefusalError(e)) {
+        w.refetchTransitions();
+        if (messages.showError) { messages.showError(e); return; }
+      }
+      throw e;
+    }
     onApplied?.(saved, actionId);
     await afterApply?.(actionId, saved);
     if (form) { form.selectedWorkflowAction = null; await form.trigger("after_workflow_action"); }
   };
   if (variant === "actions") {
     const blocked = blockedReason ?? (w.needsSave ? t("recSaveBeforeAction") : undefined);
+    // unsaved edits: the saved version's transitions, shown blocked ("save first") — never run from here
+    const offered = w.needsSave ? lifecycleActions(w.heldTransitions, translate) : actions;
     return wrapStatus(
-      <LifecycleActions actions={actions.map((a) => ({ id: a.id, label: a.label, confirm: a.confirm }))} onAction={runAction}
+      <LifecycleActions actions={offered.map((a) => ({ id: a.id, label: a.label, confirm: a.confirm }))} onAction={runAction}
         blockedReason={blocked} blockedIcon={blockedIcon} busy={w.applying} labels={rest.actionLabels} className={rest.className} />,
     );
   }
   if (variant === "rail") {
     // The record's path: the states it entered, oldest first (workflow logs / versions), ending with the current state.
-    const visited = [...(entries ?? new Map()).entries()].sort((a, b) => a[1].at - b[1].at).map(([id]) => id).filter((id) => id !== w.state);
-    const pathIds = [...visited, ...(w.state ? [w.state] : [])];
+    const pathIds = visitedLifecyclePath(entries ?? new Map(), w.state);
     const day = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
     const full = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
     const path: LifecycleRailStep[] = pathIds.map((id) => {
@@ -178,7 +217,7 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
     const ended = !w.workflow.transitions.some((tr) => tr.state === w.state);
     const railEl = (
       <RailActions path={path} next={next} ended={ended && !w.needsSave} actions={actions} onRun={runAction}
-        note={w.needsSave ? t("recSaveBeforeAction") : undefined} viewAll={onViewAll} labels={railLabels} actionLabels={rest.actionLabels} className={rest.className} />
+        note={w.needsSave && w.heldTransitions.length > 0 ? t("recSaveBeforeAction") : undefined} viewAll={onViewAll} labels={railLabels} actionLabels={rest.actionLabels} className={rest.className} />
     );
     return wrapStatus(railEl);
   }
@@ -255,7 +294,7 @@ function RailActions({ path, next, ended, actions, onRun, note, viewAll, labels,
     setError(""); setRunning(true);
     try { await onRun(a.id); } catch (e) {
       if (!mounted.current) return;
-      if (messages.showError) messages.showError(e); else setError(errorText(e) || "Error");
+      if (messages.showError && isBlockingRefusalError(e)) messages.showError(e); else setError(errorText(e) || "Error");
     }
     finally { if (mounted.current) setRunning(false); }
   };

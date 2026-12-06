@@ -136,9 +136,11 @@ describe("Export field picker (data_exporter.js:265-357, exporter.py:52-110)", (
   } as unknown as MetaBundle;
 
   it("groups: the DocType under its name, child tables under the TABLE FIELDNAME (exporter.py:63-67); ID first, autoname field hides ID", () => {
-    const groups = exportPickerGroups(bundle);
+    const groups = exportPickerGroups(bundle, { levels: [{ read: true }, { read: true }] });
     expect(groups.map((g) => g.key)).toEqual(["Order", "items", "tags"]);
-    expect(groups[0].fields.map((f) => f.fieldname)).toEqual(["code", "note", "photo"]); // no Section Break / lft / virtual / Table; Attach IS exportable; no "name" (autoname field:)
+    expect(groups[0].fields.map((f) => f.fieldname)).toEqual(["code", "note", "photo"]);
+    // 0.11.0 final acceptance (fail closed): rights unknown → permlevel-0 fields only (`note` is permlevel 1)
+    expect(exportPickerGroups(bundle)[0].fields.map((f) => f.fieldname)).toEqual(["code", "photo"]); // no Section Break / lft / virtual / Table; Attach IS exportable; no "name" (autoname field:)
     expect(groups[0].fields.find((f) => f.fieldname === "code")?.mandatory).toBe(true);
     expect(groups[1].fields.map((f) => f.fieldname)).toEqual(["name", "item", "qty"]);
     expect(groups[1].reqd).toBe(true);
@@ -270,9 +272,11 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  // Owner decision 2026-12-06 (reverses Phase 27 #1): rights KNOWN and refused → Export and Import stay in the menu
-  // and the selection bar, DISABLED with the reason; rights unknown → Export offered and the server decides.
-  it("a read-only role (no export / import right) sees Export and Import disabled with the reason, in the menu and the selection bar", async () => {
+  // 0.11.0 unified (final acceptance §5.2 + dev.15 owner decision 2026-12-06): Export needs `canExport`, as the server's
+  // exporter does (data_import/exporter.py:116-126 → permissions.can_export). Rights KNOWN and refused → Export and Import
+  // stay in the ⋯ menu, DISABLED with the reason; no checkboxes (nothing could be done with a selection); rights unknown →
+  // nothing offered (fail closed).
+  it("a read-only role (no export / import right) sees Export and Import disabled with the reason and gets no checkboxes; unknown roles: no menu (fail closed)", async () => {
     const { unmount } = mountList(["Guest"], META(), { onImport: vi.fn(), selectable: true });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
@@ -283,17 +287,12 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(imp.getAttribute("aria-disabled")).toBe("true");
     expect(imp.getAttribute("data-denied")).toBe("You don't have permission to import ToDo");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    fireEvent.click(screen.getAllByRole("checkbox")[1]);
-    const barExport = await screen.findByRole("button", { name: "Export" });
-    expect((barExport as HTMLButtonElement).disabled).toBe(true);
-    expect(barExport.closest("[data-denied]")?.getAttribute("title")).toBe("You don't have permission to export ToDo");
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     unmount();
-    // no session roles: Import is denied (rule 9), Export is still offered — the server decides
     mountList(undefined, META(), { bulk: {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    openMenu("More actions");
-    expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: /Import/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
   it("menu={{ export: false, import: false }} (or an app's own canExport) still hides them; menu={false} removes the menu", async () => {
@@ -306,7 +305,7 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 
-  it("Import is hidden when the DocType has allow_import = 0, even for a role with the import right; Export stays", async () => {
+  it("Import is hidden when the DocType has allow_import = 0, even for a role with the import right; an importer without the export right gets no Export (0.11.0 final)", async () => {
     const { unmount } = mountList(["Importer"], META({ allow_import: 0 }), { onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
@@ -389,11 +388,11 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); // closed after the server answered; no toast
   });
 
-  it("rights unknown (no session roles): Export opens the dialog; the server's 403 is shown as a permission error — no success, no file", async () => {
+  it("a role whose export right the server no longer grants (stale UI): the selection's Export opens the dialog and the server's 403 is shown as a permission error — no success, no file", async () => {
     const { seen, files } = dl(async () => { throw new FrappeError("You are not allowed to export ToDo doctype", 403, "PermissionError"); });
     const save = vi.fn(() => "blob:x");
     Object.assign(globalThis.URL, { createObjectURL: save });
-    mountList(undefined, META(), { selectable: true }, undefined, files);
+    mountList(["Exporter"], META(), { selectable: true }, undefined, files);
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     fireEvent.click(await screen.findByRole("button", { name: "Export" }));
@@ -518,18 +517,16 @@ describe("FrappeListView wiring (Phase 27 Lead): report-view export entry and th
     expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeTruthy();
   });
   it("a role without the export right sees the list Export disabled and no report-view export", async () => {
-    mountList(["Importer"], META(), { menu: { reportExport: true } });
+    mountList(["Importer"], META(), { menu: { reportExport: true }, onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
     expect(screen.getByRole("menuitem", { name: /^\s*Export/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByRole("menuitem", { name: /Export as report/ })).toBeNull();
   });
-  it("roles unknown: no report-view export (rule 9), Desk's list Export still offered (the server decides)", async () => {
+  it("roles unknown: no Export of either kind (rule 9, fail closed) — no menu at all", async () => {
     mountList(undefined, META(), { menu: { reportExport: true } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    openMenu("More actions");
-    expect(screen.queryByRole("menuitem", { name: /Export as report/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
   it("generated columns are capped by width by default (list_view.js:432-444); columnLimit={false} keeps them all", async () => {
     const headers = () => [...document.querySelectorAll("thead th")].map((th) => th.textContent?.trim()).filter(Boolean);

@@ -25,7 +25,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const docsOf = (b: { docs: unknown[] }) => b.docs as DocTypeMeta[];
 const TRACE = JSON.stringify(["Traceback (most recent call last):\n  File \"apps/x/api.py\", line 3, in run\n    boom()\nZeroDivisionError: division by zero <b>not html</b>"]);
 
-function mount(node: React.ReactNode, o: { wrap?: (t: FrappeTransport) => FrappeTransport; realtime?: RealtimePort } = {}) {
+// Reconciled with rc.3/rc.4's owner decision D-D2: the traceback needs `developerMode` AND `canSeeTraceback`.
+function mount(node: React.ReactNode, o: { wrap?: (t: FrappeTransport) => FrappeTransport; realtime?: RealtimePort; trace?: boolean } = {}) {
   const transport = createFixtureTransport({
     meta: { ToDo: docsOf(todoEn) },
     docs: { ToDo: [{ doctype: "ToDo", name: "TD-1", description: "Call Ann", status: "Open", priority: "High", modified: "2026-11-01 10:00:00.000000", owner: "Administrator" }] },
@@ -35,7 +36,8 @@ function mount(node: React.ReactNode, o: { wrap?: (t: FrappeTransport) => Frappe
   return render(
     <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
       <QueryClientProvider client={qc}>
-        <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }} realtime={o.realtime}>{node}</FrappeProvider>
+        <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }} realtime={o.realtime}
+          {...(o.trace ? { developerMode: true, canSeeTraceback: "system-manager" as const } : {})}>{node}</FrappeProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -99,7 +101,7 @@ describe("Server Error dialog (developer traceback)", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     let answer: Record<string, unknown> = { exc_type: "ValidationError", exc: TRACE };
     let status = 417;
-    mount(<Caller />, { wrap: () => async () => { throw toFrappeError(status, answer); } });
+    mount(<Caller />, { trace: true, wrap: () => async () => { throw toFrappeError(status, answer); } });
     fireEvent.click(screen.getByText("run"));
     await act(() => new Promise((r) => setTimeout(r, 30)));
     expect(document.querySelector("[data-server-error]")).toBeNull();
@@ -119,6 +121,26 @@ describe("Server Error dialog (developer traceback)", () => {
     expect(pre.querySelector("b")).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: /Copy error/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Traceback (most recent call last):")));
+  });
+
+  it("D-D2 (merged): without the right — developerMode alone, or neither — no Server Error dialog at all (the caller's own state; no traceback, line or source anywhere)", async () => {
+    const answer = { exc_type: "ZeroDivisionError", exception: "ZeroDivisionError: division by zero", exc: TRACE, _exc_source: "x (app)" };
+    for (const extra of [{}, { developerMode: true }, { canSeeTraceback: true }]) {
+      const client = createFrappeClient({ transport: async () => { throw toFrappeError(500, answer); } });
+      const view = render(
+        <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+          <QueryClientProvider client={new QueryClient()}>
+            <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }} {...extra}><Caller /></FrappeProvider>
+          </QueryClientProvider>
+        </ThemeProvider>,
+      );
+      fireEvent.click(screen.getByText("run"));
+      await act(() => new Promise((r) => setTimeout(r, 30)));
+      expect(document.querySelector("[data-server-error]")).toBeNull();
+      expect(document.body.textContent).not.toContain("ZeroDivisionError");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      view.unmount();
+    }
   });
 });
 

@@ -62,8 +62,16 @@ export function useWorkflow({ doc, user, roles, enabled = true }: UseWorkflowOpt
     () => (wf && doc && saved ? visibleTransitions(trQ.data ?? [], { user, doc, roles, fromServer: true }) : []),
     [wf, doc, saved, trQ.data, user, roles],
   );
+  // 0.11.0 (§5.3): the server's last answer for the SAVED version (same query key while the form is dirty — `modified`
+  // does not change), so a page with unsaved edits can tell "authorized but blocked: save first" (transitions exist)
+  // from "nothing to offer" (none: render nothing). Never used to RUN an action: `transitions` stays [] while unsaved.
+  const heldTransitions = React.useMemo(
+    () => (wf && doc && !doc.__islocal && trQ.data ? visibleTransitions(trQ.data, { user, doc, roles, fromServer: true }) : []),
+    [wf, doc, trQ.data, user, roles],
+  );
   return {
     workflow: wf,
+    heldTransitions,
     isLoading: def.isLoading || (saved && !!wf && trQ.isLoading),
     error: (def.error ?? trQ.error) as Error | null,
     state,

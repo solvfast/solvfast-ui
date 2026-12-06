@@ -15,7 +15,7 @@ afterEach(() => cleanup());
 
 describe("LV.H0 showcase page (SIMULATED)", () => {
   it("LV.H0 the views page is routed under the Frappe group and renders labelled SIMULATED", async () => {
-    expect(PAGES.find((p) => p.id === "frappe-views")?.group.id).toBe("frappe");
+    expect(PAGES.find((p) => p.id === "frappe-views")?.group.id).toBe("adv-list"); // canonical NAV: Frappe group split (list scenarios → Advanced · List View)
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><ViewsPage /></ThemeProvider>);
     expect(screen.getAllByText(/SIMULATED/).length).toBeGreaterThan(0);
     expect((await screen.findAllByTestId("sf-view-switcher")).length).toBe(2);

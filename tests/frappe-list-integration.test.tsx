@@ -91,6 +91,16 @@ describe("P35 integration — FrappeListView create → Quick Entry / full form 
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("R3Q.1 rc.3 D-C1 create.quickEntry=false: a Quick Entry DocType still goes straight to the host's own flow (no dialog)", async () => {
+    const t = site();
+    const onOpenFullForm = vi.fn();
+    mount(t, { create: { onOpenFullForm, quickEntry: false } });
+    await screen.findByText("First");
+    fireEvent.click(await screen.findByTestId("sf-list-add"));
+    expect(onOpenFullForm).toHaveBeenCalledWith(expect.objectContaining({ doctype: "Note", __islocal: 1 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("LV.G1 'Edit Full Form' in the default Quick Entry hands the typed document to onOpenFullForm and closes", async () => {
     const t = site();
     const onOpenFullForm = vi.fn();

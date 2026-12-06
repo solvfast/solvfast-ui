@@ -31,6 +31,7 @@
  * (Shift+Ctrl+D) — Run 1 C-81…C-84; FrappeForm turns it on. Otherwise they are hints (the host may bind them).
  * The rights are the client's mirror (`usePermissions`); the server re-checks every action.
  */
+import { actsAsSystemManagerFor } from "../services/permissions";
 import type { DocTypeMeta, FrappeDoc, PermType } from "../contract";
 import type { PrintSettingsInput } from "../list/print";
 
@@ -83,6 +84,24 @@ export function printAllowedForStatus(meta: DocTypeMeta, doc: FrappeDoc, setting
   return !on(meta.is_submittable) || ds === 1 || (on(cancelled) && ds === 2) || (on(draft) && ds === 0);
 }
 
+/**
+ * 0.11.0-rc.3 (D-C3): where a setup entry (Import, User Permissions, Role Permissions, Customize) leads, given by the
+ * host. A URL (navigated through the host's `onNavigate` / `onCustomize`, else `location.assign`), `{ onSelect }` (the
+ * host's own action), `{ href, allowed: false }` / `false` (not offered). `allowed` can only narrow the package's
+ * permission rule (System Manager for the admin entries, `canImport` for Import), never widen it.
+ */
+export type MenuDestination = string | false | { href?: string; onSelect?: () => void; allowed?: boolean };
+/** A destination or a function of the DocType (name) giving one. */
+export type MenuTarget = MenuDestination | ((doctype: string) => MenuDestination);
+/** Resolve a target for a DocType: null = not offered (no destination, `false`, or `allowed: false`). */
+export function resolveMenuTarget(target: MenuTarget | undefined, doctype: string): { href?: string; onSelect?: () => void } | null {
+  const d = typeof target === "function" ? target(doctype) : target;
+  if (!d) return null;
+  if (typeof d === "string") return d ? { href: d } : null;
+  if (d.allowed === false || (!d.href && !d.onSelect)) return null;
+  return { href: d.href, onSelect: d.onSelect };
+}
+
 /** Customize target (toolbar.js:545-559): a custom DocType opens its DocType form, any other Customize Form. Desk URLs. */
 export function customizeHref(meta: DocTypeMeta): string {
   return on(meta.custom) ? `/app/doctype/${encodeURIComponent(meta.name)}` : `/app/customize-form?doc_type=${encodeURIComponent(meta.name)}`;
@@ -107,9 +126,13 @@ export function formMenuItems(input: FormMenuInput): FormMenuEntry[] {
   add({ id: "reload", group: "document", confirm: !!input.dirty }, !!has.reload && !fresh);
   add({ id: "delete", group: "document", shortcut: "Shift+Ctrl+D", destructive: true, confirm: true, ...gate("delete") }, ds !== 1 && !fresh && !single && (can("delete") || known));
   add({ id: "remind", group: "document", shortcut: "Shift+R" }, has.remind !== false && !fresh);
-  add({ id: "undo", group: "history", shortcut: "Ctrl+Z", disabled: !undo?.canUndo }, !!undo);
-  add({ id: "redo", group: "history", shortcut: "Ctrl+Y", disabled: !undo?.canRedo }, !!undo);
-  const manager = !!roles && (roles.includes("System Manager") || roles.includes("Administrator"));
+  // 0.11.0 (owner task §5.2): Undo / Redo change the form — only for a user who may (write; create on a new document).
+  // Their disabled state stays a business state (nothing to undo yet).
+  const mayEdit = fresh ? can("create") || can("write") : can("write");
+  add({ id: "undo", group: "history", shortcut: "Ctrl+Z", disabled: !undo?.canUndo }, !!undo && mayEdit);
+  add({ id: "redo", group: "history", shortcut: "Ctrl+Y", disabled: !undo?.canRedo }, !!undo && mayEdit);
+  // the canonical System Manager test (services/permissions `actsAsSystemManagerFor`; unknown roles → not a manager)
+  const manager = !!roles && actsAsSystemManagerFor(roles);
   add({ id: "customize", group: "setup" }, has.customize !== false && manager && meta.name !== "DocType" && !single);
   add({ id: "new", group: "setup", shortcut: "Ctrl+B" }, !!has.new && !fresh && can("create") && !single && !on(meta.in_create));
   return out;

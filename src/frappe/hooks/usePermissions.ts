@@ -33,6 +33,11 @@ export interface PermissionsResult {
    *  server-evaluated `docinfo.permissions` for a saved doc; or a saved doc in a workflow without roles, whose read-only
    *  state comes from the state's `allow_edit` roles that cannot be checked) — show "permissions unknown", not "forbidden". */
   known: boolean;
+  /** 0.11.0 (owner task §5.5): fail closed — `known && can(ptype, permlevel)`. Use it to decide whether a MUTATION
+   *  control is drawn: unknown / loading rights never show one. (`can` alone answers the rights as computed.)
+   *  Always set by `usePermissions`; optional only so hand-built results keep compiling — `perms.permitted?.(p)` is
+   *  then falsy (fail closed), and `permitted(perms, p)` (services) works on either. */
+  permitted?(ptype: PermType, permlevel?: number): boolean;
 }
 
 export function usePermissions(bundle?: MetaBundle, doc?: FrappeDoc, docinfo?: DocInfo): PermissionsResult {
@@ -44,7 +49,10 @@ export function usePermissions(bundle?: MetaBundle, doc?: FrappeDoc, docinfo?: D
     // a saved workflow doc without roles is read-only for LACK of information (model/workflow.js:53-70 needs
     // frappe.user_roles) — unknown, not forbidden (P2-3; the Administrator's roles are every Role, permissions.py:506-507)
     const workflowUnknown = !!workflow && !!doc && !doc.__islocal && !session?.roles && !isAdministrator(session);
-    const known = permissionsKnown({ doc, docinfo, session }) && !workflowUnknown;
+    // 0.11.0 (owner task §5.5): while the DocType's meta is not loaded (or failed) nothing is known — not even with
+    // roles (the DocPerm rows are in the meta); before, `known` was true with roles and an empty `levels`.
+    const metaMissing = !bundle?.meta && !isAdministrator(session);
+    const known = permissionsKnown({ doc, docinfo, session }) && !workflowUnknown && !metaMissing;
     const levels = workflowReadOnly ? readOnlyPermissions(base) : base;
     const withRowDocstatus = (row: FrappeDoc, parent?: FrappeDoc): FrappeDoc =>
       parent && row !== parent && row.docstatus === undefined ? { ...row, docstatus: parent.docstatus } : row;
@@ -57,9 +65,11 @@ export function usePermissions(bundle?: MetaBundle, doc?: FrappeDoc, docinfo?: D
       }
       return controlDisplayStatus(fieldStatus(df, d, parent), df, d[df.fieldname], { gridStatus, ...opts });
     };
+    const can = (ptype: PermType, permlevel = 0) => !!levels[permlevel]?.[ptype];
     return {
       levels,
-      can: (ptype, permlevel = 0) => !!levels[permlevel]?.[ptype],
+      can,
+      permitted: (ptype, permlevel = 0) => known && can(ptype, permlevel),
       fieldStatus,
       displayStatus,
       workflow,

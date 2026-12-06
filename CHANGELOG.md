@@ -6,6 +6,20 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.12.0-dev.1 — 0.11.0 stable and the dev.17 … dev.19 line in one main
+
+GitHub `main` (0.11.0, final acceptance pass) merged with the local dev.17 / dev.18 / dev.19 commits; both histories
+kept. Where both changed the same code:
+- `FrappeListView` ⋯ menu: 0.11.0's host `menuTargets` (an entry needs a destination) **and** dev.17's Customize for the
+  `Administrator` only.
+- `FrappeListView` Actions: dev.17 / dev.18's default (`bulk` = `{}`, except when the list brings its own Actions) feeds
+  0.11.0's rules — checkboxes only when a selection can lead to an action (`selectable={false}` wins), and the
+  selection's Export with `bulk.exportNeedsRight: false`.
+- `ListView` / `ListTable`: 0.11.0's phone cards (`layout="auto"` default, `cardFields`, `phoneControls`,
+  `toolbarLeading`) with dev.17's `activity` / `count` / `totalPending` and dev.19's `rowHref`; the card's title and the
+  cell `rowHref` links are the same column (0.11.0's rule: `mobile: "primary"`, else the first column that is not
+  the actions or the status).
+
 ## 0.11.0-dev.19 — row links: open a record in a new tab
 
 - `ListView` / `ListTable rowHref?: (row) => string | undefined`: the row's primary column (`mobile: "primary"`, else the
@@ -47,7 +61,152 @@ Owner decisions 2026-12-06:
 - Additive: `FrappeListView bulk={false}`, `ListView totalPending` (no "Select all matching" while the total is counted), `ListView activity` / `ListTableProps.activity` (`ListActivity`: `header`, `row`), `datetimeEpoch` in the
   Frappe format service, messages `listCountOf`, `listCounting`, `listAgo*`.
 
-## 0.11.0-dev.16 — the record menu and the family Create follow the same rule
+## 0.11.0 — 2026-12-03 (final acceptance pass, pre-publication)
+
+The 0.11.0 code below plus the final acceptance pass: permissions fail closed across the package, no empty or placeholder
+action menus, touch-target and overflow fixes, duplicate logic consolidated, the Showcase Permissions Playground. API vs
+0.10.0: **210 exports + 269 props added, 0 removed**; nothing removed against rc.5 (4a99cea), dev.14 (2464d86) or the first
+0.11.0 cut (19cd16e; +15 exports, +2 props).
+
+### Unified with dev.15 and dev.16 (2026-12-06)
+The colleague's dev.15 / dev.16 commits on `main` are merged in (both histories kept). One rule for the controls they
+cover — `FrappeListView` "Add {DocType}", Import and Export (⋯ menu, Actions menu, selection bar); `FrappeForm` /
+`SayrRecordPage` Save, the record's Edit and each section's Edit; `FrappeRecordMenu` Duplicate, Rename and Delete;
+`FrappeNewFamilyRecord` Create; `ListView permissions.create`:
+- **Rights unknown** (no `session.roles`, meta or the saved document's docinfo still loading or failed): not offered —
+  0.11.0's fail-closed rule. This is stricter than dev.15/16, which still offered Export when rights were unknown.
+- **Rights known and refused:** shown **disabled**, with a lock or `title` and the reason (dev.15/16, owner decision
+  2026-12-06). A disabled control runs nothing; the server's checks are unchanged.
+- **Rights known and allowed:** offered.
+- **One switch for both behaviours:** `FrappeProvider deniedControls` — `"disable"` (default, dev.15/16) or `"hide"`
+  (0.11.0 final acceptance: a known refusal is not rendered either). Nested providers inherit it; `useDeniedControls()`
+  reads it (`@solvfast/ui/frappe`, with the `DeniedControls` type). The Showcase reference pages use `"hide"`.
+  Apps on dev.15/16 need no change. Per-control opt-outs stay: `create={false}`, `menu={{ import: false, export: false }}`,
+  `FrappeRecordMenu exclude` / `permissions` without `known: true`. `create.canCreate: false` (rc.4) counts as a known
+  refusal; `bulk.exportNeedsRight: false` keeps Desk's unconditional selection Export.
+- A Reader whose only selection action would be a refused Export gets no checkboxes (nothing could be done); Export
+  and Import stay, disabled, in the ⋯ menu. `FrappeNewFamilyRecord` still offers only the types the user may create
+  (0.11.0 final); a type the host's `canCreate` offers but whose DocType refuses create gets Create disabled (dev.16).
+- Every other action keeps 0.11.0's rule: an unauthorized action is not rendered.
+
+### Permissions (fail closed)
+- **An unauthorized action is not rendered** (except the known-refused controls listed above, shown disabled) — no button, menu item, separator, group, trigger, bar, row/card action or keyboard
+  shortcut — on desktop, phone sheets and overflow menus. No "No actions available" placeholders for a permission reason.
+  New: `visibleActions`, `hasVisibleActions`, `isActionAllowed`, `isActionSeparator` (`@solvfast/ui`); `permitted`,
+  `onlyPermitted`, `hasPermittedActions`, `usePermissions().permitted` (`@solvfast/ui/frappe`); optional `permitted` / `hidden`
+  on `HeaderAction`, `NavItem`, `BulkAction`, `RowAction`, `LifecycleActionItem`, `LifecycleRailNext`, `RecordMenuItem`.
+- **Lifecycle / workflow:** `LifecycleActions`, `ActionBar`, `FrappeWorkflowActions` render nothing when no transition is
+  permitted; "End of lifecycle" only for a truly final status; a refused transition opens the refusal dialog and re-reads.
+- Fixed: stale record state after navigating; amend Clear deleting the original's file; `mandatory_depends_on` with `fn:`
+  conditions now checked like it is shown; child-table paste/CSV only into writable cells; per-type create in the new-record
+  picker; Kanban Move-to only authorized targets; partly refused bulk Delete names the refused records; navigation, MobileNav
+  and App Switcher drop unpermitted entries and empty groups.
+
+### Security-related compatibility changes (read before upgrading)
+- `FrappeConnections` / Form Connections: without `canRead` no linked DocType is listed (no tab, no ⋯ Links); without `canCreate`
+  no "+". Remedy: `connections={{ canRead, canCreate }}`.
+- `FrappeFormPrint`: omitted `canPrint` follows the print right (was allowed). `FrappeAssignTo`: omitted `canAssign` needs known
+  read (was true). `FrappeAttachments` / `FrappeDocTags`: add/remove need write (was every reader). Share needs the share right.
+- `FrappeErrorState`: raw 5xx exception text only with `developerMode && canSeeTraceback`.
+- Lists: Export needs the export right (opt-out `bulk.exportNeedsRight: false`); bulk Assign / Clear Assignment / Apply
+  Assignment Rule / Add Tags need write; the export field picker offers permlevel-0 fields when rights are unknown; selection
+  checkboxes only when a selection can lead to an action.
+- `usePermissions().known` is false while the DocType meta is missing (Administrator excepted); `fieldDisplayStatus` without
+  rights returns "Read"; the Frappe query cache is reset when the session user changes. Query keys are not site-scoped — use
+  one QueryClient per site.
+- Kept for Desk parity (owner decision pending): group-by `assigned_to` counts come from Frappe's unfiltered
+  `get_group_by_count`; drop with `sidebar.assignedTo: false`.
+
+### Responsive / touch
+- 44 px coarse-pointer hit areas without overlap (check boxes in a 44×44 cell, playbook steps, radio rows, pagination, tags,
+  colour swatch, map controls); popovers capped to the viewport height; long URLs/e-mails/labels no longer widen pages; desktop
+  geometry unchanged (0 elements moved vs rc.5 and 19cd16e).
+- List footer (`ListFooter`, used by `ListView` / `FrappeListView` pagination) wraps in narrow containers: at 360 px the
+  Next-page button no longer overflows the card; the page buttons stay at the end (`ms-auto`, RTL-aware).
+- `Badge` inside a table cell keeps short words whole (`overflow-wrap: break-word` there; `anywhere` elsewhere so a long e-mail
+  still wraps inside the badge): status/priority badges no longer split letter by letter in narrow list columns.
+
+### Record page (Phase 2 canonical consolidation, additive)
+- `RecordHeaderCard variant="page"` (and the deprecated `"crm"`) now renders `subtitle` (a line under the title row) and
+  `nameAction` (right after `#name`), placed and marked up as in the default look (`data-record-subtitle`). Before, the page look
+  silently dropped them; output without them is unchanged.
+- `@solvfast/ui/sayr` exports `OPEN_CHECKLIST_METHOD` and `TICK_STEP_METHOD` (the playbook checklist methods `SayrRecordPage`
+  calls), so hosts need not redeclare the strings.
+
+### Release fixes (2026-12-05, no API change)
+- **Packaging:** `src/record/typeConfig.ts` is now `typeConfigRules.ts`, so `dist/record` no longer holds `TypeConfig.d.ts`
+  and `typeConfig.d.ts` (a case-only clash: TS1149 for consumers without `skipLibCheck`, and broken checkouts on
+  case-insensitive file systems). Every export name is unchanged; only the internal file name moved.
+- **Types:** `@types/lodash` is a dependency. `@solvfast/ui/chart` re-exports recharts types, and recharts 2.x's own `.d.ts`
+  imports `lodash` without declaring its types (TS7016 for consumers without `skipLibCheck`).
+- **RTL overflow:** `:where(.sf-theme) .sr-only` is pinned with `inset-inline-start: 0` instead of `left: 0`. The physical `left`
+  put the -1 px `sr-only` margin on the side an RTL page scrolls to: a 1 px horizontal overflow in Arabic while a dialog or
+  sheet was open (the AppShell skip link). LTR output is unchanged.
+
+### Consolidated
+- One action-visibility filter; one fail-closed permission check; one `useTicker`; `visitedLifecyclePath`; one timestamp-conflict
+  rule for forms; one list/count invalidation; route history for global search; Back buttons via `BackButton`; panel focus traps.
+
+## 0.11.0 — 2026-12-03 (first cut 19cd16e, superseded locally)
+
+Stable release of the 0.11.0 line: Sayr UI parity (rounds 1–3), the mobile experience, and the parallel
+0.11.0-dev.7 … dev.14 line (AssistantLauncher, realtime row refresh, Desk feedback, shell breadcrumbs, no Frappe terms)
+reconciled into one Design System. Code = rc.5 `4a99cea` merged with `2464d86` (dev.14) and reconciled — see the section
+"Merged from 0.11.0-dev.7 … dev.14" below and rc.1–rc.5. API vs 0.10.0: **195 exports + 267 props added, 0 removed**; nothing
+removed against rc.5 or dev.14 either (`api/report-0.10.0-to-0.11.0.json`).
+
+Reconciliation (one mechanism each):
+- **Realtime:** one provider-level relay; `connectFrappeRealtime` / `useFrappeSocketRealtime` and the `FrappeProvider` site
+  socket feed the same hub; lists, views and documents refresh from it.
+- **Feedback:** one refusal decision — Desk's message dialog only for blocking kinds (validation, permission, link, duplicate,
+  timestamp …); a 500, a network error or an expired session stays in the form's own error state; the Server Error dialog with
+  the traceback only for an authorised viewer (`developerMode` and `canSeeTraceback`).
+- **Shell:** desktop breadcrumbs from `AppShell breadcrumbs` / `useShellCrumb`; phones keep the one-line header with Back.
+  `AssistantLauncher` stays clear of the phone bottom bar.
+
+Upgrading notes:
+- Phones (< 768 px) get stacked list cards, bottom-sheet dialogs, one-line headers with icon-only Back, and the record rail
+  behind a Details button. Opt-outs: `ListView layout="table"`, `DialogContent phone="dialog"`, `RecordPage phoneAside="stack"`.
+- AppShell `<main>` no longer hides sideways overflow — adopt `RecordToolbar` for hand-made record toolbars.
+- Mount a `NavigationProvider` (`createRouterNavigationAdapter`) and pass `urlState` to `FrappeListView` / `FrappeViews`.
+- Tracebacks need `canSeeTraceback` as well as developer mode; global saved filters are removed by administrators only.
+- Optional entries `@solvfast/ui/fields/code` and `@solvfast/ui/fields/map` need their optional peer dependencies.
+
+## Merged from 0.11.0-dev.7 … dev.14 (the parallel `main` line, reconciled into 0.11.0)
+
+The eight dev releases below were made on `main` (from 0.11.0-dev.6) while rc.1–rc.5 were made on the release line.
+Both are in 0.11.0; nothing either line exports was removed (API report: the merge is a superset of rc.5 and dev.14).
+Where the two lines did the same thing, one implementation remains:
+- **Realtime — one hub.** `FrappeProvider realtime` (both lines added it, same meaning) feeds every list (now through
+  `useFrappeList`, so FrappeListView, `useFrappeList` pages and the views subscribe once each — FrappeListView no longer
+  subscribes a second time), forms, progress and the bell. The contract's optional `RealtimePort.subscribeEvent`
+  (dev.10) and the hub's `on` (rc.1) are the same ref-counted relay in `createSocketRealtime` / `createManualRealtime`;
+  `connectFrappeRealtime` / `useFrappeSocketRealtime` (rc.4) remain the way to build the port.
+- **Progress — one dialog.** The message host's site-wide `publish_progress` dialog (dev.11) and `FrappeProgressDialog`
+  / `useFrappeProgress` (rc.1) share one parser, one state hook and one dialog (`realtime/progress.tsx`); while an app
+  mounts its own `FrappeProgressDialog`, the provider's dialog stands down (never two dialogs for one event).
+- **Refused actions — one decision path.** `useFrappeMessages().showError` (dev.11) builds its dialog with the refusal
+  policy's builder (`createRefusalDialogs`, rc.4): "Not permitted" for a 403, business DocType names from
+  `FrappeProvider doctypeLabels / doctypeNames`; an error shown by either is not shown again by the other.
+  `FrappeForm onSaveError` and `FrappeRecordMenu onError` (rc.4/rc.5) still run first.
+- **Only blocking refusals open the dialog (round-2 rule).** `showError` and its callers (FrappeForm save / submit /
+  cancel, FrappeRecordMenu delete, the lifecycle rail's actions) use the rc.4 classifier (`isBlockingRefusalError`,
+  `DEFAULT_BLOCKING_KINDS`): validation, mandatory, link, duplicate, permission, not_found, csrf → the dialog (a
+  timestamp conflict keeps the form's inline box with Reload); a 500, a network error or an expired session stays the
+  form's / menu's own error state. **Behaviour change vs dev.11**, where every refused action opened the dialog.
+- **Server Error — traceback under the owner's rule.** The Server Error dialog (dev.11) opens only for a viewer the host
+  authorised (`developerMode` AND `canSeeTraceback`, owner decision D-D2, rc.3/rc.4); anyone else gets the caller's
+  own error state. **Behaviour change vs dev.11**, where any viewer saw the traceback the site sent.
+- **Breadcrumbs — one component.** `AppShell breadcrumbs` (dev.13) renders the rc.3 `Breadcrumbs` component (new
+  `trailing` prop: a trail that leads to the title). Desktop / tablet only; on phones the bar stays one line and the
+  trail's last step is Back's target when no in-app history entry is behind the page.
+- **AssistantLauncher on phones:** a 48 px button (≥ 44 px) above the mobile bar and the safe areas; fixed, so it never
+  widens the page; the panel keeps clear of the safe areas.
+- **Words:** dev.11's `feShowTraceback` / `feCopied` duplicated rc.1's keys — rc.1's wording is kept (one definition);
+  dev.12's "no Frappe terms" view reasons keep rc.4's G-13 wording where both changed the same key.
+- `<main>` keeps rc.4's "no overflow mask" (the dev line still carried `overflow-x-hidden` from dev.6).
+
+### 0.11.0-dev.16 — the record menu and the family Create follow the same rule
 
 - `FrappeRecordMenu` / `FrappeForm` menu: with the rights known, Duplicate, Rename and Delete the user may not use stay
   in the menu, **disabled** with a lock and the reason ("You don't have permission to delete this record", …) instead
@@ -57,7 +216,7 @@ Owner decisions 2026-12-06:
 - Additive: `RecordMenuItem.denied`, `FormMenuInput.known`, `FormMenuEntry.deniedRight`,
   `FrappeRecordMenu permissions.known`.
 
-## 0.11.0-dev.15 — controls the user may not use are shown disabled, with the reason
+### 0.11.0-dev.15 — controls the user may not use are shown disabled, with the reason
 
 Owner decision 2026-12-06 (reverses Phase 27 #1 "Export always offered" and the hiding of Add / Save):
 - `FrappeListView`: with the user's rights known and refused, "Add {DocType}" stays, **disabled** with "You don't have
@@ -69,13 +228,13 @@ Owner decision 2026-12-06 (reverses Phase 27 #1 "Export always offered" and the 
   disables `primaryAction` and the empty-state actions), `useCan(doctype)` in `@solvfast/ui/frappe`
   (`can(ptype)`, `known`, `denied(ptype, reason)`), `FrappeBulkActions exportDenied`.
 
-## 0.11.0-dev.14 — crumbs for an app's own shell
+### 0.11.0-dev.14 — crumbs for an app's own shell
 
 New, additive:
 - `ShellCrumbContext` and `useShellCrumbHost()` are exported, so a shell that is not `AppShell` can collect the
   crumbs pages publish with `useShellCrumb` (a `SayrRecordPage`'s record title) and show them in its own top bar.
 
-## 0.11.0-dev.13 — breadcrumbs in the shell
+### 0.11.0-dev.13 — breadcrumbs in the shell
 
 New, additive (off unless asked for):
 - `AppShell breadcrumbs`: the menu path to the page before the top bar's title, each step a link (`onNavigate`), built
@@ -83,14 +242,14 @@ New, additive (off unless asked for):
 - `useShellCrumb(title)`: a record page's own last step; its list becomes a step. `SayrRecordPage` publishes the
   record's title once it is read.
 
-## 0.11.0-dev.12 — the phase in words, no Frappe terms on screen
+### 0.11.0-dev.12 — the phase in words, no Frappe terms on screen
 
 - `SayrRecordPage`: the record's phase (Open / On Hold / Closed) shows as text next to the type, beside the status
   badge that said it only by colour (`data-record-phase`).
 - The view switcher's reasons and the field inspector's hints no longer name Frappe or DocTypes ("This record type has
   no image field", "The format is checked on entry.").
 
-## 0.11.0-dev.11 — Desk's messages, errors and progress
+### 0.11.0-dev.11 — Desk's messages, errors and progress
 
 New, additive. Desk's feedback, through the message host every `FrappeProvider` renders:
 - A refused action — save, submit, cancel, delete, a workflow action — shows Desk's message dialog with the server's
@@ -108,7 +267,7 @@ New, additive. Desk's feedback, through the message host every `FrappeProvider` 
 Changed tests: `frappe-form-p35` A43 and `frappe-lifecycle-rail` now read the refusal in the dialog.
 `tests/feedback-desk.test.tsx`.
 
-## 0.11.0-dev.10 — Every list refreshes on its own
+### 0.11.0-dev.10 — Every list refreshes on its own
 
 New, additive. `FrappeProvider realtime={port}`: give the site's realtime connection once and every list below refreshes
 when a record of its DocType is saved (Desk's `list_update`, after a quiet 2 s; 15 s for large tables) —
@@ -117,21 +276,21 @@ list's own `realtime` still wins; `realtime={false}` opts one out. `useDoctypeRe
 same for an app's own list (its own query). As before: paused while rows are selected or a bulk action runs, off with
 List View Settings "Disable Auto Refresh". `tests/realtime-everywhere.test.tsx`.
 
-## 0.11.0-dev.9 — The assistant floats on every page
+### 0.11.0-dev.9 — The assistant floats on every page
 
 Fix. `glass.css`, loaded after the Tailwind stylesheet as the package asks, gives its glass classes
 `position: relative`, which beat `fixed`: on Sayr's home page the assistant's panel opened at the bottom of the page
 instead of at the side. The button and the panel are now `!fixed`, as `NotificationPanel` is. Checked on a production
 build of the playground (the stylesheets in the order apps load them).
 
-## 0.11.0-dev.8 — A closed assistant panel is hidden
+### 0.11.0-dev.8 — A closed assistant panel is hidden
 
 Fix. `AssistantLauncher` (0.11.0-dev.7) hid its panel with the `hidden` attribute only, which the panel's `flex` display
 utility overrides in the browser: after closing, the panel stayed on screen. The display class now follows the state.
 Checked in a real browser (Chromium: open, close from the frame, Ctrl+J, RTL, 390 px); `tests/assistant-launcher.test.tsx`
 now asserts the display class.
 
-## 0.11.0-dev.7 — The site's assistant on every page (AssistantLauncher)
+### 0.11.0-dev.7 — The site's assistant on every page (AssistantLauncher)
 
 New, additive. `AssistantLauncher`: a floating button at the bottom-end corner (above the mobile bar) that opens a side
 panel showing the assistant's own page in a frame; Ctrl/Cmd+J toggles it. The frame loads on the first open and stays
@@ -142,6 +301,266 @@ from another origin or another window are ignored. `readShellAssistant(boot.assi
 gets it while the assistant is installed and loses it when it is removed; `assistant` overrides it, `false` hides it.
 New messages `assistantOpen`, `assistantPanel` (en, ar). Docs: `docs/components/assistant.md`. Tests:
 `tests/assistant-launcher.test.tsx`.
+## 0.11.0-rc.5 — fixes found by the apps' real-bundle check of rc.4 (release candidate, not published)
+
+API vs rc.4: additive only (`FrappeKanbanView` / `FrappeCalendarView` `initialSearch`); 0 removed
+(`api/report-0.10.0-to-0.11.0-rc.5.json`).
+- **Fixed — views keep the URL list state:** with `urlState`, Report, Image, Kanban and Calendar now start from the URL's
+  filters, search (`_q`), sort (and page for Report/Image) and write their own changes back (replace); before, only the List
+  view did, so List → Report showed an empty search and unfiltered rows. Without `urlState` the search text now carries
+  over between views too.
+- **Fixed — record header quick actions on phones:** `RecordHeaderCard variant="default"` (used by `SayrRecordPage`) gives
+  the quick actions their own full-width row under the title on phones, scrolling inside the card when there are many;
+  before, they were cut off by the card. Desktop unchanged.
+
+## 0.11.0-rc.4 — Sayr UI parity round 3 + mobile experience (release candidate, not published)
+
+Owner instruction of 2026-11-30 (round 3, incl. ERP TASK-2026-03241 "Design System fully responsive"). API vs 0.10.0:
+186 exports + 256 props added, 0 removed; rc.3 → rc.4: 135 exports + 190 props added, 0 removed
+(`api/report-0.10.0-to-0.11.0-rc.4.json`; the report now also covers `./fields/code` and `./fields/map`). Full per-area notes:
+`docs/changes/rc4-RESPLIST.md`, `rc4-RESPLAYOUT.md`, `rc4-DSGAPS.md`, `rc4-SHOWCASE.md`.
+
+### Default changes (every consumer: Sayr Studio, ServeFast, Sada, CRM) — phones = below 768 px
+- **Phone lists are stacked cards** (`ListView layout="auto"` default; opt out `layout="table"`); phone list toolbar = search +
+  one Filters button opening a bottom sheet (filters, saved filters, sort, group-by, columns, secondary actions).
+- **Phone dialogs are bottom sheets** (opt out `phone="dialog"`); headers stay on one line (Back · title · primary · ⋯);
+  record pages: Back is icon-only (label kept as accessible name), the record rail opens from a Details button
+  (`RecordPage phoneAside="stack"` keeps rc.3); child tables are cards with a row editor; phone Kanban shows one column at a
+  time (drag off on touch, Move-to menu); phone Calendar is an agenda.
+- **Touch (coarse pointer, any width):** 44 px targets; popovers/menus keep 8 px from the screen edge.
+- **AppShell `<main>` no longer hides sideways overflow** (layouts that were cut now scroll; use `RecordToolbar`).
+- **Global saved filters** are removed by authorized administrators only.
+- Arabic «إنشاء {0}» for "New {0}"; Arabic plural forms in counts; Link fields offer "Advanced Search" where the session may
+  read the target (`FormServices.linkAdvancedSearch = false` turns it off).
+- An all-false `matchMedia` test stub reads as desktop.
+- Desktop (mouse, ≥ 1024 px): unchanged (desktop geometry regression vs rc.3: 0 elements moved).
+
+### Added (additive)
+- **Navigation contract** `src/navigation`: `NavigationAdapter`, `createBrowserNavigationAdapter`,
+  `createRouterNavigationAdapter`, `NavigationProvider`, `useBackAction` (one history step; safe in-app fallback), URL list
+  state (`FrappeListView/FrappeViews urlState`: filters, `_q`, `_sort`, `_page`, `_size`, `_view`).
+- **Responsive layer:** `BREAKPOINTS` / `useBreakpoint` / `useIsPhone` / `useIsCoarsePointer`, phone sheets, `RecordToolbar`,
+  header Back / primary / overflow pieces, `DateDisplayProvider` / `FrappeDateDisplay`, `FormServices.fieldControls` registry.
+- **List loading:** rows no longer wait for link-target metadata; per-phase retry timers (no resend of an in-flight request);
+  DocType meta and List View Settings cached between visits and revalidated (`cached_timestamp`); full names shared per
+  session; fixed the stall where rows were never requested when List View Settings answered after the metadata.
+- **Fixed:** a new document created from a filtered list (+ Add) now always starts with the filters on screen, also when Add
+  is clicked before the row request exists (race found by the rc.4 gate; `useFrappeList` exposes `appliedQuery`).
+- **FrappeViews `views?` allowlist; `FrappeKanbanView canMove?`**; Data Import stepper fits phones.
+- **Optional entries** `@solvfast/ui/fields/code` (CodeMirror 6, MIT) and `@solvfast/ui/fields/map` (Leaflet BSD-2 +
+  leaflet-draw MIT) — optional peer dependencies; the core never imports them.
+- `FrappeSidebarFollowers`, `FrappeSidebarSeenBy`, `websiteRoute`, `FrappeLinkSearchDialog`; `./sayr` display parts
+  `SlaStateBadge`, `SlaCountdown`, `PlaybookChecklist` (server values; Sayr rules stay in Sayr); `SlaTargetClock.at_risk /
+  used_percent`.
+- Shared app helpers lifted from Studio/ServeFast: `connectFrappeRealtime`, `createRefusalDialogs` (host `show`, per-call
+  title, 403 "Not permitted"), `createUserPrefs` / `saveUserLanguage` / `saveUserTheme` / `bootThemePreference`;
+  `FrappeRecordMenu onError`, `FrappeForm onSaveError`, `FrappeErrorState doctypeNames`, `tracebackRoleCheck`.
+- Consumer guides `docs/guides/` (incl. "build a new app"), `docs/responsive/`; Showcase "Build an app" reference sections and
+  a viewport switcher (simulated backend — not real-backend verification).
+
+### Deprecated
+- `lifecycleHref` stays deprecated; removal moved to 0.12.0 (no consumer uses it).
+
+## 0.11.0-rc.3 — Sayr UI parity round 2 (release candidate, not published)
+
+Owner decisions of 2026-11-29 (round 2). Additive and opt-in unless marked. API vs 0.10.0: 51 exports + 50 props added,
+0 removed (`api/report-0.10.0-to-0.11.0-rc.3.json`); rc.2 → rc.3: 11 exports + 22 props added.
+- **Traceback for authorized viewers only** (marked: default change, owner D-D2): `FrappeProvider canSeeTraceback`
+  (`true` | `"system-manager"` | `(session) => boolean`, inherited; `FrappeErrorState canSeeTraceback`) is required in addition
+  to `developerMode` — developer mode alone no longer offers "Show traceback". The Data Import log's traceback is gated the same
+  (`FrappeDataImport showTraceback`, default the provider's `canSeeTraceback`). Hosts: add `canSeeTraceback="system-manager"`.
+- **Menu targets** (D-C3): `FrappeListView menuTargets` and `FrappeRecordMenu menuTargets` (also `FrappeForm menu`): Import,
+  User Permissions, Role Permissions, Customize offered only with the right AND a host destination; `MenuTarget`,
+  `MenuDestination`, `resolveMenuTarget`. Without `menuTargets` Desk's URLs as before.
+- **Bulk** (D-B1, lifecycle restrictions): `bulk.rowGuard` (per-document veto, never sent, named "Skipped …"),
+  `bulk.docstatusAware` (Submit drafts / Cancel submitted only), `bulk.tagsMethod` (app's Add Tags method),
+  `BulkOutcome.skipped`; `bulkAddTags(…, method?)`.
+- **Record rail** (D-B1/D-B2): `railExtras.share.methods` / `FrappeSidebarShare methods` (`ShareMethods`); the rail's Shared
+  With card gets a "Share this document" button (marked: small visual change — before, sharing was unreachable there until
+  someone was shared with); a list like also updates the cached document.
+- **Connections** (D-A3): `connections.hideWhenEmpty` (real `get_open_count` counts). Marked: a `canRead` that hides every
+  group no longer leaves an empty Connections tab.
+- **Quick Entry** (D-C1): `create.quickEntry: false` keeps the host's creation flow.
+- **Breadcrumbs** (E-04): new `Breadcrumbs` component (root entry). **User menu** (E-03): `ShellUser.menuItems`
+  (`ShellUserMenuItem`).
+- **Currency** (E-06): `currencyInfoFromRecord`, `withCurrencyRecords`, `currencySymbolOf`; with `fieldTypeParity` the Currency
+  input shows its symbol on its side.
+- **Grid** (A-08): `gridParity` (FrappeFormView / FrappeForm / SayrRecordPage / family forms): spreadsheet paste and drag
+  reorder; Core `DataGrid rowDrag`, `canDragRow`, `onPasteCells`.
+- **Field types** (A-01, `fieldTypeParity`): Phone country picker (`FrappePhoneField`, Frappe `country_info`, `+isd-number`),
+  Barcode CODE128 generator (dependency-free, `BarcodeInput generate`), Select `sort_options`, Date `minDate`/`maxDate`
+  (`DateField minDate / maxDate`).
+- **Wording** (G-13; marked: default text): "Table MultiSelect requires a Table with atleast one Link field" → "This field
+  cannot offer choices: its setup is incomplete." (ar too). Guards V24.3 (messages) and V24.4 (literals).
+- New messages (en, ar): `listBulkSkipped`, `listBulkSkipNotDraft`, `listBulkSkipNotSubmitted`, `gridDragRow`, `gridPasted`,
+  `phoneCountry*`, `ftBarcodeText`, `ftBarcodeRefused`.
+- **P36 real-site fixes:** DS-C1 — Link columns show the linked record's title for DocTypes in `linkTitleDoctypes`
+  (`FrappeListView` / `FrappeProvider`, Desk's `boot.link_title_doctypes`; the rows ask `<link>.<title_field> as
+  <link>_<title_field>`; default none = names as before). F3 (marked: behaviour) — server saved filters list only the user's
+  own and global `List Filter` rows even if the server returns more, and `remove` refuses any other id (Frappe lets a List
+  Filter writer delete other users' filters). F2 — Workflow `allow_edit` stays enforced in the form (test added).
+- **Export dialog field names** (G-13 / I-15): `ExportDialog` / `FrappeExportDialog showFieldnames` and
+  `FrappeListView exportShowFieldnames` — `false` shows field labels only (default true, Desk's look).
+- Note (unchanged since 0.7): row checkboxes appear only with `bulk` or `selectable`; `selectionMode` alone shows none.
+- No new dependency; package-lock unchanged except the version.
+
+## 0.11.0-rc.2 — fixes found by the consumers of rc.1 (release candidate, not published)
+
+From the integration of rc.1 into Sayr Studio and ServeFast (consumer findings). Opt-in unless marked.
+- **Bulk Edit fields:** `FrappeBulkOptions.editableFieldtypes` (allow-list) and `editFieldFilter(field)`; with no field
+  left, Edit is not offered. Default: every editable field.
+- **Arabic plural agreement** (marked: default text change, Arabic only): the bulk Delete confirmation reads
+  "حذف عنصر واحد / عنصرين / 5 عناصر / 11 عنصرًا / 100 عنصر …" (CLDR categories through `Intl.PluralRules`; new
+  helper `pluralMessage` / `pluralCategory` in `lib/plural.ts`, keys `<key>_one|_two|_few|_many|_other`). Submit /
+  Cancel get the singular. English wording unchanged.
+- **`bulk.labels` per language:** a label may be a string (as rc.1), `{ en, ar }`, or `(language) => string` (`BulkLabel`).
+- **Saved filters fallback:** `createFrappeSavedFilters({ fallback: "local", localLabel, onFallback })` and
+  `FrappeListView serverStorage={{ savedFilters: { fallback: "local", onFallback } }}`: a refused save (403 /
+  PermissionError) or an unreadable server keeps the filter in this browser, listed after the server's with
+  "(this browser)" (`sfThisBrowser`); `user` may be a function and, with the fallback, defaults to the provider's
+  session user read at each call (a user arriving late). Without the option nothing changes.
+- **Export right:** `FrappeBulkOptions.exportNeedsRight` (opt-in): Export only with the `export` right — none while the
+  rights are unknown (no session). Default stays Desk's unconditional Export (owner decision Phase 27 #1; the tests
+  pin it), so the consumer's request is met as an option, not a default change.
+- **Queued background Print timeout** (marked: default behaviour): `FrappePrintDialog taskTimeoutMs` (default 300000;
+  `0` = wait forever as before; also `bulk.print.taskTimeoutMs`): when `task_complete` never arrives the dialog stops
+  waiting and says the PDF will be in the user's files (`listPrintTimeout`).
+- **Package-raised errors in Arabic** (marked: default text in Arabic): `FrappeError.messageKey` / `messageArgs`;
+  `FrappeErrorState` shows "No metadata for …", "… not found" and the missing file transport in the UI language
+  (`feNoMetadata`, `feNotFoundNamed`, `feNoFileTransport`). `message` stays English.
+- **D-09:** `Toaster cardColors` (opt-in): toasts use the card colours in both themes.
+- **D-13:** with `FrappeProvider onSessionExpired`, a 403 that comes after the `user_id` cookie turned Guest (while the
+  page's user was signed in) counts as an expired session, as Desk's request.js does.
+Tests R2.1–R2.9.
+
+## 0.11.0-rc.1 — Sayr UI parity A–G, opt-in (release candidate, not published)
+
+Release candidate of 0.11.0: 0.11.0-dev.1 … dev.6 plus the Sayr UI parity A–G work below. **Every new behaviour is
+opt-in**: without the new props / options a consumer renders and requests exactly as on dev.6 — except the wording fix
+(GAP-24) and the `List Filter` DocType key fix (GAP-09), marked below. API (`npm run check:api:0.10`, against the
+published 0.10.0 snapshot `api/0.10.0.json`): 36 exports and 26 component props added, **0 removed**
+(`api/report-0.10.0-to-0.11.0-rc.1.json`). Deprecations kept: `lifecycleHref` / `defaultLifecycleHref` (announced for
+removal in 0.11.0) are still there — removing them is left to the owner's decision for 0.11.0 stable.
+
+### Wording (GAP-24) — no "DocType" in what end users read
+Visual (text only). The view switcher's reasons say "record type" ("This record type has no image field", "… is not a
+tree", "… has no location fields", "Needs server configuration that this record type does not carry"; Arabic
+"نوع السجل" instead of "نوع المستند"). `FrappeTypeForm` raises the translated `famTypeNotReady` ("The type {0} is not
+ready yet. Save it again in a moment.") instead of "The type X has no DocType yet.". Errors the package raises itself
+say `No metadata for "X"`, `X not found` and "The list's fields are not loaded yet.". New message `famTypeNotReady`
+(en, ar). Guard test `V24.1` scans every string literal in `src` (simulator excepted). Tests V24.1, V24.2.
+
+### Errors (GAP-03) — field errors in any language; the package's error rules for any transport
+Additive / fix.
+- `fieldErrorsFromFrappeError` (used by `FrappeFormView` on a failed save) maps a `MandatoryError` /
+  `LinkValidationError` to its fields when the server answers in Arabic (or any language): after the English phrases,
+  a language-neutral pass uses the error class and Frappe's own message shapes (": {label}" ending, "#{idx}" for a child
+  row, "{label}: {value}" items; a label inside a longer one — "Customer" in "Parent Customer: X" — is not a hit of its
+  own). English results are unchanged. Tests E03.1–E03.3b, E03.7.
+- `frappeResponseError(status, body)` (`@solvfast/ui/frappe`): the default transport's failure rule as a function —
+  `FrappeError` (`kind`, `excType`, `messages` with the server HTML, `_error_message` first on 403, `session_expired` →
+  401) or `null`. For a host that keeps its own `fetch`. Test E03.4–E03.5.
+- `createFrappeClient({ searchParams })`: query parameters on every request URL of the default transports (calls,
+  downloads, uploads), e.g. `() => ({ _lang })`; never in the body. Without it URLs are unchanged. Test E03.6.
+
+### Theme (GAP-15 / E-07) — "Automatic (system)", opt-in
+Additive. `ThemeProvider` keeps a theme **preference** — `ThemePreference = "light" | "dark" | "auto"`; "auto" follows the
+operating system's `prefers-color-scheme`, also when it changes later. `useTheme()` adds `themePreference` /
+`setThemePreference`; `theme` / `isDark` stay the resolved light / dark. `defaultTheme` and the controlled `theme` accept
+"auto"; new `onThemePreferenceChange(preference)` (e.g. to save it on the User); `onThemeChange` still gets light / dark.
+A stored "auto" is honoured. `Navbar` / `AppShell` `showThemeToggle="with-auto"` opens a menu Light · Dark · Automatic;
+`true` (default) is the old toggle. Without a stored "auto" nothing changes (the OS theme is read once, as before). New
+messages `themeLight`, `themeDark`, `themeAuto` (en, ar). Tests TA.1–TA.4.
+
+### Traceback for developers (GAP-16 / D-08), opt-in
+Additive. `FrappeError.traceback` (and `FrappeErrorInfo.traceback`): the server's full traceback(s) from `exc`, which
+Frappe sends only when System Settings allow tracebacks. `FrappeProvider developerMode` (default off; an outer
+provider's value is inherited, `false` turns it off below): `FrappeErrorState` then offers **Show traceback** — a dialog
+(`FrappeTracebackDialog`, exported) with the text as plain text (never HTML) and **Copy**. Without `developerMode`, or
+without a traceback from the server, nothing is rendered. New messages `feShowTraceback`, `feTracebackTitle`,
+`feTracebackNote`, `feCopy`, `feCopied` (en, ar). Tests TB.1–TB.4.
+
+### Form (GAP-10: A-02, A-08, A-18), all opt-in
+Additive.
+- **Live `collapsible_depends_on`** — `FrappeFormView` / `FrappeForm` / `SayrRecordPage` `liveCollapsible`: a section
+  with a `collapsible_depends_on` opens / closes when its condition's result changes while editing (Desk's
+  `refresh_dependency`); a manual toggle holds until then. Default: evaluated at load and after a save (0.10.0). G10.1–2.
+- **Grid bulk edit (CSV)** — `gridBulkEdit` (or `FrappeFormServices value={{ gridBulkEdit: true }}`): a Table field with
+  `allow_bulk_edit` shows **Download** (Desk's template: title, labels, fieldnames, descriptions, two notes, `------`,
+  then the rows; dates ISO) and, when rows may be added and deleted, **Upload** (replaces the rows, as Desk's
+  `clear_table` + `add_child`; Int / Check / Float / Currency converted; more than 5000 rows refused; a file without
+  this table's columns refused; when a `before_<table>_remove` handler keeps rows nothing is added — an upload replaces,
+  never appends; uploaded rows are saved like typed ones). Exported helpers `gridTemplateCsv`, `parseGridCsv` (module `FrappeChildTable`). New
+  messages `grid*` (en, ar). G10.3–6, G10.5b.
+- **E-mail recipients and preview** — `FrappeEmailComposer searchRecipients="contacts"` searches
+  `frappe.email.get_contact_list` as Desk's composer does; `contactRecipientSearch(api, { pageLength, extraFilters })`
+  and `CONTACT_LIST_METHOD` exported. `EmailComposer preview` / `FrappeEmailComposer preview`: a **Preview** of
+  recipients, subject and the sanitized message. Through the record menu: `menu={{ emailProps: { searchRecipients:
+  "contacts", preview: true } }}`. New messages `email*` (en, ar). G10.7–8.
+
+### Field types (GAP-10 / A-01), opt-in
+Additive. `FrappeFormView` / `FrappeForm` / `SayrRecordPage` `fieldTypeParity` (or `FormServices.fieldTypeParity`):
+**Copy** on Code / JSON / HTML Editor / Markdown Editor; JSON that does not parse is flagged ("Not valid JSON",
+`aria-invalid`; the value is kept, like Desk's soft checks); **Edit / Preview** for Markdown Editor and HTML Editor (the
+preview goes through the comment sanitizer; Markdown through the new dependency-free `markdownToHtml`, which escapes raw
+HTML); **Show / Hide** for Password. Read-only rendering and the default (off) are unchanged. New messages `ftx*`
+(en, ar). Tests G10F.1–5.
+
+### SLA countdown (GAP-07 / G-07), opt-in
+Additive. `SayrRecordPage slaCountdown` (`true` or `{ atRiskRatio, atRiskSeconds, tickMs, now }`): each open target
+of a **running** clock shows the time left ("2 h 15 min left") or "Overdue by …", ticking (default every second); a target
+is **At risk** (warning style, `data-sla-at-risk`) when its time left is at most `atRiskSeconds` or at least
+`atRiskRatio` of the policy's target time is used — the host gives the threshold. Paused / fulfilled clocks and met
+targets show no countdown. Due times are read in the site's system time zone (`formatContext.timeZone.system`) through
+the new `systemTimeToEpoch(value, zone)` (`@solvfast/ui/frappe` services). Default: off. Messages `sla*` (en, ar).
+Tests SP.sla.1–4.
+
+### Record page extras (GAP-08: A-15, A-19, B-03, B-04, B-05, B-07, B-10), opt-in
+Additive. `SayrRecordPage railExtras` (`SayrRailExtras`, exported from `@solvfast/ui/sayr`), each off by default and
+hidden where the DocType lacks the feature or the user the right:
+- cards after the built-in ones (hideable under Customize sections): `tags` (FrappeDocTags; add / remove with `write`
+  only; `{ addMethod, removeMethod }` routes them through an app's wrapper), `share` (FrappeSidebarShare; the `share`
+  right), `followers` (Followed By with Follow / Unfollow — `frappe.desk.form.document_follow.get_follow_users` /
+  `update_follow`; only for `track_changes` DocTypes; says so when the server did not follow), `seenBy` (`_seen` users,
+  `track_seen`; the View Log count, `track_views`), `likes` (FrappeSidebarLikes);
+- in the header: `website` ("See on Website" for a published website generator — FrappeFormView's rule, exported as
+  `websiteRoute`) and `headerImage` (Change / Remove the record's image, saved at once; `image_field` + `write`; off
+  while the form has unsaved changes).
+An app card with the same id wins. `FrappeDocTags` takes `addMethod` / `removeMethod` (and `TagVars.method`).
+Exported: `FOLLOW_USERS_METHOD`, `UPDATE_FOLLOW_METHOD`, `seenUsers`, `websiteRoute`. Messages `rx*` (en, ar).
+Tests SP.rx.1–4.
+
+### Realtime (GAP-04 / GAP-17: C-10, D-05, D-11, D-12), opt-in
+Additive. No new dependency: the app brings the socket.
+- `createSocketRealtime(socket)` also delivers named events — `on(event, listener)` (`progress`, `notification`,
+  `msgprint`, `task_progress`, …; one socket listener per event) and `subscribeTask(taskId)` (Desk's `task_subscribe`,
+  re-joined on reconnect). `RealtimePort` is unchanged; the additions are the optional `RealtimeEventsPort`
+  (`RealtimeHub` = both; `hasRealtimeEvents(port)`).
+- `createManualRealtime()`: the same hub fed by the host (`emit(event, data)`) — for an app without socket.io-client, a
+  polling / SSE relay or tests.
+- `FrappeProvider realtime`: the default port of every `FrappeListView` (`list_update` → reload) and `FrappeForm`
+  (`doc_update` → refresh a clean form; on a dirty one the existing "modified after you opened it" banner with Reload —
+  D-05) below that is given none. Default: none.
+- `useFrappeProgress` / `FrappeProgressDialog` (D-12): `frappe.publish_progress` (`{ percent }` or `{ progress: [n,
+  total] }`), for the user, a document's room or a task; closes on completion. `progressOf` exported.
+- `useFrappeNotifications({ limit, pollMs, onOpen })` (D-11): Frappe's Notification Log (`get_notification_logs`,
+  `mark_as_read`, `mark_all_as_read`), re-read on the realtime `notification` event; `.panel` fits `AppShell` /
+  `Navbar` `notifications`. `notificationHref(log)` gives Desk's target. Also `useFrappeRealtime`, `useRealtimeEvent`.
+New message `rtProgress` (en, ar). Tests RT.1–RT.7 (fake socket / fixture backend; no socket.io session has run).
+
+### List bulk and saved filters (GAP-09), opt-in unless marked
+Additive.
+- `FrappeBulkOptions.exclude` (never offer these, after `only`), `.rights` (an extra right per action on top of Desk's
+  rule — e.g. `{ assignment_rule: "write" }`, the Apply-Assignment-Rule guard Sayr Studio needs), `.labels` (entry
+  labels), `.chunk` (`true` or `{ delete, update }`): Delete in batches of ≤ 10 then a read-back of what still exists
+  (`bulkDeleteChunked` — the failures are named, `BulkOutcome.checked`), Edit / Submit / Cancel in batches of ≤ 19
+  (`bulkSubmitCancelOrUpdateChunked`, failed names merged); nothing queued.
+- Bulk Print: with `FrappeProvider realtime` carrying named events and no `print.subscribeTask`, a background print
+  waits for `task_complete:<task_id>` through it (`printTaskSubscriberOf`).
+- `createFrappeSavedFilters({ doctype, legacyLocal })`; `FrappeListView serverStorage` now passes its DocType, so
+  `List Filter.reference_doctype` is the DocType even when the page sets its own `viewKey` (**fix**: 0.10.0 wrote the
+  view key there), and `serverStorage.legacyLocal` also lists this browser's earlier filters (read-only, removable).
+Tests B9.1–B9.6.
 
 ## 0.11.0-dev.6 — A list no longer waits forever for its own state
 

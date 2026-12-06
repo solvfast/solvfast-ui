@@ -5,7 +5,7 @@
 
 // Theme
 export { ThemeProvider, useTheme, useLocale, usePortalContainer, isRtlLanguage, RTL_LANGUAGES } from "./theme/ThemeProvider";
-export type { Theme, Direction, StorageKeys, ThemeProviderProps } from "./theme/ThemeProvider";
+export type { Theme, ThemePreference, Direction, StorageKeys, ThemeProviderProps } from "./theme/ThemeProvider";
 export { defaultMessages } from "./theme/messages";
 export type { Language, Messages } from "./theme/messages";
 // Brand colours and the workspace background (0.7.0-dev.7)
@@ -133,12 +133,14 @@ export { Sidebar } from "./shell/Sidebar";
 export type { SidebarProps, ShellBrand } from "./shell/Sidebar";
 export { MobileNav } from "./shell/MobileNav";
 export type { MobileNavProps } from "./shell/MobileNav";
+export { Breadcrumbs } from "./shell/Breadcrumbs";
+export type { BreadcrumbsProps, BreadcrumbsItem } from "./shell/Breadcrumbs";
 export { AppSwitcher } from "./shell/AppSwitcher";
 export type { AppSwitcherProps, SwitcherApp, SwitcherSection } from "./shell/AppSwitcher";
 export { NotificationPanel } from "./shell/NotificationPanel";
 export type { NotificationPanelProps, NotificationItem } from "./shell/NotificationPanel";
 export { UserMenu, userInitials } from "./shell/UserMenu";
-export type { UserMenuProps, ShellUser } from "./shell/UserMenu";
+export type { UserMenuProps, ShellUser, ShellUserMenuItem } from "./shell/UserMenu";
 export { CompanyLogo } from "./shell/CompanyLogo";
 export type { CompanyLogoProps } from "./shell/CompanyLogo";
 export { defaultIsActive, pathMatches, deepestActive, loc } from "./shell/nav";
@@ -374,3 +376,27 @@ export { fuzzyMatch, fuzzySearch, fillTemplate } from "./lib/fuzzy";
 export type { FuzzyHit } from "./lib/fuzzy";
 export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";
+export { pluralCategory, pluralMessage } from "./lib/plural";
+export type { PluralCategory } from "./lib/plural";
+// 0.11.0-rc.4 (round 3, RESPLIST M1): NavigationAdapter, Back and URL list state (src/navigation)
+export * from "./navigation";
+
+// 0.11.0-rc.4 (R3 RESPLAYOUT): breakpoints (one set for the package) and the phone presentation of dialogs / sheets
+export { BREAKPOINTS, MEDIA_QUERIES, PHONE_QUERY, BELOW_DESKTOP_QUERY, matchesMedia, subscribeMedia, breakpointForWidth, currentBreakpoint } from "./lib/breakpoints";
+export type { Breakpoint } from "./lib/breakpoints";
+export { useMediaQuery, useBreakpoint, useIsPhone, useIsCoarsePointer } from "./theme/breakpoints";
+export { trackVisualViewport } from "./primitives/phone-sheet";
+export type { PhonePresentation } from "./primitives/phone-sheet";
+// 0.11.0-rc.4 (R-Y5): subtree-wide display formats for the date / time fields
+export { DateDisplayProvider, useDateDisplay } from "./primitives/date-time-field";
+export type { DateDisplay } from "./primitives/date-time-field";
+// 0.11.0-rc.4 (R3 RESPLAYOUT): phone headers — Back through the navigation contract, primary + overflow actions
+export { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack } from "./primitives/header-actions";
+export type { HeaderAction, HeaderBack } from "./primitives/header-actions";
+export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./record";
+export type { RecordToolbarProps } from "./record";
+// 0.11.0 final acceptance (CORE M1): generic action visibility — drop hidden / unpermitted / unknown-permission items,
+// empty groups and stray separators before drawing any action container.
+export { visibleActions, hasVisibleActions, isActionAllowed, isActionSeparator } from "./lib/actions";
+export type { ActionVisibility } from "./lib/actions";
+export { visitedLifecyclePath } from "./record";

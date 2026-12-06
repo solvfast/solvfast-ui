@@ -2,6 +2,7 @@ import { CornerDownRight, Flag, Maximize2, Undo2 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { LifecycleStepDot, lifecycleConnectorClass } from "./lifecycle-parts";
+import { visibleActions } from "../lib/actions";
 
 /** A state the record has been in (past) or is in now (the last entry). */
 export interface LifecycleRailStep {
@@ -22,6 +23,9 @@ export interface LifecycleRailNext {
   /** Shown but not available to this user / right now (muted, `aria-disabled`, reason as tooltip). */
   disabled?: boolean;
   disabledReason?: string;
+  /** 0.11.0: with `onSelectNext`, an option carrying `permitted` is drawn only when it is `true` (`visibleActions`). */
+  permitted?: boolean | null;
+  hidden?: boolean;
 }
 
 export interface LifecycleRailLabels {
@@ -55,9 +59,11 @@ export interface LifecycleRailProps {
  * (primary, tinted row), what can happen next (dashed / a box, back-moves tagged) or the end of the lifecycle, and a
  * link to the full diagram. Purely presentational: the consumer walks its own lifecycle graph and passes the view model.
  */
-export function LifecycleRail({ path, next = [], ended, onViewAll, onSelectNext, labels, className }: LifecycleRailProps) {
+export function LifecycleRail({ path, next: given = [], ended, onViewAll, onSelectNext, labels, className }: LifecycleRailProps) {
   const { t } = useLocale();
   if (path.length === 0) return null;
+  // 0.11.0: unpermitted / hidden ways forward are not drawn (no empty "next" box)
+  const next = visibleActions(given);
   const L = {
     back: labels?.back ?? t("lcBack"),
     end: labels?.end ?? t("lcEnd"),

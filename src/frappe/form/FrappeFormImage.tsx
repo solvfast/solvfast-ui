@@ -32,9 +32,11 @@ export interface FrappeFormImageProps {
   save: () => Promise<unknown>;
   /** `frm.get_docinfo()` (its attachments give the File to remove). */
   getDocInfo?: () => DocInfo | undefined;
+  /** 0.11.0-rc.4 (R3), phones: the avatar itself opens the Change menu (no "Change" text beside it). */
+  compact?: boolean;
 }
 
-export function FrappeFormImage({ bundle, doc, df, canWrite, initials, setValue, save, getDocInfo }: FrappeFormImageProps) {
+export function FrappeFormImage({ bundle, doc, df, canWrite, initials, setValue, save, getDocInfo, compact }: FrappeFormImageProps) {
   const { t } = useLocale();
   const field = String(bundle.meta.image_field ?? "");
   const value = String(doc[field] ?? "");
@@ -59,12 +61,16 @@ export function FrappeFormImage({ bundle, doc, df, canWrite, initials, setValue,
   );
   if (!canChange) return avatar;
   return (
-    <div className="flex items-center gap-1" data-form-image-menu="">
+    <div className={compact ? "relative shrink-0" : "flex items-center gap-1"} data-form-image-menu="">
       {avatar}
       <DropdownMenu>
+        {compact ? (
+          <DropdownMenuTrigger className="absolute inset-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("formImageChange")} />
+        ) : (
         <DropdownMenuTrigger className="inline-flex items-center gap-0.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t("formImageChange")}<ChevronDown className="size-3" aria-hidden />
         </DropdownMenuTrigger>
+        )}
         <DropdownMenuContent align="start">
           <DropdownMenuItem onSelect={() => a.open()}>{t("formImageUpload")}</DropdownMenuItem>
           {value ? <DropdownMenuItem onSelect={() => void remove()}>{t("formImageRemove")}</DropdownMenuItem> : null}

@@ -110,7 +110,7 @@ describe("selectionMode='header' (Desk)", () => {
   it("Arabic: '{n} عنصر محدد' and 'الإجراءات'", () => {
     renderList({ selectable: true, selectionMode: "header", bulkActions: [{ key: "x", label: { en: "Export", ar: "تصدير" }, run: () => {} }] }, "ar");
     fireEvent.click(rowBox("Task 1"));
-    expect(headerTexts().join(" ")).toContain("1 عنصر محدد");
+    expect(headerTexts().join(" ")).toContain("عنصر واحد محدد") // rc.4 R-L5: Arabic plural form;
     expect(screen.getByTestId("sf-list-actions").textContent).toContain("الإجراءات");
   });
 
@@ -140,7 +140,7 @@ describe("LV.F16 / LV.F17 Desk's header selection is the default", () => {
     expect(screen.queryByTestId("sf-list-actions")).toBeNull();
     fireEvent.click(rowBox("Task 3"));
     expect(screen.queryByRole("region")).toBeNull();
-    expect(thead().textContent).toContain("1 items selected");
+    expect(thead().textContent).toContain("1 item selected"); // rc.4 R-L5
     expect(screen.queryByRole("button", { name: "New" })).toBeNull();
     // the Actions trigger takes the primary action's slot: the last control of the toolbar group
     const trigger = screen.getByTestId("sf-list-actions");
@@ -164,16 +164,14 @@ describe("LV.F16 / LV.F17 Desk's header selection is the default", () => {
     expect(screen.getByRole("button", { name: "New" })).toBeTruthy();
   });
 
-  it("LV.F17 empty selection: the primary action, never an Actions trigger; with rows selected and nothing to offer, Actions still replaces it and says so", async () => {
+  it("LV.F17 empty selection: the primary action, never an Actions trigger; with rows selected and NOTHING offered (0.11.0 final acceptance, owner task §5.2) no Actions trigger and no placeholder — the primary action stays", () => {
     renderList({ selectable: true, primaryAction: primary, bulkActions: [{ key: "x", label: "Export", run: () => {}, hidden: () => true }] });
     expect(screen.queryByTestId("sf-list-actions")).toBeNull();
     fireEvent.click(rowBox("Task 1"));
-    // Desk swaps on the selection alone (toggle_actions_menu_button(checked > 0)), not on the menu's contents
-    expect(screen.queryByRole("button", { name: "New" })).toBeNull();
-    fireEvent.keyDown(screen.getByTestId("sf-list-actions"), { key: "Enter" });
-    const item = await screen.findByRole("menuitem");
-    expect(item.textContent).toBe("No actions available for the selection");
-    expect(item.hasAttribute("data-disabled")).toBe(true);
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    expect(document.querySelector("[data-no-actions]")).toBeNull();
+    expect(screen.queryByText("No actions available for the selection")).toBeNull();
+    expect(screen.getByRole("button", { name: "New" })).toBeTruthy();
   });
 
   it("LV.F17 the select-all box: checked only when every row is; a partial selection is 'mixed' and a click selects every row (Desk: check-all checks all)", () => {

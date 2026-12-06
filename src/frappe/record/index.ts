@@ -23,8 +23,8 @@ export { useCommunications } from "./useCommunications";
 export { stateEntries } from "./stateHistory";
 export type { StateEntry } from "./stateHistory";
 // P35 record
-export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER } from "./formMenu";
-export type { FormMenuId, FormMenuEntry, FormMenuInput } from "./formMenu";
+export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER, resolveMenuTarget } from "./formMenu";
+export type { FormMenuId, FormMenuEntry, FormMenuInput, MenuDestination, MenuTarget } from "./formMenu";
 export { FrappeRecordMenu } from "./FrappeRecordMenu";
 export type { FrappeRecordMenuProps } from "./FrappeRecordMenu";
 export { PRINT_PREVIEW_METHOD, DOWNLOAD_PDF_METHOD, printPreviewArgs, downloadPdfUrl, printViewUrl, downloadPdfArgs, parsePrintPreview } from "./formPrint";
@@ -39,13 +39,13 @@ export { useOpenCounts, openCountKey } from "./useOpenCounts";
 export { FrappeConnections } from "./FrappeConnections";
 export type { FrappeConnectionsProps } from "./FrappeConnections";
 export { EMAIL_MAKE_METHOD, EMAIL_TEMPLATE_METHOD, emailMakeArgs, emailDefaults } from "./email";
-export { FrappeEmailComposer } from "./FrappeEmailComposer";
+export { FrappeEmailComposer, contactRecipientSearch, CONTACT_LIST_METHOD } from "./FrappeEmailComposer";
 export type { FrappeEmailComposerProps } from "./FrappeEmailComposer";
 export { FrappeReminder, CREATE_REMINDER_METHOD } from "./FrappeReminder";
 export type { FrappeReminderProps } from "./FrappeReminder";
 // P36b social
 export { FrappeSidebarShare } from "./FrappeSidebarShare";
-export type { FrappeSidebarShareProps } from "./FrappeSidebarShare";
+export type { FrappeSidebarShareProps, ShareMethods } from "./FrappeSidebarShare";
 export { FrappeSidebarLikes } from "./FrappeSidebarLikes";
 export type { FrappeSidebarLikesProps } from "./FrappeSidebarLikes";
 export { FrappeComments, focusCommentBox } from "./FrappeComments";
@@ -81,3 +81,6 @@ export {
 
 // P36d history — Desk's communication delivery-status tone (form_timeline.js:298-311)
 export { deliveryStatusTone } from "./timeline";
+// 0.11.0-rc.4 (DSGAPS, SHOWCASE B-05 / B-10 / A-19) — Followed by, Seen by / views, web route for any Frappe form
+export { FrappeSidebarFollowers, FrappeSidebarSeenBy, FrappeFollowersBody, FrappeSeenByBody, canFollow, canSeeViews, websiteRoute, seenUsers, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD } from "./followSeen";
+export type { FrappeFollowersBodyProps, FrappeSeenByBodyProps } from "./followSeen";

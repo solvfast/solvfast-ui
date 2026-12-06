@@ -23,6 +23,22 @@ export interface CreateNewRequest {
   setValue: (name: string) => void;
 }
 
+/** 0.11.0-rc.4 (R-Y3): the props a registered field control receives (value in / value out; the stored format is
+ *  unchanged — e.g. Geolocation's GeoJSON string). Structural: a control in an optional entry (e.g. `./fields/code`,
+ *  `./fields/map`) satisfies it without importing the Frappe layer. */
+export interface FrappeFieldControlProps {
+  id: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+  readOnly: boolean;
+  df: { fieldtype: string; options?: string | null; label?: string | null; fieldname?: string };
+  invalid?: boolean;
+  placeholder?: string;
+  "aria-describedby"?: string;
+  "aria-labelledby"?: string;
+  "aria-label"?: string;
+}
+
 export interface FormServices {
   searchLink(doctype: string, txt: string, opts: SearchLinkOptions): Promise<SearchResult[]>;
   validateLink(doctype: string, value: string, fetchFields?: string[]): Promise<ValidateLinkResult>;
@@ -56,6 +72,21 @@ export interface FormServices {
    *  `show_title_field_in_link`, fetched when the link-title cache has none (link.js:120-132 set_link_title,
    *  utils.js:1585-1604 fetch_link_title). Default: that server method through the provider's client. */
   getLinkTitle?: (doctype: string, name: string) => Promise<string | null | undefined>;
+  /** 0.11.0-rc.1 (GAP-10 / A-08), opt-in: Desk's grid **Download** / **Upload** (CSV, grid.js `setup_allow_bulk_edit`)
+   *  on Table fields whose DocField has `allow_bulk_edit`. Default off (no buttons). `FrappeFormView gridBulkEdit` sets it. */
+  gridBulkEdit?: boolean;
+  /** 0.11.0-rc.1 (GAP-10 / A-01), opt-in: Copy on Code / JSON / HTML Editor / Markdown Editor, JSON validity flag,
+   *  Edit / Preview for Markdown and HTML Editor, Show / Hide for Password (fieldExtras.tsx). Default off. */
+  fieldTypeParity?: boolean;
+  /** 0.11.0-rc.3 (A-08), opt-in: Desk's grid paste from a spreadsheet (tab-separated, with or without a header row,
+   *  controls/table.js:19-117) and drag reorder by the row handle (grid.js:643-678) on editable tables. Default off. */
+  gridParity?: boolean;
+  /** 0.11.0-rc.4 (R-Y3): field controls by fieldtype (e.g. `{ Code: CodeEditor, Geolocation: MapInput }`); a registered
+   *  control is used before the built-in one, in Read and Write. The core never imports them: the app passes them in. */
+  fieldControls?: Partial<Record<string, React.ComponentType<FrappeFieldControlProps>>>;
+  /** 0.11.0-rc.4 (R-Y7): the "Advanced Search" item in Link dropdowns (Desk link_selector.js). Default true; local
+   *  (no-server) forms turn it off. Shown only when the session may read the target DocType. */
+  linkAdvancedSearch?: boolean;
 }
 
 const OverridesContext = React.createContext<Partial<FormServices> | null>(null);
@@ -99,6 +130,11 @@ export function useFormServices(): FormServices {
         const r = await api.call("frappe.desk.search.get_link_title", { doctype, docname });
         return typeof r?.message === "string" ? r.message : null;
       }),
+      ...(o?.gridBulkEdit ? { gridBulkEdit: true } : {}),
+      ...(o?.fieldTypeParity ? { fieldTypeParity: true } : {}),
+      ...(o?.gridParity ? { gridParity: true } : {}),
+      ...(o?.fieldControls ? { fieldControls: o.fieldControls } : {}),
+      ...(o?.linkAdvancedSearch === false ? { linkAdvancedSearch: false } : {}),
     };
   }, [api, fmt, translations, o]);
 }

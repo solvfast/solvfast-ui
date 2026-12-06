@@ -10,6 +10,7 @@
  * `buildDocPermissions`, `permissionsKnown`). The Administrator is the one exception (the server grants it everything).
  */
 import type { DocInfo, DocPerm, DocPermissions, DocTypeMeta, FieldDisplayStatus, FrappeDoc, FrappeDocField, PermType, WorkflowInfo } from "../contract";
+import { hasVisibleActions, visibleActions } from "../../lib/actions";
 
 export const PERM_TYPES: PermType[] = ["select", "read", "write", "create", "delete", "submit", "cancel", "amend", "report", "import", "export", "print", "email", "share"];
 
@@ -171,7 +172,7 @@ const cint = (v: unknown) => (typeof v === "number" ? Math.trunc(v) : typeof v =
 
 /**
  * `frappe.perm.get_field_display_status(df, doc, perm)` (perm.js:191-267; docs 11 §2.5), step by step:
- *  0. no `perm` → hidden / hidden_due_to_dependency → None; read_only / is_virtual → Read; else Write.
+ *  0. no `perm` → hidden / hidden_due_to_dependency → None; else Read (0.11.0: fail closed — Desk said Write).
  *  1. permission at `df.permlevel` (0): write and not `disabled` and not `is_virtual` → Write; else read → Read; else None.
  *  2. `hidden` → None.  3. `hidden_due_to_dependency` → None (set on the df by whoever evaluates depends_on — forms).
  *     No doc → stop here.
@@ -184,8 +185,10 @@ const cint = (v: unknown) => (typeof v === "number" ? Math.trunc(v) : typeof v =
  */
 export function fieldDisplayStatus(df: FrappeDocField, doc: FrappeDoc | undefined, perm: DocPermissions | undefined): FieldDisplayStatus {
   if (!perm) {
+    // 0.11.0 final acceptance (owner task §5.1/§5.5, security compatibility change): without rights a field is never
+    // editable — Desk's step 0 answered Write here (perm.js:196-204); unknown rights now give Read (fail closed).
     if (cint(df.hidden) || cint(df.hidden_due_to_dependency)) return "None";
-    return cint(df.read_only) || cint(df.is_virtual) ? "Read" : "Write";
+    return "Read";
   }
   const p = perm[Number(df.permlevel) || 0];
   let status: FieldDisplayStatus = "None";
@@ -297,3 +300,103 @@ export function readableFields<F extends Pick<FrappeDocField, "permlevel">>(fiel
   if (!fields || !levels || !levels[0]?.read) return [];
   return fields.filter((f) => !!levels[Number(f.permlevel) || 0]?.read);
 }
+
+/**
+ * 0.11.0-rc.4 (GAP-16 / D-08, owner decision "traceback only for authorized developer/admin roles"): the role contract
+ * of "Show traceback", explicit. The DS default is the narrowest Frappe standard: the Administrator user and System
+ * Manager (`DEFAULT_TRACEBACK_ROLES`). An app adds its own administrator role by passing the list — e.g. Sayr apps
+ * `tracebackRoleCheck(["System Manager", "Sayr Platform Administrator"])` — the DS never names an app's role.
+ *
+ * Use with `FrappeProvider canSeeTraceback={tracebackRoleCheck(roles)}` (the provider resolves it against the session).
+ * A traceback is offered only when BOTH hold: the viewer passes this check AND the host says the site is in developer
+ * mode (`FrappeProvider developerMode`) — and only when the server sent one (`exc`, which System Settings control). No
+ * session / no roles → false (missing information denies). When the server already decided (a boot flag such as
+ * `can_see_traceback`), pass that boolean instead: the server's answer is authoritative.
+ */
+export const DEFAULT_TRACEBACK_ROLES: readonly string[] = Object.freeze(["System Manager"]);
+
+/** `(session) => boolean`: the Administrator user, or a session holding one of `roles` (default `DEFAULT_TRACEBACK_ROLES`). */
+export function tracebackRoleCheck(roles: readonly string[] = DEFAULT_TRACEBACK_ROLES): (session: FrappeSession | undefined) => boolean {
+  const allowed = new Set(roles);
+  return (session) => !!session && (isAdministrator(session) || (session.roles ?? []).some((r) => allowed.has(r) || r === "Administrator"));
+}
+
+// ---- 0.11.0 final acceptance (owner task §5): the canonical fail-closed action contract ---------------------------
+
+/** What `permitted` accepts: level-0 rights, rights per permlevel (`DocPermissions`), or a `usePermissions()` result
+ *  (`{ levels, known }`). `null` / `undefined` = not loaded / unknown. */
+export type RightsInput = Level0Rights | DocPermissions | { levels: DocPermissions | undefined; known?: boolean } | null;
+
+function rightsAt(rights: RightsInput, permlevel: number): Partial<Record<PermType, boolean>> | undefined {
+  if (!rights) return undefined;
+  if (Array.isArray(rights)) return rights[permlevel] ?? undefined;
+  if ("levels" in rights && (Array.isArray(rights.levels) || rights.levels === undefined)) {
+    if (rights.known === false) return undefined; // the rule-9 denial for MISSING information: never a grant
+    return rights.levels?.[permlevel] ?? undefined;
+  }
+  return permlevel === 0 ? (rights as Partial<Record<PermType, boolean>>) : undefined;
+}
+
+/**
+ * Fail closed: true ONLY when the rights are known AND grant `perm` (exactly `true`) at `permlevel` (default 0).
+ * Unknown / loading / errored (`undefined`, `null`, `known: false`), a missing key, `"1"`-ish strings → false. Never
+ * infers write from read. `perm` may be a list: every right must be granted (e.g. `["write", "submit"]`).
+ * Presentation only — the server re-checks every request.
+ */
+export function permitted(rights: RightsInput, perm: PermType | readonly PermType[], permlevel = 0): boolean {
+  const at = rightsAt(rights, permlevel);
+  if (!at) return false;
+  const list = typeof perm === "string" ? [perm] : perm;
+  return list.length > 0 && list.every((p) => at[p] === true);
+}
+
+/** An action that names the right it needs. `perm` is resolved against the rights given to `onlyPermitted` into the
+ *  generic `permitted` flag (AND-ed with an explicit `permitted` the host already set). Groups (`items` / `children`)
+ *  are resolved recursively. */
+export interface PermissionGatedAction {
+  perm?: PermType | readonly PermType[];
+  permlevel?: number;
+  permitted?: boolean | null | "unknown";
+  hidden?: boolean | null;
+  items?: readonly unknown[];
+  children?: unknown;
+}
+
+function resolvePerms<T>(items: readonly T[], rights: RightsInput | undefined, hasRights: boolean): T[] {
+  return items.map((raw) => {
+    if (!raw || typeof raw !== "object") return raw;
+    const item = raw as unknown as PermissionGatedAction & Record<string, unknown>;
+    let next: Record<string, unknown> | undefined;
+    if (item.perm !== undefined) {
+      const granted = hasRights ? permitted(rights ?? null, item.perm, item.permlevel ?? 0) : false;
+      const p = "permitted" in item ? item.permitted === true && granted : granted;
+      next = { ...item, permitted: p };
+    }
+    for (const key of ["items", "children"] as const) {
+      const inner = item[key];
+      if (Array.isArray(inner)) {
+        const resolved = resolvePerms(inner, rights, hasRights);
+        if (resolved.some((x, i) => x !== inner[i])) next = { ...(next ?? item), [key]: resolved };
+      }
+    }
+    return (next ?? raw) as T;
+  });
+}
+
+/**
+ * The Frappe-aware action filter: resolves each item's `perm` (needed right) against `rights` (unknown ⇒ not
+ * permitted), then delegates to the ONE generic filter (`visibleActions`, `src/lib/actions.ts`): hidden / unpermitted /
+ * unknown items dropped, empty groups dropped, separators trimmed, disabled (business prerequisite) items KEPT.
+ * Without `rights`, items carrying `perm` are dropped (fail closed); items with only `permitted` follow it.
+ */
+export function onlyPermitted<T>(items: readonly T[] | null | undefined, rights?: RightsInput): T[] {
+  if (!items?.length) return [];
+  return visibleActions(resolvePerms(items, rights, rights !== undefined));
+}
+
+/** Whether `onlyPermitted(items, rights)` would draw anything — decide whether a trigger / group / bar exists at all. */
+export function hasPermittedActions(items: readonly unknown[] | null | undefined, rights?: RightsInput): boolean {
+  if (!items?.length) return false;
+  return hasVisibleActions(resolvePerms(items, rights, rights !== undefined));
+}
+

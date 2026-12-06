@@ -25,16 +25,20 @@ import { DEFAULT_SIDEBAR_GROUP_BY, FrappeGroupBySidebar } from "./list/FrappeGro
 import { Button } from "../primitives/button";
 import { Denied } from "../primitives/denied";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../primitives/dropdown-menu";
-import { useFrappeSettings } from "./FrappeProvider";
+import { useDeniedControls, useFrappeSettings } from "./FrappeProvider";
 import { withFrappeApi } from "./client";
 import { actsAsSystemManagerFor, canExport, canImport } from "./services/permissions";
 import { FrappeReportExportDialog } from "./list/FrappeReportExportDialog";
 import { FrappeExportDialog, type ExportDialogLabels } from "./list/FrappeExportDialog";
 import type { ListQueryState } from "../list/useListState";
+import type { FilterQuery } from "../list/model/filters";
+import { queryToTuples } from "./list/tuples";
 import type { FrappeDoc } from "./contract";
 import { FrappeQuickEntry } from "./form/FrappeQuickEntry";
 import { newDoc, type DefaultsContext } from "./form/model/defaults";
 import { quickEntryFields } from "./form/model/quickEntry";
+import { resolveMenuTarget, type MenuTarget } from "./record/formMenu";
+import { applyLikeToDoc } from "./record/like";
 
 type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange" | "loading" | "error" | "onRetry" | "onLoadMore"
   | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like" | "activity" | "totalPending";
@@ -93,13 +97,21 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * plus the tag stats unless List View Settings `disable_sidebar_stats`; clicking a value filters the list. Adds
    * "Toggle Sidebar" to the list menu. Off by default (no extra requests); `true` = open, `{ open: false }` = closed.
    */
-  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean };
+  sidebar?: boolean | { open?: boolean; fields?: string[]; tags?: boolean;
+    /** 0.11.0 final acceptance (INV G-2): `false` drops the "Assigned To" counts (as does a `fields` list without
+     *  `assigned_to`). Default on, as Desk's sidebar (parity C-04). Frappe's `get_group_by_count(field="assigned_to")`
+     *  counts ToDo rows over a sub-query built with `frappe.qb.get_query` (desk/listview.py:36-61), which applies no user
+     *  permission — the counts may cover records the user cannot read (a Frappe-core disclosure; Desk shows the same). */
+    assignedTo?: boolean };
   /** Reload on the server's `list_update` (debounced 2 s, 15 s for large tables; not while rows are selected). Default:
    *  the FrappeProvider's `realtime`; `false`: off. */
   realtime?: RealtimePort | false;
   /** Override the realtime quiet period (ms). Default 2000, 15000 for large tables. */
   realtimeDebounceMs?: number;
-  serverStorage?: boolean | { user?: string; savedFilters?: boolean; userSettings?: boolean; global?: boolean };
+  /** Server storage (List Filter rows, user_settings). 0.11.0-rc.2: `savedFilters: { fallback: "local" }` keeps a filter
+   *  in this browser when the server refuses or cannot be read, marked "(this browser)"; with it the user may arrive late
+   *  (`user` omitted: the provider's session user, read at each call). */
+  serverStorage?: boolean | { user?: string; savedFilters?: boolean | { fallback?: "local"; onFallback?: (reason: "unreadable" | "refused" | "no-user", error?: unknown) => void }; userSettings?: boolean; global?: boolean; legacyLocal?: boolean | string };
   /**
    * The list menu's "Import" (Desk `list_view.js:1703-1712`), offered only when `canImport` (DocType `allow_import` and
    * System Manager or the level-0 `import` right — needs `session.roles`), as Desk gates it. Default: Desk's Data Import
@@ -126,18 +138,33 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * turns one off; `menu={false}` turns every entry off.
    */
   menu?: boolean | { import?: boolean; export?: boolean; reportExport?: boolean; userPermissions?: boolean; rolePermissions?: boolean; customize?: boolean; listSettings?: boolean };
+  /**
+   * 0.11.0-rc.3 (D-C3), opt-in strict mode for the setup entries: with `menuTargets`, Import, User Permissions, Role
+   * Permissions and Customize are offered only when the user has the right (as before: `canImport` for Import, System
+   * Manager for the others) AND the host gives a destination here (`import` may also come from `onImport`). An entry
+   * without one is hidden — no broken / Desk-only link for business users. A URL navigates through `onNavigate` (else
+   * `location.assign`); `{ onSelect }` runs the host's action; `false` / `{ allowed: false }` hides. Without `menuTargets`
+   * the Desk URLs below are used, as before.
+   */
+  menuTargets?: Partial<Record<"import" | "userPermissions" | "rolePermissions" | "customize", MenuTarget>>;
   /** Where menu entries navigate (Import without `onImport`, User Permissions, Role Permissions Manager, Customize).
    *  Default: `location.assign(url)`. `url` is Desk's route as a URL (`/app/…` with route options as the query string). */
   onNavigate?: (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => void;
   /** The applied list state (filters, sort, search, page) after each change — e.g. to carry the filters into another view
    *  (`FrappeViews` does). P35 integration. */
   onQueryStateChange?: (state: ListQueryState) => void;
+  /** 0.11.0-rc.3 (G-13): the Export dialog shows each field's technical name under its label (Desk). `false` = labels only,
+   *  for business users. Default true. */
+  exportShowFieldnames?: boolean;
   /** Labels of the Import / Export entries (default: the message catalogue) and of the Export dialog (English by default). */
   ioLabels?: Partial<ExportDialogLabels & { importEntry: string; exportEntry: string; moreActions: string; reportExportEntry: string }>;
 }
 
 export interface FrappeListCreate {
   label?: string;
+  /** 0.11.0-rc.4 (DSGAPS R-L2): replaces the list DocType's create right when given (e.g. a family list that creates
+   *  records in child DocTypes). Default: the level-0 `create` right from `session.roles`. */
+  canCreate?: boolean;
   onCreate?: () => void;
   /** The create dialog. Default (P35 integration, when neither `render` nor `onCreate` / the `onCreate` prop is given):
    *  `FrappeQuickEntry` for a Quick Entry eligible DocType (`quickEntryFields(meta).eligible`); for any other DocType
@@ -148,6 +175,11 @@ export interface FrappeListCreate {
   onOpenFullForm?: (doc: FrappeDoc) => void;
   /** New-document defaults for the default Quick Entry (`routeOptions`, `userDefaults`, …). */
   defaults?: DefaultsContext;
+  /** 0.11.0-rc.3 (D-C1): `false` = never the Quick Entry dialog — "Add" always goes to `onOpenFullForm` (e.g. an app's own
+   *  type-aware creation flow; give `onOpenFullForm` too — without it the dialog shows the whole form, as for any DocType
+   *  that is not Quick Entry eligible). Default: Quick Entry when the DocType's metadata allows it (`quick_entry` and only the
+   *  fields Desk's Quick Entry shows are mandatory). */
+  quickEntry?: boolean;
 }
 
 /** Moved to `./list/useFrappeSelectionActions` (P36b bulk: shared with the Report view); re-exported unchanged. */
@@ -173,7 +205,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, onQueryStateChange, formHref, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -184,14 +216,15 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     () => (likeUser && likedByMe ? [...(baseFilters ?? []), ["_liked_by", "like", `%${likeUser}%`]] : baseFilters),
     [baseFilters, likeUser, likedByMe],
   );
-  // Known only once the selection exists, below; the realtime refresh reads it when a change arrives.
+  // Merged rc.5 + dev.10: ONE realtime subscription per list — useFrappeList's (`realtime` prop, else the provider's);
+  // rows selected or a bulk run pause it (known only once the selection exists, below; read when a change arrives).
   const realtimePaused = React.useRef(false);
   // 0.11.0-dev.19: the app's `rowHref` is the Subject's link too (not Desk's /app/… URL); read through a ref, the
   // generated columns keep their first `formHref`
   const rowHrefRef = React.useRef(rest.rowHref);
   rowHrefRef.current = rest.rowHref;
   const rowFormHref = React.useCallback((_name: string, row: Record<string, unknown>) => rowHrefRef.current?.(row as T) ?? "", []);
-  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, formHref: formHref ?? (rest.rowHref ? rowFormHref : undefined) });
+  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, metaCache, formHref: formHref ?? (rest.rowHref ? rowFormHref : undefined), linkTitleDoctypes });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;
@@ -214,11 +247,20 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
             return { ...r, _liked_by: JSON.stringify(next ? [...users, likeUser] : users) };
           }) })),
         });
+        // rc.3: and the cached document, so a record page open on it (FrappeSidebarLikes) shows the same like — no reload
+        applyLikeToDoc(queryClient, doctype, name, likeUser, next);
       },
       onError: onLikeError,
       filter: { active: likedByMe, onChange: setLikedByMe },
     };
   }, [likeUser, likedByMe, c, doctype, queryClient, onLikeError, f.userName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fallbackRef = React.useRef<((reason: "unreadable" | "refused" | "no-user", error?: unknown) => void) | undefined>(undefined);
+  fallbackRef.current = typeof serverStorage === "object" && typeof serverStorage.savedFilters === "object" ? serverStorage.savedFilters.onFallback : undefined;
+  const sessionRef = React.useRef<string | undefined>(undefined);
+  // rc.4 (R3 decision): global saved filters are removed by authorized administrators only (Desk's "Is Global" users)
+  const sysManagerRef = React.useRef(false);
+  sysManagerRef.current = actsAsSystemManagerFor(likeSession);
+  sessionRef.current = likeSession?.user && likeSession.user !== "Guest" ? likeSession.user : undefined;
   const metaRef = React.useRef(f.meta);
   metaRef.current = f.meta;
   const effectiveRowKey = (rowKey ?? data.rowKey) as (row: T) => string;
@@ -245,26 +287,35 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // A list that brings its own Actions keeps only those (owner decision 2026-12-06): Desk's are the default without them
   const ownActions = !!(rest.bulkActions || rest.renderBulkActions || rest.renderActionsMenu);
   const bulkOn = bulk === false ? undefined : bulk ?? (ownActions ? undefined : {});
+  // rc.3 D-C3: with `menuTargets` an entry needs the host's destination too (strict); without, Desk's URL
+  const targetOf = (key: "import" | "userPermissions" | "rolePermissions" | "customize", desk: string) =>
+    menuTargets ? resolveMenuTarget(menuTargets[key], doctype) : { href: desk } as { href?: string; onSelect?: () => void };
   const navEntries = ([
-    ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), userPermissionsUrl(doctype)],
-    ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), rolePermissionsUrl(doctype)],
-    ["customize", menuOn.customize, t("listMenuCustomize"), customizeUrl(doctype, !!(f.bundle?.meta as { custom?: unknown } | undefined)?.custom)],
-  ] as const).filter(([key, on]) => on !== false && (key === "customize" ? administrator : sysManager));
+    ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), targetOf("userPermissions", userPermissionsUrl(doctype))],
+    ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), targetOf("rolePermissions", rolePermissionsUrl(doctype))],
+    ["customize", menuOn.customize, t("listMenuCustomize"), targetOf("customize", customizeUrl(doctype, !!(f.bundle?.meta as { custom?: unknown } | undefined)?.custom))],
+  ] as const).filter(([key, on, , target]) => on !== false && !!target && (key === "customize" ? administrator : sysManager));
   const showListSettings = menuOn.listSettings !== false && sysManager && !!f.meta;
   const [listSettingsOpen, setListSettingsOpen] = React.useState(false);
   const navigate = (url: string, entry: "import" | "userPermissions" | "rolePermissions" | "customize") => {
     if (onNavigate) onNavigate(url, entry); else if (typeof location !== "undefined") location.assign(url);
   };
-  // Rights known and refused → the entry is shown DISABLED with the reason (owner decision 2026-12-06: a user sees what
-  // exists but cannot use it); rights unknown → as before (Import hidden, Export offered and the server decides).
+  const importTarget = onImport ? { onSelect: onImport } : targetOf("import", dataImportListUrl(doctype));
+  // 0.11.0 unified (final acceptance §5.2 + dev.15 owner decision 2026-12-06). Rights UNKNOWN (no roles yet / meta
+  // loading) ⇒ Import and Export are not offered (fail closed). Rights KNOWN and refused ⇒ the entry stays, DISABLED with
+  // the reason (a user sees what exists but cannot use it). Known and allowed ⇒ offered. Export's right is `canExport`
+  // (System Manager or the level-0 export right — exporter.py:116-126 → permissions.py can_export).
   const rightsKnown = perms.known && !!f.bundle;
+  // the provider's `deniedControls`: "hide" ⇒ a known refusal is not rendered either (0.11.0 final acceptance)
+  const showDenied = useDeniedControls() === "disable";
   const doctypeName = f.translate(doctype, null);
-  const importOffered = menuOn.import !== false && !!f.bundle && !!Number((f.bundle.meta as { allow_import?: unknown }).allow_import ?? 0);
   const importAllowed = canImport(f.bundle?.meta, session, perms.levels[0]);
-  const importDenied = importOffered && rightsKnown && !importAllowed ? t("listNoImportRight").replace("{doctype}", doctypeName) : undefined;
-  const showImport = menuOn.import !== false && (importAllowed || !!importDenied);
-  const showExport = menuOn.export !== false && !!f.bundle;
-  const exportDenied = showExport && rightsKnown && !canExport(session, perms.levels[0]) ? t("listNoExportRight").replace("{doctype}", doctypeName) : undefined;
+  const importOffered = menuOn.import !== false && !!importTarget && !!f.bundle && !!Number((f.bundle.meta as { allow_import?: unknown }).allow_import ?? 0);
+  const importDenied = importOffered && rightsKnown && showDenied && !importAllowed ? t("listNoImportRight").replace("{doctype}", doctypeName) : undefined;
+  const showImport = menuOn.import !== false && !!importTarget && (importAllowed || !!importDenied);
+  const exportAllowed = canExport(session, perms.levels[0]);
+  const exportDenied = menuOn.export !== false && !!f.bundle && rightsKnown && showDenied && !exportAllowed ? t("listNoExportRight").replace("{doctype}", doctypeName) : undefined;
+  const showExport = menuOn.export !== false && !!f.bundle && (exportAllowed || !!exportDenied);
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
   const [reportExporting, setReportExporting] = React.useState(false);
@@ -274,7 +325,12 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<T>({
     client: c, doctype, meta: f.meta, bundle: f.bundle, perms, allowEdit: !!f.settings?.allow_edit, rows: (data.rows ?? []) as T[], rowKey: effectiveRowKey, bulk: bulkOn,
-    exportAction: showExport ? { label: L.exportEntry, open: setExporting, denied: exportDenied } : undefined,
+    // the selection's Export: with canExport (refused and known ⇒ disabled with the reason), or — the documented opt-out —
+    // `bulk.exportNeedsRight: false` (Desk's unconditional entry; the server refuses without the right). The ⋯ menu's
+    // Export stays canExport-gated.
+    exportAction: bulkOn?.exportNeedsRight === false && menuOn.export !== false && !!f.bundle
+      ? { label: L.exportEntry, open: setExporting }
+      : showExport ? { label: L.exportEntry, open: setExporting, denied: exportDenied } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const selectedCount = sa.selectedCount;
@@ -282,7 +338,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const bulkMessage = sa.message;
   realtimePaused.current = selectedCount > 0 || bulkBusy;
   // Desk: frappe.set_route("list", "data-import", { reference_doctype }) — the Data Import LIST (list_view.js:1703-1712)
-  const doImport = onImport ?? (() => navigate(dataImportListUrl(doctype), "import"));
+  const doImport = () => (importTarget?.onSelect ? importTarget.onSelect() : navigate(importTarget?.href ?? dataImportListUrl(doctype), "import"));
   // Desk's sidebar (opt-in) and its "Toggle Sidebar" menu entry (list_view.js:1756-1762)
   const sidebarCfg = sidebar ? (typeof sidebar === "object" ? sidebar : {}) : null;
   const [sidebarOpen, setSidebarOpen] = React.useState(sidebarCfg?.open !== false);
@@ -296,8 +352,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
         {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{exportDenied && <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden /><span className="sr-only">{exportDenied}</span></>}</DropdownMenuItem>}
         {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
         {(navEntries.length > 0 || sidebarCfg || showListSettings) && (showImport || showExport || showReportExport) && <DropdownMenuSeparator />}
-        {navEntries.map(([key, , label, url]) => (
-          <DropdownMenuItem key={key} data-menu={key} onSelect={() => navigate(url, key)}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
+        {navEntries.map(([key, , label, target]) => (
+          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
         ))}
         {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 h-4 w-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
         {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 h-4 w-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}
@@ -306,19 +362,27 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   ) : null;
 
   // Create: Desk shows "Add {DocType}" and the empty-state create only with `frappe.model.can_create` (list_view.js:279-296, 497-537)
-  const mayCreate = create !== false && perms.can("create");
-  // Known and refused → "Add {DocType}" stays, disabled with the reason; unknown → hidden as before (rule 9)
-  const createDenied = create !== false && !mayCreate && rightsKnown ? t("listNoCreateRight").replace("{doctype}", doctypeName) : undefined;
+  // `create.canCreate` (rc.4) replaces the DocType's create right when given — a host's `false` is a known refusal
+  const createRight = typeof create === "object" && typeof create.canCreate === "boolean" ? create.canCreate : undefined;
+  const mayCreate = create !== false && (createRight ?? perms.can("create"));
+  // Known and refused → "Add {DocType}" stays, disabled with the reason (dev.15); unknown → hidden as before (rule 9)
+  const createDenied = create !== false && !mayCreate && showDenied && (createRight === false || rightsKnown) ? t("listNoCreateRight").replace("{doctype}", doctypeName) : undefined;
   // Run 1 B-61: the DocType's name in the session language (Desk __(doctype)) wherever the list says it
   const doctypeLabel = f.translate(doctype, null);
   const [creating, setCreating] = React.useState(false);
   const createCfgRaw = typeof create === "object" ? create : undefined;
   // Run 1 B-48 (Desk list_view.js:308-326 make_new_doc): a new document starts with the list's "=" / tree filters on
   // editable non-standard fields; the app's own route options win
+  // rc.4 (R3, B-48 race): from the filters the user SEES — the list's applied query, else the query it starts with (URL,
+  // `initialQuery`) — plus the app's base filters; not from the row request, which does not exist until List View Settings
+  // answered and the list reported its state (an early "Add" then started the document without the filters)
+  const shownQuery = f.appliedQuery ?? (data as { initialQuery?: FilterQuery }).initialQuery ?? rest.initialQuery;
   const filterOptions = React.useMemo(() => {
     const out: Record<string, unknown> = {};
     const fields = new Map(((f.bundle?.meta.fields ?? []) as { fieldname: string; read_only?: unknown }[]).map((df) => [df.fieldname, df]));
-    for (const flt of (f.request?.filters ?? []) as unknown[]) {
+    let fromQuery: unknown[] = [];
+    if (shownQuery && f.meta) { try { fromQuery = queryToTuples(shownQuery, f.meta); } catch { fromQuery = []; } }
+    for (const flt of [...((effectiveBaseFilters ?? []) as unknown[]), ...fromQuery]) {
       if (!Array.isArray(flt) || flt.length < 3) continue;
       // [doctype, field, op, value] or the 3-item [field, op, value] form
       const [dt, field, op, value] = (flt.length >= 4 ? flt : [doctype, ...flt]) as [string, string, string, unknown];
@@ -327,11 +391,11 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       if (df && !Number(df.read_only ?? 0) && !STD_FIELDS.has(String(field))) out[String(field)] = value;
     }
     return out;
-  }, [f.request?.filters, f.bundle, doctype]);
+  }, [shownQuery, effectiveBaseFilters, f.meta, f.bundle, doctype]);
   const createCfg = createCfgRaw ? { ...createCfgRaw, defaults: { ...createCfgRaw.defaults, routeOptions: { ...filterOptions, ...createCfgRaw.defaults?.routeOptions } } } : undefined;
   // P35 integration: `create` without render / onCreate → Quick Entry (eligible DocType) or the host's full form
   const qeDefault = !!createCfg && !createCfg.render && !createCfg.onCreate && !onCreate;
-  const qeEligible = qeDefault && f.bundle ? quickEntryFields(f.bundle.meta).eligible : undefined;
+  const qeEligible = qeDefault && f.bundle ? createCfg?.quickEntry !== false && quickEntryFields(f.bundle.meta).eligible : undefined;
   const toFullForm = qeDefault && qeEligible === false && createCfg?.onOpenFullForm && f.bundle
     ? () => createCfg.onOpenFullForm!(newDoc(f.bundle!, { user: session?.user, userFullname: session?.fullName, userDefaults: settings.userDefaults, ...createCfg.defaults }))
     : undefined;
@@ -354,7 +418,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     if (!sidebarCfg || !f.meta) return undefined;
     const meta = f.meta;
     const own = Array.isArray(f.userSettings?.group_by_fields) ? (f.userSettings!.group_by_fields as unknown[]).map(String) : [];
-    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own])].filter((x) => x === "assigned_to" || meta.known.has(x));
+    // G-2: the host may drop "assigned_to" (`sidebar.assignedTo: false`); default kept for Desk parity
+    const optIn = (sidebarCfg as { assignedTo?: boolean }).assignedTo !== false;
+    const fields = [...new Set(sidebarCfg.fields ?? [...DEFAULT_SIDEBAR_GROUP_BY, ...own].filter((x) => x !== "assigned_to" || optIn))].filter((x) => x === "assigned_to" || meta.known.has(x));
     const labelOf = (x: string) => (x === "assigned_to" ? t("listAssigned") : x === "owner" ? t("listOwner") : meta.filterFields.find((ff) => ff.name === x)?.label ?? x);
     const userFields = Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options === "User").map((d) => d.fieldname).concat(["owner", "modified_by"]);
     const checkFields = [...meta.fieldtypes.entries()].filter(([, ft]) => ft === "Check").map(([n]) => n);
@@ -362,20 +428,24 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       <FrappeGroupBySidebar doctype={doctype} client={c} fields={fields} filters={f.request?.filters} labelOf={labelOf} userName={f.userName}
         userFields={userFields} checkFields={checkFields} user={session?.user} tags={sidebarCfg.tags !== false && !f.settings?.disable_sidebar_stats} />
     );
-  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sidebarCfg?.fields?.join(","), sidebarCfg?.tags, (sidebarCfg as { assignedTo?: boolean } | null)?.assignedTo, !!sidebarCfg, f.meta, f.userSettings, f.request?.filters, f.settings, f.userName, doctype, c, session?.user, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const server = typeof serverStorage === "object" ? serverStorage : serverStorage ? {} : null;
   const storage = React.useMemo(() => {
     if (rest.storage !== undefined || !server || !f.ready) return rest.storage;
     return {
       prefs: server.userSettings === false ? undefined : createFrappeUserSettings(c, { doctype, initial: f.userSettings, meta: () => metaRef.current }),
-      saved: server.savedFilters === false || !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global }),
+      saved: server.savedFilters === false ? undefined
+        : typeof server.savedFilters === "object" && server.savedFilters.fallback === "local"
+          ? createFrappeSavedFilters(c, { user: () => server.user ?? sessionRef.current, meta: () => metaRef.current, global: server.global, doctype, canDeleteGlobal: () => sysManagerRef.current, legacyLocal: server.legacyLocal ?? true, fallback: "local", localLabel: t("sfThisBrowser"), onFallback: (r, e) => fallbackRef.current?.(r, e) })
+          : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal, canDeleteGlobal: () => sysManagerRef.current }),
     };
-  }, [rest.storage, server?.user, server?.userSettings, server?.savedFilters, server?.global, !!server, f.ready, c, doctype]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rest.storage, server?.user, server?.userSettings, typeof server?.savedFilters === "object" ? server.savedFilters.fallback ?? "object" : server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype, t]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <ListView<T>
       // remount once the DocType is known, so default columns and quick filters initialise from it
-      key={`${f.ready ? "ready" : "meta"}-${f.reloads}`}
+      // rc.4: and again when the URL changed under it (Back / Forward with `urlState`), so it restarts from the URL
+      key={`${f.ready ? "ready" : "meta"}-${f.reloads}-${f.urlGeneration}`}
       viewKey={doctype}
       quickFilterFields={rest.quickFilterFields ?? quickFilterFields}
       loadOptions={rest.loadOptions ?? loadOptions}
@@ -392,7 +462,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       // the DocType's description under the first-record message
       emptyFilteredAction={rest.emptyFilteredAction ?? (mayCreate && startCreate ? { label: t("formCreateNew").replace("{doctype}", doctypeLabel), onClick: startCreate } : undefined)}
       emptyDescription={rest.emptyDescription ?? (f.bundle?.meta.description ? f.translate(String(f.bundle.meta.description), null) : undefined)}
-      selectable={rest.selectable ?? (bulkOn ? true : undefined)}
+      // 0.11.0 final acceptance: checkboxes only when a selection can lead to an action (no checkboxes for a user who may
+      // do nothing with the selection); an explicit `selectable={false}` still wins. Desk's Actions are on by default
+      // (`bulk` defaults to {}, 0.11.0-dev.17)
+      selectable={rest.selectable === false ? false : bulkOn || rest.selectable ? sa.canSelect : undefined}
       primaryAction={rest.primaryAction ?? addButton}
       pageSizes={rest.pageSizes ?? DESK_PAGE_SIZES}
       // Desk offers "Is Global" to System Managers / the Administrator only (list_filter.js:6)
@@ -415,7 +488,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (
       <FrappeExportDialog api={api} bundle={f.bundle} open onOpenChange={(o) => !o && setExporting(null)} selectedNames={exporting.names} defaultRecords={exporting.allMatching ? "by_filter" : undefined}
-        filters={f.request?.filters} levels={perms.known ? perms.levels : undefined} labels={ioLabels} />
+        filters={f.request?.filters} levels={perms.known ? perms.levels : undefined} labels={ioLabels} showFieldnames={exportShowFieldnames} />
     )}
     {f.bundle && f.reportExport && reportExporting && (
       <FrappeReportExportDialog api={api} doctype={doctype} open onOpenChange={(o) => !o && setReportExporting(false)} {...f.reportExport} offerTranslate={language !== "en"}

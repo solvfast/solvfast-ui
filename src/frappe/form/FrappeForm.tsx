@@ -25,7 +25,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeApi } from "../FrappeProvider";
 import { useWorkflow } from "../record/useWorkflow";
-import { FrappeWorkflowActions } from "../record/FrappeWorkflowActions";
+import { FrappeWorkflowActions, workflowActionsDrawn } from "../record/FrappeWorkflowActions";
 import { newDoc, type DefaultsContext } from "./model/defaults";
 import { FrappeFormView, type FrappeFormViewProps, type LinkedDoc } from "./FrappeFormView";
 import type { FormController } from "./events";
@@ -35,13 +35,16 @@ import type { FrappeFormMenuContext } from "./FrappeFormView";
 import { FrappeRecordMenu, type FrappeRecordMenuProps } from "../record/FrappeRecordMenu";
 import { FrappeConnections, type FrappeConnectionsProps } from "../record/FrappeConnections";
 import { connectionsFromMeta } from "../record/connections";
+import { useOpenCounts } from "../record/useOpenCounts";
 import { useLocale } from "../../theme/ThemeProvider";
 
 /** Configuration of FrappeForm's default "⋯" menu (`FrappeRecordMenu`). Host callbacks given here replace the built-in
  *  wiring of that entry (e.g. `onDuplicate` / `onNew` to route instead of opening the document in this form). */
 export interface FrappeFormMenuOptions extends Partial<Pick<FrappeRecordMenuProps,
   "exclude" | "extra" | "printSettings" | "onDuplicate" | "onRenamed" | "onDeleted" | "onNew" | "onPrint" | "onEmail" | "onRemind" | "onCustomize"
-  | "deskUrl" | "onCopied" | "writeClipboard" | "printProps" | "emailProps" | "onReminderCreated" | "className" | "shortcuts">> {
+  | "deskUrl" | "onCopied" | "writeClipboard" | "printProps" | "emailProps" | "onReminderCreated" | "className" | "shortcuts" | "menuTargets"
+  // rc.4 (R-Y8): a failed menu action the host shows itself (true = claimed, no inline copy)
+  | "onError">> {
   /** The built-in Duplicate / New opened this unsaved document in the form (route to it if the app routes by name). */
   onOpened?: (doc: FrappeDoc, via: "duplicate" | "new") => void;
 }
@@ -49,6 +52,11 @@ export interface FrappeFormMenuOptions extends Partial<Pick<FrappeRecordMenuProp
 export interface FrappeFormConnectionsOptions extends Partial<Omit<FrappeConnectionsProps, "meta" | "doc">> {
   /** Tab label. Default "Connections" (translated). */
   label?: string;
+  /** 0.11.0-rc.3 (D-A3), opt-in: show the tab only when this record has linked records — the real counts
+   *  (`frappe.desk.notifications.get_open_count`, the same request the tab makes) are read first and the tab is left out
+   *  while they load, on a new record, and when every count is 0. A dashboard without `fieldname` (no counts) or a failed
+   *  count request shows the tab as without this option. Default: the tab whenever the DocType has a dashboard. */
+  hideWhenEmpty?: boolean;
 }
 
 const isMenuOptions = (m: unknown): m is FrappeFormMenuOptions =>
@@ -120,11 +128,17 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   // P35: a document the menu opened in this form (Duplicate / New) — unsaved, until it is saved or the route changes
   const [local, setLocal] = React.useState<FrappeDoc | null>(null);
   React.useEffect(() => { setLocal(null); }, [doctype, name]);
+  // 0.11.0 (§5.5): the answer to a save belongs to ITS record — after navigating to another name (or DocType) it is
+  // dropped, so the form never shows (nor computes rights for, nor saves) the previous record. A just-created document
+  // the host routes to under its new name is kept.
+  React.useEffect(() => { setSaved((s) => (s && (s.doctype !== doctype || s.name !== name) ? null : s)); }, [doctype, name]);
   // the newer of the server's answer to a save and the loaded copy (Run 1 C-79: a later change by someone else — a
   // realtime doc_update, a refetch — is shown, not hidden behind this session's own save)
   const loadedDoc = loaded.data?.doc;
   const doc = local ?? (saved && (!loadedDoc || saved.name !== loadedDoc.name || String(saved.modified ?? "") > String(loadedDoc.modified ?? "")) ? saved : loadedDoc ?? fresh);
-  useRealtimeInvalidation(realtime, creating ? undefined : doctype, creating ? undefined : name);
+  // 0.11.0-rc.1: the provider's port when none is given (FrappeProvider realtime, opt-in)
+  const providerRealtime = useFrappeSettings().realtime;
+  useRealtimeInvalidation(realtime ?? providerRealtime, creating ? undefined : doctype, creating ? undefined : name);
   // the loaded docinfo belongs to the loaded name only (not to a duplicate, a new document or a saved amendment)
   const docinfo = doc && loaded.data && doc.name === loaded.data.doc.name ? loaded.data.docinfo : undefined;
   const permissions = usePermissions(bundle, doc ?? undefined, docinfo);
@@ -155,15 +169,29 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
     return () => { live = false; };
   }, [api, doctype, doc?.name, doc?.docstatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Connections (D-A3): the DocType's dashboard groups the user may read; with `hideWhenEmpty` also the real counts
+  const connData = bundle ? connectionsFromMeta(bundle.meta) : null;
+  const connObj = typeof connections === "object" ? connections : undefined;
+  // 0.11.0 (fail closed, see FrappeConnections): only the linked DocTypes the host says the user may read — without
+  // `connections={{ canRead }}` there is no Connections tab (and no ⋯ Links entry)
+  const connItems = (connData?.transactions ?? []).flatMap((g) => g.items).filter((d) => !!connObj?.canRead && connObj.canRead(d));
+  const savedName = doc && !doc.__islocal ? doc.name : undefined;
+  const connCounts = useOpenCounts(doctype, savedName, connItems, { enabled: !!connObj?.hideWhenEmpty && !!connData?.fieldname, method: connData?.method });
+  // no `fieldname` (nothing can be counted) or a failed count: the tab shows as without the option (it says why itself)
+  const connHasLinks = !connObj?.hideWhenEmpty || !connData?.fieldname || connCounts.isError ? true
+    : !savedName || !connCounts.data ? false
+    : [...connCounts.data.values()].some((c) => c.count === "?" || Number(c.count) > 0);
+
   if (meta.isError) return <FrappeErrorState error={meta.error} onRetry={() => void meta.refetch()} />;
   if (!creating && loaded.isError) return <FrappeErrorState error={loaded.error} onRetry={() => void loaded.refetch()} />;
   if (!bundle || !doc) return <FormSkeleton />;
 
   const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { setLocal(d); menuOpts?.onOpened?.(d, via); };
   const menuOpts: FrappeFormMenuOptions | null = menu === undefined || menu === true ? {} : isMenuOptions(menu) ? menu : null;
-  const connOpts: FrappeFormConnectionsOptions | null = connections === false || !connectionsFromMeta(bundle.meta)
+  // rc.3: no tab when `canRead` leaves no group (it would be empty), nor — with `hideWhenEmpty` — without linked records
+  const connOpts: FrappeFormConnectionsOptions | null = connections === false || !connData || !connItems.length || !connHasLinks
     ? null : typeof connections === "object" ? connections : {};
-  const { label: connLabel, ...connProps } = connOpts ?? {};
+  const { label: connLabel, hideWhenEmpty: _hide, ...connProps } = connOpts ?? {};
   const extraTabs = connOpts
     ? [{ key: "connections", label: connLabel ?? t("r35Connections"), render: () => <FrappeConnections {...connProps} meta={bundle.meta} doc={doc} /> }, ...(rest.extraTabs ?? [])]
     : rest.extraTabs;
@@ -239,7 +267,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
         !!session?.user && !doc.__unsaved && !doc.__islocal && !!permissions.workflow && !wf.error && (wf.isLoading || !wf.workflow || wf.transitions.length > 0)
       )}
       alreadyAmended={rest.alreadyAmended ?? amended}
-      toolbarExtra={(
+      // 0.11.0 (§5.2): nothing in the toolbar slot when the workflow actions draw nothing (zero transitions with the state
+      // in the header) — the phone toolbar strip is then not rendered at all (no empty row, no gap)
+      toolbarExtra={!rest.toolbarExtra && !(wf.workflow && !doc.__islocal && session?.user && workflowActionsDrawn(wf, "compact", !!rest.stateInHeader)) ? undefined : (
         <>
           {wf.workflow && !doc.__islocal && session?.user && (
             <FrappeWorkflowActions doc={doc} user={session.user} roles={session.roles} onApplied={(d) => setSaved(d)} hideCurrent={rest.stateInHeader}

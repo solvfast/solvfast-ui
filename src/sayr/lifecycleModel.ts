@@ -68,12 +68,12 @@ const isProduction = () => { try { return process.env.NODE_ENV === "production";
 const warned = new Set<string>();
 
 /** The deprecated `lifecycleHref` prop (0.9.0) of SayrRecordPage / SayrNewRecordPage: warns once per component, in
- *  development only, that it goes away in 0.11.0. */
+ *  development only, that it goes away in 0.12.0 (rc.4 decision: kept through 0.11.x, no breaking change). */
 export function warnLifecycleHrefDeprecated(component: string): void {
   if (warned.has(component)) return;
   if (isProduction()) return;
   warned.add(component);
-  console.warn(`[@solvfast/ui/sayr] ${component}: \`lifecycleHref\` is deprecated since 0.10.0 and will be removed in 0.11.0 — `
+  console.warn(`[@solvfast/ui/sayr] ${component}: \`lifecycleHref\` is deprecated since 0.10.0 and will be removed in 0.12.0 — `
     + "without it, \"View full lifecycle\" opens the lifecycle diagram in place (LifecycleGraphDialog).");
 }
 

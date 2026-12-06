@@ -648,12 +648,41 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
     ] as const) {
       mountSim(simBackend(), props as never, session as Session);
       await waitFor(() => expect(bodyRows()).toHaveLength(4));
+      // 0.11.0 unified: rights unknown → no menu trigger at all (fail closed); a known Reader gets the menu with Export
+      // disabled (dev.15) — and still none of the System-Manager entries
+      if (!("menu" in props) && !("roles" in session)) { expect(screen.queryByTestId("sf-list-menu")).toBeNull(); cleanup(); continue; }
       const items = await menuItems();
       expect(items).not.toContain(t("listMenuUserPermissions"));
       if (!("menu" in props)) expect(items).not.toContain(t("listMenuListSettings"));
       else expect(items).toContain(t("listMenuRolePermissions"));
       cleanup();
     }
+  });
+
+  it("LV.J12 rc.3 D-C3 menuTargets (strict): only entries with a host destination AND the right; {onSelect}, URL and false", async () => {
+    const onNavigate = vi.fn();
+    const onCustomize = vi.fn();
+    const transport = createFixtureTransport({ meta: { Memo: [{ ...MEMO, allow_import: 1 } as DocTypeMeta] }, docs: { Memo: MEMOS, User: USERS }, user: "Administrator" } as never);
+    // Customize is the Administrator's only (owner decision 2026-12-06, 0.11.0-dev.17)
+    mountSim(transport, { onNavigate, menuTargets: { customize: { onSelect: onCustomize }, rolePermissions: (dt: string) => `/admin/roles/${dt}`, userPermissions: false } }, { user: "Administrator", roles: ["System Manager"] } as Session);
+    await waitFor(() => expect(bodyRows()).toHaveLength(4));
+    const items = await menuItems();
+    expect(items).not.toContain(t("listMenuUserPermissions")); // false
+    expect(items).not.toContain(en("listMenuImport")); // no destination, no onImport
+    expect(items).toContain(t("listMenuRolePermissions"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: t("listMenuRolePermissions") }));
+    expect(onNavigate).toHaveBeenLastCalledWith("/admin/roles/Memo", "rolePermissions");
+    openMenu(screen.getByTestId("sf-list-menu"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: t("listMenuCustomize") }));
+    expect(onCustomize).toHaveBeenCalledTimes(1);
+    cleanup();
+    // a destination never widens the right: a Reader with every target still gets none of them
+    mountSim(simBackend(), { menuTargets: { customize: "/x", rolePermissions: "/y", userPermissions: "/z", import: "/i" } } as never, { user: "r@x.com", roles: ["Reader"] } as Session);
+    await waitFor(() => expect(bodyRows()).toHaveLength(4));
+    const reader = screen.queryByTestId("sf-list-menu") ? await menuItems() : [];
+    expect(reader).not.toContain(t("listMenuCustomize"));
+    expect(reader).not.toContain(t("listMenuRolePermissions"));
+    expect(reader).not.toContain(en("listMenuImport"));
   });
 
   it("LV.J7 List Settings: remove / add fields and a check → save_listview_settings with Desk's arguments; the list uses the saved row (SIMULATED)", async () => {

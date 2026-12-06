@@ -97,9 +97,10 @@ export function AttachInput({
 
   const parsed = value ? parseAttachValue(value) : null;
   const link = parsed ? (
-    <a href={parsed.href} target="_blank" rel="noreferrer" dir="ltr" data-attached-file-link=""
-      className="min-w-0 truncate text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {parsed.text}
+    // 0.11.0 final: the label truncates in an inner span so the link can carry a 44 px touch hit area (data-sf-hit)
+    <a href={parsed.href} target="_blank" rel="noreferrer" dir="ltr" data-attached-file-link="" data-sf-hit=""
+      className="min-w-0 text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="block truncate">{parsed.text}</span>
     </a>
   ) : null;
 

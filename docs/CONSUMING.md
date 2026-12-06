@@ -4,6 +4,23 @@ Status: **0.3.0**, a private package on GitHub Packages. Theme, primitives, styl
 the optional Frappe layer (`@solvfast/ui/frappe`: simulated-request tests passed; real-site validation deferred, not
 done — docs/FRAPPE.md). Known limitations: docs/LIMITATIONS.md. Requirements: React 18.3, a bundler that understands package `exports` (Vite, etc.).
 
+## Consumer guides (0.11.0)
+One guide per major component — props, required DocType metadata, permissions, callbacks and the Frappe / Sayr methods
+each one calls — plus a step-by-step "new app" guide. Start at [docs/guides/README.md](guides/README.md).
+
+| Guide | Covers | Entry |
+|---|---|---|
+| [new-app.md](guides/new-app.md) | Building a new app on the DS + existing Sayr capabilities | all |
+| [frappe-provider.md](guides/frappe-provider.md) | FrappeProvider, boot, translations, traceback role contract, realtime, prefs on the User | `@solvfast/ui/frappe` |
+| [list-view.md](guides/list-view.md) | FrappeListView / ListView, bulk actions, saved filters, views, Quick Entry | `@solvfast/ui/frappe`, `@solvfast/ui` |
+| [form.md](guides/form.md) | FrappeForm, FrappeField, FrappeQuickEntry, form services | `@solvfast/ui/frappe` |
+| [record-page.md](guides/record-page.md) | Record page, rail, form sidebar, record menu, timeline, assign, attachments, print, e-mail | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [errors-and-feedback.md](guides/errors-and-feedback.md) | Error kinds, FrappeErrorState, messages, refusal dialogs, traceback | `@solvfast/ui/frappe` |
+| [sayr-record-page.md](guides/sayr-record-page.md) | SayrRecordPage and the Sayr data contract (display only; engines stay in Sayr) | `@solvfast/ui/sayr` |
+| [family-and-type-config.md](guides/family-and-type-config.md) | Families, type forms, type configuration, field designer | `@solvfast/ui/frappe`, `@solvfast/ui` |
+| [search-and-shell.md](guides/search-and-shell.md) | AppShell, navigation, global search, notifications, theme / language | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [optional-fields.md](guides/optional-fields.md) | Code editor (CodeMirror 6) and Geolocation map (Leaflet) — optional entries | `@solvfast/ui/fields/code`, `@solvfast/ui/fields/map` |
+
 ## Install
 `@solvfast/ui` is a **private** package on GitHub Packages (organisation `solvfast`), so installing it needs a token —
 the same setup as `@solvfast/design-system`.
@@ -157,7 +174,9 @@ const location = useLocation(); const navigate = useNavigate();      // e.g. rea
 - **Breadcrumbs (0.11.0-dev.13).** `breadcrumbs` puts Desk's trail before the top bar's title: the menu path to the
   page (`Sales ›` on Leads), each step a link through `onNavigate`. A record page adds its own title as the last step
   with `useShellCrumb(title)`, so the page's list becomes a step (`Sales › Leads › Acme Corp`); `SayrRecordPage` does
-  this itself. Desktop only (phones keep the title alone); off by default, and `useShellCrumb` does nothing without it.
+  this itself. Desktop / tablet only — it renders the `Breadcrumbs` component (`trailing`); on phones the bar stays one
+  line and the trail's last step is Back's target when no in-app history entry is behind the page (0.11.0 reconciliation);
+  off by default, and `useShellCrumb` does nothing without it.
   An app with its own shell (0.11.0-dev.14) collects the same crumbs: `const [crumb, api] = useShellCrumbHost()`,
   then `<ShellCrumbContext.Provider value={api}>` around the pages; `crumb` is the last one published (`Localized`).
 - **Brand, background, company logo and user menu (0.7.0-dev.7).** For apps that follow a customer's brand (Sayr:
@@ -246,6 +265,8 @@ const columns: ColumnDef<Task>[] = [
   - An app's own buttons: `const can = useCan("SRF Lead")` (`@solvfast/ui/frappe`) then
     `<Denied reason={can.denied("create", t("No right"))}><Button …>New</Button></Denied>` (`Denied` from `@solvfast/ui`).
     `useCan` needs `session.roles` on the `FrappeProvider` (or `boot`).
+  - 0.11.0: `FrappeProvider deniedControls="hide"` makes the built-in controls above leave a known refusal out instead
+    (the 0.11.0 final-acceptance look); default `"disable"`. Rights unknown are never offered in either mode.
 - **Headless.** `useListState` is the same state without the UI, for other views (cards, kanban); the parts
   (`ListTable`, `FilterBuilder`, `ColumnManager`, `QuickFilters`, `SortMenu`, `GroupByMenu`, `ListPagination`,
   `BulkActionBar`) are exported for custom layouts.

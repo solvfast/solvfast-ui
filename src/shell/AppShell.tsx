@@ -17,7 +17,9 @@ import { Navbar, type NavbarProps } from "./Navbar";
 import { WorkspaceBackdrop } from "../theme/WorkspaceBackdrop";
 import type { WorkspaceBackground } from "../theme/workspaceBackground";
 import { Sidebar, type ShellBrand, type SidebarProps } from "./Sidebar";
-import { chainTo, deepestActive, loc, type IsActive, type Localized, type NavItem } from "./nav";
+import { chainTo, deepestActive, loc, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
+import { useIsPhone } from "../theme/breakpoints";
+import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
 import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
 import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
 
@@ -48,13 +50,22 @@ export interface AppShellProps
    *  page.js:747-764 / toolbar.js:71-74 set it per page); a function builds it; `false` leaves `document.title` alone.
    *  The previous title is restored when the shell unmounts. */
   documentTitle?: boolean | ((pageTitle: string, brand: string) => string);
+  /** 0.11.0-rc.4 (R3), phones: the top bar's Back (in place of the logo) through the navigation contract — shown when a
+   *  NavigationProvider reports an in-app entry behind this page, or when `fallbackHref` is set (e.g. a record's list);
+   *  hidden otherwise. `false`: never. Tablet / desktop: unchanged (no Back in the bar). */
+  back?: HeaderBack | false;
+  /** 0.11.0-rc.4 (R3), phones: the page's main action, kept visible in the top bar. */
+  primaryAction?: HeaderAction;
+  /** 0.11.0-rc.4 (R3), phones: actions for the top bar's ⋯ menu (with the language and theme switches). */
+  overflowActions?: readonly HeaderAction[];
   /** 0.11.0-dev.7: the site's assistant (floating button + side panel, `AssistantLauncher`). Default: the one the page
    *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
    *  `false` hides it. */
   assistant?: ShellAssistant | false;
   /** 0.11.0-dev.13: a breadcrumb trail before the top bar's title (Desk's breadcrumbs): the menu path to the page, each
    *  step a link (`onNavigate`), and a record page's own title last (`useShellCrumb`, e.g. `SayrRecordPage`). Desktop
-   *  only; phones keep the title alone. Off by default. */
+   *  / tablet; phones keep their one-line bar — the trail's last step becomes the phone Back target when no in-app
+   *  history entry is behind the page (and `back` is not `false`). Off by default. */
   breadcrumbs?: boolean;
   children: React.ReactNode;
 }
@@ -72,8 +83,11 @@ function readBool(key: string | null | undefined): boolean | undefined {
 export function AppShell({
   brand, items, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
-  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true, assistant: assistantProp, breadcrumbs = false, children,
+  mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
+  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, children,
 }: AppShellProps) {
+  const phone = useIsPhone();
+  const backNav = useHeaderBack({ back });
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();
   const mainRef = React.useRef<HTMLElement>(null);
@@ -93,7 +107,9 @@ export function AppShell({
     [assistantProp],
   );
   const brandName = loc(brand.name, language);
-  const active = deepestActive(items, currentPath);
+  // 0.11.0 final acceptance: the page title / breadcrumb trail come from the VISIBLE tree only (no hidden module named)
+  const shown = React.useMemo(() => visibleNavItems(items), [items]);
+  const active = deepestActive(shown, currentPath);
   const [publishedTitle, titleApiBase] = useShellTitleHost();
   // Run 1 G19: a PageHeader's node title (titleInShell) is portalled into the top bar's <h1>; while claimed, the
   // shell's own text is not shown (one title)
@@ -111,10 +127,13 @@ export function AppShell({
     : publishedTitle ? loc(publishedTitle, language)
     : active ? loc(active.label, language) : brandName;
   // The menu path to the page; the page's own item is a step only when the title is something else (a record).
-  const chain = breadcrumbs ? chainTo(items, active) : [];
+  const chain = breadcrumbs ? chainTo(shown, active) : [];
   const trail = (active && pageTitle !== loc(active.label, language) ? chain : chain.slice(0, -1)).map((item) => ({
     id: item.id, label: loc(item.label, language), onClick: item.href ? () => onNavigate(item.href!, item) : undefined,
   }));
+  // Phones (merged rc.5 R3 + dev.13): no trail in the one-line bar; its last step (the page's parent) is Back's target
+  // when the navigation contract has no in-app entry behind this page.
+  const crumbBack = back !== false ? trail[trail.length - 1]?.onClick : undefined;
 
   // Run 1 A-29: the tab title follows the page; restored on unmount (the restore effect is declared first so it reads
   // the title from before the shell set it)
@@ -155,10 +174,12 @@ export function AppShell({
             breadcrumbs={trail}
             showLanguageToggle={showLanguageToggle} showThemeToggle={showThemeToggle} actions={actions}
             companyLogo={companyLogo} user={user}
+            back={phone ? (backNav.show ? { onClick: backNav.onClick, label: backNav.label } : crumbBack ? { onClick: crumbBack, label: backNav.label } : undefined) : undefined}
+            titleText={claims.length ? undefined : pageTitle} primaryAction={primaryAction} overflowActions={overflowActions}
             logo={brand.logoSrc ? { src: brand.logoSrc, alt: brandName, onClick: brand.href ? () => onNavigate(brand.href!) : undefined } : undefined}
           />
         </div>
-        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overflow-x-hidden overscroll-contain pt-14 pb-16 md:pb-0">
+        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-16 md:pb-0">
           <ShellTitleContext.Provider value={titleApi}>
             <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>{children}</ShellCrumbContext.Provider>
           </ShellTitleContext.Provider>

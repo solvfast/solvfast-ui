@@ -10,3 +10,6 @@ export { useFrappeGlobalSearch, createFrappeSearchSource, recordDeskRoute, deskR
 export type { FrappeGlobalSearchOptions, FrappeSearchSourceOptions } from "./useFrappeGlobalSearch";
 export { fuzzyMatch, fuzzySearch, fillTemplate } from "./fuzzy";
 export type { FuzzyHit } from "./fuzzy";
+// 0.11.0-rc.4 (DSGAPS, GAP-10 / A-01) — Desk's link selector ("Advanced Search") as a dialog
+export { FrappeLinkSearchDialog } from "./FrappeLinkSearchDialog";
+export type { FrappeLinkSearchDialogProps, FrappeLinkSearchLabels } from "./FrappeLinkSearchDialog";

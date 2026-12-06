@@ -8,7 +8,7 @@ export const TICK_STEP_METHOD = "sear_product.apis.sear_playbook_checklist.sear_
 /**
  * Sayr Studio's lifecycle builder (sear_product's `/sayr-framework` app).
  * @deprecated since 0.10.0 — "View full lifecycle" opens the lifecycle diagram in place (`LifecycleGraphDialog`). Kept
- * for 0.9.x hosts that pass it to `lifecycleHref`; removed in 0.11.0.
+ * for 0.9.x hosts that pass it to `lifecycleHref`; removed in 0.12.0 (kept through 0.11.x).
  */
 export const defaultLifecycleHref = (lifecycle: string) =>
   `/sayr-framework/workspace/build/sear_studio/life_cycles/${encodeURIComponent(lifecycle)}`;
@@ -20,7 +20,15 @@ export interface LifecycleGraphData {
   transitions?: { transition_key: string; from_state: string; to_state: string; action_en: string; action_ar: string | null }[];
 }
 
-export interface SlaTargetClock { due: string | null; met_on: string | null; breached: boolean }
+export interface SlaTargetClock {
+  due: string | null; met_on: string | null; breached: boolean;
+  /** 0.11.0-rc.4 (R-DS-4): the server's own "at risk" verdict for this target (Sayr's SLA engine decides it; the DS
+   *  only shows it). Absent on older servers — the record page then falls back to its wall-clock ratio. */
+  at_risk?: boolean;
+  /** 0.11.0-rc.4 (R-DS-4): share of the target already used, 0–100, as the server computed it (business hours,
+   *  pauses). Absent on older servers. */
+  used_percent?: number;
+}
 
 export interface RecordPageData {
   header: {

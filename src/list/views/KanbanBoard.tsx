@@ -4,6 +4,11 @@
  * an "Add card" slot. Frappe-free: the host owns the data and performs a move (`onMove`); the board shows the move at
  * once and takes it back if `onMove` rejects (Desk reverts the same way, bundle.js:203-209).
  *
+ * Phones (< 768 px, rc.4 R3): ONE column at a time, full width — a column switcher (tabs with the card counts, wrapping,
+ * never wider than the screen) and a horizontal swipe on the board change the column; no horizontal page scrolling.
+ * Cards move with their "Move to…" menu (drag and drop is off on touch screens); `canMove` / `onMove` (the host's
+ * lifecycle rules) apply exactly as on desktop.
+ *
  * Keyboard: each card's "Move to…" menu lists the other columns; Alt+Left / Alt+Right on a focused card moves it to the
  * neighbouring column (in reading direction, so they swap in RTL). Every move is announced in a live region.
  */
@@ -17,6 +22,8 @@ import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
+import { useIsPhone } from "../../theme/breakpoints";
+import { pluralText } from "../model/pluralText";
 
 /** Kanban Board Column `indicator` options (kanban_board_column.json) → a dot colour. */
 export const KANBAN_INDICATOR_COLORS: Record<string, string> = {
@@ -43,6 +50,12 @@ export interface KanbanBoardProps<T> {
   onMove?: (move: KanbanMove<T>) => void | Promise<unknown>;
   /** Per card (e.g. a submitted document cannot move). Default: every card when `onMove` is given. */
   canMove?: (row: T) => boolean;
+  /** 0.11.0-rc.4: per card AND target column (e.g. a lifecycle's allowed transitions): `false` or a reason (string) refuses
+   *  that move — a drop there is not sent and the refusal is announced. Combined with `canMove`; the host's server stays
+   *  authoritative. 0.11.0 final acceptance (owner task §5.2/§5.3): `false` = NOT AUTHORIZED — that column is left out of
+   *  the card's Move-to menu; a string = a business reason — the item stays, disabled, with the reason. With no column
+   *  left the card has no Move-to trigger; dropping / Alt+arrows onto a refused column are refused and announced. */
+  canMoveTo?: (row: T, to: string) => boolean | string | undefined;
   onOpen?: (row: T) => void;
   /** Shows an "Add card" button under each column. */
   onAddCard?: (columnKey: string) => void;
@@ -62,6 +75,17 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
   const [over, setOver] = React.useState<string | null>(null);
   const dragKey = React.useRef<string | null>(null);
   const canMove = (row: T) => !!onMove && (p.canMove ? p.canMove(row) : true);
+  // 0.11.0 final acceptance: the columns a card may be offered (an unauthorized target — `canMoveTo` false — is not)
+  const targetsOf = (row: T) => columns.filter((c) => c.key !== columnOf(row) && p.canMoveTo?.(row, c.key) !== false);
+  const phone = useIsPhone();
+  const [activeCol, setActiveCol] = React.useState<string | undefined>(columns[0]?.key);
+  const shownCol = columns.some((c) => c.key === activeCol) ? activeCol : columns[0]?.key;
+  const swipe = React.useRef<{ x: number; y: number } | null>(null);
+  const step = (forward: boolean) => {
+    const i = columns.findIndex((c) => c.key === shownCol);
+    const next = columns[i + (forward ? 1 : -1)];
+    if (next) setActiveCol(next.key);
+  };
   const colLabel = (key: string) => { const c = columns.find((x) => x.key === key); return c ? loc(c.label, language) : key; };
 
   // cards per column, in the column's order, with the pending (optimistic) moves applied
@@ -79,10 +103,20 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
     return m;
   }, [columns, rows, rowKey, columnOf, order, pending]);
 
+  const refusal = (row: T, to: string): string | null => {
+    if (to === columnOf(row)) return null;
+    const v = p.canMoveTo?.(row, to);
+    return v === false ? "" : typeof v === "string" ? v : null;
+  };
   const move = (row: T, to: string, toIndex?: number) => {
     if (!onMove || !canMove(row)) return;
     const key = rowKey(row);
     const from = columnOf(row);
+    const refused = refusal(row, to);
+    if (refused !== null) {
+      setAnnounce(refused || t("kanbanMoveFailed").replace("{title}", title(row) || key).replace("{column}", colLabel(to)));
+      return;
+    }
     const fromIndex = (byColumn.get(from) ?? []).findIndex((r) => rowKey(r) === key);
     const target = (byColumn.get(to) ?? []).filter((r) => rowKey(r) !== key);
     const index = toIndex === undefined ? target.length : Math.max(0, Math.min(target.length, toIndex));
@@ -131,14 +165,42 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
     <div className={cn("space-y-2", className)}>
       {readOnlyReason && <p className="text-xs text-muted-foreground" role="note">{readOnlyReason}</p>}
       {onMove && <p className="sr-only">{t("kanbanKeyboardHint")}</p>}
-      <div className="flex gap-3 overflow-x-auto pb-2" role="list" aria-label={t("kanbanBoardLabel")} aria-busy={loading || undefined} data-testid="sf-kanban">
-        {columns.map((col) => {
+      {phone && columns.length > 1 && (
+        <div role="tablist" aria-label={t("kanbanBoardLabel")} className="flex flex-wrap gap-1.5" data-kanban-switcher="">
+          {columns.map((col) => {
+            const n = (byColumn.get(col.key) ?? []).length;
+            const on = col.key === shownCol;
+            const dot = col.indicator ? KANBAN_INDICATOR_COLORS[col.indicator] ?? col.indicator : undefined;
+            return (
+              <button key={col.key} type="button" role="tab" aria-selected={on} aria-controls={`sf-kanban-col-${col.key}`} onClick={() => setActiveCol(col.key)} data-column-tab={col.key}
+                className={cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  on ? "border-primary bg-primary/10 font-medium" : "border-border hover:bg-accent")}>
+                {dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}
+                <span className="truncate">{loc(col.label, language)}</span>
+                <Badge variant="secondary" className="font-normal">{n}</Badge>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className={cn("flex gap-3 pb-2", phone ? "touch-pan-y" : "overflow-x-auto")} role="list" aria-label={t("kanbanBoardLabel")} aria-busy={loading || undefined} data-testid="sf-kanban"
+        data-layout={phone ? "single-column" : "columns"}
+        onTouchStart={phone ? (e) => { const t0 = e.touches[0]; swipe.current = t0 ? { x: t0.clientX, y: t0.clientY } : null; } : undefined}
+        onTouchEnd={phone ? (e) => {
+          const s0 = swipe.current; swipe.current = null; const t1 = e.changedTouches[0];
+          if (!s0 || !t1) return;
+          const dx = t1.clientX - s0.x, dy = t1.clientY - s0.y;
+          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          // swipe towards the start = the next column (reading direction)
+          step((dx < 0) !== (direction === "rtl"));
+        } : undefined}>
+        {(phone ? columns.filter((c) => c.key === shownCol) : columns).map((col) => {
           const cards = byColumn.get(col.key) ?? [];
           const label = loc(col.label, language);
           const dot = col.indicator ? KANBAN_INDICATOR_COLORS[col.indicator] ?? col.indicator : undefined;
           return (
-            <section key={col.key} role="listitem" aria-label={label} data-column={col.key}
-              className={cn("flex w-72 shrink-0 flex-col rounded-2xl border border-border bg-muted/40 p-2", over === col.key && "ring-2 ring-primary")}
+            <section key={col.key} role={phone ? "tabpanel" : "listitem"} id={phone ? `sf-kanban-col-${col.key}` : undefined} aria-label={label} data-column={col.key}
+              className={cn("flex flex-col", phone ? "w-full min-w-0" : "w-72 shrink-0", " rounded-2xl border border-border bg-muted/40 p-2", over === col.key && "ring-2 ring-primary")}
               onDragOver={(e) => { if (dragKey.current) { e.preventDefault(); setOver(col.key); } }}
               onDragLeave={() => setOver((o) => (o === col.key ? null : o))}
               onDrop={(e) => {
@@ -154,7 +216,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
               <header className="flex items-center gap-2 px-1 pb-2">
                 {dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}
                 <h3 className="truncate text-sm font-semibold">{label}</h3>
-                <Badge variant="secondary" className="ms-auto font-normal" aria-label={t("kanbanCardCount").replace("{n}", String(cards.length))}>{cards.length}</Badge>
+                <Badge variant="secondary" className="ms-auto font-normal" aria-label={pluralText(t as never, "kanbanCardCount", cards.length, language)}>{cards.length}</Badge>
               </header>
               <ul className="flex min-h-[3rem] flex-col gap-2" aria-label={label}>
                 {loading && !rows.length
@@ -166,27 +228,33 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                       const name = title(row) || key;
                       const movable = canMove(row);
                       return (
-                        <li key={key} data-card-key={key} draggable={movable} aria-busy={pending[key] ? true : undefined}
+                        <li key={key} data-card-key={key} draggable={movable && !phone} aria-busy={pending[key] ? true : undefined}
                           onDragStart={(e) => { dragKey.current = key; try { e.dataTransfer?.setData("text/plain", key); } catch { /* jsdom */ } }}
                           onDragEnd={() => { dragKey.current = null; setOver(null); }}>
                           <Card className={cn("flex items-start gap-1.5 p-2.5", pending[key] && "opacity-60")}>
-                            {movable && <GripVertical className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />}
+                            {movable && !phone && <GripVertical className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />}
                             <button type="button" className="min-w-0 flex-1 rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => onOpen?.(row)} onKeyDown={(e) => onCardKey(e, row)} aria-keyshortcuts={movable ? "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown" : undefined}>
                               <div className="truncate text-sm font-medium" title={name}>{name}</div>
                               {renderCard && <div className="mt-1 text-xs text-muted-foreground">{renderCard(row)}</div>}
                             </button>
-                            {movable && columns.length > 1 && (
+                            {movable && targetsOf(row).length > 0 && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="h-3.5 w-3.5" /></Button>
+                                  <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="h-3.5 w-3.5" /></Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuLabel>{t("kanbanMoveTo")}</DropdownMenuLabel>
                                   <DropdownMenuSeparator />
-                                  {columns.filter((c) => c.key !== columnOf(row)).map((c) => (
-                                    <DropdownMenuItem key={c.key} data-move-to={c.key} onSelect={() => move(row, c.key)}>{loc(c.label, language)}</DropdownMenuItem>
-                                  ))}
+                                  {targetsOf(row).map((c) => {
+                                    const no = refusal(row, c.key);
+                                    return (
+                                      <DropdownMenuItem key={c.key} data-move-to={c.key} disabled={no !== null} title={no || undefined} onSelect={() => move(row, c.key)}>
+                                        <span className="truncate">{loc(c.label, language)}</span>
+                                        {no ? <span className="ms-2 truncate text-xs text-muted-foreground">{no}</span> : null}
+                                      </DropdownMenuItem>
+                                    );
+                                  })}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             )}

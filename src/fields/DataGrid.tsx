@@ -11,7 +11,7 @@
  * duplicate, Escape stops editing. Dragging rows is replaced by Move Up / Move Down (keyboard-reachable).
  */
 import * as React from "react";
-import { ChevronLeft, ChevronRight, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
@@ -58,6 +58,13 @@ export interface DataGridProps<R> {
   /** Mark the whole grid (e.g. a required table with no rows). */
   invalid?: boolean;
   emptyText?: React.ReactNode;
+  /** 0.11.0-rc.3 (A-08), opt-in: drag a row by its number cell's handle to move it (`onMoveRow`); the handle also takes
+   *  Alt+↑ / Alt+↓. Rows for which `canDragRow` is false stay put (Desk's `_sortable === false`). */
+  rowDrag?: boolean;
+  canDragRow?: (row: R, index: number) => boolean;
+  /** 0.11.0-rc.3 (A-08): a paste into a cell's editor — `text` is the clipboard's plain text; return true when handled
+   *  (the browser's own paste is then prevented). */
+  onPasteCells?: (rowIndex: number, columnKey: string, text: string) => boolean;
   /** Extra buttons in the toolbar. */
   toolbar?: React.ReactNode;
   id?: string;
@@ -71,9 +78,13 @@ const inPopper = (el: Element | null) => !!el?.closest("[data-radix-popper-conte
 export function DataGrid<R>({
   rows, getRowKey, columns, label, editable = true, inlineEdit = true, canAdd = true, canDelete = true,
   onAddRow, onInsertRow, onDuplicateRow, onDeleteRows, onMoveRow, onOpenRow, pageSize = 50, invalid, emptyText,
-  toolbar, id, className,
+  toolbar, id, className, rowDrag, canDragRow, onPasteCells,
 }: DataGridProps<R>) {
   const { t, isRTL } = useLocale();
+  // rc.3 (A-08): drag reorder by the row handle (HTML5 drag and drop; Alt+↑/↓ on the handle for keyboards)
+  const [dragFrom, setDragFrom] = React.useState<number | null>(null);
+  const [dragOver, setDragOver] = React.useState<number | null>(null);
+  const dragOn = !!rowDrag && editable && !!onMoveRow;
   const gridRef = React.useRef<HTMLDivElement>(null);
   const [page, setPage] = React.useState(0);
   const [selected, setSelected] = React.useState<Set<string>>(() => new Set());
@@ -170,12 +181,17 @@ export function DataGrid<R>({
 
   const firstEditable = columns.findIndex((c) => !!c.renderEditor);
   const showSelect = allowDelete && !!onDeleteRows;
-  const showMenu = editable && (allowAdd || allowDelete || !!onMoveRow || !!onOpenRow);
+  // 0.11.0 final (owner task §5.2): the row ⋯ exists only when it has at least one item — an action is offered only when
+  // it is allowed (editable / canAdd / canDelete) AND the host handles it; no empty trigger, no leading separator.
+  const menuOpen = !!onOpenRow, menuInsert = allowAdd && !!onInsertRow, menuDuplicate = allowAdd && !!onDuplicateRow;
+  const menuMove = !!onMoveRow, menuDelete = allowDelete && !!onDeleteRows;
+  const showMenu = editable && (menuOpen || menuInsert || menuDuplicate || menuMove || menuDelete);
+  const showAdd = allowAdd && !!onAddRow;
   const align = (a?: "start" | "end" | "center") => (a === "end" ? "text-end" : a === "center" ? "text-center" : "text-start");
 
   return (
     <div ref={gridRef} id={id} className={cn("min-w-0 space-y-2", className)}>
-      <div className={cn("overflow-x-auto rounded-xl border border-border", invalid && "border-destructive")}>
+      <div className={cn("relative overflow-x-auto rounded-xl border border-border", invalid && "border-destructive")}>
         <table className="w-full min-w-[32rem] table-fixed caption-bottom text-sm" aria-label={label}>
           <colgroup>
             {showSelect && <col className="w-10" />}
@@ -217,15 +233,43 @@ export function DataGrid<R>({
                   key={key}
                   data-row-key={key}
                   aria-rowindex={i + 2}
-                  className={cn("border-b border-border last:border-0 align-top", editing ? "bg-accent/40" : "hover:bg-muted/30", selected.has(key) && "bg-primary/5")}
+                  className={cn("border-b border-border last:border-0 align-top", editing ? "bg-accent/40" : "hover:bg-muted/30", selected.has(key) && "bg-primary/5",
+                    dragOn && dragOver === i && dragFrom !== i && "outline outline-2 -outline-offset-2 outline-primary/60")}
                   onKeyDown={(e) => rowKeys(e, i)}
+                  {...(dragOn ? {
+                    onDragOver: (e: React.DragEvent) => { if (dragFrom == null) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (dragOver !== i) setDragOver(i); },
+                    onDrop: (e: React.DragEvent) => { e.preventDefault(); const from = dragFrom; setDragFrom(null); setDragOver(null); if (from != null && from !== i) onMoveRow!(from, i); },
+                  } : {})}
+                  onPaste={onPasteCells && editing ? (e) => {
+                    const td = (e.target as HTMLElement).closest("td[data-col]");
+                    const text = e.clipboardData?.getData("text/plain") ?? "";
+                    if (td && text && onPasteCells(i, td.getAttribute("data-col") ?? "", text)) e.preventDefault();
+                  } : undefined}
                 >
                   {showSelect && (
                     <td className="px-2 py-2">
                       <Checkbox checked={selected.has(key)} onCheckedChange={() => toggle(key)} aria-label={interpolate(t("formSelectRow"), { n: i + 1 })} />
                     </td>
                   )}
-                  <td className="px-2 py-2 text-xs tabular-nums text-muted-foreground">{i + 1}</td>
+                  <td className="px-2 py-2 text-xs tabular-nums text-muted-foreground">
+                    {dragOn && (!canDragRow || canDragRow(row, i)) ? (
+                      <span className="inline-flex items-center gap-0.5">
+                        <span role="button" tabIndex={0} draggable data-row-drag-handle={i} aria-label={interpolate(t("gridDragRow"), { n: i + 1 })}
+                          className="-ms-1 cursor-grab rounded text-muted-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onDragStart={(e) => { setDragFrom(i); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", String(i)); } catch { /* jsdom */ } }}
+                          onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
+                          onKeyDown={(e) => {
+                            if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                            e.preventDefault(); e.stopPropagation();
+                            const to = e.key === "ArrowUp" ? i - 1 : i + 1;
+                            if (to >= 0 && to < rows.length) onMoveRow!(i, to);
+                          }}>
+                          <GripVertical className="size-3.5" aria-hidden />
+                        </span>
+                        {i + 1}
+                      </span>
+                    ) : i + 1}
+                  </td>
                   {columns.map((c, ci) => {
                     const bad = c.isInvalid?.(row, i);
                     const keyboardEntry = editable && inlineEdit && !editing && !!c.renderEditor;
@@ -262,16 +306,16 @@ export function DataGrid<R>({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align={isRTL ? "start" : "end"}>
-                          {onOpenRow && <DropdownMenuItem onSelect={() => onOpenRow(i)}>{t("formEditRow")}</DropdownMenuItem>}
-                          {allowAdd && onInsertRow && <DropdownMenuItem onSelect={() => onInsertRow(i)}>{t("formInsertAbove")}</DropdownMenuItem>}
-                          {allowAdd && onInsertRow && <DropdownMenuItem onSelect={() => onInsertRow(i + 1)}>{t("formInsertBelow")}</DropdownMenuItem>}
-                          {allowAdd && onDuplicateRow && <DropdownMenuItem onSelect={() => onDuplicateRow(i)}>{t("formDuplicateRow")}</DropdownMenuItem>}
-                          {onMoveRow && <DropdownMenuItem disabled={i === 0} onSelect={() => onMoveRow(i, i - 1)}>{t("formMoveUp")}</DropdownMenuItem>}
-                          {onMoveRow && <DropdownMenuItem disabled={i === rows.length - 1} onSelect={() => onMoveRow(i, i + 1)}>{t("formMoveDown")}</DropdownMenuItem>}
-                          {allowDelete && onDeleteRows && (
+                          {menuOpen && <DropdownMenuItem onSelect={() => onOpenRow!(i)}>{t("formEditRow")}</DropdownMenuItem>}
+                          {menuInsert && <DropdownMenuItem onSelect={() => onInsertRow!(i)}>{t("formInsertAbove")}</DropdownMenuItem>}
+                          {menuInsert && <DropdownMenuItem onSelect={() => onInsertRow!(i + 1)}>{t("formInsertBelow")}</DropdownMenuItem>}
+                          {menuDuplicate && <DropdownMenuItem onSelect={() => onDuplicateRow!(i)}>{t("formDuplicateRow")}</DropdownMenuItem>}
+                          {menuMove && <DropdownMenuItem disabled={i === 0} onSelect={() => onMoveRow!(i, i - 1)}>{t("formMoveUp")}</DropdownMenuItem>}
+                          {menuMove && <DropdownMenuItem disabled={i === rows.length - 1} onSelect={() => onMoveRow!(i, i + 1)}>{t("formMoveDown")}</DropdownMenuItem>}
+                          {menuDelete && (
                             <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive" onSelect={() => onDeleteRows([i])}>{t("formDelete")}</DropdownMenuItem>
+                              {(menuOpen || menuInsert || menuDuplicate || menuMove) && <DropdownMenuSeparator />}
+                              <DropdownMenuItem className="text-destructive" onSelect={() => onDeleteRows!([i])}>{t("formDelete")}</DropdownMenuItem>
                             </>
                           )}
                         </DropdownMenuContent>
@@ -284,7 +328,7 @@ export function DataGrid<R>({
           </tbody>
         </table>
       </div>
-      {(allowAdd || (showSelect && selected.size > 0) || pages > 1 || toolbar) && (
+      {(showAdd || (showSelect && selected.size > 0) || pages > 1 || toolbar) && (
         <div className="flex flex-wrap items-center gap-2">
           {showSelect && selected.size > 0 && (
             <Button type="button" variant="destructive" size="sm" onClick={deleteSelected}>
@@ -293,7 +337,7 @@ export function DataGrid<R>({
               <span className="sr-only"> ({interpolate(t("formRowsSelected"), { n: selected.size })})</span>
             </Button>
           )}
-          {allowAdd && onAddRow && (
+          {showAdd && (
             <Button type="button" variant="outline" size="sm" onClick={add}>
               <Plus className="size-4" aria-hidden />
               {t("formAddRow")}

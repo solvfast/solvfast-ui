@@ -31,7 +31,7 @@ export function ViewToolbar<T>({ state: s, controls = {}, loadOptions, fiscalYea
     <div className="flex flex-wrap items-center gap-2">
       {leading}
       {c.search && (
-        <div className="relative max-w-xs flex-1">
+        <div className="relative min-w-[9rem] max-w-xs flex-1 basis-40">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="h-8 ps-8" placeholder={t("listSearch")} aria-label={t("listSearch")} value={s.search} onChange={(e) => s.setSearch(e.target.value)} />
         </div>

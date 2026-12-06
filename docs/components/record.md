@@ -1000,3 +1000,14 @@ section and an embedded `ListView`.
   hooks, no page component) — **awaiting the owner's review; no hooks are implemented**.
 - Lead, Contact, Organization, Ticket, Service Request, Order: their headers / toolbars / About cards are not on these
   components yet (their rail cards and the edit session are).
+
+
+## 0.11.0-rc.3 additions
+- `SayrRecordPage railExtras.share = { methods: { getUsers?, add?, setPermission? } }` / `FrappeSidebarShare methods` — the
+  app's permission-checked share methods. The rail's Shared With card has a "Share this document" button (it was unreachable
+  before anyone was shared with).
+- `connections.hideWhenEmpty` (FrappeForm / SayrRecordPage): the Connections tab only when the real counts
+  (`get_open_count`) show a linked record; a `canRead` that hides every group no longer leaves an empty tab (default change).
+- `FrappeRecordMenu menuTargets={{ customize }}` (also `FrappeForm menu={{ menuTargets }}`): Customize only with a host destination.
+- `Breadcrumbs` (root entry): a collapsing trail with SPA `onNavigate`, RTL separator and `aria-current`.
+- `ShellUser.menuItems` (user menu): the app's entries between My Profile and Log out, checkbox entries included.

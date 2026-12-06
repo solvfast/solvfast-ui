@@ -4,16 +4,22 @@ import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
 import { ActionBar, type ActionBarLabels } from "./ActionBar";
 import type { LifecycleActionItem } from "./types";
+import { hasVisibleActions, visibleActions } from "../lib/actions";
 
 /**
  * LifecycleActions — a record page's Actions menu: the lifecycle transitions the user may run from the current state
  * (e.g. `lifecycleActions(def, current, roles)`), each item named by its action. Reference: the CRM record page's header
  * Actions menu — plain items (no colour), a transition runs as soon as it is chosen (unless the item asks to `confirm`),
- * "No actions from this status" when none, an item whose condition is unmet stays visible and disabled with its reason
- * after its label, and the whole menu is replaced by a disabled button with a tooltip while it is blocked (e.g.
- * "Save your changes first" while the page has unsaved changes).
+ * an item whose condition is unmet stays visible and disabled with its reason after its label, and the whole menu is
+ * replaced by a disabled button with a tooltip while it is blocked (e.g. "Save your changes first" while the page has
+ * unsaved changes).
+ *
+ * 0.11.0 (owner task §5.2 / §5.6, the reported bug): with NO permitted action — none passed, or every one `hidden` /
+ * `permitted !== true` — nothing is rendered: no trigger, no empty menu, no "No actions" text, no reserved space, and
+ * also no blocked button (`blockedReason` only blocks actions the user HAS). Pass only the transitions the user may
+ * perform (the server's answer), or mark the others `permitted: false`.
  */
-export interface LifecycleActionsItem extends Pick<LifecycleActionItem, "id" | "label" | "confirm"> {
+export interface LifecycleActionsItem extends Pick<LifecycleActionItem, "id" | "label" | "confirm" | "permitted" | "hidden"> {
   /** Shown but not available: the item is disabled and the reason follows its label ("Approve — reason"). */
   disabledReason?: string;
 }
@@ -33,6 +39,8 @@ export interface LifecycleActionsProps {
 
 export function LifecycleActions({ actions, onAction, blockedReason, blockedIcon: Icon, busy, labels, className }: LifecycleActionsProps) {
   const { t } = useLocale();
+  const shown = visibleActions(actions);
+  if (!hasVisibleActions(shown)) return null;
   if (blockedReason) {
     return (
       <Button size="sm" disabled title={blockedReason} className="h-8 gap-1.5">
@@ -41,7 +49,7 @@ export function LifecycleActions({ actions, onAction, blockedReason, blockedIcon
       </Button>
     );
   }
-  const items: LifecycleActionItem[] = actions.map((a) => ({
+  const items: LifecycleActionItem[] = shown.map((a) => ({
     id: a.id, label: a.disabledReason ? `${a.label} — ${a.disabledReason}` : a.label, disabled: !!a.disabledReason, confirm: a.confirm,
   }));
   return (

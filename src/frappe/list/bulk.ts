@@ -31,6 +31,11 @@ export interface BulkMenuInput {
   hasEditableFields: boolean;
   /** The host renders Export (it owns the dialog). Desk pushes Export unconditionally (`list_view.js:2092`). */
   exportable?: boolean;
+  /** Offer Export only with the `export` right (so nothing while the rights are unknown, e.g. no session).
+   *  **Default true since 0.11.0 final acceptance** (owner task §5.2: an unauthorized action is not rendered — this
+   *  reverses Phase 27 #1). `false` restores Desk's unconditional entry (the server refuses without the right,
+   *  exporter.py:116-126). */
+  exportNeedsRight?: boolean;
 }
 
 /**
@@ -43,16 +48,16 @@ export function listActionsMenu(i: BulkMenuInput): ListActionKind[] {
   const out: ListActionKind[] = [];
   if (editAllowed && can(i.permissions, "write")) out.push("edit");
   // Export: no client check in Desk (list_view.js:2092) — owner decision Phase 27 #1; the server refuses (exporter.py:116-126)
-  if (i.exportable) out.push("export");
-  // Desk offers "Assign To" unconditionally (list_view.js:2095); the server requires READ on each document
-  // (assign_to.add → doc.check_permission(), default ptype "read": assign_to.py:67-68, document.py:225). The package
-  // asks for read (Phase 26 rule D.1: hide what the server would refuse; nothing is offered without permissions).
-  if (can(i.permissions, "read")) out.push("assign");
-  // Clear Assignment / Apply Assignment Rule / Add Tags: Desk offers them unconditionally (list_view.js:2097-2101) and the
-  // server checks no permission on these paths (remove_multiple with Desk's ignore_permissions: assign_to.py:182-192,
-  // 206-207; bulk_apply: assignment_rule.py:231-245; add_tags: tag.py:42-49). The package applies the Assign To
-  // precedent: offered with READ on the DocType, so nothing is offered while the rights are unknown (rule 9).
-  if (can(i.permissions, "read")) out.push("clear_assignment", "assignment_rule", "add_tags");
+  // 0.11.0-rc.2 (consumer finding), opt-in `exportNeedsRight`: only with the `export` right (unknown rights: none)
+  // 0.11.0 final acceptance: Export only with the right unless the host opts out (`exportNeedsRight: false`)
+  if (i.exportable && (i.exportNeedsRight === false || can(i.permissions, "export"))) out.push("export");
+  // Assign To / Clear Assignment / Apply Assignment Rule / Add Tags change the documents' assignment / tags: 0.11.0 final
+  // acceptance gates them on WRITE (owner task §5.1 "do not infer write from read"; the record sidebar offers assigning
+  // only on a writable form, FrappeFormSidebar canAssign = !readOnly). Desk offers them unconditionally
+  // (list_view.js:2095-2101); the server requires only READ for add (assign_to.py:67-68) and checks NOTHING for
+  // remove_multiple with Desk's ignore_permissions (assign_to.py:182-192, 206-207), bulk_apply (assignment_rule.py:231-245)
+  // and add_tags (tag.py:42-49) — a backend gap recorded in LIST.md; hiding is UX only.
+  if (can(i.permissions, "write")) out.push("assign", "clear_assignment", "assignment_rule", "add_tags");
   // Print: `frappe.model.can_print(doctype)` = the level-0 `print` right (model.js:452-455; list_view.js:2104-2106)
   if (can(i.permissions, "print")) out.push("print");
   if (i.isSubmittable && !i.hasWorkflow && can(i.permissions, "submit")) out.push("submit");
@@ -109,17 +114,61 @@ export interface BulkOutcome {
    * failed" — say "N requested", not a count.
    */
   silent?: boolean;
+  /** 0.11.0-rc.3: checked documents the host's `rowGuard` (or `docstatusAware`) left out — never sent. */
+  skipped?: string[];
+  /** 0.11.0-rc.1: `failed` was CHECKED (chunked delete reads back which documents still exist) — a real count. */
+  checked?: boolean;
 }
 
 const json = (v: unknown) => JSON.stringify(v);
+const chunks = <X,>(xs: X[], n: number): X[][] => { const out: X[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
+
+/**
+ * 0.11.0-rc.1 (GAP-09, WS1 request 3): Delete in synchronous batches. `delete_items` runs inline for at most 10 names
+ * (reportview.py:582-585) and reports failures only by realtime msgprint; each batch is therefore followed by a read of
+ * the names that still exist — those are the failed ones (named, `checked`). Nothing is queued.
+ */
+export async function bulkDeleteChunked(client: FrappeClient, doctype: string, names: string[], size = 10): Promise<BulkOutcome> {
+  const n = Math.max(1, Math.min(10, Math.trunc(size) || 10));
+  const failed: string[] = [];
+  for (const part of chunks(names, n)) {
+    try { await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(part) }); } catch { /* a refusal of the whole batch: read back below */ }
+    const left = await client.getList<{ name: string }>(doctype, { fields: ["name"], filters: [["name", "in", part]], limit_page_length: part.length });
+    failed.push(...left.map((r) => String(r.name)));
+  }
+  return { failed, queued: false, checked: true };
+}
+
+/**
+ * 0.11.0-rc.1 (GAP-09, WS1 request 3): submit / cancel / update in synchronous batches below the server's queue threshold
+ * (fewer than 20 names run inline, bulk_update.py:56-57) — the failed names of every batch are merged; never queued.
+ */
+export async function bulkSubmitCancelOrUpdateChunked(client: FrappeClient, doctype: string, names: string[], action: "submit" | "cancel" | "update", data?: Record<string, unknown>, size = 19): Promise<BulkOutcome> {
+  const n = Math.max(1, Math.min(19, Math.trunc(size) || 19));
+  const failed: string[] = [];
+  for (const part of chunks(names, n)) failed.push(...(await bulkSubmitCancelOrUpdate(client, doctype, part, action, data)).failed);
+  return { failed, queued: false };
+}
 
 /** `delete_items`: more than 10 are enqueued by the server; it answers nothing either way — failures arrive as a REALTIME
- *  msgprint ("Failed to delete {0} documents: {1}", reportview.py:608-616), so `failed: []` here means "not reported in the
- *  response", never "none failed". `FrappeBulkActions` says so instead of counting successes. */
+ *  msgprint ("Failed to delete {0} documents: {1}", reportview.py:608-616). Up to 10 (inline) the names still present
+ *  afterwards are read back as `failed` (`checked`, 0.11.0 final acceptance); queued ones stay "requested". */
 export async function bulkDelete(client: FrappeClient, doctype: string, names: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(names) });
-  // unchanged shape since dev.26 (no `silent`): the UI treats "delete" as silent by kind
-  return { failed: [], queued: names.length > 10 };
+  const res = await client.call("frappe.desk.reportview.delete_items", { doctype, items: json(names) });
+  // more than 10: the server queues the job — the outcome arrives by realtime only
+  if (names.length > 10) return { failed: [], queued: true };
+  // 0.11.0 final acceptance (§5.9 item 12, mixed permissions): up to 10 run inline (`delete_bulk`) and the server refuses
+  // per document (e.g. an if_owner delete right on a record the user does not own: delete_doc → PermissionError, caught
+  // per name, reportview.py:589-624) — its answer is the list of undeleted names (`return undeleted_items` / `[]`). Use it
+  // when present; otherwise read back which names still exist (those were refused). `checked`: a real count, named in the
+  // outcome line. A failing read-back keeps the old "requested" outcome.
+  if (Array.isArray(res.message)) return { failed: res.message.map(String), queued: false, checked: true };
+  try {
+    const left = await client.getList<{ name: string }>(doctype, { fields: ["name"], filters: [["name", "in", names]], limit_page_length: names.length });
+    return { failed: left.map((r) => String(r.name)), queued: false, checked: true };
+  } catch {
+    return { failed: [], queued: false };
+  }
 }
 
 /**
@@ -171,7 +220,9 @@ export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: str
  * that does not exist yet is created (`tag.py:87-94`). No permission check on the server (`DocTags.update` →
  * `db.set_value`, `:105-116`). The answer is empty (`silent`).
  */
-export async function bulkAddTags(client: FrappeClient, doctype: string, names: string[], tags: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.desk.doctype.tag.tag.add_tags", { tags: json(tags), dt: doctype, docs: json(names) });
+export const ADD_TAGS_METHOD = "frappe.desk.doctype.tag.tag.add_tags";
+/** `method`: 0.11.0-rc.3 — an app's whitelisted wrapper with the same arguments (e.g. permission-checked, D-B1). */
+export async function bulkAddTags(client: FrappeClient, doctype: string, names: string[], tags: string[], method: string = ADD_TAGS_METHOD): Promise<BulkOutcome> {
+  await client.call(method, { tags: json(tags), dt: doctype, docs: json(names) });
   return { failed: [], queued: false, silent: true };
 }

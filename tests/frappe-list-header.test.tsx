@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const en = (k: keyof typeof defaultMessages.en) => defaultMessages.en[k];
 const bodyRows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].filter((tr) => !tr.hasAttribute("aria-hidden") && tr.querySelectorAll("td").length > 1);
 const openMenu = (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter" });
-const PERMS = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, submit: 1, cancel: 1, print: 1, export: 1 }, { role: "Reader", permlevel: 0, read: 1 }];
+const PERMS = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, submit: 1, cancel: 1, print: 1, export: 1 }, { role: "Reader", permlevel: 0, read: 1 }, { role: "Editor", permlevel: 0, read: 1, write: 1, export: 1 }];
 const META = (over: Record<string, unknown> = {}) => ({ ...TODO_META, permissions: PERMS, ...over });
 const ok = (message: unknown = null) => Promise.resolve({ message });
 type Extra = (m: string, a: Record<string, unknown>) => Promise<Record<string, unknown>> | undefined;
@@ -102,13 +102,18 @@ describe("FrappeListView selectionMode='header'", () => {
     expect(del[0]).toEqual({ doctype: "ToDo", items: JSON.stringify(firstNames(1)) });
   });
 
-  it("a Reader: Export disabled with the reason (no export right) + the read-level actions only (no Edit / Print / Delete)", async () => {
+  it("0.11.0 final: a Reader (read only) gets no checkboxes and no Actions trigger; an Editor (write + export) gets Edit, Export and the assignment / tag group (no Print / Delete)", async () => {
     mountList(["Reader"], META());
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    cleanup();
+    mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     openMenu(await screen.findByTestId("sf-list-actions"));
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
-    expect(items).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
+    expect(items).toEqual(["Edit", "Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
   });
 
   it("workflow: the actions are appended to the menu and asked from the server on every opening", async () => {
@@ -124,9 +129,9 @@ describe("FrappeListView selectionMode='header'", () => {
     }, (r, i) => { r.owner = i % 2 ? "a@x.com" : "b@x.com"; });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1, 2);
-    expect(common).toHaveLength(0);
+    await waitFor(() => expect(common).toHaveLength(1)); // 0.11.0 final: asked once per settled selection (debounced) …
     openMenu(await screen.findByTestId("sf-list-actions"));
-    await waitFor(() => expect(common).toHaveLength(1));
+    await waitFor(() => expect(common).toHaveLength(2)); // … and again on every opening (Desk)
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
     expect(items).not.toContain("Edit"); expect(items).not.toContain("Delete");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));

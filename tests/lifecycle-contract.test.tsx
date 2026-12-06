@@ -121,10 +121,14 @@ describe("LifecycleActions — the Actions menu (L1, L4–L7, L9)", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
-  it("no actions → No actions from this status", async () => {
-    wrap(<LifecycleActions labels={labels} onAction={() => {}} actions={[]} />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Actions" }), { key: "Enter" });
-    expect((await screen.findByText("No actions from this status")).className).toBe("px-2 py-2 text-xs text-muted-foreground");
+  it("no actions → nothing at all (0.11.0, owner task §5.6: no trigger, no empty menu, not even when blocked)", () => {
+    const a = wrap(<LifecycleActions labels={labels} onAction={() => {}} actions={[]} />);
+    expect(a.container.innerHTML).toBe("");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText("No actions from this status")).toBeNull();
+    a.unmount();
+    const b = wrap(<LifecycleActions labels={labels} onAction={() => {}} actions={[{ id: "x", label: "X", permitted: false }]} blockedReason="Save first" />);
+    expect(b.container.innerHTML).toBe("");
   });
   it("blocked (e.g. unsaved changes): a disabled button with the reason as its tooltip, the icon, the label and a chevron", () => {
     const { container } = wrap(<LifecycleActions labels={labels} onAction={() => {}} actions={[{ id: "t3", label: "Await Client" }]} blockedReason="Save your changes first" blockedIcon={Zap} />);

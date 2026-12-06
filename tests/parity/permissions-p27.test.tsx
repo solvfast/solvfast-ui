@@ -27,7 +27,7 @@ import { defaultMessages } from "../../src/theme/messages";
 import { createFrappeClient, FrappeError, normalizeDocInfo, toMetaBundle, type FrappeResponse, type FrappeTransport } from "../../src/frappe/client";
 import realSada from "../fixtures/real-15.110-sada/sada-real-responses.json";
 import { FrappeProvider } from "../../src/frappe/FrappeProvider";
-import { frappeKeys, type DocInfo, type DocPerm, type DocTypeMeta, type FrappeDoc, type MetaBundle, type WorkflowInfo, type WorkflowTransition } from "../../src/frappe/contract";
+import { frappeKeys, type DocInfo, type DocPerm, type DocTypeMeta, type FrappeDoc, type MetaBundle, type PermType, type WorkflowInfo, type WorkflowTransition } from "../../src/frappe/contract";
 import { useDocAction, usePermissions } from "../../src/frappe/hooks";
 import { FrappeForm, canCancelDoctype } from "../../src/frappe/form/FrappeForm";
 import { FrappeFormView, type FormPermissions, type LinkedDoc } from "../../src/frappe/form/FrappeFormView";
@@ -536,7 +536,10 @@ describe("SIMULATED workflow actions: the server's get_transitions answer is aut
     r.qc.setQueryData(frappeKeys.doc("Flow Memo", "F-1"), flowDoc());
     await openActions();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Approve" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("does not have access");
+    // 0.11.0 (§5.6 E): a blocking refusal opens the one refusal dialog ("Not permitted"), not the bar's inline line
+    const dlg = await screen.findByRole("dialog");
+    expect(dlg.textContent).toContain("Not permitted");
+    expect(dlg.textContent).toContain("does not have access");
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.queryByText("Approved")).toBeNull();
     expect((r.qc.getQueryData(frappeKeys.doc("Flow Memo", "F-1")) as FrappeDoc).workflow_state).toBe("Draft");
@@ -626,4 +629,38 @@ describe("REPLAYED recorded real responses: the Administrator as the 15.110 serv
       expect(result.current.known).toBe(true);
     });
   }
+});
+
+// ---- 0.11.0 final acceptance: form controls follow the field's / action's own right (RECORD D-4, D-5, D-6) ----------------
+describe("0.11.0 form controls follow their own right", () => {
+  const META: DocTypeMeta = {
+    name: "Memo", is_submittable: 1, autoname: "hash", title_field: "title", image_field: "photo",
+    fields: [
+      { fieldname: "s1", fieldtype: "Section Break", label: "Main" },
+      { fieldname: "title", fieldtype: "Data", label: "Title", permlevel: 1 },
+      { fieldname: "photo", fieldtype: "Attach Image", label: "Photo", permlevel: 1 },
+      { fieldname: "note", fieldtype: "Small Text", label: "Note", allow_on_submit: 1 },
+    ],
+    permissions: [],
+  };
+  const levels = (l0: Partial<Record<PermType, boolean>>, l1: Partial<Record<PermType, boolean>>) => ({ levels: [l0, l1], can: (p: PermType, l = 0) => !![l0, l1][l]?.[p], known: true });
+  const view = (doc: FrappeDoc, permissions: ReturnType<typeof levels>, extra: Record<string, unknown> = {}) =>
+    mount(<FrappeFormView bundle={bundleOf(META)} doc={doc} permissions={permissions} onSave={async (d) => d} onRenameTitle={async () => {}} {...extra} />);
+  it("D-5 / D-6: a permlevel-1 title and image the user may only read: no title dialog, no image Change menu", () => {
+    const r = view(memo({ title: "Plan", photo: "/files/p.png" }), levels({ read: true, write: true }, { read: true }));
+    expect(r.container.querySelector("[data-title-edit]")).toBeNull();
+    expect(r.container.querySelector("[data-form-image-menu] button[aria-haspopup]")).toBeNull();
+  });
+  it("D-5: with write at level 1 the title dialog is offered", () => {
+    const r = view(memo({ title: "Plan", photo: "/files/p.png" }), levels({ read: true, write: true }, { read: true, write: true }));
+    expect(r.container.querySelector("[data-title-edit]")).not.toBeNull();
+    expect(r.container.querySelector("[data-form-image-menu] button[aria-haspopup]")).not.toBeNull();
+  });
+  it("D-4: a submitted doc, write but no submit: no section Edit (its Save would be refused); with submit: Edit", () => {
+    const a = view(memo({ docstatus: 1 }), levels({ read: true, write: true }, { read: true }), { sectionEdit: true });
+    expect(a.container.querySelector("[data-section-edit]")).toBeNull();
+    a.unmount();
+    const b = view(memo({ docstatus: 1 }), levels({ read: true, write: true, submit: true }, { read: true }), { sectionEdit: true });
+    expect(b.container.querySelector("[data-section-edit]")).not.toBeNull();
+  });
 });

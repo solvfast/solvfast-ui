@@ -133,11 +133,11 @@ describe("F6 FrappeQuickEntry — a Dialog over FrappeFormView (SIMULATED save)"
     expect(close).toHaveBeenCalledWith(false);
   });
 
-  it("FV.F6 negative: without the create right Save is disabled (rule 9)", async () => {
+  it("FV.F6 negative (0.11.0, §5.2): without the create right there is NO Save button (not a disabled one)", async () => {
     setup(<FrappeQuickEntry doctype="Note" open onOpenChange={() => {}} onCreated={() => {}} />, { session: { user: "u@x", roles: ["Guest"] } });
     const dialog = await screen.findByRole("dialog", { name: "New Note" });
     await tick(30);
-    expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
   });
 });
 
@@ -175,5 +175,34 @@ describe("F6 Link 'Create a new X' opens Quick Entry and writes the new name bac
     const dialog = await screen.findByRole("dialog", { name: "New Visit" });
     expect(await within(dialog).findByRole("textbox", { name: /Subject/ })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Edit Full Form" })).toBeNull();
+  });
+});
+
+describe("R-Y7 Link 'Advanced Search' (Desk link_selector.js)", () => {
+  it("the dropdown offers Advanced Search; it opens FrappeLinkSearchDialog with the typed text", async () => {
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />);
+    const box = await screen.findByRole("combobox", { name: /Contact/ });
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box, { target: { value: "Ann" } });
+    await tick(600);
+    fireEvent.click(await screen.findByRole("option", { name: "Advanced Search" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Search Contact" })).toBeTruthy();
+    expect([...dialog.querySelectorAll("input")].some((i) => i.value === "Ann")).toBe(true);
+  });
+});
+
+describe("R-Y7 negatives", () => {
+  it("no Advanced Search for a target the session cannot read (rule 9)", async () => {
+    // Visit is readable by "Field Agent"; Contact (real 15.110 meta) is not
+    VISIT.permissions = [{ role: "Field Agent", permlevel: 0, read: 1, write: 1 }];
+    setup(<FrappeForm doctype="Visit" name="V-1" guardUnload={false} />, { session: { user: "u@x", roles: ["Field Agent"] } });
+    const box = await screen.findByRole("combobox", { name: /Contact/ }).catch(() => null);
+    expect(box).toBeTruthy();
+    act(() => (box as HTMLInputElement).focus());
+    fireEvent.change(box as HTMLInputElement, { target: { value: "Ann" } });
+    await tick(700);
+    expect(screen.queryByRole("option", { name: "Advanced Search" })).toBeNull();
+    delete VISIT.permissions;
   });
 });

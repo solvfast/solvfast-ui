@@ -8,11 +8,16 @@
  * - `close`: hide the panel;
  * - `navigate` + `url`: open a same-origin path in this tab (e.g. the assistant's full view).
  *
+ * Phones (merged with rc.5's R3 layout): the button is 48 px (≥ 44 px target), fixed — it never widens the page — and
+ * sits above the mobile bar and the safe areas (home indicator, notch side); the panel takes the whole width and keeps
+ * its frame clear of the safe areas.
+ *
  * Whether there is an assistant comes from the server: `readShellAssistant(boot.assistant)`. AppShell reads
  * `window.__sf_boot.assistant` by itself; a page without AppShell mounts `<AssistantLauncher assistant={…} />`.
  */
 import * as React from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
+import { useFocusTrap } from "./focusTrap";
 import { useLocale } from "../theme/ThemeProvider";
 import { loc, type Localized } from "./nav";
 
@@ -44,11 +49,13 @@ export function readShellAssistant(source: unknown): ShellAssistant | undefined 
 }
 
 export function AssistantLauncher({ assistant, shortcut = true }: AssistantLauncherProps) {
-  const { language, t } = useLocale();
+  const { language, t, isRTL } = useLocale();
   const [open, setOpen] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const panelRef = React.useRef<HTMLElement>(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
   const label = assistant.label ? loc(assistant.label, language) : t("assistantOpen");
   const panelName = assistant.label ? loc(assistant.label, language) : t("assistantPanel");
 
@@ -72,6 +79,18 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcut, open, show, hide]);
 
+  // 0.11.0 final acceptance (L7, §6.10): Tab cycles inside the open panel (Close ↔ frame; tabbing out of the frame wraps
+  // to Close through a sentinel) without stealing focus the user moves elsewhere; Esc closes it (when focus is on the page — keys inside the frame belong to the assistant, whose own
+  // "close" message also closes), focus moves to the panel on open and back to the button on close
+  useFocusTrap(panelRef, open);
+  React.useEffect(() => {
+    if (!open) return;
+    requestAnimationFrame(() => closeRef.current?.focus());
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); hide(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, hide]);
+
   React.useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;
@@ -94,7 +113,10 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
           aria-label={label}
           title={label}
           data-assistant-launcher=""
-          className="sf-glass-elevated !fixed bottom-[88px] end-6 z-40 flex size-14 items-center justify-center rounded-full border border-black/10 text-primary shadow-lg transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:bottom-6 dark:border-white/10 dark:text-white"
+          // phones: above the 64 px mobile bar + the home indicator, clear of the notch side; md+: 24 px from the corner
+          style={{ [isRTL ? "left" : "right"]: `max(1rem, env(safe-area-inset-${isRTL ? "left" : "right"}))` }}
+          className="sf-glass-elevated !fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex size-12 items-center justify-center rounded-full border border-black/10 text-primary shadow-lg transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:bottom-6 md:!end-6 md:size-14 dark:border-white/10 dark:text-white"
+          data-sf-touch=""
         >
           {assistant.icon ? (
             <span
@@ -103,20 +125,30 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
               style={{ WebkitMaskImage: `url("${assistant.icon}")`, maskImage: `url("${assistant.icon}")`, WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat", WebkitMaskPosition: "center", maskPosition: "center" }}
             />
           ) : (
-            <Sparkles aria-hidden className="size-7" />
+            <Sparkles aria-hidden className="size-6 md:size-7" />
           )}
         </button>
       )}
       {loaded && (
         <aside
+          ref={panelRef}
+          role="dialog"
           aria-label={panelName}
           hidden={!open}
           data-assistant-panel=""
           // `hidden` alone loses to the `flex` display utility, so the display class follows `open` too. `!fixed`:
           // glass.css, loaded after Tailwind, gives the glass classes `position: relative` (as NotificationPanel).
-          className={`sf-glass-pane !fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 shadow-2xl dark:border-white/10`}
+          className={`sf-glass-pane !fixed inset-y-0 end-0 z-[60] ${open ? "flex" : "hidden"} w-[440px] max-w-full flex-col overflow-hidden border-s border-black/10 pb-[env(safe-area-inset-bottom,0px)] pt-[env(safe-area-inset-top,0px)] shadow-2xl dark:border-white/10`}
         >
+          <div className="flex shrink-0 items-center justify-end px-2 pt-2">
+            <button ref={closeRef} type="button" onClick={hide} aria-label={t("close")} data-assistant-close=""
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
           <iframe ref={frameRef} src={assistant.url} title={panelName} className="size-full flex-1 border-0 bg-transparent" />
+          {/* Tab out of the frame lands here and goes back to Close (the page never sees the frame's own keys) */}
+          <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={() => closeRef.current?.focus()} />
         </aside>
       )}
     </>

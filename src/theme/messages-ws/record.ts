@@ -118,7 +118,7 @@ export const recordAr: { [K in keyof typeof recordEn]: string } = {
   r35Undo: "تراجع",
   r35Redo: "إعادة",
   r35Customize: "تخصيص",
-  r35New: "{0} جديد",
+  r35New: "إنشاء {0}", // rc.4 R-Y2: gender-neutral
   r35ConfirmTitle: "{0}؟",
   r35ConfirmBody: "هل أنت متأكد؟",
   r35Confirm: "تأكيد",
@@ -155,7 +155,7 @@ export const recordAr: { [K in keyof typeof recordEn]: string } = {
   r35ConnectionsLoading: "جارٍ تحميل الارتباطات…",
   r35ConnectionsError: "تعذّر تحميل أعداد الارتباطات.",
   r35ConnectionsSaveFirst: "احفظ المستند لرؤية ارتباطاته.",
-  r35CreateNew: "إنشاء {0} جديد",
+  r35CreateNew: "إنشاء {0}", // rc.4 R-Y2: gender-neutral
   r35OpenList: "فتح قائمة {0}",
   r35CountUnknown: "العدد غير متاح",
   r35Retry: "إعادة المحاولة",

@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../src";
 import { FrappeProvider } from "../src/frappe";
 import { FrappeWorkflowActions } from "../src/frappe/record";
-import type { FrappeApi } from "../src/frappe/client";
+import { toFrappeError, type FrappeApi } from "../src/frappe/client";
 type RecordClient = Partial<FrappeApi>;
 import type { DocInfo, FrappeDoc, MetaBundle } from "../src/frappe/contract";
 
@@ -100,7 +100,9 @@ describe("FrappeWorkflowActions rail", () => {
   });
 
   it("applyFromRail: confirm asks first; a server refusal is shown", async () => {
-    stub({ applyWorkflow: vi.fn(async () => { throw new Error("Not a valid Workflow Action"); }) as never });
+    // reconciled 0.11.0: the server's refusal as it arrives (workflow.py frappe.throw → ValidationError, 417) — only a
+    // blocking refusal opens the dialog (rc.4 classifier); a plain Error / a 500 stays the rail's own line
+    stub({ applyWorkflow: vi.fn(async () => { throw toFrappeError(417, { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "Not a valid Workflow Action", raise_exception: 1 })]) }); }) as never });
     mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail confirm />);
     fireEvent.click(await screen.findByRole("button", { name: "Approved" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
@@ -108,13 +110,34 @@ describe("FrappeWorkflowActions rail", () => {
     expect((await screen.findByRole("dialog")).textContent).toContain("Not a valid Workflow Action");
   });
 
-  it("applyFromRail: an unsaved document: no way forward is offered (no transitions are asked for) and the reason is said", async () => {
+  it("applyFromRail (reconciled 0.11.0): a non-refusal failure stays the rail's own line, no dialog", async () => {
+    stub({ applyWorkflow: vi.fn(async () => { throw new Error("Network down"); }) as never });
+    mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail confirm />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approved" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Network down");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("applyFromRail: an unsaved document: no way forward is offered (no transitions are asked for); the reason only when the saved version HAD ways forward (0.11.0)", async () => {
     const c = stub();
-    const { container } = mount(<FrappeWorkflowActions doc={{ ...doc, __unsaved: 1 }} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail />);
-    await waitFor(() => expect(container.querySelector("[data-workflow-note]")).not.toBeNull());
-    expect(container.querySelector("[data-workflow-note]")!.textContent).toBeTruthy();
-    expect(container.querySelector("[data-next]")).toBeNull();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // nothing known about the saved version: no note (no "save first" for a user who may have nothing to do)
+    const a = mount(<FrappeWorkflowActions doc={{ ...doc, __unsaved: 1 }} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail />, qc);
+    await waitFor(() => expect(a.container.querySelector("[data-lifecycle-rail]")).not.toBeNull());
+    expect(a.container.querySelector("[data-workflow-note]")).toBeNull();
+    expect(a.container.querySelector("[data-next]")).toBeNull();
     expect(c.getWorkflowTransitions).not.toHaveBeenCalled();
+    a.unmount();
+    // the saved version's transitions known (clean first), then edited: the reason is said, still no way forward
+    const b = mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail />, qc);
+    await waitFor(() => expect(b.container.querySelector("[data-next-option]")).not.toBeNull());
+    b.rerender(<QueryClientProvider client={qc}><FrappeProvider client={current as never} session={{ user: "me@x", roles: ["Sales User"] }}><ThemeProvider>
+      <FrappeWorkflowActions doc={{ ...doc, __unsaved: 1 }} user="boss@x" roles={["Sales Manager"]} variant="rail" applyFromRail />
+    </ThemeProvider></FrappeProvider></QueryClientProvider>);
+    await waitFor(() => expect(b.container.querySelector("[data-workflow-note]")).not.toBeNull());
+    expect(b.container.querySelector("[data-workflow-note]")!.textContent).toBeTruthy();
+    expect(b.container.querySelector("[data-next-option]")).toBeNull();
   });
 
   it("onViewAll shows View full lifecycle; railLabels localise the chrome", async () => {
@@ -159,11 +182,15 @@ describe("FrappeWorkflowActions (0.8.0-dev.5, E2): read-only rail by default + t
     await waitFor(() => expect(applied).toHaveBeenCalled());
     expect(container.querySelector("[data-status]")).toBeNull();
   });
-  it("actions: blocked while the document is unsaved, and with the host's reason (e.g. unsaved page): disabled button + tooltip", async () => {
+  it("actions: blocked while the document is unsaved (only when the saved version had actions — 0.11.0), and with the host's reason: disabled button + tooltip", async () => {
     stub();
-    const a = mount(<FrappeWorkflowActions doc={{ ...doc, __unsaved: 1 }} user="boss@x" roles={["Sales Manager"]} variant="actions" />);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapIn = (ui: React.ReactElement) => <QueryClientProvider client={qc}><FrappeProvider client={current as never} session={{ user: "me@x", roles: ["Sales User"] }}><ThemeProvider>{ui}</ThemeProvider></FrappeProvider></QueryClientProvider>;
+    const a = render(wrapIn(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="actions" />));
+    expect(await screen.findByRole("button", { name: /Actions/ })).toBeTruthy();
+    a.rerender(wrapIn(<FrappeWorkflowActions doc={{ ...doc, __unsaved: 1 }} user="boss@x" roles={["Sales Manager"]} variant="actions" />));
     const b1 = await screen.findByRole("button", { name: /Actions/ });
-    expect((b1 as HTMLButtonElement).disabled).toBe(true); expect(b1.getAttribute("title")).toBeTruthy();
+    await waitFor(() => expect((b1 as HTMLButtonElement).disabled).toBe(true)); expect(b1.getAttribute("title")).toBeTruthy();
     a.unmount();
     mount(<FrappeWorkflowActions doc={doc} user="boss@x" roles={["Sales Manager"]} variant="actions" blockedReason="Save your changes first" />);
     const b2 = await screen.findByRole("button", { name: /Actions/ });

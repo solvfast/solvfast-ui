@@ -12,7 +12,7 @@ import { useLocale } from "../theme/ThemeProvider";
 import type { typeConfigEn } from "../theme/messages-ws/typeConfig";
 import { loc, type Localized } from "../lib/localized";
 import { cn } from "../lib/cn";
-import type { FieldImportMode, FieldImportPlan, FieldImportStatus, TypeFieldConflict } from "./typeConfig";
+import type { FieldImportMode, FieldImportPlan, FieldImportStatus, TypeFieldConflict } from "./typeConfigRules";
 import { WizardToggle, type WizardToggleProps } from "./form-builder/WizardToggle";
 import { FormBuilder, type FormBuilderProps } from "./form-builder/FormBuilder";
 import { setWizard } from "./form-builder/model";
@@ -144,7 +144,7 @@ export function TypeSettingField({ label, htmlFor, required, manageLink, childre
   return (
     <div className={cn("space-y-2", className)}>
       {manageLink ? (
-        <div className="flex items-center justify-between gap-2 h-5">
+        <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1">
           {text}
           <a href={manageLink.href} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
@@ -383,19 +383,20 @@ export function TypeFieldPicker({ groups, onImport, onClose, modes = ["all", "se
                   <Checkbox id={gid} checked={groupState} disabled={open.length === 0}
                     aria-label={fill(L("tcSelectGroup"), { group: loc(g.label, language) })}
                     onCheckedChange={(v) => toggleGroup(g, fields, v === true)} />
-                  <span id={`${gid}-l`} className="text-sm font-medium flex-1 truncate">{loc(g.label, language)}</span>
-                  <span className="text-[11px] text-muted-foreground">{g.fieldCount ?? g.fields.length} {L("tcFieldsCount")}</span>
+                  <span id={`${gid}-l`} className="text-sm font-medium min-w-0 flex-1 truncate">{loc(g.label, language)}</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{g.fieldCount ?? g.fields.length} {L("tcFieldsCount")}</span>
                 </div>
                 <ul className="p-2 space-y-1">
                   {fields.map((f) => {
                     const fid = `sf-tfp-f-${g.id}-${f.id}`;
                     const s = f.status ?? "available";
                     return (
-                      <li key={f.id} className="flex items-center gap-2 px-1">
+                      // rc.4 (360 px): the label shrinks (min-w-0) and the type / status wrap instead of overflowing the row
+                      <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1">
                         <Checkbox id={fid} checked={s === "available" && picked.has(key(g.id, f.id))} disabled={s !== "available"}
                           onCheckedChange={() => toggle(g.id, f.id)} />
-                        <Label htmlFor={fid} className={cn("font-normal flex-1 truncate", s !== "available" && "text-muted-foreground")}>{loc(f.label, language)}</Label>
-                        {f.type ? <span className="text-xs text-muted-foreground">{f.type}</span> : null}
+                        <Label htmlFor={fid} className={cn("font-normal min-w-0 flex-1 truncate", s !== "available" && "text-muted-foreground")}>{loc(f.label, language)}</Label>
+                        {f.type ? <span className="shrink-0 text-xs text-muted-foreground">{f.type}</span> : null}
                         {s !== "available" ? <Badge variant="outline" className="text-[10px] px-1.5 h-4">{statusText(s)}</Badge> : null}
                       </li>
                     );

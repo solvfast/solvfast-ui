@@ -40,6 +40,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { FrappeError, type FrappeApi } from "../client";
 import { frappeKeys, type MetaBundle } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
+import { useFrappeSettings } from "../FrappeProvider";
+import { realtimeEventsOf } from "../services/realtime";
 import { ServerHtml } from "../feedback/ServerHtml";
 import { FrappeColumnMapping } from "./ColumnMapping";
 import { saveFile, type ImportType } from "./export";
@@ -57,6 +59,10 @@ export type ImportRealtimeEvent = "data_import_progress" | "data_import_refresh"
 export type ImportRealtimeSubscribe = (event: ImportRealtimeEvent, handler: (data: Record<string, unknown>) => void) => () => void;
 
 export interface FrappeDataImportProps {
+  /** 0.11.0-rc.3 (owner decision: raw tracebacks only for authorized developers / admins): offer the import log's
+   *  traceback ("Show Traceback"). Default: the provider's `canSeeTraceback` (`FrappeProvider canSeeTraceback`) —
+   *  hidden unless the host said the viewer may see it. The row's messages always show. */
+  showTraceback?: boolean;
   api: Pick<FrappeApi, "call" | "saveDoc" | "uploadFile" | "download" | "getDoc" | "getMetaBundle">;
   /** The DocType to import into (the Data Import's `reference_doctype`). */
   doctype: string;
@@ -89,7 +95,12 @@ interface RealtimeProgress { current: number; total: number; eta: number; succes
 
 const FILE_TYPES = ".csv,.xls,.xlsx";
 
-export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType: importTypeProp, open, onOpenChange, pollIntervalMs, subscribe, onGoToList, onFinished, docHref, labels, exportLabels, className }: FrappeDataImportProps) {
+export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType: importTypeProp, open, onOpenChange, pollIntervalMs, subscribe, onGoToList, onFinished, docHref, labels, exportLabels, className, showTraceback }: FrappeDataImportProps) {
+  const settingsForTrace = useFrappeSettings();
+  // 0.11.0 final acceptance (DEDUP L4): without `subscribe`, the provider's realtime hub (as FrappeBulkActions' print does)
+  const providerEvents = React.useMemo(() => realtimeEventsOf(settingsForTrace.realtime), [settingsForTrace.realtime]);
+  const sub: ImportRealtimeSubscribe | undefined = subscribe ?? (providerEvents ? (event, handler) => providerEvents(event, (d) => handler((d ?? {}) as Record<string, unknown>)) : undefined);
+  const tracebackAllowed = showTraceback ?? !!settingsForTrace.canSeeTraceback;
   const L = useDataImportLabels(labels);
   const [busy, setBusy] = React.useState<null | "upload" | "remap" | "start" | "download">(null);
   const metaQ = useQuery<MetaBundle>({ queryKey: frappeKeys.metaBundle(doctype), queryFn: () => api.getMetaBundle(doctype), enabled: !bundleProp, staleTime: 5 * 60_000, retry: false });
@@ -144,15 +155,15 @@ export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType:
 
   // Desk's realtime (data_import.js:6-52), only for this Data Import and only while it runs
   React.useEffect(() => {
-    if (!subscribe || !doc?.name || phase !== "importing") return;
+    if (!sub || !doc?.name || phase !== "importing") return;
     const name = doc.name;
-    const offProgress = subscribe("data_import_progress", (d) => {
+    const offProgress = sub("data_import_progress", (d) => {
       if (d.data_import !== name) return;
       setRt({ current: Number(d.current) || 0, total: Number(d.total) || 0, eta: Number(d.eta) || 0, success: !!d.success, skipping: !!d.skipping });
     });
-    const offRefresh = subscribe("data_import_refresh", (d) => { if (d.data_import === name) void refetchRef.current(); });
+    const offRefresh = sub("data_import_refresh", (d) => { if (d.data_import === name) void refetchRef.current(); });
     return () => { offProgress(); offRefresh(); };
-  }, [subscribe, doc?.name, phase]);
+  }, [subscribe, providerEvents, doc?.name, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (step: Step, e: unknown) => setError({ step, error: e });
 
@@ -244,7 +255,9 @@ export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType:
 
   const body = (
     <div className="space-y-4">
-      <Stepper steps={steps} ariaLabel={L.steps} />
+      {/* rc.4 (COMPAT request): on phones only the current step keeps its visible label (the others keep theirs for screen
+          readers) and the connectors are shorter, so the four steps fit at 360 px without the strip scrolling sideways */}
+      <Stepper steps={steps} ariaLabel={L.steps} className="max-md:[&_li:not([aria-current])_span.min-w-0]:sr-only max-md:[&_li>span[aria-hidden]]:mx-1 max-md:p-2" />
 
       {phase === "setup" && (
         <div className="space-y-4" data-import-step="upload">
@@ -337,7 +350,7 @@ export function FrappeDataImport({ api, doctype, bundle: bundleProp, importType:
             {result.status !== "Success" ? <Button type="button" size="sm" onClick={() => void start()} disabled={!!busy} loading={busy === "start"}>{L.retry}</Button> : null}
           </div>
           {errorView}
-          {logs?.length ? <ImportLogTable L={L} logs={logs} failedOnly={failedOnly} setFailedOnly={setFailedOnly} doctype={doctype} importType={doc?.import_type ?? importType} docHref={docHref} /> : null}
+          {logs?.length ? <ImportLogTable L={L} logs={logs} failedOnly={failedOnly} setFailedOnly={setFailedOnly} doctype={doctype} importType={doc?.import_type ?? importType} docHref={docHref} tracebackAllowed={tracebackAllowed} /> : null}
         </div>
       )}
     </div>
@@ -409,8 +422,8 @@ function ResultHeadline({ L, result, importType, hasLogs }: { L: DataImportLabel
   return null;
 }
 
-function ImportLogTable({ L, logs, failedOnly, setFailedOnly, doctype, importType, docHref }: {
-  L: DataImportLabels; logs: ImportLogRow[]; failedOnly: boolean; setFailedOnly: (v: boolean) => void; doctype: string; importType: ImportType; docHref?: (doctype: string, name: string) => string | undefined;
+function ImportLogTable({ L, logs, failedOnly, setFailedOnly, doctype, importType, docHref, tracebackAllowed }: {
+  L: DataImportLabels; logs: ImportLogRow[]; failedOnly: boolean; setFailedOnly: (v: boolean) => void; doctype: string; importType: ImportType; docHref?: (doctype: string, name: string) => string | undefined; tracebackAllowed: boolean;
 }) {
   const rows = failedOnly ? logs.filter((l) => !l.success) : logs;
   const failedId = React.useId();
@@ -432,7 +445,7 @@ function ImportLogTable({ L, logs, failedOnly, setFailedOnly, doctype, importTyp
           <TableBody>
             {rows.length === 0 ? (
               <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">{L.noFailedLogs}</TableCell></TableRow>
-            ) : rows.map((log, i) => <LogRow key={i} L={L} log={log} doctype={doctype} importType={importType} docHref={docHref} />)}
+            ) : rows.map((log, i) => <LogRow key={i} L={L} log={log} doctype={doctype} importType={importType} docHref={docHref} traceback={tracebackAllowed} />)}
           </TableBody>
         </Table>
       </div>
@@ -440,7 +453,7 @@ function ImportLogTable({ L, logs, failedOnly, setFailedOnly, doctype, importTyp
   );
 }
 
-function LogRow({ L, log, doctype, importType, docHref }: { L: DataImportLabels; log: ImportLogRow; doctype: string; importType: ImportType; docHref?: (doctype: string, name: string) => string | undefined }) {
+function LogRow({ L, log, doctype, importType, docHref, traceback }: { L: DataImportLabels; log: ImportLogRow; doctype: string; importType: ImportType; docHref?: (doctype: string, name: string) => string | undefined; traceback: boolean }) {
   const [trace, setTrace] = React.useState(false);
   const ok = !!log.success;
   const name = log.docname ?? "";
@@ -458,7 +471,7 @@ function LogRow({ L, log, doctype, importType, docHref }: { L: DataImportLabels;
             {parseLogMessages(log).map((m, i) => (
               <div key={i}>{m.title ? <strong className="block">{m.title}</strong> : null}{m.message ? <ServerHtml html={m.message} /> : null}</div>
             ))}
-            {log.exception ? (
+            {log.exception && traceback ? (
               <div>
                 <Button type="button" size="sm" variant="outline" onClick={() => setTrace((v) => !v)} aria-expanded={trace}>{trace ? L.hideTraceback : L.showTraceback}</Button>
                 {trace ? <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{log.exception}</pre> : null}

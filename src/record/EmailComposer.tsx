@@ -21,6 +21,7 @@ import type { SearchFn } from "../fields/autocomplete";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { errorText, fmt } from "./format";
+import { sanitizeCommentHtml } from "./sanitize";
 
 export interface EmailAttachmentOption { id: string; label: string; url?: string }
 
@@ -60,6 +61,9 @@ export interface EmailComposerProps {
   /** Disable sending (e.g. no e-mail right) with a reason shown above the actions. */
   disabledReason?: string;
   className?: string;
+  /** 0.11.0-rc.1 (GAP-10 / A-18), opt-in: a **Preview** button — the e-mail as it will read (recipients, subject, the
+   *  message through the comment sanitizer), and back to editing. Default off. */
+  preview?: boolean;
 }
 
 /** Desk's e-mail pattern (utils.js:470-473, from emailregex.com). "Name <addr>" is checked on the address. */
@@ -73,7 +77,7 @@ export function isValidEmail(value: string): boolean {
 type ListKey = "to" | "cc" | "bcc";
 
 export function EmailComposer({
-  initial, attachments = [], templates, loadTemplate, templateSlot, printFormats, searchRecipients, onSend, onDiscard, disabledReason, className,
+  initial, attachments = [], templates, loadTemplate, templateSlot, printFormats, searchRecipients, onSend, onDiscard, disabledReason, className, preview,
 }: EmailComposerProps) {
   const { t } = useLocale();
   const id = React.useId();
@@ -87,6 +91,7 @@ export function EmailComposer({
   const [template, setTemplate] = React.useState(initial?.template ?? "");
   const [templateBusy, setTemplateBusy] = React.useState(false);
   const [templateError, setTemplateError] = React.useState("");
+  const [previewing, setPreviewing] = React.useState(false);
   const set = <K extends keyof EmailDraft>(k: K, v: EmailDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   const validator = (k: ListKey) => (v: string) => {
@@ -129,6 +134,25 @@ export function EmailComposer({
       {invalid[k] && <p id={`${id}-${k}-e`} role="alert" className="text-xs text-destructive">{invalid[k]}</p>}
     </div>
   );
+
+  if (preview && previewing) {
+    const line = (label: string, list: string[]) => (list.length ? <p className="text-sm"><span className="text-muted-foreground">{label}: </span><span dir="ltr">{list.join(", ")}</span></p> : null);
+    return (
+      <div className={cn("grid gap-4", className)} data-email-preview="">
+        <section aria-label={t("emailPreviewLabel")} className="space-y-2 rounded-lg border border-border bg-background/60 p-4">
+          {line(t("r35To"), draft.to)}{line(t("r35Cc"), draft.cc)}{line(t("r35Bcc"), draft.bcc)}
+          <p className="text-base font-semibold">{draft.subject.trim() || t("emailNoSubject")}</p>
+          <div className="prose-sm break-words border-t border-border/50 pt-2 text-sm text-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:ps-2"
+            data-email-preview-body="" dangerouslySetInnerHTML={{ __html: sanitizeCommentHtml(draft.message) }} />
+        </section>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => setPreviewing(false)}>{t("emailBackToEdit")}</Button>
+          <Button type="button" loading={busy} disabled={!!disabledReason} onClick={() => void send()}>{busy ? t("r35Sending") : t("r35Send")}</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form className={cn("grid gap-4", className)} onSubmit={(e) => void send(e)} aria-busy={busy || undefined}>
@@ -202,6 +226,7 @@ export function EmailComposer({
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {onDiscard && <Button type="button" variant="outline" onClick={onDiscard} disabled={busy}>{t("r35Discard")}</Button>}
+        {preview && <Button type="button" variant="outline" onClick={() => setPreviewing(true)} disabled={busy} data-email-preview-open="">{t("emailPreview")}</Button>}
         <Button type="submit" loading={busy} disabled={!!disabledReason}>{busy ? t("r35Sending") : t("r35Send")}</Button>
       </div>
     </form>

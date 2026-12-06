@@ -25,6 +25,8 @@ import { useFrappeMeta } from "../useFrappeList";
 import { useLocale } from "../../theme/ThemeProvider";
 import { withFrappeApi } from "../client";
 import { usePermissions } from "../hooks/usePermissions";
+import { useFrappeSettings } from "../FrappeProvider";
+import { canExport } from "../services/permissions";
 import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
 import { FrappeExportDialog } from "../list/FrappeExportDialog";
 import { fetchListSettings } from "../list/settings";
@@ -76,12 +78,13 @@ function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField,
   // active Workflow from `__workflow_docs`, List View Settings `allow_edit` (base_list.js:72-78; same cache entry as the
   // List view's, only asked when the actions are on), Export through the exporter dialog on the checked names
   const perms = usePermissions(v.bundle);
+  const { session } = useFrappeSettings();
   const listSettings = useQuery({ queryKey: ["sf-frappe", "list-settings", doctype], queryFn: () => fetchListSettings(v.client, doctype), enabled: !!bulk, staleTime: 5 * 60_000 });
   const api = React.useMemo(() => withFrappeApi(v.client), [v.client]);
   const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
   const sa = useFrappeSelectionActions<Row>({
     client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: listProps.rowKey, bulk,
-    exportAction: bulk && v.bundle ? { label: t("listBulkExport"), open: setExporting } : undefined,
+    exportAction: bulk && v.bundle && (canExport(session, perms.levels[0]) || bulk.exportNeedsRight === false) ? { label: t("listBulkExport"), open: setExporting } : undefined,
     host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
   });
   const onState = listProps.onStateChange;
@@ -95,7 +98,7 @@ function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField,
       emptyMessage={rest.emptyMessage}
       {...rest}
       {...listProps}
-      selectable={rest.selectable ?? (bulk ? true : undefined)}
+      selectable={rest.selectable === false ? false : bulk || rest.selectable ? sa.canSelect : undefined}
       {...(bulk ? sa.listProps : {})}
       quickFilterFields={rest.quickFilterFields ?? listProps.quickFilterFields}
       loadOptions={rest.loadOptions ?? listProps.loadOptions}

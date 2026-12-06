@@ -42,6 +42,8 @@ const PERMS = [
   { role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, submit: 1, cancel: 1, print: 1, export: 1 },
   { role: "Reader", permlevel: 0, read: 1 },
   { role: "Printer", permlevel: 0, read: 1, print: 1 },
+  // 0.11.0 final acceptance: Assign / Clear Assignment / Apply Assignment Rule / Add Tags need write
+  { role: "Editor", permlevel: 0, read: 1, write: 1 },
 ];
 const META = (over: Record<string, unknown> = {}) => ({ ...TODO_META, permissions: PERMS, ...over });
 const WORKFLOW = {
@@ -64,7 +66,7 @@ function mountList(roles: string[] | undefined, meta: Record<string, unknown>, p
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = render(
     <ThemeProvider defaultTheme="light" defaultLanguage={lang} storageKeys={null}>
-      <QueryClientProvider client={qc}><FrappeProvider client={client} session={roles ? { user: "u@x.com", roles } : undefined}><FrappeListView doctype="ToDo" storage={null} bulk={{}} selectionMode="bar" {...props} /></FrappeProvider></QueryClientProvider>
+      <QueryClientProvider client={qc}><FrappeProvider client={client} session={roles ? { user: "u@x.com", roles } : undefined} deniedControls="hide"><FrappeListView doctype="ToDo" storage={null} bulk={{}} selectionMode="bar" {...props} /></FrappeProvider></QueryClientProvider>
     </ThemeProvider>,
   );
   const calls = (method: string) => mock.calls.filter((c) => c.method === method);
@@ -188,13 +190,18 @@ describe("the selection bar: Desk's order and gates (list_view.js:2088-2128)", (
     expect(labels.slice(labels.indexOf("Print"), labels.indexOf("Delete") + 1)).toEqual(["Print", "Submit", "Cancel documents", "Delete"]);
   });
 
-  it("a read-only role: Export and the read-level actions; no Print (can_print = perm[0].print, model.js:452-455), no Edit, no Delete", async () => {
-    const { unmount } = mountList(["Reader"], META());
+  it("0.11.0 final: a read-only role (no export / print / write right) may do nothing with a selection — no checkboxes, no bar; a writer gets Edit and the assignment / tag group (no Export without its right, no Print, no Delete)", async () => {
+    const r = mountList(["Reader"], META());
+    await waitFor(() => expect(bodyRows()).toHaveLength(20));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: /selected/ })).toBeNull();
+    r.unmount();
+    const { unmount } = mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     await screen.findByRole("button", { name: en("listBulkAddTags") });
     const labels = within(bar()).getAllByRole("button").map((b) => b.textContent?.trim()).filter((l) => l !== en("clearSelection"));
-    expect(labels).toEqual(["Export", "Assign to", "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
+    expect(labels).toEqual(["Edit", "Assign to", "Clear Assignment", "Apply Assignment Rule", "Add Tags"]);
     unmount();
     mountList(["Printer"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -214,13 +221,11 @@ describe("the selection bar: Desk's order and gates (list_view.js:2088-2128)", (
     expect(screen.getByRole("button", { name: ar.listMenuMore })).toBeTruthy();
   });
 
-  it("no session roles: only Export (Desk pushes it unconditionally); every permission-gated action is withheld (rule 9)", async () => {
+  it("no session roles (rights unknown): fail closed — no Export either (0.11.0 final), so no checkboxes and no bar", async () => {
     mountList(undefined, META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    check(1);
-    await screen.findByRole("button", { name: "Export" });
-    const labels = within(bar()).getAllByRole("button").map((b) => b.textContent?.trim()).filter((l) => l !== en("clearSelection"));
-    expect(labels).toEqual(["Export"]);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
   });
 });
 
@@ -228,7 +233,7 @@ describe("the selection bar: Desk's order and gates (list_view.js:2088-2128)", (
 describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () => {
   it("Clear Assignment confirms with Desk's text, sends remove_multiple for the checked names, says 'requested', reloads; Cancel sends nothing and (Desk's reject action) clears the selection", async () => {
     const seen: Record<string, unknown>[] = [];
-    const { calls, firstNames } = mountList(["Reader"], META(), {}, (m, a) => (m === "frappe.desk.form.assign_to.remove_multiple" ? (seen.push(a), ok()) : undefined));
+    const { calls, firstNames } = mountList(["Editor"], META(), {}, (m, a) => (m === "frappe.desk.form.assign_to.remove_multiple" ? (seen.push(a), ok()) : undefined));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1, 2);
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkClearAssignment") }));
@@ -250,7 +255,7 @@ describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () =
   });
 
   it("a refusal is shown as the server's message; no reload, the selection stays", async () => {
-    const { calls } = mountList(["Reader"], META(), {}, (m) => (m === "frappe.desk.form.assign_to.remove_multiple" ? Promise.reject(new FrappeError("Insufficient Permission for ToDo", 403, "PermissionError")) : undefined));
+    const { calls } = mountList(["Editor"], META(), {}, (m) => (m === "frappe.desk.form.assign_to.remove_multiple" ? Promise.reject(new FrappeError("Insufficient Permission for ToDo", 403, "PermissionError")) : undefined));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkClearAssignment") }));
@@ -265,7 +270,7 @@ describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () =
 
   it("Apply Assignment Rule runs without a confirmation (list_view.js:1929-1942); 6 names → queued by the server", async () => {
     const seen: Record<string, unknown>[] = [];
-    const { firstNames } = mountList(["Reader"], META(), {}, (m, a) => (m === "frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply" ? (seen.push(a), ok()) : undefined));
+    const { firstNames } = mountList(["Editor"], META(), {}, (m, a) => (m === "frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply" ? (seen.push(a), ok()) : undefined));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1, 2);
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkAssignmentRule") }));
@@ -282,7 +287,7 @@ describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () =
   it("Add Tags: Tag suggestions from search_link, a new tag is accepted (the server creates it, tag.py:92-93), Add is disabled until a tag is chosen", async () => {
     const seen: Record<string, unknown>[] = [];
     const searched: Record<string, unknown>[] = [];
-    const { firstNames } = mountList(["Reader"], META(), {}, (m, a) => {
+    const { firstNames } = mountList(["Editor"], META(), {}, (m, a) => {
       if (m === "frappe.desk.doctype.tag.tag.add_tags") { seen.push(a); return ok(); }
       if (m === "frappe.desk.search.search_link" && a.doctype === "Tag") { searched.push(a); return ok([{ value: "urgent", description: "" }, { value: "vip", description: "" }]); }
       return undefined;
@@ -459,11 +464,14 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
     expect(labels).not.toContain("Edit");
     expect(labels).not.toContain("Delete");
     expect(labels[labels.length - 2]).toBe("Lifecycle"); // last action, before "Clear selection"
-    expect(common).toHaveLength(0); // asked only when the menu opens (show.bs.dropdown, list_view.js:1426-1428)
+    // 0.11.0 final: asked as soon as the selection changes (so a selection with no permitted transition shows no Workflow
+    // control at all) and again when the menu opens (show.bs.dropdown, list_view.js:1426-1428)
+    // one request per settled selection (debounced; the header hook and the bar share it through the query cache)
+    expect(common).toHaveLength(1);
     openMenu(trigger);
-    await waitFor(() => expect(common).toHaveLength(1));
-    const docs = JSON.parse(String(common[0].docs)) as Record<string, unknown>[];
-    expect(common[0].doctype).toBe("ToDo");
+    await waitFor(() => expect(common).toHaveLength(2));
+    const docs = JSON.parse(String(common[1].docs)) as Record<string, unknown>[];
+    expect(common[1].doctype).toBe("ToDo");
     expect(docs.map((d) => d.name)).toEqual(firstNames(2));
     expect(docs.every((d) => typeof d.owner === "string")).toBe(true); // has_approval_access reads the row's owner (workflow.py:221-222)
     const before = calls("frappe.desk.reportview.get").length;
@@ -475,7 +483,7 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
     await waitFor(() => expect(calls("frappe.desk.reportview.get").length).toBeGreaterThan(before));
   });
 
-  it("an empty answer offers no action; every opening asks again", async () => {
+  it("an empty answer (no transition the user may perform for this selection): NO Workflow control and no 'no actions' placeholder (0.11.0 final, owner task §5.6 in list form); a new selection asks again", async () => {
     const common: Record<string, unknown>[] = [];
     const approved: unknown[] = [];
     mountList(["Reader"], WF_META(), {}, (m, a) => {
@@ -485,15 +493,14 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
     });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
-    openMenu(await screen.findByTestId("sf-bulk-workflow"));
     await waitFor(() => expect(common).toHaveLength(1));
-    const none = await screen.findByRole("menuitem", { name: en("listBulkWorkflowNone") });
-    expect(none.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.queryByRole("menuitem", { name: "Approve" })).toBeNull();
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    openMenu(screen.getByTestId("sf-bulk-workflow"));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByTestId("sf-bulk-workflow")).toBeNull();
+    expect(screen.queryByText(en("listBulkWorkflowNone"))).toBeNull();
+    expect(screen.queryByRole("region", { name: /selected/ })).toBeNull(); // nothing to offer: no bar with only "Clear"
+    check(2);
     await waitFor(() => expect(common).toHaveLength(2));
+    expect(screen.queryByTestId("sf-bulk-workflow")).toBeNull();
     expect(approved).toHaveLength(0);
   });
 
@@ -514,13 +521,13 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
   });
 
   it("a DocType without a Workflow has no Workflow menu; `bulk.hasWorkflow` overrides", async () => {
-    const { unmount } = mountList(["Reader"], META());
+    const { unmount } = mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     await screen.findByRole("button", { name: en("listBulkAddTags") });
     expect(screen.queryByTestId("sf-bulk-workflow")).toBeNull();
     unmount();
-    mountList(["Reader"], WF_META(), { bulk: { hasWorkflow: false } });
+    mountList(["Editor"], WF_META(), { bulk: { hasWorkflow: false } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     check(1);
     await screen.findByRole("button", { name: en("listBulkAddTags") });

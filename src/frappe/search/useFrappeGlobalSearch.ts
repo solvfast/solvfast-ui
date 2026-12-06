@@ -13,25 +13,25 @@
  *   lists the app passes (`can_read`, `can_create`, …), as in Desk.
  */
 import * as React from "react";
+import { createRouteHistory } from "../../lib/routeHistory";
 import type { GlobalSearchSource, SearchItem, SearchResultGroup, SelectOptions } from "../../shell/search/types";
 import type { FrappeTransport } from "../client";
 import { useFrappeClient, useFrappeSettings } from "../FrappeProvider";
 import { awesomeBarItems, awesomeBarRecent, deskSearchBootFrom, navGroups, type AwesomeBarContext, type DeskRoute, type DeskSearchBoot, type DeskSearchTarget } from "./awesomebar";
 import { fetchGlobalSearch, groupGlobalRows, type GlobalResultOptions } from "./globalSearch";
 
-/** This tab's route history (Desk: `frappe.route_history`, in memory, router.js:11, 303-305). */
-const HISTORY: DeskRoute[] = [];
-const MAX_HISTORY = 100;
+/** This tab's route history (Desk: `frappe.route_history`, in memory, router.js:11, 303-305). 0.11.0 final acceptance
+ *  (DEDUP L3): the Core `createRouteHistory` — one history implementation; the Desk-route functions wrap it. */
+const HISTORY = createRouteHistory<DeskRoute>({ max: 100 });
 /** Record a visited Desk route (call it from the app's router so "Recents" also lists pages not opened by search). */
 export function recordDeskRoute(route: DeskRoute): void {
   if (!route.length) return;
-  HISTORY.push([...route]);
-  if (HISTORY.length > MAX_HISTORY) HISTORY.splice(0, HISTORY.length - MAX_HISTORY);
+  HISTORY.record([...route]);
 }
 /** The recorded routes, oldest first. */
-export const deskRouteHistory = (): readonly DeskRoute[] => HISTORY;
+export const deskRouteHistory = (): readonly DeskRoute[] => HISTORY.list();
 /** Tests. */
-export function clearDeskRouteHistory(): void { HISTORY.length = 0; }
+export function clearDeskRouteHistory(): void { HISTORY.clear(); }
 
 export interface FrappeSearchSourceOptions {
   /** `frappe.utils.global_search.search` caller (default: the FrappeProvider client's `call`). */
@@ -55,7 +55,7 @@ const windowBoot = (): DeskSearchBoot => deskSearchBootFrom((globalThis as { fra
 /** The source the Core bar reads, built from the options (framework-free apart from the call). */
 export function createFrappeSearchSource(o: FrappeSearchSourceOptions): GlobalSearchSource {
   const ctx = (): AwesomeBarContext => ({
-    boot: o.boot ?? windowBoot(), translate: o.translate, history: [...(o.history?.() ?? HISTORY)], routeTitles: o.routeTitles, currentList: o.currentList,
+    boot: o.boot ?? windowBoot(), translate: o.translate, history: [...(o.history?.() ?? HISTORY.list())], routeTitles: o.routeTitles, currentList: o.currentList,
   });
   const fix = (items: SearchItem[]): SearchItem[] => (o.resolveUrl
     ? items.map((it) => {

@@ -15,7 +15,11 @@ import { cn } from "../../lib/cn";
 import type { FrappeDoc, FrappeDocField } from "../contract";
 import type { FormController } from "../form/events";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeApi, useFrappeSettings } from "../FrappeProvider";
+import { useQueries } from "@tanstack/react-query";
+import { frappeKeys, type MetaBundle } from "../contract";
+import { META_STALE_MS } from "../hooks/useDoc";
+import { buildDocPermissions, permissionsKnown } from "../services/permissions";
 import { useFamilyTypes, type FamilyDescriptor, type FamilyType } from "./family";
 import { Denied } from "../../primitives/denied";
 import { useCan } from "../hooks/useCan";
@@ -67,6 +71,14 @@ export interface FrappeNewFamilyRecordProps {
   /** The chosen type's form: its events (Desk's `frappe.ui.form.on`, e.g. a price filled when the record opens) and
    *  fields drawn by the app. */
   formProps?: (type: FamilyType) => Pick<FrappeFormProps, "events" | "childEvents" | "renderField">;
+  /**
+   * 0.11.0 final acceptance (owner task §5.2): whether the user may create a record of `type` — e.g. the app's server
+   * answer. `undefined` for a type = unknown ⇒ not offered (fail closed). Default: the level-0 `create` right of the
+   * type's DocType from its getdoctype permission rows and the provider's `session.roles` (Desk's
+   * `frappe.model.can_create`); unknown while those load or without roles. Types the user may not create are left out of
+   * the picker; with none left there is no Create button. The server checks again on insert.
+   */
+  canCreate?: (type: FamilyType) => boolean | undefined;
 }
 
 // A type's own fields sit on a tab Sayr adds; a new record shows them in one list, so tab breaks are left out.
@@ -77,11 +89,25 @@ function Dot({ color }: { color?: string }) {
 }
 
 /** A new record of a family: the type first, then that type's form. Changing the type after filling fields asks first. */
-export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType, renderTypeIcon, createClassName, labels, className, layout = "default", aside, backLabel, typeHelp, formProps }: FrappeNewFamilyRecordProps) {
+export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType, renderTypeIcon, createClassName, labels, className, layout = "default", aside, backLabel, typeHelp, formProps, canCreate }: FrappeNewFamilyRecordProps) {
   const { t, language, isRTL } = useLocale();
   const { session } = useFrappeSettings();
   const L = (key: keyof FrappeNewFamilyRecordLabels, fallback: keyof typeof familyEn) => loc(labels?.[key], language) || t(fallback);
-  const types = useFamilyTypes(family);
+  const allTypes = useFamilyTypes(family);
+  // 0.11.0 final acceptance: only the types the user may create (fail closed while the rights are unknown)
+  const api = useFrappeApi();
+  const needMeta = !canCreate ? (allTypes.data ?? []).map((x) => x.doctype) : [];
+  const metas = useQueries({ queries: [...new Set(needMeta)].map((dt) => ({ queryKey: frappeKeys.metaBundle(dt), queryFn: () => api.getMetaBundle(dt), staleTime: META_STALE_MS })) });
+  const metaOf = new Map([...new Set(needMeta)].map((dt, i) => [dt, metas[i]?.data as MetaBundle | undefined]));
+  const createRight = (x: FamilyType): boolean | undefined => {
+    if (canCreate) return canCreate(x);
+    const b = metaOf.get(x.doctype);
+    if (!b || !permissionsKnown({ session })) return undefined;
+    return !!buildDocPermissions({ meta: b.meta, children: b.children, session })[0]?.create;
+  };
+  const rightsPending = !canCreate && metas.some((q) => q.isPending);
+  const creatable = (allTypes.data ?? []).filter((x) => createRight(x) === true);
+  const types = { ...allTypes, data: allTypes.data ? creatable : undefined, isPending: allTypes.isPending || rightsPending };
   const [typeName, setTypeName] = React.useState(defaultType ?? "");
   const [pending, setPending] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -91,6 +117,8 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   const type = types.data?.find((x) => x.name === typeName);
   // 0.11.0-dev.16: Create stays visible, disabled with the reason, when the chosen type's DocType refuses `create`
   const canType = useCan(type?.doctype);
+  // the provider's `deniedControls: "hide"` (0.11.0 final acceptance): a known refusal leaves Create out instead
+  const hideDenied = useDeniedControls() === "hide";
   const createDenied = type ? canType.denied("create", t("listNoCreateRight").replace("{doctype}", loc(type.label, language) || type.name)) : undefined;
   // A wizard type walks its form's tabs as ordered steps; otherwise its fields are one list.
   const wizard = !!type?.wizard;
@@ -128,10 +156,11 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   };
 
   const record = layout === "record";
-  const actionButtons = (
+  // no creatable type (or rights unknown): no Create / Next at all — not a disabled button for a permission reason
+  const actionButtons = !types.data?.length ? null : (
     <div className="flex items-center gap-2">
       {wizard && step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}>{L("back", "famBack")}</Button>}
-      {last ? (
+      {last ? (createDenied && hideDenied ? null :
         <Denied reason={createDenied}><Button onClick={create} disabled={!type || saving} className={createClassName}>{L("create", "famCreate")}</Button></Denied>
       ) : (
         <Button onClick={() => setStep(step + 1)} disabled={steps.length === 0} className={createClassName}>{L("next", "famNext")}</Button>

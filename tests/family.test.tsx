@@ -161,13 +161,34 @@ describe("FAM.screens — the Frappe family screens (SIMULATED)", () => {
   it("FAM.screens.4 FrappeNewFamilyRecord without a type asks for one; Create waits", async () => {
     mount(site(), <FrappeNewFamilyRecord family={FAMILY} onCreated={() => {}} onCancel={() => {}} />);
     expect(await screen.findByText("Choose a type to see its fields")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    // 0.11.0 final: Create appears once the per-type create rights are known (fail closed before)
+    expect(((await screen.findByRole("button", { name: "Create" }, { timeout: 3000 })) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
   });
 
-  it("FAM.screens.4b 0.11.0-dev.16: no create right on the chosen type's DocType → Create shown disabled with the reason", async () => {
+  it("FAM.screens.4b (0.11.0 final) per-type create right: types the user may not create are not offered; none creatable → no Create button", async () => {
+    const { unmount } = mount(site(), <FrappeNewFamilyRecord family={FAMILY} onCreated={() => {}} canCreate={(x) => x.name === "Refund Request"} />);
+    const box = await screen.findByRole("combobox", { name: /Type/ }, { timeout: 3000 });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "" } });
+    await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Refund Request"]));
+    unmount();
+    mount(site(), <FrappeNewFamilyRecord family={FAMILY} onCreated={() => {}} onCancel={() => {}} canCreate={() => false} />);
+    await screen.findByRole("button", { name: "Cancel" }, { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  });
+
+  it("FAM.screens.4c (0.11.0 final) a defaultType the user may not create is not opened", async () => {
+    mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={() => {}} canCreate={() => undefined} />);
+    expect(await screen.findByText("Choose a type to see its fields")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /Booking Reference/ })).toBeNull();
+  });
+
+  it("FAM.screens.4d (dev.16, unified) the host offers a type whose DocType refuses create → Create shown disabled with the reason", async () => {
     const onCreated = vi.fn();
-    mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={onCreated} />, "en", { user: "agent@x.org", roles: ["Agent"] });
+    mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={onCreated} canCreate={() => true} />, "en", { user: "agent@x.org", roles: ["Agent"] });
     await waitFor(() => expect(screen.getByRole("button", { name: "Create" }).closest("[data-denied]")).not.toBeNull(), { timeout: 3000 });
     const b = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
     expect(b.disabled).toBe(true);

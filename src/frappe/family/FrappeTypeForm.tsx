@@ -7,6 +7,8 @@ import type { FormController } from "../form/events";
 import type { DesignerPending } from "../../record/FieldDesigner";
 import { APPEARANCE_COLORS, IconColorPicker } from "../../fields/IconColorPicker";
 import { familyField, type FamilyDescriptor } from "./family";
+import { useLocale } from "../../theme/ThemeProvider";
+import { fmt } from "../../record/format";
 
 /** What the `designer` slot gets besides the type's DocType. */
 export interface TypeDesignerContext {
@@ -44,6 +46,7 @@ export interface FrappeTypeFormProps extends Omit<FrappeFormProps, "doctype"> {
  */
 export function FrappeTypeForm({ family, configuration = true, designer, defaults, appearancePicker = true, fieldFilter, renderField, onSaved, newDocDefaults, ...form }: FrappeTypeFormProps) {
   const api = useFrappeApi();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const ownController = React.useRef<FormController | null>(null);
   const controller = form.controllerRef ?? ownController;
@@ -103,7 +106,8 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     const saved = controller.current?.doc?.name;
     const rows = saved ? await api.getList<Record<string, unknown>>(family.registry, { fields: [link], filters: [["name", "=", saved]], limit_page_length: 1 }) : [];
     const doctype = rows[0]?.[link];
-    if (!doctype) throw new Error(`The type ${String(saved ?? "")} has no DocType yet.`);
+    // the end user's words: never Frappe's "DocType" (GAP-24)
+    if (!doctype) throw new Error(fmt(t("famTypeNotReady"), String(saved ?? "")));
     return String(doctype);
   };
   const refresh = () => {

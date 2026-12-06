@@ -183,7 +183,7 @@ export function TypeConfigDemoPage() {
   const [last, setLast] = React.useState("");
   return (
     <div className="space-y-10">
-      <Section id="type-config" title={l("A type page (Asset Type)", "صفحة نوع (نوع الأصل)")}
+      <Section id="type-config-asset" title={l("A type page (Asset Type)", "صفحة نوع (نوع الأصل)")}
         description={l(
           "Every part is the package's, the form builder included; the data, the settings and the save are the app's. Try: name it (Create enables); in the builder add a field (Add field → pick a type), select it to edit its properties, drag fields and sections (or use the handles with the arrow keys), drop a section on another's edge to sit side by side, change a section's columns, turn Wizard mode on and add steps; add the Warranty group with “All fields”, then “Selected fields” from Maintenance; rename a field to “Asset name” (saving is blocked).",
           "كل الأجزاء من الحزمة بما فيها مصمّم النموذج؛ البيانات والإعدادات والحفظ من التطبيق. جرّب: سمِّه (يتفعّل «إنشاء»)؛ في المصمّم أضف حقلًا (إضافة حقل ← اختر نوعًا)، وحدّده لتعديل خصائصه، واسحب الحقول والأقسام (أو استخدم المقابض مع الأسهم)، وأفلت قسمًا على حافة قسم آخر ليصبحا متجاورين، وغيّر أعمدة القسم، وفعّل وضع المعالج وأضف خطوات؛ أضف مجموعة الضمان بـ«كل الحقول» ثم «حقول محددة» من الصيانة؛ سمِّ حقلًا «اسم الأصل» (يُمنع الحفظ).",

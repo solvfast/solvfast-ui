@@ -32,6 +32,7 @@ npm run showcase:preview    # serves showcase/dist at http://127.0.0.1:4850/
 ```sh
 npm run showcase:build && npm run showcase:preview   # in one terminal
 node e2e/showcase-smoke.mjs                          # in another: [baseUrl] [screenshotDir]
+# options: ONLY='^ref-' (only matching sections and checks), CHROME=<browser binary>, VERBOSE=1 (print each check)
 ```
 
 The smoke test opens every section from its address in light/dark × English/Arabic. It fails on any page error, console error, wrong `dir` or theme on `<html>`, more than one section open, a section not scrolled into view, or sideways scrolling (desktop and phone width). It also checks:
@@ -50,6 +51,39 @@ The smoke test opens every section from its address in light/dark × English/Ara
 | `src/layout/Layout.tsx` | The frame: header bar/pill (language, theme), the sidebar and its icon rail, the phone bar and menu |
 | `src/demos/AppShellDemo.tsx` | The app shell full screen (`#/demo/app-shell`), embedded on the App shell page |
 
+## Build an app (0.11.0, the developer reference)
+
+The second group, right after Foundations, is where an app developer starts. Every example renders the exported package
+components (`@ui` / `@ui/frappe` → `src/index.ts` / `src/frappe/index.ts`; Sayr pieces from `src/sayr/index.ts`) over the
+**simulated reference site** `playground/src/demo/reference-site.ts`: one authored DocType, *Service Request*, built to use
+every common Frappe form feature (all common field types on four tabs, collapsible sections with
+`collapsible_depends_on`, `depends_on` / `mandatory_depends_on` / `read_only_depends_on`, `fetch_from`, Link + Quick Entry,
+Dynamic Link, a child table with `allow_bulk_edit`, a Table MultiSelect, submit / cancel / amend, an optional Workflow, a
+print format and a Connections dashboard) and twelve realistic requests. Each section opens with a **Simulated backend**
+badge (evidence level L3 — never real-backend verification), a "What this example covers" list keyed by checklist ID, the
+host callbacks it received and the server calls the package made.
+
+| Section | What it shows |
+|---|---|
+| `#ref-coverage` | the 89 parity items → DS component + file, import path, Showcase section, docs, app-only / Sayr business (`coverage.json`) |
+| `#ref-form` | a complete `FrappeForm` (new / draft / submitted / cancelled / workflow) with custom buttons, a Create menu, the ⋯ menu, Print, Email, Connections |
+| `#ref-record` | Desk's record page: `FrappeForm` + `FrappeFormSidebar` (assign, attachments, tags, share, likes) + `FrappeTimeline` (comments, e-mail, versions) |
+| `#ref-list` | `FrappeViews` / `FrappeListView`: filters, saved filters, group-by sidebar, indicators, bulk actions, Quick Entry, views, paging, realtime; rows open a sheet |
+| `#ref-feedback` | `createRefusalDialogs` (dialog by error kind), `FrappeErrorState` + role-gated traceback, toasts, confirm, `FrappeProgressDialog`, `onSessionExpired`, a form save conflict |
+| `#ref-global` | `Navbar` with `useFrappeGlobalSearch`, `useFrappeNotifications` (simulated Notification Log + realtime), language, Light/Dark/Auto, user menu; `Breadcrumbs`; `formatValue` with a site `FormatContext` |
+| `#ref-sayr` · `#ref-sayr-create` | `@solvfast/ui/sayr`: `SayrRecordPage` (lifecycle rail + diagram, SLA countdown At Risk / Breached, playbook, tasks, Followed By / Seen By / See on Website), `SayrNewRecordPage` + `SayrTypeFinder` — over a FAKE in-browser Sayr engine (`playground/src/demo/sayr-site.ts`); the engines are Sayr's, not the DS's |
+
+**Viewports.** The header's *Viewports* button opens `#/viewport/<section>?w=390`: the same build in a frame at 360 / 375 /
+390 / 414 / 430 / 768 px or desktop, with a section picker, language and theme (the frame reloads), and *Open in a window*
+where a host forbids framing. Inside the frame the button is hidden.
+
+**Responsive pages.** Files named `showcase/src/pages/responsive-*.tsx` (created by the responsive workstreams) are wired by
+`import.meta.glob` in `routes.ts` into a "Responsive" group: the module's default export (else its first exported component)
+is the section body, the title comes from the file name, and the smoke test picks the ids up from the file names.
+
+`node showcase/scripts/coverage.mjs [out.md]` validates `coverage.json` (files exist and export the symbols, the symbols
+reach their package entry, the anchors exist) and writes the coverage matrix as markdown.
+
 ## The Frappe layer group (Phase 26)
 
 Ten sections (`src/pages/frappe/`) show the 0.4.0 Frappe components on a **simulated Frappe site** that runs in the browser
@@ -66,7 +100,7 @@ a Table MultiSelect, a permlevel-1 field, role rows and `allow_import`). A manag
 | `#frappe-workflow` | FrappeWorkflowActions (header Actions menu, Lifecycle rail and compact) on the Approval Flow; (dev.32) bulk workflow approval from an Approval Memo list (common actions + `bulk_workflow_approval` on the simulator); generic LifecycleRail / LifecycleActions / ActionBar |
 | `#frappe-assign` | FrappeAssignTo (add / remove through the simulator); generic AssigneeGroup / AssignPicker; CommentComposer |
 | `#frappe-permissions` | (Phase 27) the seven **permission scenarios** — Administrator, full-access role, read-only role, restricted DocType, restricted fields (permlevel 1), User Permissions (+ a DocShare), unknown roles — each driving the client session AND the simulator's server-side evaluation: the client's rights on the saved document beside the simulated server's answers (getdoc, list keys, saves, delete, another DocType, export), the list as the server filters it, the document as the session sees it; then the role picker over `usePermissions`, `canImport`, `canExport`, `bulkMenu`, the permlevel-1 field status and what the UI hides (incl. the rule-9 "roles unknown" case), also on the permission-evaluating simulator |
-| `#frappe-import-export` | (dev.32) Export in the ⋯ menu and the selection bar for every session (Desk), the Import entry (gated by `canImport`) opening `FrappeDataImport` over the simulated server — upload a CSV (a DEMO file is offered), the server's preview, column mapping, start, the result; the simulator plays the server and inserts valid rows into the page's memory only — the exact requests recorded, the 403s (Sales User exporting records, a user with no role, Data Entry creating a Data Import) |
+| `#frappe-import-export` | (dev.32) Export in the ⋯ menu and the selection's Actions for a session with the export right (0.11.0 final; Desk shows it to everyone), the Import entry (gated by `canImport`) opening `FrappeDataImport` over the simulated server — upload a CSV (a DEMO file is offered), the server's preview, column mapping, start, the result; the simulator plays the server and inserts valid rows into the page's memory only — the exact requests recorded, the 403s (Sales User exporting records, a user with no role, Data Entry creating a Data Import) |
 | `#frappe-rtl` · `#frappe-themes` | the same list and form in Arabic RTL and English LTR, and in light and dark, side by side (element-scoped `ThemeProvider`s) |
 
 **Labels.** Every section carries a status strip: *SIMULATED — in-browser Frappe simulator, demo data*, and, where

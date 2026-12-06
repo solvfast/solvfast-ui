@@ -24,14 +24,16 @@ import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { Messages } from "../../theme/messages";
 import type { DocInfo, FrappeDoc, MetaBundle, PermType } from "../contract";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeSettings } from "../FrappeProvider";
 import { useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { copyDoc } from "../form/model/copy";
 import { useDocAction } from "../hooks/useDocMutations";
 import { usePermissions } from "../hooks/usePermissions";
 import type { PrintSettingsInput } from "../list/print";
+import { useFrappeTranslate } from "../services/useTranslate";
 import { useRecordDocInfo } from "./data";
-import { customizeHref, formMenuItems, type FormMenuId } from "./formMenu";
+import { customizeHref, formMenuItems, resolveMenuTarget, type FormMenuId, type MenuTarget } from "./formMenu";
 import { FrappeEmailComposer, type FrappeEmailComposerProps } from "./FrappeEmailComposer";
 import { FrappeFormPrint, type FrappeFormPrintProps } from "./FrappeFormPrint";
 import { FrappeReminder } from "./FrappeReminder";
@@ -59,6 +61,10 @@ export interface FrappeRecordMenuProps {
   onRemind?: () => void;
   /** Customize target (Desk URL, see `customizeHref`). Default: `window.location.assign(deskUrl + href)`. */
   onCustomize?: (href: string) => void;
+  /** 0.11.0-rc.3 (D-C3), opt-in strict targets: with `menuTargets`, Customize is offered only when the user may (System
+   *  Manager / Administrator, as before) AND `menuTargets.customize` gives a destination (`MenuTarget`); otherwise it is
+   *  hidden — no Desk link a business user cannot open. Without `menuTargets`: Desk's URL as before. */
+  menuTargets?: { customize?: MenuTarget };
   /** Desk origin for Customize and the print links. Default "". */
   deskUrl?: string;
   undo?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
@@ -71,7 +77,7 @@ export interface FrappeRecordMenuProps {
   /** Passed to the built-in print dialog. */
   printProps?: Partial<Pick<FrappeFormPrintProps, "pdf" | "dir" | "baseUrl">>;
   /** Passed to the built-in e-mail composer. */
-  emailProps?: Partial<Pick<FrappeEmailComposerProps, "templates" | "searchRecipients" | "initial" | "onSent">>;
+  emailProps?: Partial<Pick<FrappeEmailComposerProps, "templates" | "searchRecipients" | "initial" | "onSent" | "preview">>;
   /** After a reminder was created. */
   onReminderCreated?: (r: { remindAt: string; name?: string }) => void;
   /** Run 1 (C-81…C-84, Desk form.js:166-171, 1286-1295, toolbar.js:412-471): bind the menu's shortcuts — Ctrl/⌘+P Print,
@@ -79,6 +85,15 @@ export interface FrappeRecordMenuProps {
    *  text fields and dialogs, only for the entries offered and enabled. Default false (a host with its own menu binds its
    *  own keys); `FrappeForm` turns it on unless `hotkeys={false}`. */
   shortcuts?: boolean;
+  /**
+   * 0.11.0-rc.4 (GAP-29, app request): an entry that fails while running from the menu (Delete refused, Copy to
+   * Clipboard failed, a host callback that throws) is offered here first — not the Rename dialog, which shows its own
+   * refusal inside the dialog. Return
+   * `true` to claim it — the host showed it (e.g. its refusal dialog) and nothing is printed under the trigger; return
+   * `false` / nothing to keep the built-in line under the menu. Also called for the Shift+Ctrl/⌘+D delete shortcut.
+   * Default: none (the error is printed under the trigger, as before).
+   */
+  onError?: (error: unknown, item: { id: string }) => boolean | void;
   className?: string;
 }
 
@@ -97,27 +112,53 @@ const LABEL: Record<FormMenuId, keyof Messages> = {
 export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const { bundle, doc, dirty, printSettings, exclude, extra, className } = props;
   const { t } = useLocale();
+  const tr = useFrappeTranslate(bundle);
   const meta = bundle.meta;
   const { session } = useFrappeSettings();
   const actions = useDocAction();
   const info = useRecordDocInfo(doc.__islocal ? undefined : doc.doctype, doc.name, props.docinfo);
   const own = usePermissions(bundle, doc, info.data);
-  const can = props.permissions?.can ?? own.can;
-  const known = props.permissions ? props.permissions.known === true : own.known;
+  // 0.11.0 (§5.5, fail closed): a saved document's rights need its docinfo (ownership, user permissions, sharing) — while
+  // it loads or after it failed, the role rows alone grant nothing here
+  const docinfoKnown = !!doc.__islocal || !!info.data;
+  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && own.can(p, level));
+  // dev.16: rights KNOWN ⇒ an entry the user may not use is shown disabled with the reason; unknown (no roles, or the
+  // docinfo still loading / failed) ⇒ left out, as before. A host's `permissions` says so with `known: true`.
+  // the provider's `deniedControls: "hide"` keeps them left out (0.11.0 final acceptance)
+  const deniedShown = useDeniedControls() === "disable";
+  const known = deniedShown && (props.permissions ? props.permissions.known === true : own.known && docinfoKnown);
   const [dialog, setDialog] = React.useState<null | "rename" | "print" | "email" | "remind">(null);
   const [notice, setNotice] = React.useState("");
   const messages = useFrappeMessages();
   const roles = session?.user === "Administrator" ? [...(session.roles ?? []), "Administrator"] : session?.roles;
 
+  const customizeTarget = props.menuTargets ? resolveMenuTarget(props.menuTargets.customize, meta.name) : null;
   const entries = formMenuItems({
     meta, doc, can, dirty, printSettings, roles, exclude, known,
     undo: props.undo ? { canUndo: props.undo.canUndo, canRedo: props.undo.canRedo } : undefined,
-    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew },
+    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew, customize: !props.menuTargets || !!customizeTarget },
   });
 
   const titleValue = meta.title_field ? doc[meta.title_field] : undefined;
   const deleteTitle = meta.autoname === "hash" && titleValue ? `${String(titleValue)} (${doc.name})` : doc.name;
   const writeClipboard = props.writeClipboard ?? ((text: string) => navigator.clipboard.writeText(text));
+
+  // rc.4: an error the host claims (`onError` → true) is not printed under the trigger
+  const onErrorRef = React.useRef(props.onError);
+  onErrorRef.current = props.onError;
+  const claimed = (id: string, action: () => void | Promise<unknown>): void | Promise<unknown> => {
+    // 0.11.0 (canonical routing): a blocking refusal from a menu action (Delete refused: 403 / LinkExistsError …) opens the
+    // one refusal dialog — as the Delete shortcut already did — unless the host claimed it; anything else stays the
+    // menu's own line under the trigger
+    const claim = (err: unknown) => {
+      if (onErrorRef.current?.(err, { id }) === true) return;
+      if (messages.showError && isBlockingRefusalError(err)) { messages.showError(err); return; }
+      throw err;
+    };
+    let result: void | Promise<unknown>;
+    try { result = action(); } catch (err) { claim(err); return; }
+    return result && typeof (result as Promise<unknown>).then === "function" ? (result as Promise<unknown>).catch(claim) : result;
+  };
 
   const run: Record<FormMenuId, () => unknown> = {
     print: () => (props.onPrint ? props.onPrint() : setDialog("print")),
@@ -139,6 +180,11 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
     undo: () => props.undo?.onUndo(),
     redo: () => props.undo?.onRedo(),
     customize: () => {
+      if (customizeTarget) {
+        if (customizeTarget.onSelect) return customizeTarget.onSelect();
+        if (props.onCustomize) return props.onCustomize(customizeTarget.href!);
+        return window.location.assign(customizeTarget.href!);
+      }
       const href = customizeHref(meta);
       if (props.onCustomize) props.onCustomize(href); else window.location.assign(`${props.deskUrl ?? ""}${href}`);
     },
@@ -148,13 +194,14 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const items: RecordMenuItem[] = [
     ...entries.map((e): RecordMenuItem => ({
       id: e.id, group: e.group, shortcut: e.shortcut, destructive: e.destructive, disabled: e.disabled,
+      // rc.4 (app request): the DocType's name in the UI language (the provider's translations), as the Export dialog does
       denied: !!e.deniedRight,
-      disabledReason: e.deniedRight === "delete" ? t("rpNoDeleteRight") : e.deniedRight === "create" ? t("listNoCreateRight").replace("{doctype}", meta.name) : e.deniedRight ? t("rpNoWriteRight") : undefined,
-      label: e.id === "new" ? fmt(t("r35New"), meta.name) : t(LABEL[e.id]),
+      disabledReason: e.deniedRight === "delete" ? t("rpNoDeleteRight") : e.deniedRight === "create" ? t("listNoCreateRight").replace("{doctype}", tr(meta.name, null)) : e.deniedRight ? t("rpNoWriteRight") : undefined,
+      label: e.id === "new" ? fmt(t("r35New"), tr(meta.name, null)) : t(LABEL[e.id]),
       confirm: !e.confirm ? undefined
         : e.id === "delete" ? { title: fmt(t("r35DeleteConfirm"), deleteTitle), body: t("r35ConfirmBody"), confirmLabel: t("r35Delete") }
         : e.id === "reload" ? { body: t("r35ReloadDirty"), confirmLabel: t("r35Reload") } : true,
-      onSelect: () => { setNotice(""); return run[e.id]() as void | Promise<unknown>; },
+      onSelect: () => { setNotice(""); return claimed(e.id, () => run[e.id]() as void | Promise<unknown>); },
     })),
     ...(extra ?? []).map((x) => ({ group: "extra", ...x })),
   ];
@@ -226,7 +273,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>{t("recCancel")}</AlertDialogCancel>
               <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { setAskDelete(false); setNotice(""); void (run.delete() as Promise<unknown>).catch((err) => { if (messages.showError) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
+                onClick={() => { setAskDelete(false); setNotice(""); void Promise.resolve(claimed("delete", () => run.delete() as Promise<unknown>)).catch((err) => { if (messages.showError && isBlockingRefusalError(err)) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
                 {t("r35Delete")}
               </AlertDialogAction>
             </AlertDialogFooter>

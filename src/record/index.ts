@@ -139,10 +139,14 @@ export type {
 export {
   planFieldImport, appendImportedSections, fieldImportStatus, typeFormConflicts, typeFormReservedWarnings, typeFormFields,
   typeSaveBlock, normLabel,
-} from "./typeConfig";
+} from "./typeConfigRules";
 export type {
   TypeFormFieldLike, TypeFormSectionLike, TypeFormStepLike, TypeFormLike, ReservedLabel, FieldImportMode, FieldImportStatus,
   FieldImportPlan, PlanFieldImportArgs, TypeFieldConflict, TypeSaveBlock, TypeSaveState,
-} from "./typeConfig";
+} from "./typeConfigRules";
 // Form builder (steps → sections → fields, field types, field properties) — docs/components/form-builder.md
 export * from "./form-builder";
+// 0.11.0-rc.4 (R3): the record rail on phones (Details button + bottom sheet)
+export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./RecordPage";
+export type { RecordToolbarProps } from "./RecordPage";
+export { visitedLifecyclePath } from "./lifecycle";

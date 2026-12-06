@@ -3,13 +3,29 @@
  * photo, else the initials; it opens the name and email, "My Profile" and "Log out". The app passes the user and both
  * actions; the package fetches nothing.
  */
+import * as React from "react";
 import { LogOut, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../primitives/avatar";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../primitives/dropdown-menu";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
+import { loc, type Localized } from "../lib/localized";
+
+/** 0.11.0-rc.3 (E-03): an app's own entry in the user menu, between My Profile and Log out. */
+export interface ShellUserMenuItem {
+  id: string;
+  label: Localized;
+  icon?: React.ComponentType<{ className?: string }>;
+  onSelect?: () => void;
+  /** A link (opens in this tab; Ctrl/⌘-click opens a new one). */
+  href?: string;
+  /** A checkbox entry (e.g. "Full width") when defined; `onSelect` toggles it. */
+  checked?: boolean;
+  /** A separator above this entry. */
+  separatorBefore?: boolean;
+}
 
 export interface ShellUser {
   /** The user id, shown under the name (Frappe: the email). */
@@ -19,6 +35,9 @@ export interface ShellUser {
   image?: string | null;
   onProfile: () => void;
   onLogout: () => void | Promise<void>;
+  /** 0.11.0-rc.3 (E-03), opt-in: the app's entries (e.g. My Settings, Full width, Apps, Help) between My Profile and
+   *  Log out. Labels per language (`{ en, ar }`). Only what the app passes — no Desk-only admin entry is added. */
+  menuItems?: readonly ShellUserMenuItem[];
 }
 
 export interface UserMenuProps {
@@ -33,7 +52,7 @@ export function userInitials(fullName: string): string {
 }
 
 export function UserMenu({ user, className }: UserMenuProps) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -55,6 +74,28 @@ export function UserMenu({ user, className }: UserMenuProps) {
           <UserRound className="h-4 w-4 text-muted-foreground" />
           {t("myProfile")}
         </DropdownMenuItem>
+        {(user.menuItems ?? []).map((it) => {
+          const Icon = it.icon;
+          const label = loc(it.label, language);
+          const icon = Icon ? <Icon className="h-4 w-4 text-muted-foreground" aria-hidden /> : null;
+          return (
+            <React.Fragment key={it.id}>
+              {it.separatorBefore ? <DropdownMenuSeparator /> : null}
+              {it.checked !== undefined ? (
+                <DropdownMenuCheckboxItem checked={it.checked} onCheckedChange={() => it.onSelect?.()} onSelect={(e) => e.preventDefault()} data-user-menu-item={it.id}>
+                  <span className="inline-flex items-center gap-2">{icon}{label}</span>
+                </DropdownMenuCheckboxItem>
+              ) : it.href ? (
+                <DropdownMenuItem asChild className="gap-2" data-user-menu-item={it.id}>
+                  <a href={it.href} onClick={() => it.onSelect?.()}>{icon}{label}</a>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem className="gap-2" onSelect={() => it.onSelect?.()} data-user-menu-item={it.id}>{icon}{label}</DropdownMenuItem>
+              )}
+            </React.Fragment>
+          );
+        })}
+        {user.menuItems?.length ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" onSelect={() => { void user.onLogout(); }}>
           <LogOut className="h-4 w-4" />
           {t("logOut")}
