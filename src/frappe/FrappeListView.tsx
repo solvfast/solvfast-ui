@@ -60,8 +60,9 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * Desk's Actions on the selection, in Desk's order (`list_view.js:2088-2128`): Edit, Export, Assign To, Clear
    * Assignment, Apply Assignment Rule, Add Tags, Print, Submit, Cancel, Delete, then the workflow's actions — each offered
    * only when `permissions` allow it (Export always). Turns `selectable` on. Runs next to the app's own `bulkActions`.
-   * Default (0.11.0-dev.17): on, as in Desk — every list has its row checkboxes and the Actions the user's rights allow;
-   * `false` = no Desk actions (and no checkboxes unless `selectable`).
+   * Default (0.11.0-dev.17): on, as in Desk — every list has its row checkboxes and the Actions the user's rights allow —
+   * unless the list brings its own (`bulkActions`, `renderBulkActions`, `renderActionsMenu`, 0.11.0-dev.18): then only
+   * those. `false` = no Desk actions (and no checkboxes unless `selectable`).
    * `bulk.print` passes the site's Print Settings and a background-print task subscriber; `bulk.hasWorkflow` defaults to
    * the DocType's active Workflow (`__workflow_docs`).
    *
@@ -236,7 +237,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // Customize opens Desk's Customize Form: offered to the Administrator only (owner decision 2026-12-06), not to every
   // System Manager as in Desk
   const administrator = session?.user === "Administrator" && !!f.bundle;
-  const bulkOn = bulk === false ? undefined : bulk ?? {};
+  // A list that brings its own Actions keeps only those (owner decision 2026-12-06): Desk's are the default without them
+  const ownActions = !!(rest.bulkActions || rest.renderBulkActions || rest.renderActionsMenu);
+  const bulkOn = bulk === false ? undefined : bulk ?? (ownActions ? undefined : {});
   const navEntries = ([
     ["userPermissions", menuOn.userPermissions, t("listMenuUserPermissions"), userPermissionsUrl(doctype)],
     ["rolePermissions", menuOn.rolePermissions, t("listMenuRolePermissions"), rolePermissionsUrl(doctype)],

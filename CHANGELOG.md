@@ -6,6 +6,17 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.11.0-dev.18 — the same row furniture on an app's own document lists
+
+- New `useFrappeClientList({ doctype, rows, rowKey, nameOf?, onChanged?, bulk? })` (`@solvfast/ui/frappe`): for a
+  client-mode `ListView` whose rows are documents of one DocType, the heart, each row's last modified and comment count,
+  the header count and the row checkboxes with Desk's Actions — one `frappe.desk.reportview.get` for the names on the
+  list, beside the app's own rows. `onChanged` runs after a bulk action. Spread `listProps`, render `dialogs`.
+- `ListView count`: Desk's "20 of 24" in the header's last cell for a client list (rows on the page of the rows that
+  match the search and filters).
+- `FrappeListView`: Desk's Actions are the default only when the list brings no Actions of its own (`bulkActions`,
+  `renderBulkActions`, `renderActionsMenu`); with its own it keeps only those (owner decision 2026-12-06).
+
 ## 0.11.0-dev.17 — Desk's header count, row activity and row checkboxes on every Frappe list
 
 Owner decisions 2026-12-06:

@@ -56,6 +56,9 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
   like?: ListLikeConfig<T>;
   /** Desk's header count and row activity in the last cell, before the heart (`ListTable`'s `activity`). */
   activity?: ListActivity<T>;
+  /** Desk's "20 of 24" in the header's last cell: the rows on this page of the rows matching the search and filters.
+   *  An `activity.header` wins. */
+  count?: boolean;
   onRowClick?: (row: T) => void;
   rowClassName?: (row: T) => string | undefined;
   rowActions?: RowAction<T>[];
@@ -197,9 +200,9 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
 }
 
 export function ListView<T>(props: ListViewProps<T>) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const {
-    like, activity, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
+    like, activity: activityProp, count, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
     emptyMessage, toolbarActions, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout, savedFiltersGlobal,
   } = props;
   const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
@@ -214,6 +217,10 @@ export function ListView<T>(props: ListViewProps<T>) {
     : s.visibleColumns, [s.visibleColumns, rowActions, t]);
 
   const filtered = s.activeCount > 0 || !!s.search.trim();
+  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const activity = count && !activityProp?.header && !loading
+    ? { ...activityProp, header: <span className="whitespace-nowrap text-xs font-normal normal-case tracking-normal tabular-nums" data-list-count={s.total}>{t("listCountOf").replace("{shown}", countNumber(s.rows.length)).replace("{total}", countNumber(s.total))}</span> }
+    : activityProp;
   const tableProps = {
     selectionHeader: selectable && selectionMode === "header" ? {
       count: s.selected.size, onClear: s.clearSelection,

@@ -142,6 +142,8 @@ export { selectionAfterBulk } from "./list/bulk";
 
 // P36b bulk — Desk's Actions (Submit / Cancel incl.) shared by the List and Report views
 export { useFrappeSelectionActions, uniqueNames } from "./list/useFrappeSelectionActions";
+export { useFrappeClientList } from "./list/useFrappeClientList";
+export type { FrappeClientListInput, FrappeClientList } from "./list/useFrappeClientList";
 export type { FrappeSelectionActionsInput, FrappeSelectionActions } from "./list/useFrappeSelectionActions";
 
 // P36b social — FrappeSidebarShare, FrappeSidebarLikes, FrappeComments and the share / like / comments helpers are

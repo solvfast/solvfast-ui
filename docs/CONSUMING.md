@@ -257,7 +257,10 @@ const columns: ColumnDef<Task>[] = [
   ("1 w") and comment count before the heart; the count loads beside the rows (a placeholder until it answers).
   An app's own `ListView` can put its own content there with `activity={{ header, row }}`. Every `FrappeListView` has
   row checkboxes and Desk's Actions (as the user's rights allow) unless it passes `bulk={false}`; Customize in the ⋯
-  menu is offered to the Administrator only.
+  menu is offered to the Administrator only. A list with its own Actions keeps only those.
+  An app's own document list (client `ListView`, rows from its own endpoint) gets the same with
+  `const parts = useFrappeClientList({ doctype, rows, rowKey, onChanged: refetch })` → `<ListView {...parts.listProps} …/>`
+  and `{parts.dialogs}`; any client list can show the count alone with `count`.
 
 ## 5. Table, RadioGroup, Stepper and toasts
 ```tsx
