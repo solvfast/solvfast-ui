@@ -21,7 +21,7 @@ export function RefProvider({ site, children, user = "Administrator", fullName =
 }) {
   const s = site.transport.store.session ?? { user, fullName, roles };
   return (
-    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime} {...extra}>
+    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s.user, fullName: s.fullName, roles: s.roles }} realtime={site.realtime} deniedControls="hide" {...extra}>
       {children}
     </FrappeProvider>
   );

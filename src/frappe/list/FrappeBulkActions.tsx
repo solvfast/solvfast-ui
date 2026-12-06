@@ -17,6 +17,7 @@ import { Ban, ChevronDown, Download, Pencil, Printer, Send, Shuffle, Tags, Trash
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../primitives/alert-dialog";
 import { Button } from "../../primitives/button";
+import { Denied } from "../../primitives/denied";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
 import { Input } from "../../primitives/input";
@@ -159,6 +160,8 @@ export interface FrappeBulkActionsProps<T> {
   /** Offer Export in Desk's position (the host owns the dialog). Desk offers it to everyone (`list_view.js:2092`). */
   onExport?: () => void;
   exportLabel?: string;
+  /** The export right is known to be missing: Export is offered DISABLED with this reason. */
+  exportDenied?: string;
 }
 
 /**
@@ -168,7 +171,7 @@ export interface FrappeBulkActionsProps<T> {
  * `selectionMode="header"` renders `actions` in its Actions menu; `FrappeBulkActions` renders the same as bar buttons.
  * `keys` are Frappe DOCUMENT NAMES (sent to the server), not the list's UI row keys.
  */
-export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options, onBusy, onMessage, onExport, exportLabel }: FrappeBulkActionsProps<T>) {
+export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
   const { t, language } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
@@ -179,7 +182,9 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),
     [meta.editable, options.editableFieldtypes, options.editFieldFilter]);
   // 0.11.0 final acceptance: Export needs the export right unless `exportNeedsRight: false` (listActionsMenu)
-  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: editable.length > 0, exportable: !!onExport, exportNeedsRight: options.exportNeedsRight })
+  const kinds = listActionsMenu({ permissions: options.permissions, isSubmittable: meta.isSubmittable, hasWorkflow: !!options.hasWorkflow, allowEdit: !!options.allowEdit, hasEditableFields: editable.length > 0, exportable: !!onExport,
+    // dev.15: the export right known to be missing (`exportDenied`) ⇒ Export stays in the menu, disabled with the reason
+    exportNeedsRight: exportDenied ? false : options.exportNeedsRight })
     .filter((k) => !options.only || options.only.includes(k))
     .filter((k) => !options.exclude?.includes(k))
     .filter((k) => { const r = options.rights?.[k]; return !r || permitted(options.permissions, r); });
@@ -371,7 +376,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const eligible = (k: ListActionKind) => k === "export" || !keys.length || targetsFor(k).names.length > 0;
   const actions: BulkAction<T>[] = kinds.filter((k) => k !== "workflow").map((k) => ({
     key: k, label: labelOf(k), icon: ICON[k], tone: k === "delete" ? "destructive" : "default", group: k === "delete" ? "delete" : "main",
-    hidden: () => !eligible(k), disabled: () => !!busy, run: () => trigger(k),
+    hidden: () => !eligible(k), disabled: () => (k === "export" && exportDenied ? exportDenied : !!busy), run: () => trigger(k),
   }));
   // Desk appends the workflow's actions to the menu (list_view.js:163-168) and asks the server for them on every opening.
   // 0.11.0 final acceptance (owner task §5.2/§5.6, the reported Lifecycle Actions defect in list form): the server's answer
@@ -507,9 +512,11 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
           );
         }
         return (
-          <Button key={k} size="sm" variant={k === "delete" ? "destructive" : "outline"} className="gap-1.5" loading={busy === k} disabled={!!busy} onClick={() => trigger(k)}>
-            <Icon className="h-4 w-4" /> {labelOf(k)}
-          </Button>
+          <Denied key={k} reason={k === "export" ? props.exportDenied : undefined}>
+            <Button size="sm" variant={k === "delete" ? "destructive" : "outline"} className="gap-1.5" loading={busy === k} disabled={!!busy} onClick={() => trigger(k)}>
+              <Icon className="h-4 w-4" /> {labelOf(k)}
+            </Button>
+          </Denied>
         );
       })}
       {dialogs}

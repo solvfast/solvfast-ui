@@ -28,7 +28,7 @@ beforeAll(() => {
 afterEach(() => cleanup());
 
 const T = "2026-11-10 09:00:00.000000";
-const ALL: DocPerm[] = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1 }];
+const ALL: DocPerm[] = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1 }, { role: "Agent", permlevel: 0, read: 1 }];
 const REGISTRY: DocTypeMeta = {
   name: "Ticket Type", autoname: "field:type_name", title_field: "type_name", permissions: ALL,
   fields: [
@@ -82,11 +82,11 @@ function site(registry: DocTypeMeta = REGISTRY) {
   return { t, client: createFrappeClient({ transport: t }) };
 }
 type Site = ReturnType<typeof site>;
-function mount(s: Site, ui: React.ReactElement, language: "en" | "ar" = "en") {
+function mount(s: Site, ui: React.ReactElement, language: "en" | "ar" = "en", session: { user: string; roles?: string[] } = { user: "Administrator", roles: ["System Manager"] }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <FrappeProvider client={s.client} queryClient={qc} session={{ user: "Administrator", roles: ["System Manager"] }}>
+      <FrappeProvider client={s.client} queryClient={qc} session={session}>
         <ThemeProvider defaultLanguage={language} storageKeys={null}>{ui}</ThemeProvider>
       </FrappeProvider>
     </QueryClientProvider>,
@@ -184,6 +184,17 @@ describe("FAM.screens — the Frappe family screens (SIMULATED)", () => {
     mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={() => {}} canCreate={() => undefined} />);
     expect(await screen.findByText("Choose a type to see its fields")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: /Booking Reference/ })).toBeNull();
+  });
+
+  it("FAM.screens.4d (dev.16, unified) the host offers a type whose DocType refuses create → Create shown disabled with the reason", async () => {
+    const onCreated = vi.fn();
+    mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={onCreated} canCreate={() => true} />, "en", { user: "agent@x.org", roles: ["Agent"] });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create" }).closest("[data-denied]")).not.toBeNull(), { timeout: 3000 });
+    const b = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    expect(b.closest("[data-denied]")!.getAttribute("title")).toBe("You don't have permission to create Refund Request");
+    fireEvent.click(b);
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it("FAM.screens.10 the type is a link field: typing searches the types (either language), picking chooses, clearing empties", async () => {

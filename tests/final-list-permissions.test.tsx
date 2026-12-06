@@ -61,7 +61,7 @@ interface MountOpts { roles?: string[]; meta?: Record<string, unknown>; props?: 
 function tree(client: ReturnType<typeof createFrappeClient>, qc: QueryClient, roles: string[] | undefined, props: Partial<React.ComponentProps<typeof FrappeListView>>, doctype = "ToDo") {
   return (
     <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
-      <QueryClientProvider client={qc}><FrappeProvider client={client} session={roles ? { user: "u@x.com", roles } : undefined}>
+      <QueryClientProvider client={qc}><FrappeProvider client={client} session={roles ? { user: "u@x.com", roles } : undefined} deniedControls="hide">
         <FrappeListView doctype={doctype} storage={null} bulk={{}} {...props} />
       </FrappeProvider></QueryClientProvider>
     </ThemeProvider>
@@ -387,7 +387,7 @@ describe("FINAL-LIST FrappeKanbanView: Add card needs create; moves need write",
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
-        <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "u@x.com", roles }}>
+        <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "u@x.com", roles }} deniedControls="hide">
           <FrappeKanbanView doctype="ToDo" groupBy="status" onAddCard={() => {}} />
         </FrappeProvider></QueryClientProvider>
       </ThemeProvider>,

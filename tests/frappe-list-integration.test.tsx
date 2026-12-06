@@ -116,7 +116,7 @@ describe("P35 integration — FrappeListView create → Quick Entry / full form 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("LV.G1 negative: an app render / onCreate still wins, and a Reader (no create right) gets no Add button", async () => {
+  it("LV.G1 negative: an app render / onCreate still wins, and a Reader (no create right) sees Add disabled with the reason", async () => {
     const t = site();
     const onCreate = vi.fn();
     mount(t, { create: {}, onCreate });
@@ -126,7 +126,9 @@ describe("P35 integration — FrappeListView create → Quick Entry / full form 
     cleanup();
     mount(site(), { create: {} }, { user: "r@x.com", roles: ["Reader"] });
     await screen.findByText("First");
-    expect(screen.queryByTestId("sf-list-add")).toBeNull();
+    const add = screen.getByTestId("sf-list-add") as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(add.closest("[data-denied]")?.getAttribute("title")).toMatch(/^You don't have permission to create /);
   });
 
   it("LV.H0 onQueryStateChange reports the applied filters and sort", async () => {

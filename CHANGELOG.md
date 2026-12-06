@@ -13,8 +13,29 @@ action menus, touch-target and overflow fixes, duplicate logic consolidated, the
 0.10.0: **210 exports + 269 props added, 0 removed**; nothing removed against rc.5 (4a99cea), dev.14 (2464d86) or the first
 0.11.0 cut (19cd16e; +15 exports, +2 props).
 
+### Unified with dev.15 and dev.16 (2026-12-06)
+The colleague's dev.15 / dev.16 commits on `main` are merged in (both histories kept). One rule for the controls they
+cover — `FrappeListView` "Add {DocType}", Import and Export (⋯ menu, Actions menu, selection bar); `FrappeForm` /
+`SayrRecordPage` Save, the record's Edit and each section's Edit; `FrappeRecordMenu` Duplicate, Rename and Delete;
+`FrappeNewFamilyRecord` Create; `ListView permissions.create`:
+- **Rights unknown** (no `session.roles`, meta or the saved document's docinfo still loading or failed): not offered —
+  0.11.0's fail-closed rule. This is stricter than dev.15/16, which still offered Export when rights were unknown.
+- **Rights known and refused:** shown **disabled**, with a lock or `title` and the reason (dev.15/16, owner decision
+  2026-12-06). A disabled control runs nothing; the server's checks are unchanged.
+- **Rights known and allowed:** offered.
+- **One switch for both behaviours:** `FrappeProvider deniedControls` — `"disable"` (default, dev.15/16) or `"hide"`
+  (0.11.0 final acceptance: a known refusal is not rendered either). Nested providers inherit it; `useDeniedControls()`
+  reads it (`@solvfast/ui/frappe`, with the `DeniedControls` type). The Showcase reference pages use `"hide"`.
+  Apps on dev.15/16 need no change. Per-control opt-outs stay: `create={false}`, `menu={{ import: false, export: false }}`,
+  `FrappeRecordMenu exclude` / `permissions` without `known: true`. `create.canCreate: false` (rc.4) counts as a known
+  refusal; `bulk.exportNeedsRight: false` keeps Desk's unconditional selection Export.
+- A Reader whose only selection action would be a refused Export gets no checkboxes (nothing could be done); Export
+  and Import stay, disabled, in the ⋯ menu. `FrappeNewFamilyRecord` still offers only the types the user may create
+  (0.11.0 final); a type the host's `canCreate` offers but whose DocType refuses create gets Create disabled (dev.16).
+- Every other action keeps 0.11.0's rule: an unauthorized action is not rendered.
+
 ### Permissions (fail closed)
-- **An unauthorized action is not rendered** — no button, menu item, separator, group, trigger, bar, row/card action or keyboard
+- **An unauthorized action is not rendered** (except the known-refused controls listed above, shown disabled) — no button, menu item, separator, group, trigger, bar, row/card action or keyboard
   shortcut — on desktop, phone sheets and overflow menus. No "No actions available" placeholders for a permission reason.
   New: `visibleActions`, `hasVisibleActions`, `isActionAllowed`, `isActionSeparator` (`@solvfast/ui`); `permitted`,
   `onlyPermitted`, `hasPermittedActions`, `usePermissions().permitted` (`@solvfast/ui/frappe`); optional `permitted` / `hidden`
@@ -129,6 +150,28 @@ Where the two lines did the same thing, one implementation remains:
 - **Words:** dev.11's `feShowTraceback` / `feCopied` duplicated rc.1's keys — rc.1's wording is kept (one definition);
   dev.12's "no Frappe terms" view reasons keep rc.4's G-13 wording where both changed the same key.
 - `<main>` keeps rc.4's "no overflow mask" (the dev line still carried `overflow-x-hidden` from dev.6).
+
+### 0.11.0-dev.16 — the record menu and the family Create follow the same rule
+
+- `FrappeRecordMenu` / `FrappeForm` menu: with the rights known, Duplicate, Rename and Delete the user may not use stay
+  in the menu, **disabled** with a lock and the reason ("You don't have permission to delete this record", …) instead
+  of being left out. Rights unknown: left out, as before.
+- `FrappeNewFamilyRecord`: no create right on the chosen type's DocType → Create shown disabled with "You don't have
+  permission to create {type}".
+- Additive: `RecordMenuItem.denied`, `FormMenuInput.known`, `FormMenuEntry.deniedRight`,
+  `FrappeRecordMenu permissions.known`.
+
+### 0.11.0-dev.15 — controls the user may not use are shown disabled, with the reason
+
+Owner decision 2026-12-06 (reverses Phase 27 #1 "Export always offered" and the hiding of Add / Save):
+- `FrappeListView`: with the user's rights known and refused, "Add {DocType}" stays, **disabled** with "You don't have
+  permission to create {DocType}"; Export (menu, Actions menu, selection bar) and Import are disabled with their reason
+  instead of offered or hidden. Rights unknown (no `session.roles`): as before.
+- `FrappeForm` / `SayrRecordPage`: no write right → Save, the record's Edit and each section's Edit are shown disabled
+  with "You don't have permission to change this record" instead of hidden.
+- New, additive: `Denied` (wraps a control: disabled + the reason, focusable), `ListView permissions` (`create: false`
+  disables `primaryAction` and the empty-state actions), `useCan(doctype)` in `@solvfast/ui/frappe`
+  (`can(ptype)`, `known`, `denied(ptype, reason)`), `FrappeBulkActions exportDenied`.
 
 ### 0.11.0-dev.14 — crumbs for an app's own shell
 

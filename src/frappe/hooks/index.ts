@@ -3,5 +3,7 @@ export { useMetaBundle, useDoc, useDocInfo, useRefreshDoc, META_STALE_MS, DOC_ST
 export { useSaveDoc, useDocAction } from "./useDocMutations";
 export type { SaveDocVars, DocActions, CancelVars, RemoveVars, RenameVars, RunMethodVars, WorkflowVars, AssignVars, UnassignVars, AddCommentVars, CommentVars } from "./useDocMutations";
 export { usePermissions } from "./usePermissions";
+export { useCan } from "./useCan";
+export type { CanResult } from "./useCan";
 export type { PermissionsResult } from "./usePermissions";
 export { useRealtimeInvalidation } from "./useRealtime";

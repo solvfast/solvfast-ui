@@ -7,7 +7,7 @@
  * caller's error, never a success the server did not give.
  */
 import * as React from "react";
-import { Loader2, MoreHorizontal } from "lucide-react";
+import { Loader2, Lock, MoreHorizontal } from "lucide-react";
 import { Button, buttonVariants } from "../primitives/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
@@ -34,6 +34,8 @@ export interface RecordMenuItem {
   disabled?: boolean;
   /** Why the item is disabled (the item's title). */
   disabledReason?: string;
+  /** The user lacks the right (0.11.0-dev.16): with `disabled`, shown with a lock and the reason read out. */
+  denied?: boolean;
   hidden?: boolean;
   /** 0.11.0: the effective permission for this item — only `true` draws it (`visibleActions`); leave it out when the
    *  host already resolved it. A menu whose every item is unpermitted renders no trigger. */
@@ -199,9 +201,11 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
               {gi > 0 && <DropdownMenuSeparator />}
               {g.map((it) => (
                 <DropdownMenuItem key={it.id} data-item={it.id} disabled={it.disabled} title={it.disabled ? it.disabledReason : undefined}
+                  data-denied={it.disabled && it.denied ? (it.disabledReason ?? "") : undefined}
                   className={it.destructive ? "text-destructive focus:text-destructive" : undefined} onSelect={() => choose(it)}>
                   {it.icon}
                   <span>{it.label}</span>
+                  {it.disabled && it.denied ? <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden />{it.disabledReason ? <span className="sr-only">{it.disabledReason}</span> : null}</> : null}
                   {it.shortcut ? <DropdownMenuShortcut dir={shortcutDir === "ltr" ? "ltr" : undefined}>{it.shortcut}</DropdownMenuShortcut> : null}
                 </DropdownMenuItem>
               ))}

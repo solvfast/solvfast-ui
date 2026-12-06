@@ -55,7 +55,7 @@ export function SayrRecordVariant({ site, options, push }: { site: SayrSite; opt
   // railExtras: undefined keeps SayrRecordDemo's default (all on); {} turns every extra off
   const { railExtras, ...rest } = props;
   return (
-    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s?.user ?? "Administrator", fullName: s?.fullName ?? "Administrator", roles: s?.roles ?? ["System Manager", "All"] }}>
+    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s?.user ?? "Administrator", fullName: s?.fullName ?? "Administrator", roles: s?.roles ?? ["System Manager", "All"] }} deniedControls="hide">
       <div data-testid="ref-record-sayr" data-record-variant="sayr">
         <SayrRecordDemo push={push} railStorageKey="sfui-showcase-record-sayr-rail" {...rest} {...(railExtras ? { railExtras } : {})} />
       </div>

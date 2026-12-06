@@ -4,9 +4,9 @@
  */
 export { createFrappeClient, FrappeError, toFrappeError, frappeResponseError } from "./client";
 export type { FrappeClient, FrappeClientOptions, FrappeTransport, FrappeResponse, DocField, DocMeta, GetListArgs, FrappeFilesTransport, DownloadedFile, UploadFileOptions } from "./client";
-export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
+export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useDeniedControls, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
 export { guestNow } from "./FrappeProvider";
-export type { FrappeProviderProps, FrappeSettings } from "./FrappeProvider";
+export type { DeniedControls, FrappeProviderProps, FrappeSettings } from "./FrappeProvider";
 export { useFrappeMeta, useFrappeList, frappeLinkSearch, invalidateFrappeList } from "./useFrappeList";
 export type { FrappeListOptions } from "./useFrappeList";
 export { FrappeListView } from "./FrappeListView";

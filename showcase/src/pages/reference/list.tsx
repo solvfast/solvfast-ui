@@ -38,7 +38,7 @@ import "@solvfast/ui/full.css";`;
 
 const PROVIDER = `<ThemeProvider>                                                     // theme, language, RTL
   <NavigationProvider adapter={createBrowserNavigationAdapter()}>   // or createRouterNavigationAdapter({ navigate }) — once, at the app root
-    <FrappeProvider client={createFrappeClient({ baseUrl })} session={{ user, fullName, roles }} realtime={socketPort}>
+    <FrappeProvider client={createFrappeClient({ baseUrl })} session={{ user, fullName, roles }} realtime={socketPort} deniedControls="hide">
       {app}                                                         // roles decide every right; unknown roles → actions hidden
     </FrappeProvider>
   </NavigationProvider>

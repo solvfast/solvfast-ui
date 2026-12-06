@@ -15,12 +15,14 @@ import { cn } from "../../lib/cn";
 import type { FrappeDoc, FrappeDocField } from "../contract";
 import type { FormController } from "../form/events";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
-import { useFrappeApi, useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeApi, useFrappeSettings } from "../FrappeProvider";
 import { useQueries } from "@tanstack/react-query";
 import { frappeKeys, type MetaBundle } from "../contract";
 import { META_STALE_MS } from "../hooks/useDoc";
 import { buildDocPermissions, permissionsKnown } from "../services/permissions";
 import { useFamilyTypes, type FamilyDescriptor, type FamilyType } from "./family";
+import { Denied } from "../../primitives/denied";
+import { useCan } from "../hooks/useCan";
 
 export interface FrappeNewFamilyRecordLabels {
   type: Localized;
@@ -113,6 +115,11 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   const [step, setStep] = React.useState(0);
   const form = React.useRef<FormController | null>(null);
   const type = types.data?.find((x) => x.name === typeName);
+  // 0.11.0-dev.16: Create stays visible, disabled with the reason, when the chosen type's DocType refuses `create`
+  const canType = useCan(type?.doctype);
+  // the provider's `deniedControls: "hide"` (0.11.0 final acceptance): a known refusal leaves Create out instead
+  const hideDenied = useDeniedControls() === "hide";
+  const createDenied = type ? canType.denied("create", t("listNoCreateRight").replace("{doctype}", loc(type.label, language) || type.name)) : undefined;
   // A wizard type walks its form's tabs as ordered steps; otherwise its fields are one list.
   const wizard = !!type?.wizard;
   // Until the form has reported its tabs the steps are unknown: Next waits rather than Create showing early.
@@ -153,8 +160,8 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   const actionButtons = !types.data?.length ? null : (
     <div className="flex items-center gap-2">
       {wizard && step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}>{L("back", "famBack")}</Button>}
-      {last ? (
-        <Button onClick={create} disabled={!type || saving} className={createClassName}>{L("create", "famCreate")}</Button>
+      {last ? (createDenied && hideDenied ? null :
+        <Denied reason={createDenied}><Button onClick={create} disabled={!type || saving} className={createClassName}>{L("create", "famCreate")}</Button></Denied>
       ) : (
         <Button onClick={() => setStep(step + 1)} disabled={steps.length === 0} className={createClassName}>{L("next", "famNext")}</Button>
       )}

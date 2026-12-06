@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useIsPhone } from "../theme/breakpoints";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../primitives/alert-dialog";
 import { Button } from "../primitives/button";
+import { Denied } from "../primitives/denied";
 import { Input } from "../primitives/input";
 import { cn } from "../lib/cn";
 import { loc, type Localized } from "../lib/localized";
@@ -86,6 +87,13 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
    * toggle_actions_menu_button, list_view.js:590-598, called from on_row_checked :1634 whatever the menu holds).
    */
   primaryAction?: React.ReactNode;
+  /**
+   * What the user may do here. `create: false` shows `primaryAction`, `emptyAction` and `emptyFilteredAction` DISABLED
+   * with the reason (`createDeniedReason`, default "You don't have permission to create") instead of usable — the
+   * control stays visible so the user sees it exists. Omitted / `true` / unknown = as given. Source-agnostic: a Frappe
+   * list fills it from the DocType rights (`useCan`), an app from its own rules.
+   */
+  permissions?: { create?: boolean; createDeniedReason?: string };
   /**
    * Where a selection's actions live.
    * - `"header"` (default since 0.7.0 — Frappe Desk's own layout, owner decision P36): no extra row. While rows are
@@ -220,8 +228,9 @@ export function ListView<T>(props: ListViewProps<T>) {
   const { t } = useLocale();
   const {
     like, onRowClick, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
-    emptyMessage, toolbarActions, toolbarLeading, primaryAction, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true,
+    emptyMessage, toolbarActions, toolbarLeading, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true,
   } = props;
+  const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
   const phone = useIsPhone();
   const compact = phone && phoneControls;
   const [sheetOpen, setSheetOpen] = React.useState(false);
@@ -256,7 +265,7 @@ export function ListView<T>(props: ListViewProps<T>) {
         {emptyFilteredAction ? (
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Button variant="outline" size="sm" onClick={() => { s.setQuery(EMPTY_QUERY); s.setSearch(""); }}>{t("listClearFilters")}</Button>
-            <Button size="sm" onClick={emptyFilteredAction.onClick}>{emptyFilteredAction.label}</Button>
+            <Denied reason={createDenied}><Button size="sm" onClick={emptyFilteredAction.onClick}>{emptyFilteredAction.label}</Button></Denied>
           </div>
         ) : <Button variant="outline" size="sm" onClick={() => { s.setQuery(EMPTY_QUERY); s.setSearch(""); }}>{t("listClearFilters")}</Button>}
       </div>
@@ -265,7 +274,7 @@ export function ListView<T>(props: ListViewProps<T>) {
         {emptyIllustration ? <div aria-hidden data-empty-illustration="">{emptyIllustration}</div> : null}
         <span>{emptyMessage ?? t("noData")}</span>
         {emptyDescription ? <span className="max-w-md text-xs text-muted-foreground" data-empty-description="">{emptyDescription}</span> : null}
-        {emptyAction && <Button size="sm" onClick={emptyAction.onClick}>{emptyAction.label}</Button>}
+        {emptyAction && <Denied reason={createDenied}><Button size="sm" onClick={emptyAction.onClick}>{emptyAction.label}</Button></Denied>}
       </div>
     ),
   };
@@ -321,7 +330,7 @@ export function ListView<T>(props: ListViewProps<T>) {
             {hasActions
               ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
                   extra={menu.extra} />
-              : primaryAction ? <div className="shrink-0 [&_button]:min-h-11" data-list-primary="">{primaryAction}</div> : null}
+              : primaryAction ? <div className="shrink-0 [&_button]:min-h-11" data-list-primary=""><Denied reason={createDenied}>{primaryAction}</Denied></div> : null}
           </div>
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto" data-testid="sf-list-sheet">
@@ -386,7 +395,7 @@ export function ListView<T>(props: ListViewProps<T>) {
           {hasActions
             ? <ListActionsMenu actions={bulkActions} ctx={actionCtx} label={actionsLabel} onOpenChange={onActionsOpenChange}
                 extra={menu.extra} />
-            : primaryAction}
+            : <Denied reason={createDenied}>{primaryAction}</Denied>}
         </div>
       </div>
       )}

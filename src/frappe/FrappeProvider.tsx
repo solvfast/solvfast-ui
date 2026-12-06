@@ -54,13 +54,24 @@ export interface FrappeSettings {
   /** 0.11.0-rc.1 (GAP-04): the provider's realtime port (`FrappeProvider realtime`), the default of every list and form
    *  below that is given none. */
   realtime?: RealtimePort;
+  /** 0.11.0 (unified with dev.15/16): how controls the user is KNOWN not to be allowed to use are shown — see
+   *  `FrappeProvider deniedControls`. Resolved: this provider's, else an outer provider's, else "disable". */
+  deniedControls?: DeniedControls;
 }
+/** `"disable"`: shown disabled with the reason (dev.15/16, the default). `"hide"`: not rendered (0.11.0 final acceptance). */
+export type DeniedControls = "disable" | "hide";
 const SettingsContext = React.createContext<FrappeSettings>({});
 const EMPTY: FormatContext = {};
 
 /** Session, translations and format settings given to the nearest FrappeProvider (none by default). */
 export function useFrappeSettings(): FrappeSettings {
   return React.useContext(SettingsContext);
+}
+
+/** The provider's `deniedControls` ("disable" unless a provider says "hide"): the one switch every built-in control the
+ *  user is known not to be allowed to use follows. Rights unknown are never affected (nothing is offered then). */
+export function useDeniedControls(): DeniedControls {
+  return React.useContext(SettingsContext).deniedControls ?? "disable";
 }
 
 /** The FormatContext for `formatValue` from the provider (`formatContext` prop), or {} (Frappe's defaults). */
@@ -136,6 +147,15 @@ export interface FrappeProviderProps {
    * Default: an outer provider's, else no one (a behaviour change from rc.1/rc.2, where `developerMode` alone sufficed).
    */
   canSeeTraceback?: boolean | "system-manager" | { roles: readonly string[] } | ((session: FrappeSession | undefined) => boolean);
+  /**
+   * 0.11.0 (unified with dev.15/16): how the built-in controls the user is KNOWN not to be allowed to use are shown —
+   * `FrappeListView` Add / Import / Export (⋯ menu, Actions, selection bar), `FrappeForm` / `SayrRecordPage` Save and Edit,
+   * `FrappeRecordMenu` Duplicate / Rename / Delete, `FrappeNewFamilyRecord` Create. `"disable"` (default, dev.15/16):
+   * visible, disabled, with the reason. `"hide"` (0.11.0 final acceptance): not rendered. Rights unknown: never offered,
+   * in either mode. A disabled control runs nothing; the server still checks every request. Default: an outer
+   * provider's, else "disable".
+   */
+  deniedControls?: DeniedControls;
   /** 0.11.0-rc.4 (DSGAPS R-L3): business names of DocTypes for error states below (`FrappeDoctypeNames`) — explicit
    *  `doctypeLabels` (internal → shown) and/or `doctypeNames` shown by their translation. Set once per app. */
   doctypeLabels?: Readonly<Record<string, string>>;
@@ -183,7 +203,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -213,8 +233,9 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       userDefaults: userDefaults === false ? undefined : userDefaults ?? boot?.userDefaults ?? outer.userDefaults,
       ...((developerMode ?? outer.developerMode) ? { developerMode: true } : {}),
       ...((realtime ?? outer.realtime) ? { realtime: realtime ?? outer.realtime } : {}),
+      ...((deniedControls ?? outer.deniedControls) ? { deniedControls: deniedControls ?? outer.deniedControls } : {}),
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;

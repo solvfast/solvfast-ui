@@ -24,7 +24,7 @@ import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { Messages } from "../../theme/messages";
 import type { DocInfo, FrappeDoc, MetaBundle, PermType } from "../contract";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeSettings } from "../FrappeProvider";
 import { useFrappeMessages } from "../feedback/messages";
 import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { copyDoc } from "../form/model/copy";
@@ -46,7 +46,7 @@ export interface FrappeRecordMenuProps {
   /** The form has unsaved changes (Reload asks first; Print warns). */
   dirty?: boolean;
   /** Rights. Default: `usePermissions(bundle, doc, docinfo)`. */
-  permissions?: { can(ptype: PermType): boolean };
+  permissions?: { can(ptype: PermType): boolean; /** true: entries the user may not use show disabled (default: left out). */ known?: boolean };
   printSettings?: PrintSettingsInput;
   onDuplicate?: (copy: FrappeDoc) => void;
   onRenamed?: (newName: string) => void;
@@ -122,6 +122,11 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   // it loads or after it failed, the role rows alone grant nothing here
   const docinfoKnown = !!doc.__islocal || !!info.data;
   const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && own.can(p, level));
+  // dev.16: rights KNOWN ⇒ an entry the user may not use is shown disabled with the reason; unknown (no roles, or the
+  // docinfo still loading / failed) ⇒ left out, as before. A host's `permissions` says so with `known: true`.
+  // the provider's `deniedControls: "hide"` keeps them left out (0.11.0 final acceptance)
+  const deniedShown = useDeniedControls() === "disable";
+  const known = deniedShown && (props.permissions ? props.permissions.known === true : own.known && docinfoKnown);
   const [dialog, setDialog] = React.useState<null | "rename" | "print" | "email" | "remind">(null);
   const [notice, setNotice] = React.useState("");
   const messages = useFrappeMessages();
@@ -129,7 +134,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
 
   const customizeTarget = props.menuTargets ? resolveMenuTarget(props.menuTargets.customize, meta.name) : null;
   const entries = formMenuItems({
-    meta, doc, can, dirty, printSettings, roles, exclude,
+    meta, doc, can, dirty, printSettings, roles, exclude, known,
     undo: props.undo ? { canUndo: props.undo.canUndo, canRedo: props.undo.canRedo } : undefined,
     has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew, customize: !props.menuTargets || !!customizeTarget },
   });
@@ -190,6 +195,8 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
     ...entries.map((e): RecordMenuItem => ({
       id: e.id, group: e.group, shortcut: e.shortcut, destructive: e.destructive, disabled: e.disabled,
       // rc.4 (app request): the DocType's name in the UI language (the provider's translations), as the Export dialog does
+      denied: !!e.deniedRight,
+      disabledReason: e.deniedRight === "delete" ? t("rpNoDeleteRight") : e.deniedRight === "create" ? t("listNoCreateRight").replace("{doctype}", tr(meta.name, null)) : e.deniedRight ? t("rpNoWriteRight") : undefined,
       label: e.id === "new" ? fmt(t("r35New"), tr(meta.name, null)) : t(LABEL[e.id]),
       confirm: !e.confirm ? undefined
         : e.id === "delete" ? { title: fmt(t("r35DeleteConfirm"), deleteTitle), body: t("r35ConfirmBody"), confirmLabel: t("r35Delete") }

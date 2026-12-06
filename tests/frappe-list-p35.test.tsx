@@ -180,9 +180,14 @@ describe("LV.G1 / LV.G2 Add {DocType} and the empty-state create, gated by the c
     expect(screen.queryByTestId("sf-list-add")).toBeNull();
   });
 
-  it("LV.G1 negative controls: a read-only role, unknown roles and create={false} see no Add button", async () => {
+  it("LV.G1 negative controls: a read-only role sees Add DISABLED with the reason; unknown roles and create={false} see none", async () => {
+    mountSim(simBackend(), { create: { onCreate: () => {} } } as never, { user: "r@x.com", roles: ["Reader"] } as Session);
+    await waitFor(() => expect(bodyRows()).toHaveLength(4));
+    const add = screen.getByTestId("sf-list-add") as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(add.closest("[data-denied]")?.getAttribute("title")).toBe("You don't have permission to create Memo");
+    cleanup();
     for (const [session, props] of [
-      [{ user: "r@x.com", roles: ["Reader"] }, { create: { onCreate: () => {} } }],
       [{ user: "r@x.com" }, { create: { onCreate: () => {} } }],
       [{ user: "u@x.com", roles: ["System Manager"] }, { create: false as const, onCreate: () => {} }],
     ] as const) {
@@ -635,8 +640,9 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
     ] as const) {
       mountSim(simBackend(), props as never, session as Session);
       await waitFor(() => expect(bodyRows()).toHaveLength(4));
-      // 0.11.0 final: a user for whom NO entry is authorized gets no menu trigger at all (Export needs its right now)
-      if (!("menu" in props)) { expect(screen.queryByTestId("sf-list-menu")).toBeNull(); cleanup(); continue; }
+      // 0.11.0 unified: rights unknown → no menu trigger at all (fail closed); a known Reader gets the menu with Export
+      // disabled (dev.15) — and still none of the System-Manager entries
+      if (!("menu" in props) && !("roles" in session)) { expect(screen.queryByTestId("sf-list-menu")).toBeNull(); cleanup(); continue; }
       const items = await menuItems();
       expect(items).not.toContain(t("listMenuUserPermissions"));
       if (!("menu" in props)) expect(items).not.toContain(t("listMenuListSettings"));

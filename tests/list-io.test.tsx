@@ -272,15 +272,22 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  // 0.11.0 final acceptance (owner task §5.2, Lead-confirmed): Export is offered only with `canExport` — this REVERSES owner
-  // decision Phase 27 #1 (Desk's unconditional entry, list_view.js:2075-2092). The server's exporter requires the same
-  // right (data_import/exporter.py:116-126 → permissions.can_export).
-  it("a read-only role (no export / import right) gets NO list menu, no Export in the selection and no checkboxes; unknown roles: the same (fail closed)", async () => {
+  // 0.11.0 unified (final acceptance §5.2 + dev.15 owner decision 2026-12-06): Export needs `canExport`, as the server's
+  // exporter does (data_import/exporter.py:116-126 → permissions.can_export). Rights KNOWN and refused → Export and Import
+  // stay in the ⋯ menu, DISABLED with the reason; no checkboxes (nothing could be done with a selection); rights unknown →
+  // nothing offered (fail closed).
+  it("a read-only role (no export / import right) sees Export and Import disabled with the reason and gets no checkboxes; unknown roles: no menu (fail closed)", async () => {
     const { unmount } = mountList(["Guest"], META(), { onImport: vi.fn(), selectable: true });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull(); // the trigger itself: every entry is unauthorized
+    openMenu("More actions");
+    const exp = screen.getByRole("menuitem", { name: /^\s*Export/ });
+    expect(exp.getAttribute("aria-disabled")).toBe("true");
+    expect(exp.getAttribute("data-denied")).toBe("You don't have permission to export ToDo");
+    const imp = screen.getByRole("menuitem", { name: /Import/ });
+    expect(imp.getAttribute("aria-disabled")).toBe("true");
+    expect(imp.getAttribute("data-denied")).toBe("You don't have permission to import ToDo");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
     unmount();
     mountList(undefined, META(), { bulk: {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -288,8 +295,8 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
-  it("menu={{ export: false }} (or an app's own canExport) still hides Export; menu={false} removes the menu", async () => {
-    const { unmount } = mountList(["Guest"], META(), { menu: { export: canExport(["Guest"], rolePermissions(PERMS as never, ["Guest"]).levels[0]) } });
+  it("menu={{ export: false, import: false }} (or an app's own canExport) still hides them; menu={false} removes the menu", async () => {
+    const { unmount } = mountList(["Guest"], META(), { menu: { import: false, export: canExport(["Guest"], rolePermissions(PERMS as never, ["Guest"]).levels[0]) } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     unmount();
@@ -301,13 +308,16 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
   it("Import is hidden when the DocType has allow_import = 0, even for a role with the import right; an importer without the export right gets no Export (0.11.0 final)", async () => {
     const { unmount } = mountList(["Importer"], META({ allow_import: 0 }), { onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull(); // nothing left in the menu: no trigger
+    openMenu("More actions");
+    expect(screen.queryByRole("menuitem", { name: /Import/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^\s*Export/ }).getAttribute("aria-disabled")).toBe("true"); // no export right
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     unmount();
     mountList(["Importer"], META(), { onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
-    expect(screen.getByRole("menuitem", { name: /Import/ })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Import/ }).getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^\s*Export/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("Import without onImport navigates to Desk's Data Import LIST filtered on the DocType (set_route('list','data-import',{reference_doctype}))", async () => {
@@ -350,8 +360,8 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     const { mock } = mountList(["Exporter"], META(), { onImport: vi.fn(), selectable: true }, undefined, files);
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
-    expect(screen.queryByRole("menuitem", { name: /Import/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Import/ }).getAttribute("aria-disabled")).toBe("true"); // no import right
+    expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ }).getAttribute("aria-disabled")).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     fireEvent.click(screen.getAllByRole("checkbox")[2]);
@@ -506,11 +516,11 @@ describe("FrappeListView wiring (Phase 27 Lead): report-view export entry and th
     expect(screen.queryByRole("menuitem", { name: /Export as report/ })).toBeNull();
     expect(screen.getByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeTruthy();
   });
-  it("a role without the export right sees neither the list Export nor the report-view export (0.11.0 final)", async () => {
+  it("a role without the export right sees the list Export disabled and no report-view export", async () => {
     mountList(["Importer"], META(), { menu: { reportExport: true }, onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     openMenu("More actions");
-    expect(screen.queryByRole("menuitem", { name: /^\s*Export\s*$/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^\s*Export/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByRole("menuitem", { name: /Export as report/ })).toBeNull();
   });
   it("roles unknown: no Export of either kind (rule 9, fail closed) — no menu at all", async () => {

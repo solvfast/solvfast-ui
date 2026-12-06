@@ -18,7 +18,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const PERMS = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1 }, { role: "Reader", permlevel: 0, read: 1 }];
 
-function mountList(roles: string[], props: Record<string, unknown>) {
+function mountList(roles: string[], props: Record<string, unknown>, deniedControls?: "disable" | "hide") {
   const mock = createMockFrappe();
   const transport: FrappeTransport = async (m, a) => {
     if (m === "frappe.desk.form.load.getdoctype") return { docs: [{ ...TODO_META, permissions: PERMS }], user_settings: "{}" } as never;
@@ -27,24 +27,35 @@ function mountList(roles: string[], props: Record<string, unknown>) {
   };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
-    <FrappeProvider client={createFrappeClient({ transport })} session={{ user: "u@x.com", roles }}><FrappeListView doctype="ToDo" storage={null} {...props} /></FrappeProvider>
+    <FrappeProvider client={createFrappeClient({ transport })} session={{ user: "u@x.com", roles }} deniedControls={deniedControls}><FrappeListView doctype="ToDo" storage={null} {...props} /></FrappeProvider>
   </QueryClientProvider></ThemeProvider>);
   return mock;
 }
 const rows = () => [...document.querySelectorAll("tbody tr")].filter((tr) => tr.querySelectorAll("td").length > 1 && !tr.hasAttribute("aria-hidden"));
 
 describe("R-L2 create.canCreate replaces the DocType's create right", () => {
-  it("a Reader gets no Add button by default; canCreate: true offers it; canCreate: false hides it for a System Manager", async () => {
+  it("a Reader gets Add disabled by default (dev.15) and none with deniedControls=\"hide\"; canCreate: true offers it; canCreate: false refuses it for a System Manager", async () => {
+    const added = () => screen.queryByTestId("sf-list-add") as HTMLButtonElement | null;
     mountList(["Reader"], { create: { onCreate: () => {} } });
     await waitFor(() => expect(rows().length).toBeGreaterThan(0));
-    expect(screen.queryByTestId("sf-list-add")).toBeNull();
+    await waitFor(() => expect(added()?.disabled).toBe(true));
+    expect(added()!.closest("[data-denied]")).not.toBeNull();
+    cleanup();
+    mountList(["Reader"], { create: { onCreate: () => {} } }, "hide");
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(added()).toBeNull();
     cleanup();
     mountList(["Reader"], { create: { onCreate: () => {}, canCreate: true } });
     expect(await screen.findByTestId("sf-list-add")).toBeTruthy();
+    expect(added()!.disabled).toBe(false);
     cleanup();
     mountList(["System Manager"], { create: { onCreate: () => {}, canCreate: false } });
     await waitFor(() => expect(rows().length).toBeGreaterThan(0));
-    expect(screen.queryByTestId("sf-list-add")).toBeNull();
+    await waitFor(() => expect(added()?.disabled).toBe(true));
+    cleanup();
+    mountList(["System Manager"], { create: { onCreate: () => {}, canCreate: false } }, "hide");
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(added()).toBeNull();
   });
 });
 

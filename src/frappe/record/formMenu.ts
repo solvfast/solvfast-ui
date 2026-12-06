@@ -47,6 +47,8 @@ export interface FormMenuEntry {
   /** Ask before running. */
   confirm?: boolean;
   disabled?: boolean;
+  /** Shown but refused: the right the user is known to lack (0.11.0-dev.16 — disabled with the reason, not hidden). */
+  deniedRight?: PermType;
 }
 
 export interface FormMenuInput {
@@ -66,6 +68,9 @@ export interface FormMenuInput {
   undo?: { canUndo: boolean; canRedo: boolean };
   /** Leave these ids out. */
   exclude?: readonly string[];
+  /** The rights are known (`usePermissions().known`): an entry the user may not use is shown DISABLED (`deniedRight`)
+   *  instead of left out. Unknown / omitted → left out, as before. */
+  known?: boolean;
 }
 
 const on = (v: unknown) => v === true || v === 1 || v === "1";
@@ -104,7 +109,7 @@ export function customizeHref(meta: DocTypeMeta): string {
 
 /** The applicable menu entries in Desk order (see the table above). */
 export function formMenuItems(input: FormMenuInput): FormMenuEntry[] {
-  const { meta, doc, can, printSettings, roles, has = {}, undo, exclude = [] } = input;
+  const { meta, doc, can, printSettings, roles, has = {}, undo, exclude = [], known = false } = input;
   const single = on(meta.issingle);
   const fresh = isNew(doc);
   const ds = Number(doc.docstatus ?? 0);
@@ -114,11 +119,12 @@ export function formMenuItems(input: FormMenuInput): FormMenuEntry[] {
   add({ id: "print", group: "output", shortcut: "Ctrl+P" }, has.print !== false && !single && !fresh && can("print") && printAllowedForStatus(meta, doc, printSettings));
   add({ id: "email", group: "output", shortcut: "Ctrl+E" }, has.email !== false && !fresh && can("email") && ds < 2);
   add({ id: "links", group: "output" }, !!has.links && !single && !fresh);
-  add({ id: "duplicate", group: "document", shortcut: "Shift+D" }, !!has.duplicate && can("create") && !on(meta.allow_copy));
+  const gate = (right: PermType) => (can(right) ? {} : { disabled: true, deniedRight: right });
+  add({ id: "duplicate", group: "document", shortcut: "Shift+D", ...gate("create") }, !!has.duplicate && (can("create") || known) && !on(meta.allow_copy));
   add({ id: "copy", group: "document" }, true);
-  add({ id: "rename", group: "document" }, !fresh && can("write") && on(meta.allow_rename));
+  add({ id: "rename", group: "document", ...gate("write") }, !fresh && (can("write") || known) && on(meta.allow_rename));
   add({ id: "reload", group: "document", confirm: !!input.dirty }, !!has.reload && !fresh);
-  add({ id: "delete", group: "document", shortcut: "Shift+Ctrl+D", destructive: true, confirm: true }, ds !== 1 && !fresh && !single && can("delete"));
+  add({ id: "delete", group: "document", shortcut: "Shift+Ctrl+D", destructive: true, confirm: true, ...gate("delete") }, ds !== 1 && !fresh && !single && (can("delete") || known));
   add({ id: "remind", group: "document", shortcut: "Shift+R" }, has.remind !== false && !fresh);
   // 0.11.0 (owner task §5.2): Undo / Redo change the form — only for a user who may (write; create on a new document).
   // Their disabled state stays a business state (nothing to undo yet).

@@ -253,6 +253,19 @@ const columns: ColumnDef<Task>[] = [
 - **Storage.** Default: `localStorage` under `sf:list:<viewKey>:…`. Per-user keys or a server: pass
   `storage={{ prefs, saved }}` (e.g. from `createLocalStorageAdapter({ userKey })`, or your own `SavedFiltersStorage`,
   whose methods may return promises); `storage={null}` keeps everything in memory.
+- **What the user may do (0.11.0-dev.15).** A control the user is *known* not to be allowed to use stays visible,
+  disabled, with the reason on hover and focus — it is never removed (owner decision 2026-12-06). Unknown rights
+  (no `session.roles`) refuse nothing; the server decides.
+  - `FrappeListView` does it itself from the DocType's rights: "Add {DocType}", Export (menu, Actions, bar) and Import.
+  - `FrappeForm` / `SayrRecordPage`: Save, the record's Edit and each section's Edit.
+  - The record menu (0.11.0-dev.16): Duplicate, Rename and Delete, with a lock; `FrappeNewFamilyRecord`'s Create.
+  - `ListView` (an app's own data): `permissions={{ create: false, createDeniedReason? }}` disables `primaryAction` and
+    the empty-state actions.
+  - An app's own buttons: `const can = useCan("SRF Lead")` (`@solvfast/ui/frappe`) then
+    `<Denied reason={can.denied("create", t("No right"))}><Button …>New</Button></Denied>` (`Denied` from `@solvfast/ui`).
+    `useCan` needs `session.roles` on the `FrappeProvider` (or `boot`).
+  - 0.11.0: `FrappeProvider deniedControls="hide"` makes the built-in controls above leave a known refusal out instead
+    (the 0.11.0 final-acceptance look); default `"disable"`. Rights unknown are never offered in either mode.
 - **Headless.** `useListState` is the same state without the UI, for other views (cards, kanban); the parts
   (`ListTable`, `FilterBuilder`, `ColumnManager`, `QuickFilters`, `SortMenu`, `GroupByMenu`, `ListPagination`,
   `BulkActionBar`) are exported for custom layouts.
