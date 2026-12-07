@@ -60,14 +60,23 @@ export function AppSwitcher({ sections: givenSections, currentAppId, home, exit,
 
   // nothing to offer at all: no trigger (no empty menu)
   const anything = sections.length > 0 || !!home || showThemeToggle || !!exit;
-  // Run 1 A-25: each app is a link; a modified / middle click is the browser's (new tab), a plain one the app's
-  const browserClick = React.useRef(false);
+  // Run 1 A-25: each app is a link; a modified / middle click is the browser's (new tab), a plain one the app's.
+  // 0.12.0-record.3 fix: the plain click navigates HERE. It used to call preventDefault() and leave the navigation to the
+  // item's onSelect, but under `asChild` the link's onClick runs first and Radix's MenuItem skips onSelect for a click
+  // whose default was prevented (composeEventHandlers' checkForDefaultPrevented), so a plain click did nothing. The menu
+  // is controlled so the plain click can close it too. Enter / Space reach the same handler (Radix turns them into
+  // click()); a middle click never fires `click` (auxclick), so the browser opens the href in a new tab.
+  const [open, setOpen] = React.useState(false);
   const row = (app: SwitcherApp) => {
     const isCurrent = app.id === currentAppId;
     return (
-      <DropdownMenuItem key={app.id} asChild className="gap-2.5" aria-current={isCurrent ? "true" : undefined}
-        onSelect={() => { if (browserClick.current) { browserClick.current = false; return; } onNavigate(app.href); }}>
-        <a href={app.href} onClick={(e) => { if (isModifiedClick(e)) browserClick.current = true; else e.preventDefault(); }}>
+      <DropdownMenuItem key={app.id} asChild className="gap-2.5" aria-current={isCurrent ? "true" : undefined}>
+        <a href={app.href} onClick={(e) => {
+          if (isModifiedClick(e)) return; // the browser's (new tab / window); Radix then closes the menu
+          e.preventDefault();
+          setOpen(false);
+          onNavigate(app.href);
+        }}>
           {app.logoSrc && <img src={app.logoSrc} alt="" className="h-[26px] w-[26px] shrink-0 object-contain" />}
           <span className={cn("text-start", isCurrent && "font-semibold text-primary")}>{loc(app.name, language)}</span>
         </a>
@@ -77,7 +86,7 @@ export function AppSwitcher({ sections: givenSections, currentAppId, home, exit,
 
   if (!anything) return null;
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={t("openMenu")} className="!rounded-lg text-muted-foreground hover:bg-muted">
           <ChevronDown className="size-4" />
