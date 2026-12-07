@@ -1,0 +1,14 @@
+0.12.0-record.2 final checks on 6d4ec57 (source = a139372; later commits: CHANGELOG / results only). Browser-simulated, never real-device or real-backend evidence.
+Showcase: showcase/dist built from 6d4ec57 (vite build, e2e/icon-standard/vite.showcase.local.mjs), served on 127.0.0.1:5193.
+canonical-bindings: all 192 checks passed (canonical-bindings-results.txt, shots/)
+canonical-record:   all 84 checks passed (canonical-record-results.txt)
+deeplinks:          181 addresses, 181 identical to deeplinks-baseline.json in ok; 179 resolve in both (deeplinks-final.json)
+vitest (full):      196 files passed; 3121 passed, 11 todo, 0 failed
+tsc --noEmit:       0 errors
+check:icons:        301 legacy spellings (baseline 316)
+check:boundaries:   OK
+API report:         0 removals vs ea643c2 (23 added exports), 29b3006 (21 added), api/0.11.0.json (32 added)
+Desktop 1440 vs 7ca038c: e2e/icon-standard/results/desktop-1440-vs-7ca038c.txt (61 / 66 identical; rest intended or known flake)
+Package: /home/frappe/sfui-dev/rc-artifacts/solvfast-ui-0.12.0-record.2-6d4ec57.tgz
+  sha256 cb3c6647a1d468a6a259bf5739d34f4a30cc4172dcf065058a6d3d2305d3e920
+  smoke: npm install --ignore-scripts (empty userconfig) into rc-artifacts/smoke OK; RecordPage, ICON_SIZE, FrappeRecordPage, SayrRecordPage exported (js + d.ts); sf-icon-md in theme/full.css, sf-record-page glass rules in glass/full.css

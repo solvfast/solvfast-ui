@@ -31,6 +31,7 @@
   ✔ generic-390-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ generic-390-ar-light B3 no horizontal overflow (page, toolbar row)
   ✔ generic-390-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ generic-390-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
   ✔ generic-390-ar-light G1 generic after an edit: Back · Details · Save · ⋯ fit the row
   ✔ generic-390-ar-light E1 no page errors
   ✔ generic-390-ar-dark B1 one frame: one header, one Back, Save, one ⋯
@@ -38,84 +39,156 @@
   ✔ generic-390-ar-dark B3 no horizontal overflow (page, toolbar row)
   ✔ generic-390-ar-dark B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ generic-390-ar-dark E1 no page errors
+  ✔ generic-360-en-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ generic-360-en-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ generic-360-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ generic-360-en-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ generic-360-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ generic-360-en-light G1 generic after an edit: Back · Details · Save · ⋯ fit the row
+  ✔ generic-360-en-light E1 no page errors
+  ✔ generic-360-ar-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ generic-360-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ generic-360-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ generic-360-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ generic-360-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
+  ✔ generic-360-ar-light G1 generic after an edit: Back · Details · Save · ⋯ fit the row
+  ✔ generic-360-ar-light E1 no page errors
   ✔ frappe-1440-en-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-1440-en-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-1440-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-1440-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-1440-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ frappe-1440-en-light H1 History comment box follows the rights (add_comment needs read): full / read-only enabled; unknown on a workflow record: none
   ✔ frappe-1440-en-light W1 Frappe Workflow: Lifecycle card, Send for Approval → Pending Approval; Approved = end of lifecycle
   ✔ frappe-1440-en-light E1 no page errors
   ✔ frappe-1440-en-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-1440-en-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-1440-en-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-1440-en-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-1440-en-dark E1 no page errors
   ✔ frappe-1440-ar-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-1440-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-1440-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-1440-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-1440-ar-light E1 no page errors
   ✔ frappe-1440-ar-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-1440-ar-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-1440-ar-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-1440-ar-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-1440-ar-dark E1 no page errors
   ✔ frappe-390-en-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-390-en-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-390-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-390-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-390-en-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ frappe-390-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ frappe-390-en-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
   ✔ frappe-390-en-light F1 workflow record after an edit: Back · Details · Save · ⋯ fit the row
   ✔ frappe-390-en-light E1 no page errors
   ✔ frappe-390-en-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-390-en-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-390-en-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-390-en-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-390-en-dark B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ frappe-390-en-dark E1 no page errors
   ✔ frappe-390-ar-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-390-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-390-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-390-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-390-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ frappe-390-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
+  ✔ frappe-390-ar-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
   ✔ frappe-390-ar-light F1 workflow record after an edit: Back · Details · Save · ⋯ fit the row
   ✔ frappe-390-ar-light E1 no page errors
   ✔ frappe-390-ar-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ frappe-390-ar-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ frappe-390-ar-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-390-ar-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ frappe-390-ar-dark B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ frappe-390-ar-dark E1 no page errors
+  ✔ frappe-360-en-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ frappe-360-en-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ frappe-360-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-360-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
+  ✔ frappe-360-en-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ frappe-360-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ frappe-360-en-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
+  ✔ frappe-360-en-light F1 workflow record after an edit: Back · Details · Save · ⋯ fit the row
+  ✔ frappe-360-en-light E1 no page errors
+  ✔ frappe-360-ar-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ frappe-360-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ frappe-360-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ frappe-360-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
+  ✔ frappe-360-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ frappe-360-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
+  ✔ frappe-360-ar-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
+  ✔ frappe-360-ar-light F1 workflow record after an edit: Back · Details · Save · ⋯ fit the row
+  ✔ frappe-360-ar-light E1 no page errors
   ✔ sayr-1440-en-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-1440-en-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-1440-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-1440-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-1440-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ sayr-1440-en-light H1 History comment box follows the rights (add_comment needs read): full / read-only enabled; unknown on a workflow record: none
   ✔ sayr-1440-en-light E1 no page errors
   ✔ sayr-1440-en-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-1440-en-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-1440-en-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-1440-en-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-1440-en-dark E1 no page errors
   ✔ sayr-1440-ar-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-1440-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-1440-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-1440-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-1440-ar-light E1 no page errors
   ✔ sayr-1440-ar-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-1440-ar-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-1440-ar-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-1440-ar-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-1440-ar-dark E1 no page errors
   ✔ sayr-390-en-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-390-en-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-390-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-390-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-390-en-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ sayr-390-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ sayr-390-en-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
   ✔ sayr-390-en-light E1 no page errors
   ✔ sayr-390-en-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-390-en-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-390-en-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-390-en-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-390-en-dark B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ sayr-390-en-dark E1 no page errors
   ✔ sayr-390-ar-light B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-390-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-390-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-390-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-390-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ sayr-390-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
+  ✔ sayr-390-ar-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
   ✔ sayr-390-ar-light E1 no page errors
   ✔ sayr-390-ar-dark B1 one frame: one header, one Back, Save, one ⋯
   ✔ sayr-390-ar-dark B2 rail sections: inline on desktop, Details sheet on the phone
   ✔ sayr-390-ar-dark B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-390-ar-dark V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
   ✔ sayr-390-ar-dark B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
   ✔ sayr-390-ar-dark E1 no page errors
+  ✔ sayr-360-en-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ sayr-360-en-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ sayr-360-en-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-360-en-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
+  ✔ sayr-360-en-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ sayr-360-en-light P1 profiles: read-only, restricted, unknown rights
+  ✔ sayr-360-en-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
+  ✔ sayr-360-en-light E1 no page errors
+  ✔ sayr-360-ar-light B1 one frame: one header, one Back, Save, one ⋯
+  ✔ sayr-360-ar-light B2 rail sections: inline on desktop, Details sheet on the phone
+  ✔ sayr-360-ar-light B3 no horizontal overflow (page, toolbar row)
+  ✔ sayr-360-ar-light V1 read first by default (D5): cards show values with an Edit each, no editable field at rest
+  ✔ sayr-360-ar-light B4 touch: icon-only controls drawn < 44, hit areas ≥ 44
+  ✔ sayr-360-ar-light P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)
+  ✔ sayr-360-ar-light E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen
+  ✔ sayr-360-ar-light E1 no page errors
 
-all 119 checks passed
+all 192 checks passed

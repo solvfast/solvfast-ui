@@ -1,0 +1,87 @@
+  ✔ 1280-en-light F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 1280-en-light F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 1280-en-light F3 connections tab and read-first sections
+  ✔ 1280-en-light F4 submitted record: no Submit, Cancel offered
+  ✔ 1280-en-light P1 read-only profile: no mutation control
+  ✔ 1280-en-light D1 data states: loading, error 500 / 403, empty
+  ✔ 1280-en-light S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 1280-en-light S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 1280-en-light S3 Sayr pageTabs → About · History · app tab
+  ✔ 1280-en-light P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 1280-en-light D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 1280-en-light W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 1280-en-light V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 1280-en-light V1 viewport links, no sideways scroll, no page errors
+  ✔ 1280-ar-light F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 1280-ar-light F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 1280-ar-light F3 connections tab and read-first sections
+  ✔ 1280-ar-light F4 submitted record: no Submit, Cancel offered
+  ✔ 1280-ar-light P1 read-only profile: no mutation control
+  ✔ 1280-ar-light D1 data states: loading, error 500 / 403, empty
+  ✔ 1280-ar-light S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 1280-ar-light S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 1280-ar-light S3 Sayr pageTabs → About · History · app tab
+  ✔ 1280-ar-light P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 1280-ar-light D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 1280-ar-light W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 1280-ar-light V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 1280-ar-light V1 viewport links, no sideways scroll, no page errors
+  ✔ 390-en-light F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 390-en-light F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 390-en-light F3 connections tab and read-first sections
+  ✔ 390-en-light F4 submitted record: no Submit, Cancel offered
+  ✔ 390-en-light P1 read-only profile: no mutation control
+  ✔ 390-en-light D1 data states: loading, error 500 / 403, empty
+  ✔ 390-en-light S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 390-en-light S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 390-en-light S3 Sayr pageTabs → About · History · app tab
+  ✔ 390-en-light P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 390-en-light D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 390-en-light W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 390-en-light V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 390-en-light V1 viewport links, no sideways scroll, no page errors
+  ✔ 390-ar-light F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 390-ar-light F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 390-ar-light F3 connections tab and read-first sections
+  ✔ 390-ar-light F4 submitted record: no Submit, Cancel offered
+  ✔ 390-ar-light P1 read-only profile: no mutation control
+  ✔ 390-ar-light D1 data states: loading, error 500 / 403, empty
+  ✔ 390-ar-light S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 390-ar-light S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 390-ar-light S3 Sayr pageTabs → About · History · app tab
+  ✔ 390-ar-light P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 390-ar-light D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 390-ar-light W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 390-ar-light V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 390-ar-light V1 viewport links, no sideways scroll, no page errors
+  ✔ 390-en-dark F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 390-en-dark F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 390-en-dark F3 connections tab and read-first sections
+  ✔ 390-en-dark F4 submitted record: no Submit, Cancel offered
+  ✔ 390-en-dark P1 read-only profile: no mutation control
+  ✔ 390-en-dark D1 data states: loading, error 500 / 403, empty
+  ✔ 390-en-dark S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 390-en-dark S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 390-en-dark S3 Sayr pageTabs → About · History · app tab
+  ✔ 390-en-dark P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 390-en-dark D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 390-en-dark W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 390-en-dark V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 390-en-dark V1 viewport links, no sideways scroll, no page errors
+  ✔ 360-ar-light F1 Frappe record: seeded activity, new comment, sidebar extras
+  ✔ 360-ar-light F2 sidebar sections (Tags off) and timeline showFilters off
+  ✔ 360-ar-light F3 connections tab and read-first sections
+  ✔ 360-ar-light F4 submitted record: no Submit, Cancel offered
+  ✔ 360-ar-light P1 read-only profile: no mutation control
+  ✔ 360-ar-light D1 data states: loading, error 500 / 403, empty
+  ✔ 360-ar-light S1 Sayr variant: lifecycle card, SLA at risk / overdue / met
+  ✔ 360-ar-light S2 Sayr status Triage → 3-step playbook; zero-transitions profile → no lifecycle action
+  ✔ 360-ar-light S3 Sayr pageTabs → About · History · app tab
+  ✔ 360-ar-light P2 Sayr × read-only profile: no lifecycle action, no mutation control (rail / Details sheet included)
+  ✔ 360-ar-light D2 Sayr data states: error → DS error state, empty → No tasks
+  ✔ 360-ar-light W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed
+  ✔ 360-ar-light V2 Sayr with pageTabs on: no sideways scroll
+  ✔ 360-ar-light V1 viewport links, no sideways scroll, no page errors
+
+all 84 checks passed
+EXIT=0
