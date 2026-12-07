@@ -149,7 +149,8 @@
   --sf-m-control-h: 2.25rem;      /* 36: a page-level text button (toolbar Save / Submit / Actions) */
   --sf-m-control-h-sm: 1.75rem;   /* 28: a card-level text button (section Edit, Customize sections, header quick actions) */
   --sf-m-icon-button: 2rem;       /* 32: an icon-only button (Back, Details, ⋯, top-bar icons, Filters, sheet Close) */
-  --sf-m-control-px: 0.875rem;    /* text button inline padding */
+  --sf-m-control-px: 0.5rem;      /* page-level text button inline padding (Back · Details · Actions · Save · ⋯ fit 360 px) */
+  --sf-m-row-gap: 0.125rem;       /* between toolbar controls: icon buttons already reserve their 44 px with margins */
   --sf-m-control-px-sm: 0.625rem; /* small text button inline padding */
   --sf-m-control-text: 0.8125rem; /* 13 px page-level button text */
   --sf-m-control-text-sm: 0.75rem;/* 12 px (text-xs) small button text */

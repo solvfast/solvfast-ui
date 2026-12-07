@@ -18,14 +18,18 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   outline with an offset (no ring glow; no ring on a sheet's × focused after a tap); the sheet / dialog × 32 px visible.
   Mechanism: the 0.11 coarse-pointer min-size rule now reads `min-height: var(--sf-touch-min-h, 2.75rem)` /
   `min-width: var(--sf-touch-min-w, 2.75rem)`; a compact control sets them to 0 on itself.
-- **Sticky phone record toolbar**: `[data-sf-header="record-toolbar"]` (and a future `[data-record-toolbar]`) is sticky on
-  phones with a page-colour band, z 30 (under the top bar, the bottom nav and the Details sheet). Offset
+- **Sticky phone record toolbar**: `[data-record-toolbar-sticky]` (and `[data-sf-header="record-toolbar"]`) is sticky on
+  phones with a translucent page-colour band and a hairline bottom edge, z 30 (under the top bar, the bottom nav and the Details sheet). Offset
   `--sf-record-toolbar-top` (default 0: inside AppShell `<main>` already pads under the bar).
-- **AppShell**: sets `--sf-app-top` (top bar height) and `--sf-app-bottom` (phone bottom nav + safe-area inset) on its root
+- **AppShell**: sets `--sf-app-top` and `--sf-shell-header-h` (top bar height) and `--sf-app-bottom` (phone bottom nav + safe-area inset) on its root
   (`data-sf-app-shell`); `<main>`'s phone end padding now includes the safe-area inset (was `pb-16`, which the nav
   covered on notched phones).
-- **One Back on phones**: while a record page's toolbar shows its own Back, the shell's top-bar Back is hidden (CSS
-  `:has`); a record without `back` keeps the shell's.
+- **One Back on phones**: while a record page draws its own Back (`[data-record-page][data-record-back]`, or a Back in
+  its toolbar), the shell's top-bar Back is hidden (CSS `:has`, no merge-order dependency on `ShellOwnBackContext`); a
+  record without `back` keeps the shell's.
+- **Toolbar row fits 360 px**: Back · Details · Actions · Save · ⋯ fit without sideways scrolling in en and ar
+  (toolbar text buttons 8 px inline padding, 4 px label-icon gap, 2 px gaps between controls; checked with the record
+  branch's page Save merged in).
 - **Top bar slot**: the phone Navbar wraps app `actions` in `[data-sf-header-slot]` (32 px compact, 44 px hit area);
   new export **`HeaderIconButton`** (ghost 32 px icon button with the icon-button hook) for app top-bar controls. The
   user avatar button is an `sf-icon-button` (32 visible, 44 hit area; its `ms-1` applies from `md`).

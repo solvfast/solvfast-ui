@@ -496,7 +496,8 @@
   --sf-m-control-h: 2.25rem;
   --sf-m-control-h-sm: 1.75rem;
   --sf-m-icon-button: 2rem;
-  --sf-m-control-px: 0.875rem;
+  --sf-m-control-px: 0.5rem;
+  --sf-m-row-gap: 0.125rem;
   --sf-m-control-px-sm: 0.625rem;
   --sf-m-control-text: 0.8125rem;
   --sf-m-control-text-sm: 0.75rem;

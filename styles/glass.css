@@ -550,7 +550,10 @@
     height: var(--sf-m-control-h);
     padding-inline: var(--sf-m-control-px);
     font-size: var(--sf-m-control-text);
+    gap: 0.25rem;
   }
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar-sticky]),
+:where(.sf-theme) [data-record-toolbar-actions] { column-gap: var(--sf-m-row-gap); }
 }
 
 @media (pointer: coarse) {

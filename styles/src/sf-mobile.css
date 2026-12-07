@@ -48,7 +48,12 @@
     height: var(--sf-m-control-h);
     padding-inline: var(--sf-m-control-px);
     font-size: var(--sf-m-control-text);
+    gap: 0.25rem;
   }
+  /* the fullest phone row — Back · Details · Actions · Save · ⋯ — fits 360 px (en and ar) without scrolling sideways: the
+     icon buttons' P0 margins already keep 44 px hit areas apart, and text buttons' hit areas never grow sideways */
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar-sticky]),
+  :where(.sf-theme) [data-record-toolbar-actions] { column-gap: var(--sf-m-row-gap); }
 }
 @media (pointer: coarse) {
   :where(.sf-theme) :is(
