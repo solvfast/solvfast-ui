@@ -253,6 +253,9 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  section lays its fields two to a line from `md` up (long text and tables take the whole line). How the form edits
    *  and saves does not change. */
   sectionStyle?: "plain" | "card";
+  /** 0.12.0: with a `toolbarContainer`, the `menu` function lists the phone toolbar's ⋯ actions itself
+   *  (`FrappeFormMenuContext.overflow`) — no second ⋯ on phones. FrappeForm sets it for its own menu. */
+  menuTakesOverflow?: boolean;
   /**
    * 0.12.0: draw the toolbar's controls (the state indicator, Save / Submit / Update / Cancel / Amend, Edit / Cancel edit,
    * the workflow actions and the host's `toolbarExtra`, custom buttons, the ⋯ `menu`) INTO this element — a record
@@ -288,6 +291,9 @@ export interface FrappeFormMenuContext {
   showTab: (key: string) => void;
   /** The keys of the tabs currently shown (own tabs, then `extra:<key>`). */
   tabs: string[];
+  /** 0.12.0: with `menuTakesOverflow`, the actions the phone toolbar would put in its own ⋯ (custom buttons, See on
+   *  Website, Cancel) — for the menu to list, so the toolbar has one ⋯. Empty on wider screens. */
+  overflow?: HeaderAction[];
 }
 
 type Overrides = Record<string, FieldOverrides>;
@@ -1193,6 +1199,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const liveCtx = (): FrappeFormMenuContext => ({
     frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
     tabs: [...visibleTabs.map((tb) => tb.key), ...extraTabs.map((x) => x.tabKey)],
+    overflow: mergeOverflow ? phoneOverflow : [],
   });
   // R3: on phones the custom buttons, their groups and Cancel go into the toolbar's ⋯ menu
   const phoneOverflow: HeaderAction[] = !phone ? [] : [
@@ -1206,6 +1213,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // 0.12.0: the toolbar's controls drawn into a record frame's toolbar (`toolbarContainer`): no title block, no
   // toolbarStart, the host's toolbarExtra in the same row on phones (the frame's row scrolls sideways)
   const portalToolbar = props.toolbarContainer !== undefined;
+  // one ⋯ in a record frame's toolbar on phones: the form's own menu lists the overflow actions
+  const mergeOverflow = phone && portalToolbar && !!props.menuTakesOverflow && typeof props.menu === "function";
   // 0.12.0 (D6): `aside` behind a Details button in a bottom sheet on phones (opt-in)
   const asideNode = props.aside ? (typeof props.aside === "function" ? props.aside(liveCtx()) : props.aside) : null;
   const asideInSheet = phone && !!asideNode && props.phoneAside === "sheet";
@@ -1289,7 +1298,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {!primary && saveDenied && !viewOnly && !sectionEdit && (
             <Denied reason={saveDenied}><Button type="button" data-save-denied="">{actionLabel("Save")}</Button></Denied>
           )}
-          {phone ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
+          {phone && !mergeOverflow ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
           {typeof props.menu === "function" ? props.menu(liveCtx()) : props.menu}
         </>
   );

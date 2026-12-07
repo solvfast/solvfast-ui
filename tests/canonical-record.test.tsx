@@ -117,7 +117,7 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(rec.getAttribute("data-record-variant")).toBe("frappe");
     await screen.findByTestId("ref-sidebar", undefined, { timeout: 10_000 });
     await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
-    expect(screen.getByTestId("record-honest-note").textContent).toContain("RP F-1");
+    expect(screen.getByTestId("record-honest-note").textContent).toContain("FrappeRecordPage"); // 0.12.0: the RP F-1 gap ("not yet unified") is closed by FrappeRecordPage; the note says so
     for (const id of ["ref-record-recipe", "ref-record-advanced", "ref-record-supplied"]) expect(document.getElementById(id), id).toBeTruthy();
     expect(document.querySelectorAll('[id$="-content"]')).toHaveLength(0);
   }, 20_000);
@@ -257,7 +257,7 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     renderPage({ lang: "ar" });
     await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
     expect(screen.getByTestId("record-variant").textContent).toContain("سجل فرابيه");
-    expect(screen.getByTestId("record-honest-note").textContent).toContain("لم يُوحَّد بعد");
+    expect(screen.getByTestId("record-honest-note").textContent).toContain("صفحة مركّبة"); // 0.12.0: the note now names FrappeRecordPage (RP F-1 closed)
   }, 20_000);
 });
 

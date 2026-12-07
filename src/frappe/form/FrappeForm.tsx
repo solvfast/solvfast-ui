@@ -203,7 +203,8 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
         onNew={opts.onNew ?? (() => openLocal(newDoc(bundle, { user: session?.user, userFullname: session?.fullName, userDefaults, ...newDocDefaults }), "new"))}
         onReload={ctx.reload}
         onShowConnections={connOpts && ctx.tabs.includes("extra:connections") ? () => ctx.showTab("extra:connections") : undefined}
-        undo={{ canUndo: ctx.frm.canUndo, canRedo: ctx.frm.canRedo, onUndo: () => ctx.frm.undo(), onRedo: () => ctx.frm.redo() }} />
+        undo={{ canUndo: ctx.frm.canUndo, canRedo: ctx.frm.canRedo, onUndo: () => ctx.frm.undo(), onRedo: () => ctx.frm.redo() }}
+        extra={ctx.overflow?.length ? [...(opts.extra ?? []), ...ctx.overflow.map((a) => ({ id: `overflow:${a.id ?? a.label}`, label: a.label, group: "overflow", disabled: a.disabled, destructive: a.destructive, hidden: a.hidden, onSelect: () => a.onSelect() }))] : opts.extra} />
     );
   } : menu === false ? undefined : (menu as FrappeFormViewProps["menu"]);
 
@@ -218,6 +219,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
       permissions={permissions}
       defaults={{ user: session?.user, userDefaults, ...rest.defaults }}
       menu={menuSlot}
+      menuTakesOverflow={!!menuOpts}
       extraTabs={extraTabs}
       onSave={async (d, action) => { const r = await save.mutateAsync({ doc: d, action }); setSaved(r); setLocal(null); return r; }}
       onCancelDoc={async (d) => {

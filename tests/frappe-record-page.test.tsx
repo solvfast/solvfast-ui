@@ -68,9 +68,9 @@ const WF: WorkflowInfo = {
   transitions: [{ state: "Open", action: "Close", next_state: "Closed", allowed: "System Manager" }],
 };
 
-type MountOpts = { submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
+type MountOpts = { submitted?: boolean; submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
 function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
-  const raw = createFixtureTransport({ meta: { Ticket: [o.submittable ? { ...TICKET, is_submittable: 1 } : TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
+  const raw = createFixtureTransport({ meta: { Ticket: [o.submittable || o.submitted ? { ...TICKET, is_submittable: 1, permissions: PERMS.map((p) => ({ ...p, submit: p.write, cancel: p.write })) } : TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [o.submitted ? { ...doc, docstatus: 1 } : doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
     o.reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
   // unknown rights: no roles in the session and no server-evaluated docinfo.permissions (rule 9)
   const transport = o.unknown ? (async (m: string, a: Record<string, unknown>) => {
@@ -249,6 +249,20 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
 });
 
 describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a sheet; tablets stack; one tree across 768 px", () => {
+  it("FRP.phone.menu phone: one ⋯ in the toolbar — the record menu lists the overflow actions (here Cancel of a submitted record)", async () => {
+    width = 390;
+    await mount({}, { submitted: true });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    const bar = document.querySelector("[data-sf-header='record-toolbar']") as HTMLElement;
+    await waitFor(() => expect(within(bar).getAllByRole("button", { name: /^(Menu|More actions)$/ })).toHaveLength(1));
+    expect(bar.querySelector("[data-header-overflow]")).toBeNull();
+    const controls = [...bar.querySelectorAll("button")];
+    const menu = controls[controls.length - 1];
+    expect(menu.getAttribute("aria-label")).toBe("Menu");
+    fireEvent.pointerDown(menu, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(menu, { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Cancel" })).toBeTruthy());
+  });
   it("FRP.phone.1 phone: no rail inline; Details opens the sheet with the rail", async () => {
     width = 390;
     await mount();
