@@ -15,8 +15,9 @@ One `RecordPage` frame for a record, with three bindings: generic data (Core par
 ### Default changes (read these before upgrading)
 
 - **`SayrRecordPage` surface is glass by default** (`surface="plain"` restores the flat page).
-- **Sayr cards by default**: `SayrRecordPage` draws its rail as the canonical `RecordRail` cards (`railStyle="crm"`);
-  `railStyle="sayr"` keeps the previous Sayr rail.
+- **Sayr cards by default**: `SayrRecordPage` draws its rail as the canonical `RecordRail` cards (`railStyle="crm"`)
+  and its form sections as cards (`sectionStyle="card"`); `railStyle="sayr"` keeps the previous Sayr rail, plain
+  sections and plain surface.
 - **`SayrNewRecordPage` uses the canonical (CRM-style) rail cards by default** (`railStyle="crm"`; `"sayr"` kept).
 - **New-record rail in a Details sheet on phones**: below 768 px the new-record page (Sayr and
   `FrappeNewFamilyRecord layout="record"`) puts the rail behind the toolbar's Details button, as saved records do.
@@ -26,8 +27,8 @@ One `RecordPage` frame for a record, with three bindings: generic data (Core par
 
 ### No removals
 
-Nothing is removed or renamed in this release. Every 0.12.0-dev export, prop and default not listed above behaves as
-before; deprecated props (e.g. `lifecycleHref`) are still accepted.
+Nothing is removed or renamed in this release: every 0.12.0-dev export and prop is still there, and deprecated props
+(e.g. `lifecycleHref`) are still accepted. The new-record pages keep their plain surface by default.
 
 ### Record page (P1)
 

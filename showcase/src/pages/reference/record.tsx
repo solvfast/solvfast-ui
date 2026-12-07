@@ -215,8 +215,10 @@ export function RefRecordPage() {
                 <Choice testId="record-extra-cards" legend={l("extraCards", "extraCards")} value={extraCards} onChange={setExtraCards} options={ON_OFF} />
                 <Choice testId="record-header-slots" legend={l("headerLine / headerActions", "headerLine / headerActions")} value={headerSlots} onChange={setHeaderSlots} options={ON_OFF} />
                 <Choice testId="record-one-form" legend={l("oneForm", "oneForm")} value={oneForm} onChange={setOneForm} options={ON_OFF} />
-                <Choice testId="record-surface" legend={l("surface", "surface")} value={surface} onChange={setSurface}
-                  options={[{ value: "glass", label: l("glass (default)", "glass (الافتراضي)") }, { value: "plain", label: l("plain", "plain") }]} />
+                {sayrRecord === "saved" && ( // SayrRecordPage's surface (glass by default); the new-record page keeps its plain default
+                  <Choice testId="record-surface" legend={l("surface", "surface")} value={surface} onChange={setSurface}
+                    options={[{ value: "glass", label: l("glass (default)", "glass (الافتراضي)") }, { value: "plain", label: l("plain", "plain") }]} />
+                )}
               </div>
             )}
           </div>
