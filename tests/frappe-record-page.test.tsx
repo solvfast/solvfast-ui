@@ -263,6 +263,31 @@ describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a she
     fireEvent.keyDown(menu, { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("menuitem", { name: "Cancel" })).toBeTruthy());
   });
+  it("FRP.phone.dirty phone, after an edit: Not saved is said in the header; the toolbar row has Save (no state pill there)", async () => {
+    width = 390;
+    await mount({}, { workflow: true });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    const header = document.querySelector("[data-record-header]") as HTMLElement;
+    await waitFor(() => expect(header.querySelector("[data-not-saved]")?.textContent).toBe("Not Saved"));
+    const bar = document.querySelector("[data-sf-header='record-toolbar']") as HTMLElement;
+    expect(bar.querySelector("[data-form-indicator]")).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(screen.getAllByText("Not Saved")).toHaveLength(1);
+  });
+  it("FRP.phone.dirty phone: an edit says Not saved in the header (not the toolbar row), Save is in the toolbar", async () => {
+    width = 390;
+    await mount();
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    const header = document.querySelector("[data-record-header]") as HTMLElement;
+    await waitFor(() => expect(header.querySelector("[data-not-saved]")?.textContent).toBe("Not Saved"));
+    const bar = document.querySelector("[data-sf-header='record-toolbar']") as HTMLElement;
+    expect(bar.querySelector("[data-form-indicator]")).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Save" })).toBeTruthy();
+  });
   it("FRP.phone.1 phone: no rail inline; Details opens the sheet with the rail", async () => {
     width = 390;
     await mount();

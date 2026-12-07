@@ -276,6 +276,9 @@ export interface FrappeFormHeaderContext {
   editing: boolean;
   /** 0.12.0: the document as the form holds it now (unsaved edits included; a new document too). */
   doc?: FrappeDoc;
+  /** 0.12.0: the form's state is "Not saved" and, with `stateInHeader="all"` on a phone in a record frame, the header is
+   *  to say so (the toolbar row keeps its room for Save and the actions). */
+  notSaved?: boolean;
 }
 
 /** What a `menu` render function receives (P35 integration). */
@@ -991,7 +994,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
   const indColour = ind?.colour && DESK_INDICATOR_COLOURS.includes(ind.colour.toLowerCase()) ? ind.colour.toLowerCase() : undefined;
   // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
-  const stateElsewhere = props.stateInHeader === "all" ? !!ind && ind.builtin !== "notSaved" : !!props.stateInHeader && !ind?.builtin;
+  // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
+  const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
+  const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
   const indicator = ind ? { text: (ind.builtin && BUILTIN[ind.builtin]) || s.translate(bundle, ind.label), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
@@ -1194,7 +1199,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </Denied>
   ) : undefined;
   const headerPlacesEdit = typeof props.header === "function";
-  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc }) : props.header;
+  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc, notSaved: notSavedElsewhere && ind?.builtin === "notSaved" && !ownSave }) : props.header;
 
   const liveCtx = (): FrappeFormMenuContext => ({
     frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),

@@ -253,7 +253,11 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
-    const cardProps: RecordHeaderCardProps = { ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), nameAction: ctx.editAction };
+    const cardProps: RecordHeaderCardProps = {
+      ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), nameAction: ctx.editAction,
+      // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status
+      titleExtra: ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : undefined,
+    };
     return renderHeader ? renderHeader({ ...ctx, doc: live, props: cardProps }) : <RecordHeaderCard {...cardProps} />;
   };
 
