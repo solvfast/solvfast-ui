@@ -1,0 +1,48 @@
+✔ app-shell-demo ar light glyphs 21/21
+✔ app-shell-demo en light glyphs 21/21
+✔ ref-list en light glyphs 94/94
+✔ ref-form en light glyphs 75/75
+✔ ref-form ar light glyphs 75/75
+✔ ref-list ar light glyphs 94/94
+✔ ref-record en light glyphs 72/72
+✖ ref-sayr en light glyphs 41/41
+    #9 size lucide-settings2 16×16 → lucide-settings2 14×14 [lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5] in "Customize sections"
+✔ ref-record ar light glyphs 72/72
+✖ ref-sayr ar light glyphs 41/41
+    #9 size lucide-settings2 16×16 → lucide-settings2 14×14 [lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5] in "تخصيص الأقسام"
+✔ core-fields en light glyphs 19/19
+✔ core-fields ar light glyphs 19/19
+✔ list-view en light glyphs 17/17
+✔ list-view ar light glyphs 17/17
+✔ page-header en light glyphs 5/5
+✔ page-header ar light glyphs 5/5
+✔ frappe-list-view en light glyphs 56/56
+✔ frappe-list-view ar light glyphs 56/56
+✔ frappe-forms en light glyphs 12/12
+✔ frappe-forms ar light glyphs 12/12
+✖ record-page-crm en light glyphs 62/62
+    #3 size lucide-building2 7.7×14 → lucide-building2 9×14 [lucide lucide-building2 lucide-building-2 h-3.5 w-3.5] in "Al-Faisaliah Group"
+    #4 size lucide-user 10.2×14 → lucide-user 11.8×14 [lucide lucide-user h-3.5 w-3.5] in ""
+    #5 size lucide-calendar 12×14 → lucide-calendar 14×14 [lucide lucide-calendar h-3.5 w-3.5] in ""
+    #6 size lucide-phone-call 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "Log Call"
+    #7 size lucide-calendar-plus 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "Meeting"
+✖ record-page-crm ar light glyphs 61/62
+    #3 order lucide-user 7.5×14 → lucide-building2 6.9×14 [lucide lucide-building2 lucide-building-2 h-3.5 w-3.5] in "Al-Faisaliah Group"
+    #4 order lucide-calendar 8.8×14 → lucide-user 9.1×14 [lucide lucide-user h-3.5 w-3.5] in ""
+    #5 order lucide-phone-call 16×16 → lucide-calendar 10.8×14 [lucide lucide-calendar h-3.5 w-3.5] in ""
+    #6 order lucide-calendar-plus 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "تسجيل مكالمة"
+    #7 order lucide-chevron-down 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "اجتماع"
+✖ responsive-headers en light glyphs 27/27
+    #12 size lucide-phone-call 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "Log Call"
+    #13 size lucide-calendar-plus 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "Meeting"
+    #14 size lucide-chevron-down 16×16 → lucide-chevron-down 12×12 [lucide lucide-chevron-down h-3 w-3 opacity-60] in "Meeting"
+    #15 size lucide-sticky-note 16×16 → lucide-sticky-note 14×14 [lucide lucide-sticky-note h-3.5 w-3.5] in "Note"
+    #16 size lucide-chevron-down 16×16 → lucide-chevron-down 14×14 [lucide lucide-chevron-down h-3.5 w-3.5] in "More"
+✖ responsive-headers ar light glyphs 27/27
+    #12 size lucide-phone-call 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "تسجيل مكالمة"
+    #13 size lucide-calendar-plus 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "اجتماع"
+    #14 size lucide-chevron-down 16×16 → lucide-chevron-down 12×12 [lucide lucide-chevron-down h-3 w-3 opacity-60] in "اجتماع"
+    #15 size lucide-sticky-note 16×16 → lucide-sticky-note 14×14 [lucide lucide-sticky-note h-3.5 w-3.5] in "ملاحظة"
+    #16 size lucide-chevron-down 16×16 → lucide-chevron-down 14×14 [lucide lucide-chevron-down h-3.5 w-3.5] in "المزيد"
+
+24 section runs, 91 glyph size difference(s)

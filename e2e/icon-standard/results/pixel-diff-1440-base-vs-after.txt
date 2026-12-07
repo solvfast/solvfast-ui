@@ -1,0 +1,134 @@
+SAME alert-dialog-open-ar-dark.png
+SAME alert-dialog-open-ar-light.png
+SAME alert-dialog-open-en-dark.png
+SAME alert-dialog-open-en-light.png
+SAME app-shell-ar-dark.png
+SAME app-shell-ar-light.png
+SAME app-shell-demo-ar-dark.png
+SAME app-shell-demo-ar-light.png
+SAME app-shell-demo-en-dark.png
+SAME app-shell-demo-en-light.png
+SAME app-shell-en-dark.png
+SAME app-shell-en-light.png
+SAME breadcrumb-ar-dark.png
+SAME breadcrumb-ar-light.png
+SAME breadcrumb-en-dark.png
+SAME breadcrumb-en-light.png
+SAME button-ar-dark.png
+SAME button-ar-light.png
+SAME button-en-dark.png
+SAME button-en-light.png
+SAME core-fields-ar-dark.png
+SAME core-fields-ar-light.png
+SAME core-fields-en-dark.png
+SAME core-fields-en-light.png
+SAME dialog-open-ar-dark.png
+SAME dialog-open-ar-light.png
+SAME dialog-open-en-dark.png
+SAME dialog-open-en-light.png
+SAME dropdown-menu-open-ar-dark.png
+SAME dropdown-menu-open-ar-light.png
+SAME dropdown-menu-open-en-dark.png
+SAME dropdown-menu-open-en-light.png
+SAME fields-ar-dark.png
+SAME fields-ar-light.png
+SAME fields-en-dark.png
+SAME fields-en-light.png
+SAME frappe-form-sidebar-ar-dark.png
+SAME frappe-form-sidebar-ar-light.png
+SAME frappe-form-sidebar-en-dark.png
+SAME frappe-form-sidebar-en-light.png
+SAME frappe-forms-ar-dark.png
+SAME frappe-forms-ar-light.png
+SAME frappe-forms-en-dark.png
+SAME frappe-forms-en-light.png
+SAME frappe-list-ar-dark.png
+SAME frappe-list-ar-light.png
+SAME frappe-list-en-dark.png
+SAME frappe-list-en-light.png
+SAME frappe-list-view-ar-dark.png
+SAME frappe-list-view-ar-light.png
+SAME frappe-list-view-en-dark.png
+SAME frappe-list-view-en-light.png
+SAME frappe-record-actions-ar-dark.png
+SAME frappe-record-actions-ar-light.png
+SAME frappe-record-actions-en-dark.png
+SAME frappe-record-actions-en-light.png
+SAME list-view-ar-dark.png
+SAME list-view-ar-light.png
+SAME list-view-en-dark.png
+SAME list-view-en-light.png
+SAME menubar-ar-dark.png
+SAME menubar-ar-light.png
+SAME menubar-en-dark.png
+SAME menubar-en-light.png
+SAME navigation-menu-ar-dark.png
+SAME navigation-menu-ar-light.png
+SAME navigation-menu-en-dark.png
+SAME navigation-menu-en-light.png
+SAME p35-list-ar-dark.png
+SAME p35-list-ar-light.png
+SAME p35-list-en-dark.png
+SAME p35-list-en-light.png
+SAME page-header-ar-dark.png
+SAME page-header-ar-light.png
+SAME page-header-en-dark.png
+SAME page-header-en-light.png
+SAME pagination-ar-dark.png
+SAME pagination-ar-light.png
+SAME pagination-en-dark.png
+SAME pagination-en-light.png
+SAME record-p35-ar-dark.png
+SAME record-p35-ar-light.png
+SAME record-p35-en-dark.png
+SAME record-p35-en-light.png
+DIFF record-page-crm-ar-dark.png 5357 px outside masks (total 5357) bbox (75, 326, 763, 768)
+DIFF record-page-crm-ar-light.png 5832 px outside masks (total 5832) bbox (75, 326, 763, 768)
+DIFF record-page-crm-en-dark.png 5466 px outside masks (total 5466) bbox (348, 326, 1013, 767)
+DIFF record-page-crm-en-light.png 5962 px outside masks (total 5962) bbox (348, 326, 1013, 767)
+DIFF record-page-crm-menu-ar-dark.png 8272 px outside masks (total 8272) bbox (115, 422, 803, 864)
+DIFF record-page-crm-menu-ar-light.png 9039 px outside masks (total 9039) bbox (115, 422, 803, 864)
+DIFF record-page-crm-menu-en-dark.png 8806 px outside masks (total 8806) bbox (660, 422, 1325, 863)
+DIFF record-page-crm-menu-en-light.png 9599 px outside masks (total 9599) bbox (660, 422, 1325, 863)
+SAME ref-form-ar-dark.png
+SAME ref-form-ar-light.png
+SAME ref-form-en-dark.png
+SAME ref-form-en-light.png
+SAME ref-list-ar-dark.png
+DIFF ref-list-ar-light.png 131498 px outside masks (total 131498) bbox (0, 0, 1088, 804)
+SAME ref-list-en-dark.png
+SAME ref-list-en-light.png
+SAME ref-list-menu-ar-dark.png
+SAME ref-list-menu-ar-light.png
+SAME ref-list-menu-en-dark.png
+SAME ref-list-menu-en-light.png
+SAME ref-record-ar-dark.png
+SAME ref-record-ar-light.png
+DIFF ref-record-en-dark.png 154708 px outside masks (total 154708) bbox (0, 0, 1088, 804)
+SAME ref-record-en-light.png
+DIFF ref-sayr-ar-dark.png 337 px outside masks (total 337) bbox (117, 458, 146, 490)
+DIFF ref-sayr-ar-light.png 413 px outside masks (total 413) bbox (117, 457, 147, 493)
+DIFF ref-sayr-en-dark.png 283 px outside masks (total 283) bbox (911, 530, 940, 562)
+DIFF ref-sayr-en-light.png 413 px outside masks (total 413) bbox (910, 529, 940, 565)
+SIZE release-010-ar-dark.png (1088, 4347) vs (1088, 4345)
+SIZE release-010-ar-light.png (1088, 4347) vs (1088, 4345)
+DIFF release-010-en-dark.png 1254 px outside masks (total 1254) bbox (966, 1792, 1019, 2685)
+DIFF release-010-en-light.png 1587 px outside masks (total 1587) bbox (965, 1791, 1019, 2688)
+SAME sheet-open-ar-dark.png
+SAME sheet-open-ar-light.png
+SAME sheet-open-en-dark.png
+SAME sheet-open-en-light.png
+SAME shell-parts-ar-dark.png
+SAME shell-parts-ar-light.png
+SAME shell-parts-en-dark.png
+SAME shell-parts-en-light.png
+SAME tabs-ar-dark.png
+SAME tabs-ar-light.png
+SAME tabs-en-dark.png
+SAME tabs-en-light.png
+DIFF type-config-ar-dark.png 2 px outside masks (total 2) bbox (482, 519, 488, 523)
+SAME type-config-ar-light.png
+SAME type-config-en-dark.png
+SAME type-config-en-light.png
+
+132 images: 113 identical, 0 differ only inside masks, 19 differ; missing pairs: []

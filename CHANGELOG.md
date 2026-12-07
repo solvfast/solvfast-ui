@@ -6,6 +6,38 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+### Icon sizing and touch-target standard (P0)
+
+- **Icon scale**: `--sf-icon-xs/sm/md/lg/xl` (12 / 14 / 16 / 20 / 24 px) with the classes `sf-icon-xs` … `sf-icon-xl`.
+  `ICON_SIZE`, `ICON_CLASS` and `ICON_BUTTON_CLASS` are exported. Which size to use where:
+  - xs: inline meta, sort carets;
+  - sm: rail / section headings, field status adornments, header facts;
+  - md: the default — buttons, menus, toolbars, nav, dialog close;
+  - lg: phone bottom nav, inline empty state;
+  - xl: record header icon / avatar glyph.
+
+  A glyph's size never depends on the pointer or the viewport.
+- **Button, DropdownMenuItem, DropdownMenuSubTrigger**: the 16 px icon default is now zero-specificity
+  (`[:where(&)_svg]:size-4`), so a size class on the icon always wins.
+  - **App-facing**: an icon with a size class other than 16 px inside these controls rendered at 16 px until now. From
+    this release it renders at **its own size**.
+  - Where a host keeps the old look, change the icon's class to `size-4` (or `sf-icon-md`):
+    - `<Button><X className="h-3.5 w-3.5" /></Button>` → `<X className="size-4" />`;
+    - also the `icon` you pass to `RecordMenu` items, header actions and `RecordQuickAction`-like pills.
+  - Lucide's `size={14}` prop still renders 16 px inside these controls, as before: an attribute loses to CSS.
+  - Every package call site was converted (render-identical), except 14 in files the record-page work owns, which are
+    listed for that change.
+- **Touch (coarse pointer)**: icon-only controls carry the `sf-icon-button` hook. Button `size="icon"` / `"icon-sm"` set
+  it; so do LikeToggle, the LinkInput open / clear adornments and the AttachmentList remove.
+  - A hooked control no longer grows to 44 px. It keeps its visible size (40 / 32 / 28 px) and gets an invisible
+    44 × 44 `::after` hit area.
+  - In flow, the hook reserves `(44 − width) / 2` of inline margin, so neighbouring hit areas never overlap. The block
+    direction is reserved too in table cells.
+  - Text buttons, menu rows, tabs and inputs still grow to 44 px.
+  - Hosts can add `sf-icon-button` (with a positioned element) to their own icon-only controls.
+- `npm run check:icons` flags a new `h-N w-N` icon size spelling. Write `size-N` or `sf-icon-*`; the legacy count per
+  file may only go down.
+
 ## 0.12.0-dev.2 — print dropdowns readable over the preview
 
 - `PrintView`, `PrintViewDialog` and `PrintDocumentsDialog`: their dropdowns (Print Format, Letter Head, Page Size,

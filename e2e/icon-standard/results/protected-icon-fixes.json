@@ -1,0 +1,206 @@
+[
+  {
+    "file": "src/frappe/form/FrappeFormView.tsx",
+    "line": 1047,
+    "container": "Button",
+    "icon": "Pencil",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 66327,
+    "end": 66340,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/frappe/form/FrappeFormView.tsx",
+    "line": 1053,
+    "container": "Button",
+    "icon": "Pencil",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 66754,
+    "end": 66767,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/frappe/form/FrappeFormView.tsx",
+    "line": 1144,
+    "container": "Button",
+    "icon": "Pencil",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 73266,
+    "end": 73279,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/record/RecordPage.tsx",
+    "line": 163,
+    "container": "Button",
+    "icon": "Icon",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 9027,
+    "end": 9040,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/record/RecordPage.tsx",
+    "line": 200,
+    "container": "Button",
+    "icon": "Chevron",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 10584,
+    "end": 10597,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/record/RecordPage.tsx",
+    "line": 209,
+    "container": "Button",
+    "icon": "Icon",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 11003,
+    "end": 11016,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/record/RecordPage.tsx",
+    "line": 211,
+    "container": "Button",
+    "icon": "Chevron",
+    "classes": "h-3 w-3",
+    "prefixed": "",
+    "px": [
+      12
+    ],
+    "start": 11080,
+    "end": 11100,
+    "off": [
+      "h-3",
+      "w-3"
+    ]
+  },
+  {
+    "file": "src/record/RecordRail.tsx",
+    "line": 235,
+    "container": "Button",
+    "icon": "Icon",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 11873,
+    "end": 11886,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/record/RecordRail.tsx",
+    "line": 356,
+    "container": "Button",
+    "icon": "Pencil",
+    "classes": "h-3 w-3",
+    "prefixed": "",
+    "px": [
+      12
+    ],
+    "start": 18092,
+    "end": 18101,
+    "off": [
+      "h-3",
+      "w-3"
+    ]
+  },
+  {
+    "file": "src/sayr/SayrTypeFinder.tsx",
+    "line": 89,
+    "container": "Button",
+    "icon": "Undo2",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 4849,
+    "end": 4862,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/sayr/SayrTypeFinder.tsx",
+    "line": 91,
+    "container": "Button",
+    "icon": "RotateCcw",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 5077,
+    "end": 5090,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  },
+  {
+    "file": "src/sayr/rail.tsx",
+    "line": 91,
+    "container": "Button",
+    "icon": "Settings2",
+    "classes": "h-3.5 w-3.5",
+    "prefixed": "",
+    "px": [
+      14
+    ],
+    "start": 4386,
+    "end": 4399,
+    "off": [
+      "h-3.5",
+      "w-3.5"
+    ]
+  }
+]

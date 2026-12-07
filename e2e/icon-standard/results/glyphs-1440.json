@@ -1,0 +1,1294 @@
+{
+  "width": 1440,
+  "touch": false,
+  "sections": 106,
+  "glyphs": 1772,
+  "diffs": 24,
+  "rows": [
+    {
+      "id": "app-shell-demo",
+      "lang": "en",
+      "theme": "light",
+      "a": 21,
+      "b": 21,
+      "diffs": []
+    },
+    {
+      "id": "app-shell",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "ref-list",
+      "lang": "en",
+      "theme": "light",
+      "a": 94,
+      "b": 94,
+      "diffs": []
+    },
+    {
+      "id": "ref-form",
+      "lang": "en",
+      "theme": "light",
+      "a": 75,
+      "b": 75,
+      "diffs": []
+    },
+    {
+      "id": "dashboard",
+      "lang": "en",
+      "theme": "light",
+      "a": 21,
+      "b": 21,
+      "diffs": []
+    },
+    {
+      "id": "ref-record",
+      "lang": "en",
+      "theme": "light",
+      "a": 72,
+      "b": 72,
+      "diffs": []
+    },
+    {
+      "id": "ref-feedback",
+      "lang": "en",
+      "theme": "light",
+      "a": 31,
+      "b": 31,
+      "diffs": []
+    },
+    {
+      "id": "overview",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "theming",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "ref-permissions",
+      "lang": "en",
+      "theme": "light",
+      "a": 128,
+      "b": 128,
+      "diffs": [
+        {
+          "i": 98,
+          "a": {
+            "k": "lucide-settings2",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "b": {
+            "k": "lucide-settings2",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "frappe-permissions",
+      "lang": "en",
+      "theme": "light",
+      "a": 20,
+      "b": 20,
+      "diffs": []
+    },
+    {
+      "id": "ref-global",
+      "lang": "en",
+      "theme": "light",
+      "a": 10,
+      "b": 10,
+      "diffs": []
+    },
+    {
+      "id": "ref-coverage",
+      "lang": "en",
+      "theme": "light",
+      "a": 0,
+      "b": 0,
+      "diffs": []
+    },
+    {
+      "id": "ref-sayr",
+      "lang": "en",
+      "theme": "light",
+      "a": 41,
+      "b": 41,
+      "diffs": [
+        {
+          "i": 9,
+          "a": {
+            "k": "lucide-settings2",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "b": {
+            "k": "lucide-settings2",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "ref-sayr-create",
+      "lang": "en",
+      "theme": "light",
+      "a": 14,
+      "b": 14,
+      "diffs": []
+    },
+    {
+      "id": "ref-optional-fields",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "button",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "badge",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "card",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "fields",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "choices",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "radio-group",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "select",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "tabs",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "avatar",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "feedback",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "scroll-area",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "calendar",
+      "lang": "en",
+      "theme": "light",
+      "a": 11,
+      "b": 11,
+      "diffs": []
+    },
+    {
+      "id": "date-time-fields",
+      "lang": "en",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "search-combobox",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "rich-text",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "form",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "toggle",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "slider",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "accordion",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "aspect-ratio",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "core-fields",
+      "lang": "en",
+      "theme": "light",
+      "a": 19,
+      "b": 19,
+      "diffs": []
+    },
+    {
+      "id": "file-dropzone",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "combobox-p35",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "p36b-linkinput",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "print-p36e",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "stat-cards",
+      "lang": "en",
+      "theme": "light",
+      "a": 18,
+      "b": 18,
+      "diffs": []
+    },
+    {
+      "id": "status-pill",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "progress",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "chart",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "table",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "empty-trend",
+      "lang": "en",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "list-view",
+      "lang": "en",
+      "theme": "light",
+      "a": 17,
+      "b": 17,
+      "diffs": []
+    },
+    {
+      "id": "list-states",
+      "lang": "en",
+      "theme": "light",
+      "a": 22,
+      "b": 22,
+      "diffs": []
+    },
+    {
+      "id": "filters",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "export-import",
+      "lang": "en",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "tooltip",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "alert",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "toast",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "dialog",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "alert-dialog",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "sheet",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "popover",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "dropdown-menu",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "command",
+      "lang": "en",
+      "theme": "light",
+      "a": 7,
+      "b": 7,
+      "diffs": []
+    },
+    {
+      "id": "hover-card",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "context-menu",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "menubar",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "breadcrumb",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "pagination",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "navigation-menu",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "page-header",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "stepper",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "shell-parts",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "record-p35",
+      "lang": "en",
+      "theme": "light",
+      "a": 32,
+      "b": 32,
+      "diffs": []
+    },
+    {
+      "id": "frappe-assign",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "record-extras",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "editor-stepper-p35",
+      "lang": "en",
+      "theme": "light",
+      "a": 16,
+      "b": 16,
+      "diffs": []
+    },
+    {
+      "id": "type-config",
+      "lang": "en",
+      "theme": "light",
+      "a": 128,
+      "b": 128,
+      "diffs": []
+    },
+    {
+      "id": "frappe-list-view",
+      "lang": "en",
+      "theme": "light",
+      "a": 56,
+      "b": 56,
+      "diffs": []
+    },
+    {
+      "id": "frappe-views",
+      "lang": "en",
+      "theme": "light",
+      "a": 40,
+      "b": 40,
+      "diffs": []
+    },
+    {
+      "id": "p35-list",
+      "lang": "en",
+      "theme": "light",
+      "a": 44,
+      "b": 44,
+      "diffs": []
+    },
+    {
+      "id": "p36c-views",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "p36b-bulk",
+      "lang": "en",
+      "theme": "light",
+      "a": 29,
+      "b": 29,
+      "diffs": []
+    },
+    {
+      "id": "frappe-import-export",
+      "lang": "en",
+      "theme": "light",
+      "a": 16,
+      "b": 16,
+      "diffs": []
+    },
+    {
+      "id": "list-features",
+      "lang": "en",
+      "theme": "light",
+      "a": 20,
+      "b": 20,
+      "diffs": []
+    },
+    {
+      "id": "frappe-list",
+      "lang": "en",
+      "theme": "light",
+      "a": 62,
+      "b": 62,
+      "diffs": []
+    },
+    {
+      "id": "frappe-form-p35",
+      "lang": "en",
+      "theme": "light",
+      "a": 14,
+      "b": 14,
+      "diffs": []
+    },
+    {
+      "id": "frappe-forms",
+      "lang": "en",
+      "theme": "light",
+      "a": 12,
+      "b": 12,
+      "diffs": []
+    },
+    {
+      "id": "p36b-attachimage",
+      "lang": "en",
+      "theme": "light",
+      "a": 6,
+      "b": 6,
+      "diffs": []
+    },
+    {
+      "id": "frappe-ftypes-p36e",
+      "lang": "en",
+      "theme": "light",
+      "a": 14,
+      "b": 14,
+      "diffs": []
+    },
+    {
+      "id": "fieldtypes-inventory",
+      "lang": "en",
+      "theme": "light",
+      "a": 0,
+      "b": 0,
+      "diffs": []
+    },
+    {
+      "id": "fieldtypes-links",
+      "lang": "en",
+      "theme": "light",
+      "a": 10,
+      "b": 10,
+      "diffs": []
+    },
+    {
+      "id": "fieldtypes-inspector",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "fieldtypes-layout",
+      "lang": "en",
+      "theme": "light",
+      "a": 3,
+      "b": 3,
+      "diffs": []
+    },
+    {
+      "id": "frappe-record-actions",
+      "lang": "en",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "frappe-form-sidebar",
+      "lang": "en",
+      "theme": "light",
+      "a": 21,
+      "b": 21,
+      "diffs": []
+    },
+    {
+      "id": "p36b-social",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "frappe-assign-user-group",
+      "lang": "en",
+      "theme": "light",
+      "a": 4,
+      "b": 4,
+      "diffs": []
+    },
+    {
+      "id": "frappe-workflow",
+      "lang": "en",
+      "theme": "light",
+      "a": 23,
+      "b": 23,
+      "diffs": []
+    },
+    {
+      "id": "frappe-record",
+      "lang": "en",
+      "theme": "light",
+      "a": 12,
+      "b": 12,
+      "diffs": []
+    },
+    {
+      "id": "record-page-crm",
+      "lang": "en",
+      "theme": "light",
+      "a": 62,
+      "b": 62,
+      "diffs": [
+        {
+          "i": 6,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 7,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 8,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 9,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 10,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        },
+        {
+          "i": 25,
+          "a": {
+            "k": "lucide-settings2",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "b": {
+            "k": "lucide-settings2",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5",
+            "ctrl": "Customize sections"
+          },
+          "why": "size"
+        },
+        {
+          "i": 35,
+          "a": {
+            "k": "lucide-pencil",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Change"
+          },
+          "b": {
+            "k": "lucide-pencil",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Change"
+          },
+          "why": "size"
+        },
+        {
+          "i": 36,
+          "a": {
+            "k": "lucide-x",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-x h-3.5 w-3.5",
+            "ctrl": "Clear"
+          },
+          "b": {
+            "k": "lucide-x",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-x h-3.5 w-3.5",
+            "ctrl": "Clear"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "p36b-search",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "frappe-gallery",
+      "lang": "en",
+      "theme": "light",
+      "a": 20,
+      "b": 20,
+      "diffs": []
+    },
+    {
+      "id": "release-010",
+      "lang": "en",
+      "theme": "light",
+      "a": 57,
+      "b": 57,
+      "diffs": [
+        {
+          "i": 23,
+          "a": {
+            "k": "lucide-pencil",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Visit"
+          },
+          "b": {
+            "k": "lucide-pencil",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Visit"
+          },
+          "why": "size"
+        },
+        {
+          "i": 30,
+          "a": {
+            "k": "lucide-pencil",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Outcome"
+          },
+          "b": {
+            "k": "lucide-pencil",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Outcome"
+          },
+          "why": "size"
+        },
+        {
+          "i": 34,
+          "a": {
+            "k": "lucide-pencil",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Internal"
+          },
+          "b": {
+            "k": "lucide-pencil",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit · Internal"
+          },
+          "why": "size"
+        },
+        {
+          "i": 38,
+          "a": {
+            "k": "lucide-pencil",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit"
+          },
+          "b": {
+            "k": "lucide-pencil",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-pencil h-3.5 w-3.5",
+            "ctrl": "Edit"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "frappe-rtl",
+      "lang": "en",
+      "theme": "light",
+      "a": 51,
+      "b": 51,
+      "diffs": []
+    },
+    {
+      "id": "frappe-themes",
+      "lang": "en",
+      "theme": "light",
+      "a": 75,
+      "b": 75,
+      "diffs": []
+    },
+    {
+      "id": "responsive-headers",
+      "lang": "en",
+      "theme": "light",
+      "a": 27,
+      "b": 27,
+      "diffs": [
+        {
+          "i": 12,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 13,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 14,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 15,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 16,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        },
+        {
+          "i": 18,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 19,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 20,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 21,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 22,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "responsive-overlays",
+      "lang": "en",
+      "theme": "light",
+      "a": 8,
+      "b": 8,
+      "diffs": []
+    },
+    {
+      "id": "responsive-list",
+      "lang": "en",
+      "theme": "light",
+      "a": 78,
+      "b": 78,
+      "diffs": []
+    },
+    {
+      "id": "responsive-dashboard",
+      "lang": "en",
+      "theme": "light",
+      "a": 6,
+      "b": 6,
+      "diffs": []
+    }
+  ]
+}
