@@ -38,7 +38,7 @@ import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
-import { FrappeTimeline } from "./FrappeTimeline";
+import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
 import { websiteRoute } from "./followSeen";
 import { useIsPhone } from "../../theme/breakpoints";
 import { useFrappeRecordSections, type FrappeRecordSectionsOptions } from "./recordSections";
@@ -154,6 +154,10 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
    *  "record"`: one Edit by the name) — the CRM record page (D5). A new record is always editable. Default true since
    *  0.12.0-record.2 (was false in record.1); `false`: every field editable as `FrappeForm` (the Desk-like body). */
   viewFirst?: boolean;
+  /** 0.12.0-record.2: the History tab's timeline options (`FrappeTimeline`: `showFilters`, `hiddenKinds`, `activity`,
+   *  `allowPublish`, `copyLinks`, `communicationHref`, labels …). The comment box follows the user's rights and is not
+   *  set here. Default: none (the timeline's defaults). */
+  historyProps?: Partial<Omit<FrappeTimelineProps, "doc" | "user" | "docinfo" | "bundle" | "canComment" | "commentDisabledReason">>;
   /** The sections' look (FrappeFormView `sectionStyle`). Default "card" (the CRM record page's cards). */
   sectionStyle?: "plain" | "card";
   /** The page's surfaces: "glass" (default) or "plain" (RecordPage `surface`). */
@@ -202,7 +206,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst = true,
-    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className,
+    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps,
     formKey, formServices, railOverride, rootProps, formClassName, ...form
   } = props;
   const { t } = useLocale();
@@ -249,7 +253,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       listProps={{ "data-page-tabs": "" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
   const pageTabPanel = !pageTabBar || openTab === "about" ? undefined : openTab === "history" ? (
-    doc && session?.user ? <FrappeTimeline doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
+    doc && session?.user ? <FrappeTimeline {...historyProps} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
   ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
 
   // the rail

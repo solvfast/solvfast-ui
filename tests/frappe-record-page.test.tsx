@@ -441,6 +441,20 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
   };
   const box = () => document.querySelector("[data-page-tab-panel] [data-sf-comment-box]") as HTMLElement | null;
 
+  it("FRP.comment.history historyProps reach the History timeline (showFilters: the activity filters)", async () => {
+    await mount();
+    await ready();
+    await openHistory();
+    await new Promise((r) => setTimeout(r, 50));
+    const none = document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length;
+    cleanup();
+    await mount({ historyProps: { showFilters: true } });
+    await ready();
+    await openHistory();
+    await waitFor(() => expect(document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length).toBeGreaterThan(0));
+    expect(none).toBe(0);
+  });
+
   it("FRP.comment.1 allowed (read known): the box is enabled, no reason", async () => {
     await mount();
     await ready();
