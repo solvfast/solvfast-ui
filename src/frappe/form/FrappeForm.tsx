@@ -37,6 +37,7 @@ import { FrappeConnections, type FrappeConnectionsProps } from "../record/Frappe
 import { connectionsFromMeta } from "../record/connections";
 import { useOpenCounts } from "../record/useOpenCounts";
 import { useLocale } from "../../theme/ThemeProvider";
+import { useIsPhone } from "../../theme/breakpoints";
 
 /** Configuration of FrappeForm's default "⋯" menu (`FrappeRecordMenu`). Host callbacks given here replace the built-in
  *  wiring of that entry (e.g. `onDuplicate` / `onNew` to route instead of opening the document in this form). */
@@ -144,6 +145,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   const permissions = usePermissions(bundle, doc ?? undefined, docinfo);
   const api = useFrappeApi();
   const wf = useWorkflow({ doc: doc ?? undefined, user: session?.user ?? "", roles: session?.roles, enabled: !!doc });
+  const phone = useIsPhone();
+  // 0.12.0: the form's own dirty state (FrappeFormView onDirtyChange): the phone frame row drops the blocked Actions
+  const [viewDirty, setViewDirty] = React.useState(false);
   // "Create a new X" on a quick-entry eligible target opens FrappeQuickEntry (unless the app handles onCreateNew)
   const [quickEntry, quickEntryHost] = useQuickEntryHost(onOpenFullForm);
   const innerCtrl = React.useRef<FormController | null>(null);
@@ -185,6 +189,11 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   if (meta.isError) return <FrappeErrorState error={meta.error} onRetry={() => void meta.refetch()} />;
   if (!creating && loaded.isError) return <FrappeErrorState error={loaded.error} onRetry={() => void loaded.refetch()} />;
   if (!bundle || !doc) return <FormSkeleton />;
+  // 0.12.0: the workflow Actions in the toolbar row. Inside a record frame's toolbar on a phone (FrappeRecordPage), not
+  // while the page has unsaved edits: they cannot run then (Desk hides them; apply_workflow would drop the edits), the
+  // header says Not saved, and Save takes their place — so Back · Details · Save · ⋯ fit a 360 px row (en / ar).
+  const wfInRow = !!wf.workflow && !doc.__islocal && !!session?.user
+    && !(phone && rest.toolbarContainer !== undefined && (viewDirty || !!doc.__unsaved || wf.needsSave));
 
   const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { setLocal(d); menuOpts?.onOpened?.(d, via); };
   const menuOpts: FrappeFormMenuOptions | null = menu === undefined || menu === true ? {} : isMenuOptions(menu) ? menu : null;
@@ -212,6 +221,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
     <FrappeFormServices value={quickEntry}>
     <FrappeFormView
       {...rest}
+      onDirtyChange={(d) => { setViewDirty(d); rest.onDirtyChange?.(d); }}
       controllerRef={ctrlRef}
       bundle={bundle}
       doc={doc}
@@ -271,9 +281,9 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
       alreadyAmended={rest.alreadyAmended ?? amended}
       // 0.11.0 (§5.2): nothing in the toolbar slot when the workflow actions draw nothing (zero transitions with the state
       // in the header) — the phone toolbar strip is then not rendered at all (no empty row, no gap)
-      toolbarExtra={!rest.toolbarExtra && !(wf.workflow && !doc.__islocal && session?.user && workflowActionsDrawn(wf, "compact", !!rest.stateInHeader)) ? undefined : (
+      toolbarExtra={!rest.toolbarExtra && !(wfInRow && workflowActionsDrawn(wf, "compact", !!rest.stateInHeader)) ? undefined : (
         <>
-          {wf.workflow && !doc.__islocal && session?.user && (
+          {wfInRow && (
             <FrappeWorkflowActions doc={doc} user={session.user} roles={session.roles} onApplied={(d) => setSaved(d)} hideCurrent={!!rest.stateInHeader}
               // P35 F2 (form/workflow.js:96-121): check_mandatory (mandatory_depends_on included — the server never
               // checks it) → before_workflow_action with frm.selectedWorkflowAction → apply → after_workflow_action

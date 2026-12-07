@@ -276,6 +276,28 @@ describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a she
     expect(within(bar).getByRole("button", { name: "Save" })).toBeTruthy();
     expect(screen.getAllByText("Not Saved")).toHaveLength(1);
   });
+  it("FRP.phone.dirty3 phone workflow record, after an edit: the toolbar row is Back · Details · Save · ⋯ (the blocked Actions leave the row until saved, so it fits 360 px); desktop keeps them", async () => {
+    width = 390;
+    await mount({}, { workflow: true });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    const bar = () => document.querySelector("[data-sf-header='record-toolbar']") as HTMLElement;
+    await waitFor(() => expect(within(bar()).getAllByRole("button", { name: /^Actions/ }).length).toBe(1));
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    await waitFor(() => expect(within(bar()).getByRole("button", { name: "Save" })).toBeTruthy());
+    await waitFor(() => expect(within(bar()).queryAllByRole("button", { name: /^Actions/ })).toHaveLength(0));
+    const names = [...bar().querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent?.trim());
+    expect(names).toEqual(["Back to Tickets", "Details", "Save", "Menu"]);
+    cleanup();
+    width = 1440;
+    await mount({}, { workflow: true });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    // desktop: unchanged — the Actions stay in the toolbar
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeTruthy());
+    expect(screen.getAllByRole("button", { name: /^Actions/ }).length).toBeGreaterThan(0);
+  });
   it("FRP.phone.dirty2 phone, no workflow: an edit says Not saved in the header (not the toolbar row), Save is in the toolbar", async () => {
     width = 390;
     await mount();
