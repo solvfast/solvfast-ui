@@ -338,6 +338,13 @@ describe("FRP.perm — fail closed (allowed / known denied / unknown)", () => {
     await mount({ name: undefined }, { unknown: true });
     await waitFor(() => expect(document.querySelector("[data-permissions='unknown']")).toBeTruthy());
     expect(buttons("Save")).toHaveLength(0);
+    cleanup();
+    // on a phone the notice is in the page (the frame's toolbar row has no room for it)
+    width = 390;
+    await mount({ name: undefined }, { unknown: true });
+    const note = await waitFor(() => { const el = document.querySelector("[data-permissions='unknown']") as HTMLElement; expect(el).toBeTruthy(); return el; });
+    expect(note.textContent).toBeTruthy();
+    expect(buttons("Save")).toHaveLength(0);
   });
 });
 
