@@ -66,8 +66,9 @@ const PAGE = (over: Partial<RecordPageData> = {}): RecordPageData => ({
   ...over,
 });
 
+let lastTransport: ReturnType<typeof createFixtureTransport> | undefined; // the last site's transport (its store.calls)
 function site(page: RecordPageData, calls: string[] = []) {
-  const t = createFixtureTransport(
+  const t = lastTransport = createFixtureTransport(
     { meta: { "Ticket Bug": [BUG] }, docs: { "Ticket Bug": [doc] } },
     {
       handlers: {
@@ -807,5 +808,50 @@ describe("RP.frame — 0.12.0: one page (the canonical frame), nothing drawn twi
     const aside = container.querySelector("[data-rail-card='sla']")!.closest("aside") as HTMLElement;
     expect(aside.getAttribute("aria-label")).toBe("Visible sections");
     expect(aside.querySelector("[data-rail-footer]")).toBeTruthy();
+  });
+});
+
+describe("RP.store.sla — a hidden SLA card stays hidden after visiting a record without a lifecycle", () => {
+  for (const railStyle of ["crm", "sayr"] as const) {
+    it(`RP.store.c2 (${railStyle})`, async () => {
+      const KEY = "sf-record-rail:Ticket Bug";
+      const first = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(first.container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+      await waitFor(() => expect(first.container.querySelector("[data-rail-card='sla']")).toBeNull());
+      cleanup();
+      // a record without a lifecycle: no Lifecycle / SLA / Playbook card; a toggle there keeps the SLA choice
+      const plain = mount(PAGE({ lifecycle_deployed: false, lifecycle: null }), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(plain.container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      expect(plain.container.querySelector("[data-rail-card='lifecycle']")).toBeNull();
+      expect(plain.container.querySelector("[data-rail-card='sla']")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='notes']") as HTMLElement));
+      await waitFor(() => expect(plain.container.querySelector("[data-rail-card='notes']")).toBeNull());
+      expect(new Set(JSON.parse(window.localStorage.getItem(KEY)!))).toEqual(new Set(["sla", "notes"]));
+      cleanup();
+      const back = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(back.container.querySelector("[data-rail-card='lifecycle']")).toBeTruthy());
+      expect(back.container.querySelector("[data-rail-card='playbook']")).toBeTruthy();
+      expect(back.container.querySelector("[data-rail-card='sla']")).toBeNull();
+    });
+  }
+});
+
+describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
+  it("RP.calls.1 on mount: exactly the requests of 0.12.0-dev.2's page (measured at ea643c2) — no workflow / transition call added", async () => {
+    const calls: string[] = [];
+    const { container } = mount(PAGE(), "en", calls);
+    await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-rail-footer]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 300));
+    const methods = lastTransport!.store.calls.map((c) => c.method).sort();
+    // ea643c2 made the same five: getdoctype twice (the meta's second read is the form's own, unchanged), getdoc,
+    // get_docinfo and record_page once each
+    expect(methods).toEqual([
+      "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype", "frappe.desk.form.load.getdoctype",
+      RECORD_PAGE_METHOD,
+    ].sort());
   });
 });
