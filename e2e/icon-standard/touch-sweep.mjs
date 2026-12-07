@@ -22,7 +22,7 @@ const ONLY = arg("only", "") ? new Set(arg("only").split(",")) : null;
 export const TARGETS = [
   { id: "app-shell-demo", route: "#/demo/app-shell" },
   { id: "ref-list" }, { id: "list-view" }, { id: "frappe-list-view" }, { id: "p35-list" },
-  { id: "record-page-crm" }, { id: "ref-record" }, { id: "ref-sayr" }, { id: "ref-form" }, { id: "frappe-forms" },
+  { id: "record-page-crm" }, { id: "ref-record" }, { id: "desk-form" }, { id: "ref-sayr" }, { id: "ref-form" }, { id: "frappe-forms" },
   { id: "page-header" }, { id: "responsive-headers" }, { id: "shell-parts" }, { id: "button" }, { id: "pagination" },
   { id: "fields" }, { id: "core-fields" }, { id: "record-p35" }, { id: "type-config" }, { id: "frappe-record-actions" },
   { id: "dialog", key: "dialog:open", open: "[aria-haspopup=dialog]" },

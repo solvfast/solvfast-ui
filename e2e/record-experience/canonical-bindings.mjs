@@ -20,6 +20,11 @@
 //      B4 lattice on the then icon-only toolbar);
 //      restricted-actions → only the restricted transition; unknown rights → nothing that changes the record
 //      (Generic saved; Frappe new record; Sayr new record: no Create)
+//  P2  (touch, ar) the read-only profile's icon-only toolbar passes the B4 lattice in RTL
+//  H1  (Frappe, Sayr; 1440 en) History tab: the comment box is enabled for full and read-only (add_comment needs read);
+//      Frappe with unknown rights on a workflow record (rule 9): no box
+//  E2  (Frappe, Sayr; touch) read first on the phone: a card's Edit opens it; typing keeps the page and the card's
+//      Cancel / Save on screen
 //  V1  (Frappe, Sayr) read first by default (D5; FrappeRecordPage's default since 0.12.0-record.2, the Showcase's Editing
 //      default): every section card shows values with its Edit, no editable field at rest
 //  F1  (Frappe, 390 / 360, en + ar; Editing "Always editable" = viewFirst={false}) workflow record after an edit: Back · Details · Save · ⋯ fit the row (no sideways
@@ -279,6 +284,77 @@ async function run({ binding, width, lang, theme }) {
       await radio(sec, "record-rights", "known");
       if (binding === "frappe") await radio(sec, "record-docstatus", "SR-0001");
       if (binding === "sayr") await radio(sec, "record-state", "saved");
+    });
+  }
+
+  if (touch && lang === "ar" && theme === "light") {
+    await check("P2 read-only toolbar (icon-only) hit areas in Arabic (RTL)", async () => {
+      await profile(sec, "read-only");
+      await ready(page, sec, binding);
+      await page.waitForTimeout(600);
+      const tt = await touchTargets(page);
+      await profile(sec, "full");
+      if (!tt.count) throw new Error("no icon-only control found");
+      if (tt.bad.length) throw new Error(tt.bad.slice(0, 3).join("; "));
+    });
+  }
+
+  if (binding !== "generic" && !touch && lang === "en" && theme === "light") {
+    await check("H1 History comment box follows the rights (add_comment needs read): full / read-only enabled; unknown on a workflow record: none", async () => {
+      const history = async () => {
+        const root = await ready(page, sec, binding);
+        await root.locator("[data-page-tab='history']").first().click();
+        await root.locator("[data-page-tab-panel]").first().waitFor({ timeout: 15_000 });
+        await page.waitForTimeout(1200);
+        return root.locator("[data-page-tab-panel] [data-sf-comment-box]");
+      };
+      // Sayr: About · History are page tabs only with the host's pageTabs (unchanged since ea643c2)
+      if (binding === "sayr") await radio(sec, "record-page-tabs", "on");
+      for (const id of ["full", "read-only"]) {
+        await profile(sec, id);
+        const box = await history();
+        if ((await box.count()) !== 1) throw new Error(`${id}: ${await box.count()} comment boxes`);
+        if (await box.locator("textarea").first().isDisabled()) throw new Error(`${id}: the box is disabled`);
+      }
+      await profile(sec, "full");
+      if (binding === "frappe") {
+        // no roles in the session + a Frappe Workflow: the rights are unknown (rule 9) → no box (fail closed)
+        await radio(sec, "record-workflow", "on");
+        await radio(sec, "record-rights", "unknown");
+        const box = await history();
+        const n = await box.count();
+        await page.screenshot({ path: path.join(SHOTS, `${binding}-${width}-history-unknown.png`) });
+        await radio(sec, "record-rights", "known");
+        await radio(sec, "record-workflow", "off");
+        if (n) throw new Error(`unknown rights: ${n} comment box(es)`);
+      }
+      const root = await ready(page, sec, binding);
+      await root.locator("[data-page-tab='about']").first().click();
+      if (binding === "sayr") await radio(sec, "record-page-tabs", "off");
+    });
+  }
+
+  if (binding !== "generic" && touch && theme === "light") {
+    await check("E2 read first on the phone: a card's Edit opens it, typing keeps the page and the card's Cancel / Save on screen", async () => {
+      const root = await ready(page, sec, binding);
+      const edit = root.locator("[data-section-edit]:not([disabled])").filter({ visible: true }).first();
+      await edit.scrollIntoViewIfNeeded();
+      await edit.click();
+      const save = root.locator("[data-section-save]").filter({ visible: true }).first();
+      await save.waitFor({ timeout: 10_000 });
+      const input = root.locator("[data-form-fields] input[type=text]:not([readonly]), [data-form-fields] textarea:not([readonly])").filter({ visible: true }).first();
+      await input.scrollIntoViewIfNeeded();
+      await input.fill(`read-first ${lang}`);
+      await page.waitForTimeout(400);
+      await save.scrollIntoViewIfNeeded();
+      const o = await overflow(page);
+      const off = await page.evaluate(() => [...document.querySelectorAll("[data-section-save], [data-section-cancel]")].filter((b) => {
+        const r = b.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5);
+      }).length);
+      await page.screenshot({ path: path.join(SHOTS, `${binding}-${width}-${lang}-read-first-edit.png`) });
+      await root.locator("[data-section-cancel]").filter({ visible: true }).first().click();
+      if (o.doc > 0) throw new Error(`page scrolls sideways by ${o.doc}px`);
+      if (off) throw new Error(`${off} card Save / Cancel off screen`);
     });
   }
 
