@@ -75,6 +75,10 @@ export interface FrappeFieldProps {
   status?: FieldDisplayStatus;
   /** Only the control (grid cells): no label, description or error line. */
   onlyInput?: boolean;
+  /** 0.12.0-record.3 (I): where a read value sits. "start": numbers and currency start-aligned under their label (tabular
+   *  figures kept) — a record page's read card (FrappeFormView passes it in its read rows). Default: numbers end-aligned
+   *  (Desk's form). */
+  readAlign?: "start" | "end";
   /** Flag a required field whose value is empty (Desk's red mandatory marker). Default true. */
   markMissing?: boolean;
   error?: React.ReactNode;
@@ -310,10 +314,13 @@ export function FrappeField(props: FrappeFieldProps) {
     if (ft === "Check") return shell(<CheckTouch><Checkbox id={id} checked={!!Number(value)} disabled aria-readonly {...aria} /></CheckTouch>, { inline: true });
     if (ft === "Text Editor") return shell(<RichText value={str(value)} profile="desk" />, { noLabelFor: true });
     if (ft === "Rating") { const max = Number(df.options) || 5; return shell(<Rating id={id} value={(num(value) ?? 0) * max} max={max} onChange={() => {}} readOnly {...aria} aria-labelledby={onlyInput ? undefined : `${id}-label`} />, { noLabelFor: true }); }
-    const text = s.formatValue(value, df, rowDoc);
+    // 0.12.0-record.3 (F): a Select's value reads through the translation (`__()`), as its dropdown's options do; the
+    // stored value is unchanged
+    const formatted = s.formatValue(value, df, rowDoc);
+    const text = ft === "Select" && typeof formatted === "string" && formatted ? s.translate(bundle, formatted) : formatted;
     const isNum = NUMBER_KIND[ft] != null;
     const href = (ft === "Attach" || ft === "Attach Image") && value ? str(value) : undefined;
-    return shell(<ReadOnlyValue id={id} value={text} align={isNum ? "end" : "start"} multiline={TEXTAREA_TYPES.has(ft)} href={href} bold={!!df.bold} {...(onlyInput ? aria : { "aria-labelledby": `${id}-label` })} />, { noLabelFor: true });
+    return shell(<ReadOnlyValue id={id} value={text} align={isNum && props.readAlign !== "start" ? "end" : "start"} className={isNum ? "tabular-nums" : undefined} multiline={TEXTAREA_TYPES.has(ft)} href={href} bold={!!df.bold} {...(onlyInput ? aria : { "aria-labelledby": `${id}-label` })} />, { noLabelFor: true });
   }
 
   // Run 1 C-08: required is announced (the * is aria-hidden) and the description is the control's description

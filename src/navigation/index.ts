@@ -5,3 +5,6 @@ export { NavigationProvider, useNavigation, useBackAction, useNavigationLocation
 export type { NavigationProviderProps, BackAction } from "./NavigationProvider";
 export { useUrlListState, parseUrlListState, listStateToSearch, listSignature, simpleUrlFilterCodec, URL_LIST_KEYS } from "./urlListState";
 export type { UrlFilterCodec, UrlListKeys, UrlListState, UrlListStateInput, UseUrlListStateOptions, UrlListStateApi } from "./urlListState";
+// 0.12.0-record.3 (D): leave guards — a dirty page asks before an adapter navigation (navigate / back)
+export { addLeaveGuard, runGuarded, hasLeaveGuards } from "./leaveGuard";
+export type { LeaveGuard } from "./leaveGuard";

@@ -12,7 +12,7 @@ import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import * as React from "react";
 import { useLocale } from "../theme/ThemeProvider";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
-import { createFrappeClient, FrappeError, withFrappeApi, type FrappeApi, type FrappeClient } from "./client";
+import { createFrappeClient, FrappeError, withFrappeApi, type FrappeApi, type FrappeCapabilities, type FrappeClient } from "./client";
 import { frappeKeys, type FrappeMessage, type RealtimePort } from "./contract";
 import { FrappeMessagesProvider } from "./feedback/messages";
 import type { FrappeBoot } from "./services/boot";
@@ -60,6 +60,14 @@ export interface FrappeSettings {
   deniedControls?: DeniedControls;
   /** 0.12.0-dev.3: `FrappeProvider bulkDefaults` (this provider's, else an outer provider's). */
   bulkDefaults?: FrappeBulkOptions;
+  /** 0.12.0-record.3: `FrappeProvider capabilities` (else the client's — `useFrappeCapabilities`). */
+  capabilities?: FrappeCapabilities;
+}
+/** 0.12.0-record.3: the site's declared optional features — the provider's `capabilities`, else the client's. */
+export function useFrappeCapabilities(): FrappeCapabilities {
+  const own = React.useContext(SettingsContext).capabilities;
+  const api = useFrappeApi();
+  return own ?? api.capabilities ?? {};
 }
 /** `"disable"`: shown disabled with the reason (dev.15/16, the default). `"hide"`: not rendered (0.11.0 final acceptance). */
 export type DeniedControls = "disable" | "hide";
@@ -166,6 +174,9 @@ export interface FrappeProviderProps {
    * becomes Sayr's "Apply Assignment Profile". Default: an outer provider's.
    */
   bulkDefaults?: FrappeBulkOptions;
+  /** 0.12.0-record.3: the site's optional features (e.g. `{ sayr: true }` on a Sayr site). Default: an outer provider's,
+   *  else the client's (`createFrappeClient({ capabilities })`, or the simulator's own). */
+  capabilities?: FrappeCapabilities;
   /** 0.11.0-rc.4 (DSGAPS R-L3): business names of DocTypes for error states below (`FrappeDoctypeNames`) — explicit
    *  `doctypeLabels` (internal → shown) and/or `doctypeNames` shown by their translation. Set once per app. */
   doctypeLabels?: Readonly<Record<string, string>>;
@@ -213,7 +224,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, capabilities, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -245,8 +256,9 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       ...((realtime ?? outer.realtime) ? { realtime: realtime ?? outer.realtime } : {}),
       ...((deniedControls ?? outer.deniedControls) ? { deniedControls: deniedControls ?? outer.deniedControls } : {}),
       ...((bulkDefaults ?? outer.bulkDefaults) ? { bulkDefaults: bulkDefaults ?? outer.bulkDefaults } : {}),
+      ...((capabilities ?? outer.capabilities) ? { capabilities: capabilities ?? outer.capabilities } : {}),
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, capabilities],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;

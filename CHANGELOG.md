@@ -4,6 +4,66 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.3
+
+### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)
+
+- **Default change (C):** `SayrRecordPage` reads first with per-section Edit, like `FrappeRecordPage`
+  (`viewFirst` defaults to `true`). `viewFirst={false}` keeps every field editable (the record.2 default).
+- Read cards (I): numbers and currency sit start-aligned under their label (tabular figures kept); Desk forms keep
+  end-aligned numbers. `FrappeField readAlign="start"` (new, additive) is what the read rows pass.
+- Read cards (F): a Select's value reads through the translation (`__()`), as its dropdown does; stored values unchanged.
+- Record IDs (G): `#name` in `RecordHeaderCard` and `RecordRailRow`'s `recordId` are isolated left-to-right
+  (`<bdi dir="ltr">`, `data-record-id` / `data-record-rail-id`), so RTL shows `#CON-0016`.
+- **Default change (B), page-level Save:** in a record frame (FrappeRecordPage / SayrRecordPage) the toolbar shows one
+  Save (`data-page-save`) while any section is open or the record is not saved — the same save as a section's Save
+  (FrappeForm's one pipeline; Ctrl/⌘+S unchanged); the open section keeps Cancel only. `toolbarSave={false}`
+  (FrappeForm / FrappeFormView, new) keeps the section's own Save (record.2). On phones the record toolbar row is sticky
+  (`data-record-toolbar-sticky`; offset, z-index and surface come from the CSS), so Save stays reachable in a long section.
+- **Default change (J), one tab bar:** FrappeRecordPage merges the DocType's own tabs (Tab Breaks) and the form's extra
+  tabs (Connections) into the page tab bar — About (the form's first tab) · the other DocType tabs · Connections · History ·
+  the app's tabs (`data-tabs-layout="merged"`); no second bar. `tabsLayout="nested"` (new) keeps record.2's page bar with
+  the form's own bar under About. New additive FrappeFormView callbacks: `onExtraTabsChange`, `onActiveTabChange`
+  (the form's own tab switches — a field's error, ⋯ Links — reach a host that controls `activeTab`).
+- **Default change (D), unsaved-changes dialog:** leaving a dirty record — the toolbar's Back, and any navigation through
+  the NavigationAdapter (`useNavigation()`, `useBackAction()`, the shell) — asks with the DS `UnsavedChangesDialog`
+  (Keep editing / Discard / Save and leave; Save and leave is the form's own `frm.save()` and leaves only on success)
+  instead of nothing / the native confirm. The native prompt stays only for reload / tab close (`beforeunload`).
+  `leaveGuard={false}` (FrappeRecordPage, new) turns it off. New: `useUnsavedChangesDialog` (async API next to the
+  synchronous `useUnsavedChangesBlocker`, which a router's `useBlocker` still uses), `UnsavedChangesDialog canSave`,
+  and the leave-guard registry `addLeaveGuard` / `runGuarded` / `hasLeaveGuards` (`@solvfast/ui` navigation). Not
+  covered: the browser's own Back / Forward buttons (popstate) — an app's router blocker covers those.
+- **(L) one Back on phones:** decision — the record toolbar's Back is kept (it guards unsaved edits and knows the list);
+  the shell yields. `RecordPage` claims `ShellOwnBackContext` (new: `useShellOwnBack` / `useShellOwnBackHost`) while it
+  has a Back and marks its root `data-record-back`; the shell side (AppShell hiding its phone Back while claimed) is the
+  shell's.
+- **Default change (A), complete rail:** `FrappeRecordPage` offers every built-in section by default
+  (`DEFAULT_FRAPPE_RECORD_SECTIONS` = all: Lifecycle, Assignment, **Tasks** (new), Comments, Attachments, Tags, Shared With,
+  Followed By, Seen By, Likes; each still needs its DocType feature / readable data). Opt out per section with
+  `sections={{ likes: false }}` (new boolean keys) or `exclude`; `LEGACY_FRAPPE_RECORD_SECTIONS` is the record.2 set.
+  `SayrRecordPage`: `railExtras` defaults to `DEFAULT_SAYR_RAIL_EXTRAS` (tags, share, followers, seenBy, likes,
+  headerImage; See on Website stays opt-in) — `railExtras={false}` is record.2; SLA / Playbook cards are absent where Sayr
+  deployed none instead of placeholder cards (`railPlaceholders` keeps them); `slaCountdown` defaults on (the timers
+  tick; `slaCountdown={false}` = record.2).
+- Tasks (new `FrappeRecordTasks`, `useRecordTasks`): the record's ToDos with Add (a ToDo with no allocated user — a
+  task, not an assignment) and Done / Reopen, with the record's `write` right (fail closed); used by both bindings.
+- Simulator: `sayrHandlers(config)` (`@solvfast/ui/frappe/testing`) — a doctype-agnostic SIMULATED Sayr engine
+  (record_page, execute_transition, open_checklist, tick_step, type_preview) from a per-DocType config (lifecycle states /
+  transitions / playbooks, SLA policy with a computed clock). The simulator now ships a ToDo meta; `_assign` counts only
+  ToDos with an allocated user. The Showcase Sayr site runs on it.
+- (E, FV-145) FrappeRecordPage's header has the image's Change / Remove (`FrappeHeaderImageMenu`, moved from
+  sayr/railExtras where `HeaderImageMenu` stays as an alias): `image_field` + `write` known, disabled while dirty, saved
+  through the existing attach / upload flow, then the record is read again. `headerImage={false}` (new) leaves it out.
+- (A) **`sayr` capability:** `FrappeCapabilities` (`createFrappeClient({ capabilities })`, `FrappeProvider capabilities`,
+  `useFrappeCapabilities`; `{ sayr: true | { recordPageMethod } }`). Declared, never probed. With it FrappeRecordPage adds
+  Sayr's Lifecycle (it supersedes a Frappe Workflow's card), SLA and Playbook cards by default for a DocType Sayr's
+  `record_page` knows — the same card bodies as SayrRecordPage (moved to `sayr/railCards`, unchanged). Opt out:
+  `sections={{ sla: false, playbook: false }}`. No capability → no request, no card; an error or an unknown DocType → no
+  card, no message. The simulator advertises it when its handlers answer `record_page` (e.g. `sayrHandlers(...)`).
+- (H) Undo / Redo stays field edits only: rail actions are saved on the server at once and are not on the undo stack
+  (documented in docs/components/record.md §11; no fake undo). (K) ⋯ Print opens the DS print flow (pinned by a test on
+  the simulator).
+
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
 Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bulk Apply Assignment Rule method,

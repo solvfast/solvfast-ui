@@ -269,6 +269,7 @@ export function withSimulatedSidebar(base: FixtureTransport): FixtureTransport {
   t.store = base.store;
   t.files = files;
   t.permissions = base.permissions;
+  t.capabilities = base.capabilities;
   return t;
 }
 

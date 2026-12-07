@@ -45,7 +45,7 @@ describe("SayrRecordPage keeps an unsaved edit across the phone breakpoint", () 
         addEventListener: (_: string, l: () => void) => ls.add(l), removeEventListener: (_: string, l: () => void) => ls.delete(l), addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false };
     }) as unknown as typeof window.matchMedia;
     try {
-      mountPage({ tz: "UTC" });
+      mountPage({ tz: "UTC", props: { viewFirst: false } }); // editable at once (read-first is the default since 0.12.0-record.3)
       const box = await screen.findByLabelText("Summary") as HTMLInputElement;
       fireEvent.change(box, { target: { value: "draft text" } });
       fireEvent.blur(box);

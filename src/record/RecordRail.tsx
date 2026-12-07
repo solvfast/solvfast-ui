@@ -203,7 +203,7 @@ export function RecordRailRow({ icon: Icon, iconTint, iconStyle, recordId, name,
         <Icon className="h-4 w-4" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        {idText && <p className="font-mono text-[10px] leading-none text-muted-foreground mb-0.5">{idText}</p>}
+        {idText && <p className="font-mono text-[10px] leading-none text-muted-foreground mb-0.5" data-record-rail-id=""><bdi dir="ltr">{idText}</bdi></p>}
         <p className="text-sm font-medium text-foreground leading-snug break-words" title={displayName || undefined}>{displayName}</p>
         {subline != null && subline !== "" && <p className="text-[11px] text-muted-foreground break-words mt-0.5">{subline}</p>}
         {chips != null && <div className="flex flex-wrap items-center gap-1.5 mt-1.5">{chips}</div>}

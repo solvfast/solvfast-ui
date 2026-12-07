@@ -12,14 +12,11 @@
  *  - "See on Website" (form.js:1149-1158, as FrappeFormView's header) — for a published website generator only;
  *  - the header image's Change / Remove (as FrappeFormImage) — with an `image_field` and `write` only.
  */
-import { ChevronDown, ExternalLink } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
-import { useLocale } from "../theme/ThemeProvider";
-import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../frappe/contract";
-import { useFrappeApi } from "../frappe/FrappeProvider";
-import { useFrappeAttach } from "../frappe/form/FrappeAttachField";
+import { ExternalLink } from "lucide-react";
+import type { DocInfo, DocTypeMeta, FrappeDoc } from "../frappe/contract";
 import { type T } from "./rail";
 import { FrappeFollowersBody, FrappeSeenByBody } from "../frappe/record/followSeen";
+import { FrappeHeaderImageMenu } from "../frappe/record/FrappeHeaderImageMenu";
 
 export interface SayrRailExtras {
   /** Tags card. `{ addMethod, removeMethod }`: the app's whitelisted wrappers (same `{ tag, dt, dn }` arguments). */
@@ -49,35 +46,8 @@ export function SeenByBody({ doc, meta, docinfo }: { doc?: FrappeDoc; meta?: Doc
   return <FrappeSeenByBody doc={doc} meta={meta} docinfo={docinfo} />;
 }
 
-/** The header image's Change (Upload) / Remove, saved at once with `frappe.client.set_value` (FrappeFormImage's menu). */
-export function HeaderImageMenu({ bundle, doc, docinfo, disabled, onChanged }: { bundle: MetaBundle; doc: FrappeDoc; docinfo?: DocInfo; disabled?: boolean; onChanged: () => void }) {
-  const { t } = useLocale();
-  const api = useFrappeApi();
-  const field = String(bundle.meta.image_field ?? "");
-  const value = String(doc[field] ?? "");
-  const df = bundle.meta.fields?.find((f) => f.fieldname === field) ?? { fieldname: field, fieldtype: "Attach Image" };
-  const set = async (url: string) => {
-    await api.call("frappe.client.set_value", { doctype: doc.doctype, name: doc.name, fieldname: field, value: url });
-    onChanged();
-  };
-  const a = useFrappeAttach({ df, bundle, doctype: bundle.meta.name, docname: doc.name, imageOnly: true, getDocInfo: () => docinfo, onUploaded: (url) => void set(url) });
-  if (Number(df.read_only ?? 0)) return null;
-  return (
-    <span className="inline-flex items-center gap-1" data-header-image-menu="">
-      <DropdownMenu>
-        <DropdownMenuTrigger disabled={disabled} className="inline-flex items-center gap-0.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-          {t("formImageChange")}<ChevronDown className="size-3" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => a.open()}>{t("formImageUpload")}</DropdownMenuItem>
-          {value ? <DropdownMenuItem onSelect={() => void (async () => { a.setFailure(null); if (await a.removeByUrl(value)) await set(""); })()}>{t("formImageRemove")}</DropdownMenuItem> : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {a.failure ? <span role="alert" className="text-xs text-destructive">{a.failure}</span> : null}
-      {a.dialog}
-    </span>
-  );
-}
+/** The header image's Change / Remove — 0.12.0-record.3: shared with FrappeRecordPage (`FrappeHeaderImageMenu`). */
+export const HeaderImageMenu = FrappeHeaderImageMenu;
 
 export function WebsiteLink({ route, t }: { route: string; t: T }) {
   return (

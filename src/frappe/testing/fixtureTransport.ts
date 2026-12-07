@@ -17,7 +17,8 @@
  * the client's own parser (`toFrappeError`), exactly like the HTTP transport.
  */
 import { validateDocumentFields } from "./validateDoc";
-import { toFrappeError, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
+import { RECORD_PAGE_METHOD } from "../../sayr/recordPage";
+import { toFrappeError, type FrappeCapabilities, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
 import type { DocTypeMeta, FixtureBackend, FrappeDoc, FrappeDocField, PermType, WorkflowInfo } from "../contract";
 import type { FrappeSession } from "../services/permissions";
 import { createPermissionEngine, permissionError, type PermissionEngine, type SimulatedPermissions } from "./permissions";
@@ -127,6 +128,9 @@ export type FixtureTransport = FrappeTransport & {
   files: FrappeFilesTransport;
   /** The permission evaluator when `options.permissions` is given (tests / tooling), else null. */
   permissions: PermissionEngine | null;
+  /** 0.12.0-record.3: what the simulated site advertises (`createFrappeClient` picks it up): `sayr` when its handlers
+   *  answer Sayr's `record_page` (e.g. `sayrHandlers(...)`). */
+  capabilities?: FrappeCapabilities;
 };
 
 const DOWNLOAD_TEMPLATE = "frappe.core.doctype.data_import.data_import.download_template";
@@ -230,6 +234,22 @@ function splitField(field: string): [string | undefined, string] {
  * lets every Desk User search users (select) and keep saved filters.
  */
 export const BUILTIN_FIXTURE_META: Record<string, DocTypeMeta[]> = {
+  // desk/doctype/todo (0.12.0-record.3): the record's tasks and assignments are ToDos; SIMULATED rights (All may read and
+  // write; Frappe narrows non-managers to their own ToDos with a permission query — not simulated)
+  ToDo: [{
+    name: "ToDo", autoname: "hash", title_field: "description",
+    permissions: [{ role: "All", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, report: 1, print: 1, email: 1, share: 1 }],
+    fields: [
+      { fieldname: "status", fieldtype: "Select", label: "Status", options: "Open\nClosed\nCancelled", default: "Open", in_list_view: 1 },
+      { fieldname: "priority", fieldtype: "Select", label: "Priority", options: "High\nMedium\nLow", default: "Medium" },
+      { fieldname: "date", fieldtype: "Date", label: "Due Date" },
+      { fieldname: "allocated_to", fieldtype: "Link", label: "Allocated To", options: "User" },
+      { fieldname: "description", fieldtype: "Text Editor", label: "Description", reqd: 1, in_list_view: 1 },
+      { fieldname: "reference_type", fieldtype: "Link", label: "Reference Type", options: "DocType" },
+      { fieldname: "reference_name", fieldtype: "Dynamic Link", label: "Reference Name", options: "reference_type" },
+      { fieldname: "assigned_by", fieldtype: "Link", label: "Assigned By", options: "User" },
+    ],
+  }],
   // core/doctype/user_group + user_group_member (Frappe 15.110 ships them on every site; P36c "Assign To User Group")
   "User Group": [userGroupMeta()],
   "User Group Member": [USER_GROUP_MEMBER_META],
@@ -524,11 +544,12 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     if (!doctype || !name) return;
     const doc = store.docs.get(doctype)?.get(name);
     if (!doc) return;
-    const users = [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && t.status === "Open").map((t) => String(t.allocated_to));
+    // todo.py update_in_reference: open ToDos WITH an allocated user (a ToDo without one is a task, not an assignment)
+    const users = [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && t.status === "Open" && !!t.allocated_to).map((t) => String(t.allocated_to));
     doc._assign = JSON.stringify(users);
   }
   const openAssignments = (doctype: string, name: string) =>
-    [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && !["Cancelled", "Closed"].includes(String(t.status))).slice(0, 5).map((t) => ({ owner: t.allocated_to, name: t.name }));
+    [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && !!t.allocated_to && !["Cancelled", "Closed"].includes(String(t.status))).slice(0, 5).map((t) => ({ owner: t.allocated_to, name: t.name }));
   /**
    * The comment ToDo.validate / on_update write on the referenced doc (desk/doctype/todo/todo.py:39-69), with full names
    * (get_fullname): new → "Assigned": "{by} assigned {to}: {description}" or "{by} self assigned this task: {description}";
@@ -1669,6 +1690,7 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   transport.store = store;
   transport.files = files;
   transport.permissions = P;
+  if (handlers[RECORD_PAGE_METHOD]) transport.capabilities = { sayr: true };
   return transport;
 }
 

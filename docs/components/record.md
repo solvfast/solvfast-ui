@@ -1036,3 +1036,68 @@ section and an embedded `ListView`.
 - `FrappeRecordMenu menuTargets={{ customize }}` (also `FrappeForm menu={{ menuTargets }}`): Customize only with a host destination.
 - `Breadcrumbs` (root entry): a collapsing trail with SPA `onNavigate`, RTL separator and `aria-current`.
 - `ShellUser.menuItems` (user menu): the app's entries between My Profile and Log out, checkbox entries included.
+
+## 11. 0.12.0-record.3 — the complete record page by default
+
+**Rail (complete by default).** `FrappeRecordPage` offers every built-in section (`DEFAULT_FRAPPE_RECORD_SECTIONS`):
+Lifecycle (a Frappe Workflow), Assignment, Tasks, Comments, Attachments, Tags, Shared With, Followed By, Seen By, Likes,
+Customize sections and the Created / Last edited footer. A section appears only when its feature exists (a workflow,
+`track_changes`, `track_seen` / `track_views`, not a Single, a readable ToDo list) — never as a placeholder. Opt out:
+`sections={{ likes: false }}` or `sections={{ exclude: ["tasks"] }}`; the record.2 set is `LEGACY_FRAPPE_RECORD_SECTIONS`;
+app sections: `extraSections`. `SayrRecordPage` adds SLA (timers tick by default; `slaCountdown={false}`), Playbook (only
+for a status with a checklist), Tasks and the Sayr lifecycle; its Frappe extras are on (`DEFAULT_SAYR_RAIL_EXTRAS`;
+`railExtras={false}`); `railPlaceholders` restores the "No SLA deployed" / "No playbook" cards.
+SLA and Playbook come from Sayr's `record_page` / `open_checklist`. `FrappeRecordPage` shows them (and Sayr's Lifecycle,
+which replaces a Frappe Workflow's card) when the site DECLARES the capability — `<FrappeProvider capabilities={{ sayr:
+true }}>` or `createFrappeClient({ capabilities: { sayr: true } })` — and Sayr knows the DocType. Without it nothing is
+requested; an error or an unknown DocType shows no card. Opt out: `sections={{ sla: false, playbook: false }}`. The
+simulator declares it by itself when `sayrHandlers(...)` is given.
+
+**Tasks vs Assignment.** Tasks are the record's ToDos (`FrappeRecordTasks`): Add creates a ToDo with no allocated user
+(a task); Done / Reopen set its status. Assignment is a ToDo allocated to a user (`assign_to.add`), counted in `_assign`.
+
+**Page Save.** In a record frame one Save sits in the toolbar (`data-page-save`) while a section is open or the record
+is not saved — the form's one save pipeline (Ctrl/⌘+S too); open sections keep Cancel. `toolbarSave={false}` keeps the
+section's own Save. On phones the toolbar row is sticky (`data-record-toolbar-sticky`; offset and surface from the CSS).
+
+**Tabs.** One tab bar: About (the DocType's first tab) · its other tabs · Connections · History · the app's tabs.
+`tabsLayout="nested"` restores the page bar with the form's own bar under About.
+
+**Leaving unsaved changes.** The toolbar's Back and NavigationAdapter navigations ask with `UnsavedChangesDialog`
+(Keep editing / Discard / Save and leave); `leaveGuard={false}` turns it off; reload / tab close keep the native prompt.
+Apps: `useUnsavedChangesDialog(dirty, { onSave })`, `addLeaveGuard`. The browser's own Back button is the app router's
+(`useUnsavedChangesBlocker`).
+
+**One Back on phones.** `RecordPage` claims `ShellOwnBackContext` while it draws its Back (`data-record-back`); a shell
+reading it (`useShellOwnBackHost`) hides its own phone Back.
+
+**Undo.** Ctrl/⌘+Z and ⋯ Undo / Redo cover field edits (the form's history) only. Rail actions — assignment, tags,
+attachments, shares, tasks, playbook ticks, lifecycle moves — are saved on the server at once and are NOT on the undo
+stack: reverse an assignment or a tag with its remove / add, reopen a task, untick a step; a removed attachment deletes
+its File and cannot be undone. Nothing pretends otherwise.
+
+**Header image.** Change / Remove by the title (`image_field`, `write`; disabled while dirty); `headerImage={false}`.
+
+**Print.** ⋯ Print (Ctrl/⌘+P) opens `FrappeFormPrint` (format, letterhead, server preview, settings); the browser's print
+runs only from its Print button. Works on the simulator (`get_html_and_style`).
+
+**Simulator: SLA, playbook, lifecycle and tasks for your own DocTypes.**
+
+```ts
+import { createFixtureTransport, sayrHandlers } from "@solvfast/ui/frappe/testing";
+const transport = createFixtureTransport(backend, { handlers: sayrHandlers({ doctypes: {
+  "Support Case": {
+    lifecycle: {
+      stateField: "workflow_state",               // holds the state's English name
+      states: [{ key: "new", en: "New", ar: "جديدة", phase: "open" }, { key: "hold", en: "On hold", phase: "on_hold" }, { key: "done", en: "Done", phase: "closed" }],
+      transitions: [{ key: "hold", from: "new", to: "hold", en: "Put on hold" }, { key: "close", from: "new", to: "done", en: "Close" }],
+      playbooks: { new: { title: "Intake", steps: ["Call the customer", { title: "Log the asset", instruction: "Tag on the front panel" }] } },
+    },
+    sla: { policyName: "Gold", targets: { first_response: 2 * 3600, resolution: 8 * 3600 } }, // clock from `creation`
+  },
+} }) });
+```
+
+Then `<SayrRecordPage doctype="Support Case" name="…" />`: the lifecycle moves, playbook steps tick, the SLA clock runs
+(paused on hold, fulfilled when closed; `sla.clock` for a fixed scenario), tasks add / complete (ToDo). `canAct` /
+`canTick` narrow what the simulated server allows. SIMULATED — not Sayr's engine.

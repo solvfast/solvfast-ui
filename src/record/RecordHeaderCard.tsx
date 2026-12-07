@@ -79,7 +79,7 @@ function DefaultRecordHeader({ title, name, avatar, status, facts, chips, nameAc
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="min-w-0 truncate text-xl font-semibold">{title}</h1>
-            {name ? <span className="font-mono text-xs text-muted-foreground">#{name}</span> : null}
+            {name ? <span className="font-mono text-xs text-muted-foreground" data-record-id=""><bdi dir="ltr">#{name}</bdi></span> : null}
             {nameAction}
             {status ? <Badge variant={status.variant ?? "outline"} data-status={status.key}>{status.label}</Badge> : null}
           </div>
@@ -136,7 +136,7 @@ function PageRecordHeader({ title, titlePrefix, name, nameAction, subtitle, avat
                 {titlePrefix != null ? <span className="text-xl md:text-2xl font-semibold text-foreground">{titlePrefix}</span> : null}
                 {/* R3: on phones the title wraps to two lines (then clamps) instead of cutting at "Mariam Al…"; `title` keeps it whole */}
                 <h1 className="min-w-0 max-w-full truncate text-xl md:text-2xl font-semibold text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words" title={typeof title === "string" ? title : undefined}>{title}</h1>
-                {name ? <span className="font-mono text-xs text-muted-foreground">#{name}</span> : null}
+                {name ? <span className="font-mono text-xs text-muted-foreground" data-record-id=""><bdi dir="ltr">#{name}</bdi></span> : null}
                 {nameAction}
                 {statusNode ?? (status ? <Badge variant={status.variant ?? "outline"} data-status={status.key}>{status.label}</Badge> : null)}
                 {titleExtra}

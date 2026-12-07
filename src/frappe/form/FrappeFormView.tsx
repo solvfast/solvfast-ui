@@ -221,6 +221,11 @@ export interface FrappeFormViewProps extends FormEventsConfig {
   hideTabBar?: boolean;
   /** The form's visible tabs in order (key + label), whenever they change. */
   onTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the extra tabs (Connections, the app's `extraTabs`) in order, keys as `extra:<key>`, whenever they
+   *  change — for a host that draws one tab bar for both (FrappeRecordPage). */
+  onExtraTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the form opened a tab itself (a field it scrolls to, `showTab`, its own tab bar). */
+  onActiveTabChange?: (key: string) => void;
   /** Draw a field the host's way (e.g. an icon and its colour as one picker): return a node, or `undefined` for the
    *  form's own control. `setValue` writes any field of the document, as the form's controls do. */
   renderField?: (df: FrappeDocField, context: { value: unknown; doc: FrappeDoc; setValue: (fieldname: string, value: unknown) => void; status: FieldDisplayStatus }) => React.ReactNode | undefined;
@@ -265,6 +270,13 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    * controls are the same ones, only placed elsewhere.
    */
   toolbarContainer?: HTMLElement | null;
+  /**
+   * 0.12.0-record.3 (B): with `sectionEdit` (each section's own Edit), one Save in the toolbar while any section is open or
+   * the record is not saved — the SAME save as a section's Save (`runHeld` → the form's one save pipeline; Ctrl/⌘+S
+   * unchanged). The open section's header then keeps Cancel only (no second Save). Default: on in a record frame
+   * (`toolbarContainer` given — FrappeRecordPage / SayrRecordPage), off otherwise; `false`: the section's own Save (record.2).
+   */
+  toolbarSave?: boolean;
 }
 
 /** What a `header` render function receives. */
@@ -329,6 +341,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const fieldtypeIssues = React.useMemo(() => analyzeFieldtypes(bundle), [bundle]);
   const seenIssues = React.useRef(new Set<string>(initialIssues.map(issueKey)));
   const [activeTab, setActiveTab] = React.useState<string | null>(null);
+  // 0.12.0-record.3 (J): a tab the form opens itself (a field's error, the ⋯ Links entry, its own bar) is also told to the
+  // host — with a controlled `activeTab` (a record page's merged tab bar) the host then follows
+  const goTab = (key: string) => { setActiveTab(key); latestPropsTab.current?.(key); };
+  const latestPropsTab = React.useRef<((key: string) => void) | undefined>(undefined);
+  latestPropsTab.current = props.onActiveTabChange;
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [saving, setSaving] = React.useState<FormAction | null>(null);
   const [error, setError] = React.useState<unknown>(null);
@@ -578,6 +595,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const recordScope = sectionEdit && props.editScope === "record";
   // editScope "section" (the default): each section has its own Save and "Not saved" in its header; the toolbar has none.
   const ownSave = sectionEdit && !recordScope;
+  // 0.12.0-record.3 (B): the section's Save moves to the toolbar (one visible Save, the same pipeline)
+  const toolbarSave = ownSave && (props.toolbarSave ?? props.toolbarContainer !== undefined);
   const sectionOf = React.useMemo(() => {
     const m = new Map<string, string>();
     for (const tab of layout.tabs) for (const sec of tab.sections) for (const f of sectionFields(sec)) m.set(f.fieldname, sec.key);
@@ -688,7 +707,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const scrollToField = (fieldname: string) => {
     const at = locate(fieldname);
     if (!at) return;
-    setActiveTab(at.tab);
+    goTab(at.tab);
     setCollapsed((c) => ({ ...c, [at.section]: false }));
     // A field to fix in a section that reads opens it.
     if (latestProps.current.sectionEdit) setOpenSections((o) => (o.has(at.section) ? o : new Set(o).add(at.section)));
@@ -1011,7 +1030,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       return (
         <ReadRow key={df.fieldname} df={e} label={s.translate(bundle, e.label || e.fieldname)} notProvided={t("formNotProvided")}
           empty={e.fieldtype !== "Check" && isEmptyValue(doc[df.fieldname])}>
-          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput {...linkProps(e, meta.name)} />
+          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput readAlign="start" {...linkProps(e, meta.name)} />
         </ReadRow>
       );
     }
@@ -1078,10 +1097,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         </Button>
         {/* Clickable while nothing changed (a click blurs the field being typed in, which commits its value): with no
             change it just closes the section, with one it saves — only this section is open, so only its changes. */}
-        <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
-          onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
-          {actionLabel(sectionPrimary)}
-        </Button>
+        {toolbarSave ? null : (
+          <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
+            onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
+            {actionLabel(sectionPrimary)}
+          </Button>
+        )}
       </span>
     ) : (
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => openSection(sec.key)} data-section-edit={sec.key}
@@ -1172,6 +1193,10 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => {
     props.onTabsChange?.(visibleTabs.map((tab) => ({ key: tab.key, label: tabLabel(tab) })));
   }, [tabsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+  const extraSignature = extraTabs.map((x) => `${x.tabKey}\u0001${x.label}`).join("\u0002");
+  React.useEffect(() => {
+    props.onExtraTabsChange?.(extraTabs.map((x) => ({ key: x.tabKey, label: x.label })));
+  }, [extraSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineText = (l: MandatoryLine) => missingLineText(l, t as (key: string) => string);
 
   // Open for editing but nothing changed yet: Save (or Update) shows, disabled until a value changes — also where a
@@ -1202,7 +1227,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc, notSaved: notSavedElsewhere && ind?.builtin === "notSaved" && !ownSave }) : props.header;
 
   const liveCtx = (): FrappeFormMenuContext => ({
-    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
+    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => goTab(key),
     tabs: [...visibleTabs.map((tb) => tb.key), ...extraTabs.map((x) => x.tabKey)],
     overflow: mergeOverflow ? phoneOverflow : [],
   });
@@ -1293,10 +1318,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           )}
           </>}
           {primary && !(viewOnly && (primary === "Save" || primary === "Update")) && !(sectionEdit && primary === "Save" && !unsaved && !held)
-            && !(ownSave && (primary === "Save" || primary === "Update")) && (
+            && !(ownSave && (primary === "Save" || primary === "Update") && !(toolbarSave && (openKeys.size > 0 || unsaved))) && (
             <Button type="button" disabled={!!saving || (!held && actions.primaryDisabled) || (primary === "Amend" && !props.onAmend && !canAmend(meta))}
               title={!held && actions.primaryDisabled ? t("formAlreadyAmended") : undefined} loading={saving === primary}
-              data-primary-held={held ? "" : undefined} onClick={() => (held ? runHeld(held) : runPrimary(primary))}>
+              data-primary-held={held ? "" : undefined} data-page-save={toolbarSave && (primary === "Save" || primary === "Update") ? "" : undefined}
+              onClick={() => (held ? runHeld(held) : toolbarSave && openKeys.size > 0 ? runHeld(sectionPrimary) : runPrimary(primary))}>
               {actionLabel(primary)}
             </Button>
           )}
@@ -1365,7 +1391,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
-        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => setActiveTab(v)}>
+        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => goTab(v)}>
           <TabsList className={props.tabBar === "record" ? "flex w-full max-w-full overflow-x-auto" : "max-w-full overflow-x-auto"} data-tab-bar={props.tabBar ?? "default"}>
             {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{tabLabel(tab)}</TabsTrigger>)}
             {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{x.label}</TabsTrigger>)}

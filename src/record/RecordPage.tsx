@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useIsPhone } from "../theme/breakpoints";
+import { useShellOwnBack } from "../primitives/shell-back";
 
 /**
  * RecordPage — a record's details page as a layout: the toolbar (Back on the start side; Save, Actions and ⋯ on the
@@ -131,8 +132,12 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
   // 0.12.0: the rail too stays mounted across the breakpoint and while the sheet opens / closes (useRecordAsideHost).
   const asideInSheet = phone && !!aside && phoneAside === "sheet";
   const asideHost = useRecordAsideHost(aside, asideInSheet);
+  // 0.12.0-record.3 (L): one Back on phones — the toolbar's Back (it guards unsaved edits and knows the record's list) is
+  // kept; a shell that reads `ShellOwnBackContext` (AppShell) leaves its own phone Back out while this page has one.
+  useShellOwnBack(!!back);
   return (
-    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
+    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page
+      data-record-back={back ? "" : undefined}>
       {banner}
       <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
         details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />
@@ -176,7 +181,11 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
   const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
   const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
-    <div className={cn(phone ? "flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)} data-sf-header={phone ? "record-toolbar" : undefined}>
+    // 0.12.0-record.3 (B): on phones the toolbar row stays in view while the page scrolls (Save / the actions reachable in a
+    // long section): `position: sticky` only — the offset (`--sf-record-toolbar-top`), z-index and surface are the CSS's
+    // (`[data-record-toolbar-sticky]`, styles/src).
+    <div className={cn(phone ? "sticky flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)}
+      data-sf-header={phone ? "record-toolbar" : undefined} data-record-toolbar="" data-record-toolbar-sticky={phone ? "" : undefined}>
       {back ? (phone ? (
         <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
           <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}

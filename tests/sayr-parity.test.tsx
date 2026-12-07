@@ -56,10 +56,16 @@ export function mountPage(o: { page?: RecordPageData; props?: Partial<SayrRecord
 }
 
 describe("GAP-07 SLA countdown (slaCountdown)", () => {
-  it("SP.sla.1 default: due dates only, no countdown", async () => {
-    const { container } = mountPage();
+  it("SP.sla.1 slaCountdown={false}: due dates only, no countdown (the default up to 0.12.0-record.2)", async () => {
+    const { container } = mountPage({ props: { slaCountdown: false } });
     await waitFor(() => expect(screen.getByText("Test Support SLA")).toBeTruthy());
     expect(container.querySelector("[data-sla-countdown]")).toBeNull();
+  });
+
+  it("SP.sla.1b default (0.12.0-record.3): the open targets count down", async () => {
+    const { container } = mountPage();
+    await waitFor(() => expect(screen.getByText("Test Support SLA")).toBeTruthy());
+    await waitFor(() => expect(container.querySelectorAll("[data-sla-countdown]").length).toBeGreaterThan(0));
   });
 
   it("SP.sla.2 time left per open target, read in the system time zone; At risk past the host's ratio; it ticks", async () => {
@@ -112,8 +118,15 @@ const richDoc = { ...doc, _seen: JSON.stringify(["omar@x.test", "Administrator"]
 const ALL_EXTRAS = { tags: true, share: true, followers: true, seenBy: true, likes: true, website: true, headerImage: true } as const;
 
 describe("GAP-08 rail extras (railExtras)", () => {
-  it("SP.rx.1 default: no extra card, no web link, no image menu, no follow request", async () => {
-    const { container, calls } = mountPage({ meta: RICH, docs: [richDoc] });
+  it("SP.rx.1b default (0.12.0-record.3): every extra but See on Website, each where the DocType has the feature", async () => {
+    const { container } = mountPage({ meta: RICH, docs: [richDoc] });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='tags']")).toBeTruthy());
+    for (const id of ["shared", "likes"]) expect(container.querySelector(`[data-rail-card='${id}']`)).toBeTruthy();
+    expect(container.querySelector("[data-web-link]")).toBeNull();
+  });
+
+  it("SP.rx.1 railExtras={false}: no extra card, no web link, no image menu, no follow request (the default up to record.2)", async () => {
+    const { container, calls } = mountPage({ meta: RICH, docs: [richDoc], props: { railExtras: false } });
     await waitFor(() => expect(container.querySelector("[data-rail-card='attachments']")).toBeTruthy());
     for (const id of ["tags", "shared", "followers", "seen", "likes"]) expect(container.querySelector(`[data-rail-card='${id}']`)).toBeNull();
     expect(container.querySelector("[data-web-link]")).toBeNull();

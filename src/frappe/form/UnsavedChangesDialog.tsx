@@ -16,9 +16,11 @@ export interface UnsavedChangesDialogProps {
   /** Stay on the page. */
   onStay: () => void;
   saving?: boolean;
+  /** 0.12.0-record.3: false → no "Save and leave" (nothing can save from here). Default true. */
+  canSave?: boolean;
 }
 
-export function UnsavedChangesDialog({ open, onSave, onDiscard, onStay, saving }: UnsavedChangesDialogProps) {
+export function UnsavedChangesDialog({ open, onSave, onDiscard, onStay, saving, canSave = true }: UnsavedChangesDialogProps) {
   const { t } = useLocale();
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onStay(); }}>
@@ -30,7 +32,7 @@ export function UnsavedChangesDialog({ open, onSave, onDiscard, onStay, saving }
         <DialogFooter className="gap-2">
           <Button type="button" variant="ghost" disabled={saving} onClick={onStay} data-unsaved-stay>{t("formKeepEditing")}</Button>
           <Button type="button" variant="outline" disabled={saving} onClick={onDiscard} data-unsaved-discard>{t("formDiscard")}</Button>
-          <Button type="button" loading={saving} onClick={onSave} data-unsaved-save>{t("formSaveAndLeave")}</Button>
+          {canSave ? <Button type="button" loading={saving} onClick={onSave} data-unsaved-save>{t("formSaveAndLeave")}</Button> : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

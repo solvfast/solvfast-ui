@@ -18,7 +18,7 @@
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
 import * as React from "react";
-import { ExternalLink, FileText, History, UsersRound } from "lucide-react";
+import { ExternalLink, FileText, History, Link2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
 import { RecordRail, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
@@ -31,11 +31,15 @@ import { htmlToText } from "../../record/sanitize";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
-import { useDoc, useMetaBundle } from "../hooks/useDoc";
+import { useDoc, useMetaBundle, useRefreshDoc } from "../hooks/useDoc";
+import { FrappeHeaderImageMenu } from "./FrappeHeaderImageMenu";
 import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
 import { permitted } from "../services/permissions";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
+import { useUnsavedChangesDialog } from "../form/unsavedChanges";
+import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
+import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
@@ -150,6 +154,10 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   onPageTabChange?: (id: string) => void;
   /** All fields as one form, no DocType tabs. */
   oneForm?: boolean;
+  /** 0.12.0-record.3 (J): how the DocType's own tabs (Tab Breaks) and the form's extra tabs (Connections) sit with the page
+   *  tabs. "merged" (default): ONE tab bar — About (the form's first tab) · the DocType's other tabs · Connections · History ·
+   *  the app's tabs. "nested": the record.2 layout — the page bar (About · History) with the form's own bar under About. */
+  tabsLayout?: "merged" | "nested";
   /** Read first (FrappeForm `sectionEdit`): each section card shows its values and opens with its own Edit (`editScope=
    *  "record"`: one Edit by the name) — the CRM record page (D5). A new record is always editable. Default true since
    *  0.12.0-record.2 (was false in record.1); `false`: every field editable as `FrappeForm` (the Desk-like body). */
@@ -170,6 +178,12 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   notify?: (message: string) => void;
   /** The page root's classes. */
   className?: string;
+  /** 0.12.0-record.3 (D): ask with the DS UnsavedChangesDialog before leaving unsaved changes (the toolbar's Back and
+   *  navigations through the NavigationAdapter). Default true; `false`: no question from the page (record.2). */
+  leaveGuard?: boolean;
+  /** 0.12.0-record.3 (E, FV-145): Change / Remove the record's image from the header (a DocType with an `image_field`,
+   *  the `write` right known, the field not read-only; disabled while the form has unsaved edits). Default true. */
+  headerImage?: boolean;
 }
 
 /** @internal What SayrRecordPage adds on top (not part of the public props). */
@@ -207,8 +221,8 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
-    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst = true,
-    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps,
+    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
+    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
   } = props;
   const { t } = useLocale();
@@ -224,6 +238,15 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   // the frame's toolbar end: the form draws its controls into it (one toolbar)
   const [toolbarEl, setToolbarEl] = React.useState<HTMLDivElement | null>(null);
 
+  // 0.12.0-record.3 (D): leaving with unsaved changes — the toolbar's Back and any navigation through the NavigationAdapter
+  // — asks with the DS UnsavedChangesDialog (Keep editing / Discard / Save and leave); "Save and leave" is the form's own
+  // save (`frm.save()`, the one pipeline) and leaves only when it succeeded. A reload / tab close keeps the browser's
+  // native prompt (beforeunload). `leaveGuard={false}` restores record.2 (no question from the frame).
+  const ownCtrl = React.useRef<FormController | null>(null);
+  const ctrlRef = form.controllerRef ?? ownCtrl;
+  const [dirty, setDirty] = React.useState(false);
+  const leave = useUnsavedChangesDialog(leaveGuard ? dirty : false, { onSave: async () => (ctrlRef.current ? ctrlRef.current.save() : false) });
+
   const services = useFormServices();
   const headerOpts: HeaderBuildArgs = { doctype, doc, bundle: meta.data, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor };
   useShellCrumb(doc ? buildHeader(headerOpts, t, services.translate).title : undefined);
@@ -236,33 +259,61 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const comment = commentGate(permissions, deniedControls, t("rpNoCommentRight"));
 
   // page tabs: About (the form) · History (the timeline) · the app's
+  // 0.12.0-record.3 (J): "merged" — the form's own tabs (its DocType's Tab Breaks) and its extra tabs (Connections) join this
+  // bar, so the page has ONE tab bar: About (the form's first tab) · its other tabs · Connections · History · the app's.
+  // A page tab of the form ("form:<key>", "extra:<key>") shows the form with that tab open; History / the app's tabs
+  // replace the form's fields (the form stays mounted, its edits kept).
   const [ownTab, setOwnTab] = React.useState("about");
   const openTab = pageTab ?? ownTab;
+  const [formTabs, setFormTabs] = React.useState<{ key: string; label: string }[]>([]);
+  const [formExtras, setFormExtras] = React.useState<{ key: string; label: string }[]>([]);
   const showTab = (id: string) => {
     // A field keeps what is typed until it loses focus; a tab opens on mouse-down, before that, and would drop it.
     if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setOwnTab(id);
     onPageTabChange?.(id);
   };
+  const merged = tabsLayout === "merged" && pageTabs !== false;
+  const ownFormTabs = merged && !oneForm ? formTabs : [];
   const tabs = pageTabs === false ? null : [
-    { id: "about", label: t("rpAbout"), icon: UsersRound },
+    { id: "about", label: ownFormTabs.length > 1 && ownFormTabs[0]!.label !== t("formDetails") ? ownFormTabs[0]!.label : t("rpAbout"), icon: UsersRound },
+    ...ownFormTabs.slice(1).map((ft) => ({ id: `form:${ft.key}`, label: ft.label, icon: FileText })),
+    ...(merged ? formExtras.map((x) => ({ id: x.key, label: x.label, icon: x.key === "extra:connections" ? Link2 : FileText })) : []),
     ...(creating ? [] : [{ id: "history", label: t("rpHistory"), icon: History }]),
     ...(pageTabs ?? []),
   ];
   const pageTabBar = tabs && tabs.length > 1 ? (
     <RecordTabs value={openTab} onValueChange={showTab} overflow="scroll" ariaLabel={t("rpPageTabs")}
       tabs={tabs.map((tab) => ({ value: tab.id, label: <span className="truncate">{tab.label}</span>, icon: tab.icon }))}
-      listProps={{ "data-page-tabs": "" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
+      listProps={{ "data-page-tabs": "", "data-tabs-layout": merged ? "merged" : "nested" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
-  const pageTabPanel = !pageTabBar || openTab === "about" ? undefined : openTab === "history" ? (
+  const isFormTab = (id: string) => id === "about" || id.startsWith("form:") || id.startsWith("extra:");
+  const pageTabPanel = !pageTabBar || isFormTab(openTab) ? undefined : openTab === "history" ? (
     doc && session?.user ? <FrappeTimeline {...historyProps} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
   ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
+  // the form's tab for the open page tab (merged): its first tab for About
+  const formActiveTab = !merged || !pageTabBar ? undefined
+    : openTab.startsWith("form:") ? openTab.slice(5) : openTab.startsWith("extra:") ? openTab : formTabs[0]?.key;
+  // the form's tabs are always followed (a later switch to the merged bar knows them at once)
+  const mergedFormProps: Partial<FrappeFormProps> = {
+    onTabsChange: (list) => { setFormTabs(list); form.onTabsChange?.(list); },
+    onExtraTabsChange: (list) => { setFormExtras(list); form.onExtraTabsChange?.(list); },
+    ...(merged && pageTabBar ? {
+      hideTabBar: true,
+      activeTab: formActiveTab,
+      // the form opened a tab itself (a field with an error, ⋯ Links → Connections): the page bar follows
+      onActiveTabChange: (key: string) => { showTab(key.startsWith("extra:") ? key : key === formTabs[0]?.key ? "about" : `form:${key}`); form.onActiveTabChange?.(key); },
+    } : {}),
+  };
 
   // the rail
   const { sections, footer } = useFrappeRecordSections({
     doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
     ...sectionOpts,
     extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
+    // a binding that draws its own rail (SayrRecordPage) reads nothing for this one
+    ...(railOverride !== undefined ? { tasks: false, sla: false, playbook: false, lifecycle: false } : {}),
+    dirty,
   });
   const railKey = railStorageKey ?? recordRailStorageName(doctype);
   const rail = useRecordRailHidden(railKey);
@@ -277,6 +328,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
 
   const phone = useIsPhone();
   const webRoute = phone || !headerWebLink ? null : websiteRoute(doc, meta.data?.meta);
+  // E (FV-145): the header image's Change / Remove — the existing attach / upload flow, saved at once, then the record is
+  // read again (the form takes the new copy). Fail closed: only with `write` known.
+  const refreshDoc = useRefreshDoc();
+  const imageMenu = headerImage && !creating && !!doc && !!meta.data?.meta.image_field && permitted(permissions, "write") && meta.data ? (
+    <FrappeHeaderImageMenu bundle={meta.data} doc={doc} docinfo={docinfo} disabled={dirty}
+      onChanged={() => { void refreshDoc(doctype, doc.name); notify?.(t("formSaved")); }} />
+  ) : null;
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
@@ -285,8 +343,9 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status;
       // 0.12.0-record.2: Desk's "See on Website" (the form's title block is not drawn in a record frame; on phones the
       // form's ⋯ menu has it)
-      titleExtra: ctx.notSaved || webRoute ? (
+      titleExtra: ctx.notSaved || webRoute || imageMenu ? (
         <>
+          {imageMenu}
           {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
           {webRoute ? (
             <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
@@ -315,12 +374,16 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       pageTabBar={pageTabBar}
       pageTabPanel={pageTabPanel}
       fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
+      {...mergedFormProps}
+      controllerRef={ctrlRef}
+      onDirtyChange={(d) => { setDirty(d); form.onDirtyChange?.(d); }}
     />
   );
 
   return (
     <RecordPage
-      back={onBack ? { label: backLabel ?? t("rpBack"), onClick: onBack } : undefined}
+      back={onBack ? { label: backLabel ?? t("rpBack"), onClick: () => leave.requestLeave(onBack) } : undefined}
+      between={<UnsavedChangesDialog {...leave.dialogProps} />}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       aside={railNode ?? undefined}
       surface={surface}

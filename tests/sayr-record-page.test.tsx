@@ -80,13 +80,16 @@ function site(page: RecordPageData, calls: string[] = []) {
   return createFrappeClient({ transport: t });
 }
 
+/** The record.2 rail (placeholder cards, no default extras, no countdown): these tests pin that behaviour; the record.3
+ *  defaults are pinned by RP.r3 below. */
+const LEGACY_RAIL = { railPlaceholders: true, railExtras: false, slaCountdown: false } as const;
 function mount(page: RecordPageData, language: "en" | "ar" = "en", calls: string[] = [], extraCards?: RecordRailExtraCard[], tabs?: Partial<Omit<SayrRecordPageProps, "doctype" | "name">>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <FrappeProvider client={site(page, calls)} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
         <ThemeProvider defaultLanguage={language} storageKeys={null}>
-          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...tabs} />
+          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...LEGACY_RAIL} {...tabs} />
         </ThemeProvider>
       </FrappeProvider>
     </QueryClientProvider>,
@@ -155,7 +158,7 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(container.querySelector('[data-section][aria-label="Details"] [data-read-row="summary"]')?.textContent).toContain("Fails on Chrome");
   });
 
-  it("RP.view.2 one section at a time, each with its own Save and Not saved in its header; switching with changes asks first", async () => {
+  it("RP.view.2 one section at a time, Not saved in its header and ONE Save (the toolbar's, record.3 B); switching with changes asks first", async () => {
     const dirty: boolean[] = [];
     const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: true, onDirtyChange: (d) => dirty.push(d) });
     const edits = await waitFor(() => {
@@ -166,15 +169,17 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     fireEvent.click(edits[0]);
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     expect(screen.queryByDisplayValue("Fails on Chrome")).toBeNull();
-    // Opening is not a change (A-3): the section's own Save shows (clickable); no Not saved, no onDirtyChange(true).
+    // Opening is not a change (A-3): the page's Save shows in the toolbar (clickable), the section keeps Cancel only;
+    // no Not saved, no onDirtyChange(true).
     const first = container.querySelectorAll("[data-section]")[0] as HTMLElement;
-    expect(first.querySelector("[data-section-save]")).not.toBeNull();
+    expect(first.querySelector("[data-section-save]")).toBeNull();
+    expect(container.querySelector("[data-page-save]")).not.toBeNull();
     expect(screen.queryByText("Not Saved")).toBeNull();
     expect(dirty.includes(true)).toBe(false);
     fireEvent.change(title, { target: { value: "Changed, then discarded" } });
     fireEvent.blur(title);
     expect(within(first).getByText("Not Saved")).toBeTruthy();
-    // No Save and no Not saved at the top: only in the section being edited.
+    // One Save (the toolbar's) and Not saved only in the section being edited.
     expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
     expect(screen.getAllByText("Not Saved")).toHaveLength(1);
     // Another section while this one has changes: Save / Discard / Keep editing. Discard puts this one back and opens it.
@@ -198,8 +203,8 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(screen.queryByRole("tab", { name: "Booking Change Request" })).toBeNull();
   });
 
-  it("RP.view.3 without viewFirst the page stays editable as before", async () => {
-    const { container } = mount(PAGE());
+  it("RP.view.3 viewFirst={false} keeps the page editable as before (the default is read-first since 0.12.0-record.3)", async () => {
+    const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: false });
     await waitFor(() => expect(screen.getByDisplayValue("Login does nothing")).toBeTruthy());
     expect(container.querySelector("[data-section-edit]")).toBeNull();
   });
@@ -287,7 +292,7 @@ describe("RP.state — where the state shows (C4-1): by the title only with a Sa
     return render(
       <QueryClientProvider client={qc}>
         <FrappeProvider client={createFrappeClient({ transport: t })} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
-          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...opts.props} /></ThemeProvider>
+          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...LEGACY_RAIL} {...opts.props} /></ThemeProvider>
         </FrappeProvider>
       </QueryClientProvider>,
     );
@@ -465,7 +470,7 @@ describe("RP.cards — empty states, tasks, customize", () => {
 
   it("RP.tabs.3 an unsaved edit stays while another page tab is open, even typed just before the click", async () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: () => <p>Activities panel</p> };
-    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities] });
+    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities], viewFirst: false });
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     title.focus();
     fireEvent.change(title, { target: { value: "Edited, not saved" } });
@@ -853,5 +858,13 @@ describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
       "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
       RECORD_PAGE_METHOD,
     ].sort());
+  });
+});
+
+describe("RP.r3 — 0.12.0-record.3 defaults: complete rail, no placeholder cards", () => {
+  it("RP.r3.1 no SLA deployed → no SLA card (not a placeholder); railPlaceholders keeps record.2's", async () => {
+    const { container } = mount(PAGE({ sla: { deployed: false } }), "en", [], undefined, { railPlaceholders: false });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+    expect(container.querySelector("[data-rail-card='sla']")).toBeNull();
   });
 });

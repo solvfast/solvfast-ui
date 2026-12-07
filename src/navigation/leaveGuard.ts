@@ -1,0 +1,55 @@
+/**
+ * 0.12.0-record.3 (D) — leave guards for in-app navigation. A page with unsaved changes (a dirty record) registers a guard
+ * while it is dirty; every navigation that goes through the package's adapter (`useNavigation()`, `useBackAction()`, the
+ * shell's links and Back) asks the guards first. A guard that returns false has taken over: it shows its own question
+ * (the DS `UnsavedChangesDialog`: Keep editing / Discard / Save and leave) and calls `proceed()` if the user leaves.
+ *
+ * Covered: navigations made through the NavigationAdapter (navigate / back). NOT covered: the browser's own Back / Forward
+ * buttons (popstate happens before anyone can ask) and a router the app drives without the adapter — the app's router
+ * blocker (`useUnsavedChangesBlocker`) covers those; a reload or tab close keeps the browser's native prompt
+ * (`beforeunload`, which browsers require).
+ */
+import type { NavigationAdapter } from "./adapter";
+
+/** Return true to let the navigation go now; false when the guard asks first and will call `proceed()` itself. */
+export type LeaveGuard = (proceed: () => void) => boolean;
+
+const guards = new Set<LeaveGuard>();
+
+/** Register a guard (the latest registered asks first); returns the unregister function. */
+export function addLeaveGuard(guard: LeaveGuard): () => void {
+  guards.add(guard);
+  return () => { guards.delete(guard); };
+}
+
+/** Run `go` now when no guard objects, else when the guard that took over calls `proceed`. */
+export function runGuarded(go: () => void): void {
+  const list = [...guards].reverse();
+  const step = (i: number) => {
+    if (i >= list.length) { go(); return; }
+    if (list[i]!(() => step(i + 1))) step(i + 1);
+  };
+  step(0);
+}
+
+/** True while a guard is registered (something would be lost by leaving). */
+export function hasLeaveGuards(): boolean {
+  return guards.size > 0;
+}
+
+const wrapped = new WeakMap<NavigationAdapter, NavigationAdapter>();
+/** The adapter with its navigate / back asking the leave guards first (same object per adapter). */
+export function guardedAdapter(adapter: NavigationAdapter): NavigationAdapter {
+  let g = wrapped.get(adapter);
+  if (!g) {
+    g = {
+      getLocation: () => adapter.getLocation(),
+      navigate: (href, opts) => runGuarded(() => adapter.navigate(href, opts)),
+      back: () => runGuarded(() => adapter.back()),
+      canGoBack: () => adapter.canGoBack(),
+      subscribe: (l) => adapter.subscribe(l),
+    };
+    wrapped.set(adapter, g);
+  }
+  return g;
+}
