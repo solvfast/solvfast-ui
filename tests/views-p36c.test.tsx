@@ -161,7 +161,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
   });
 
   it("LV.H5 P36C.views.2 a card checkbox swaps Add ↔ Actions; '{n} items selected' + Clear; Clear brings Add back; Space on a focused card selects it (keyboard)", async () => {
-    mount("image", site(), { bulk: {}, primaryAction: addButton });
+    mount("image", site(), { bulk: { docstatusAware: false }, primaryAction: addButton });
     await cardsReady();
     expect(screen.getByRole("button", { name: ADD })).toBeTruthy();
     expect(strip()).toBeNull();
@@ -182,12 +182,12 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
   });
 
   it("LV.F12 P36C.views.3 actions per permission, the List view's gates: Accounts Manager = Desk's order; Submitter: Submit not Cancel; Accounts User: neither (Edit still there)", async () => {
-    mount("image", site(), { bulk: {} });
+    mount("image", site(), { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     expect(await menuLabels()).toEqual(DESK_ORDER);
     cleanup();
-    mount("image", site({ roles: ["Submitter"] }), { bulk: {} });
+    mount("image", site({ roles: ["Submitter"] }), { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     let labels = await menuLabels();
@@ -195,7 +195,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     expect(labels).not.toContain(CANCEL);
     expect(labels).not.toContain(en("listBulkDelete")); // no delete right
     cleanup();
-    mount("image", site({ roles: ["Accounts User"] }), { bulk: {} });
+    mount("image", site({ roles: ["Accounts User"] }), { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     labels = await menuLabels();
@@ -206,7 +206,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
   });
 
   it("LV.F12 P36C.views.4 applicability: a NOT submittable DocType offers no Submit / Cancel; an active Workflow hides Submit / Cancel / Edit / Delete and adds its actions", async () => {
-    mount("image", site({ meta: NOT_SUBMITTABLE }), { bulk: {} });
+    mount("image", site({ meta: NOT_SUBMITTABLE }), { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     let labels = await menuLabels();
@@ -214,7 +214,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     expect(labels).not.toContain(CANCEL);
     expect(labels).toContain(en("listBulkDelete"));
     cleanup();
-    mount("image", site({ workflow: true, docs: DOCS().map((d) => ({ ...d, workflow_state: Number(d.docstatus) === 0 ? "Draft" : "Approved" })) }), { bulk: {} });
+    mount("image", site({ workflow: true, docs: DOCS().map((d) => ({ ...d, workflow_state: Number(d.docstatus) === 0 ? "Draft" : "Approved" })) }), { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     labels = await menuLabels();
@@ -225,7 +225,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("LV.F8 P36C.views.5 every document submitted: Desk's request, selection cleared (Add comes back), the cards reloaded from the server", async () => {
     const s = site();
-    mount("image", s, { bulk: {}, primaryAction: addButton });
+    mount("image", s, { bulk: { docstatusAware: false }, primaryAction: addButton });
     await cardsReady();
     checkCard("INV-1"); checkCard("INV-2");
     const before = getCount(s);
@@ -244,7 +244,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("LV.F8 P36C.views.6 mixed selection (draft + submitted + cancelled): every name sent, partial failure KEEPS the selection, the cards reload, Desk's sentence names the failures", async () => {
     const s = site();
-    mount("image", s, { bulk: {} });
+    mount("image", s, { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-2"); checkCard("INV-4"); checkCard("INV-6");
     const before = getCount(s);
@@ -263,7 +263,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("LV.F9 P36C.views.7 Cancel: the one linked from a submitted Payment is refused, the other cancelled; selection kept", async () => {
     const s = site();
-    mount("image", s, { bulk: {} });
+    mount("image", s, { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-4"); checkCard("INV-5");
     await runAction(CANCEL);
@@ -278,7 +278,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("LV.F8 P36C.views.8 the SERVER refuses (client told it may submit, the role may not): all failed, nothing cleared, nothing reloaded, no document changed", async () => {
     const s = site({ roles: ["Accounts User"] });
-    mount("image", s, { bulk: { permissions: { read: true, write: true, submit: true } } });
+    mount("image", s, { bulk: { docstatusAware: false, permissions: { read: true, write: true, submit: true } } });
     await cardsReady();
     checkCard("INV-1"); checkCard("INV-2");
     const before = getCount(s);
@@ -293,7 +293,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("LV.H5 P36C.views.9 select all (this page) from the selection strip, then Submit: every shown document is sent; the drafts go through, the others are named", async () => {
     const s = site();
-    mount("image", s, { bulk: {} });
+    mount("image", s, { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-1");
     const all = within(strip()!).getByRole("checkbox", { name: en("selectAll") });
@@ -314,7 +314,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("P36C.views.32 Edit opens on the DocType's first editable field although the view mounted before the meta loaded (integrator fix; Desk preselects a field)", async () => {
     const s = site();
-    mount("image", s, { bulk: {} });
+    mount("image", s, { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-2");
     await runAction(en("listBulkEdit"));
@@ -326,7 +326,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("P36C.views.10 Delete (confirm → delete_items, cleared + reloaded) and Edit (update; the selection STAYS, Desk's rule)", async () => {
     const s = site();
-    mount("image", s, { bulk: {} });
+    mount("image", s, { bulk: { docstatusAware: false } });
     await cardsReady();
     checkCard("INV-2"); checkCard("INV-3");
     await runAction(en("listBulkEdit"));
@@ -351,7 +351,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("P36C.views.11 the opt-in bar mode offers the same actions as buttons on the cards' selection", async () => {
     const s = site();
-    mount("image", s, { bulk: {}, selectionMode: "bar", primaryAction: addButton });
+    mount("image", s, { bulk: { docstatusAware: false }, selectionMode: "bar", primaryAction: addButton });
     await cardsReady();
     checkCard("INV-1");
     const bar = await screen.findByRole("region", { name: /selected/ });
@@ -364,7 +364,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
 
   it("P36C.views.12 FrappeViews `bulk` reaches the Image view; Arabic chrome", async () => {
     const s = site();
-    mount("views", s, { bulk: {} }, { language: "ar" });
+    mount("views", s, { bulk: { docstatusAware: false } }, { language: "ar" });
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^فتح / })).toHaveLength(6));
     const box = screen.getAllByRole("checkbox").find((c) => /INV-1$/.test(c.getAttribute("aria-label") ?? ""))!;
     fireEvent.click(box);
@@ -392,7 +392,7 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     await waitFor(() => expect(run).toHaveBeenCalledWith(["a"], [rows[0]]));
   });
 
-  it("P36C.views.14 the Showcase page: Image view of a submittable DocType; checking a draft and a submitted card and submitting reports the submitted one", async () => {
+  it("P36C.views.14 the Showcase page: Image view of a submittable DocType; checking a draft and a submitted card and submitting names the submitted one as skipped (record.3 docstatusAware default)", async () => {
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><P36cViewsPage /></ThemeProvider>);
     await waitFor(() => expect(cards().length).toBeGreaterThan(2));
     const boxes = screen.getAllByRole("checkbox").filter((c) => (c.getAttribute("aria-label") ?? "").startsWith("Select "));
@@ -401,8 +401,8 @@ describe("P36C.views Image view: selection and the header actions (image_view.js
     fireEvent.click(draft); fireEvent.click(submitted);
     await runAction(SUBMIT);
     await confirm();
-    await waitFor(() => expect(status()).toContain(result(1, 1)));
-    expect(status()).toContain("INV-0003");
+    // record.3: `bulk.docstatusAware` is on by default — the submitted INV-0003 is not sent, it is named as skipped
+    await waitFor(() => expect(status()).toContain("INV-0003 (not a draft)"));
   });
 });
 
@@ -433,7 +433,7 @@ const rowsOf = (name: string) => bodyRows().filter((tr) => tr.textContent?.inclu
 const checkDocs = (...names: string[]) => { for (const n of names) for (const tr of rowsOf(n)) fireEvent.click(within(tr).getAllByRole("checkbox")[0]); };
 const rowsSelected = (n: number) => document.querySelector("thead")?.textContent?.includes(n === 1 ? "1 item selected" : en("listItemsSelected").replace("{n}", String(n))) ?? false; // rc.4 R-L5 plural
 async function mountTwins(s: Site, props: Record<string, unknown> = {}) {
-  mount("report", s, { bulk: {}, ...props }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport: twinRows(s) });
+  mount("report", s, { bulk: { docstatusAware: false }, ...props }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport: twinRows(s) });
   await waitFor(() => expect(bodyRows()).toHaveLength(12));
   expect(rowsOf("INV-1")).toHaveLength(2);
 }

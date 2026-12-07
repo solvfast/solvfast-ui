@@ -27,11 +27,11 @@ export function IndicatorCell({ row, config }: { row: Record<string, unknown>; c
   const ds = config.isSubmittable ? toDocStatus(row.docstatus) : undefined;
   // Run 1 D-64: Desk's colour name through the themed palette (distinct light-blue / blue / cyan / pink …)
   const painted = ind.color && DESK_INDICATOR_COLOURS.includes(ind.color.toLowerCase()) ? statusColorStyles(ind.color.toLowerCase())?.pill : undefined;
-  const badge = <Badge variant={variant} className="font-normal" style={painted} data-indicator={ind.color} data-docstatus={ds} title={ds === undefined ? undefined : t(DOCSTATUS_DESCRIPTION_KEY[ds])}>{ind.label}</Badge>;
+  const badge = <Badge variant={variant} className="max-w-full font-normal" style={painted} data-indicator={ind.color} data-docstatus={ds} title={ds === undefined ? undefined : t(DOCSTATUS_DESCRIPTION_KEY[ds])}><span className="truncate">{ind.label}</span></Badge>;
   if (!ind.filter || !actions) return badge;
   const [field, value] = ind.filter;
   // filter-on-click, as Desk's pill (it must not open the row)
-  return <button type="button" className="rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(field, "equals", String(value)); }}>{badge}</button>;
+  return <button type="button" className="max-w-full rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(field, "equals", String(value)); }}>{badge}</button>;
 }
 
 /** Desk's assignee avatars (list_view.js get_assign_html): each one names its user on hover and, in a list, filters it by

@@ -70,7 +70,9 @@ describe("B-61 / B-03 the list reads the provider's translations", () => {
     expect(statusCells.some((x) => x.includes("مفتوحة"))).toBe(true);
     expect(statusCells.some((x) => /\bOpen\b/.test(x))).toBe(false);
     // the Select value keeps its pill (the DefaultCell Badge), only its text is translated (review fix)
-    const pill = [...document.querySelectorAll("tbody td *")].find((el) => el.textContent === "مفتوحة" && el.children.length === 0)!;
+    const leaf = [...document.querySelectorAll("tbody td *")].find((el) => el.textContent === "مفتوحة" && el.children.length === 0)!;
+    // record.3: the badge's text sits in an inner truncating span (one-line cells)
+    const pill = leaf.classList.contains("truncate") ? leaf.parentElement! : leaf;
     expect(pill.className).toContain("font-normal");
     expect(pill.className).toMatch(/rounded/);
     expect(screen.getByTestId("sf-list-add").textContent).toContain("مهمة");

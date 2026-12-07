@@ -14,8 +14,11 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   ⋯ menu with Reload.
 - **List Print** goes through the DS print flow: the new Core `ListPrintDialog` (`PrintDocumentsDialog` + a
   `PrintPreviewFrame` preview of the exact document, then `printHtmlDocument` — the browser's dialog only as the last
-  step). Gated by the level-0 `print` right (known-refused: disabled with the reason). Bulk Print is unchanged
-  (`FrappePrintDialog`, server PDF).
+  step). Gated by the level-0 `print` right (known-refused: disabled with the reason). It prints the rows loaded in the
+  list (server mode: the current page) with the visible columns.
+- **Bulk Print shows a preview**: `FrappePrintDialog` (still Desk's dialog and the server's PDF) now previews the first
+  selected document in the chosen print format and letter head (`frappe.www.printview.get_html_and_style`, sandboxed
+  frame). `preview={false}` restores the dialog without it.
 - **Bulk: Desk's Actions are always on.** An app's `bulkActions` / `renderBulkActions` / `renderActionsMenu` are added
   next to them instead of replacing them (reverses the 0.11.0-dev.18 / 2026-12-06 rule). `bulk={false}` restores "only
   the app's"; `bulk={{ exclude }}` drops single actions. `FrappeViews` now passes Desk's Actions to the Report and Image
@@ -38,7 +41,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 - `FrappeListView menuExtra` (Core `RecordMenuItem` shape: the app's entries after the standard ones), `menu.new`,
   `menu.reload`, `menu.print`.
-- Core `ListPrintDialog`, `listCellText`; `ListView multiline`; `ColumnDef.multiline`; `useListState
+- `FrappePrintDialog preview`. Core `ListPrintDialog`, `listCellText`; `ListView multiline`; `ColumnDef.multiline`; `useListState
   onVisibleColumnsChange`; `FrappeViews bulk` accepts `false`.
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)

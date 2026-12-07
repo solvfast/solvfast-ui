@@ -42,8 +42,12 @@ const fmtNumber = (v: unknown, lang: string, currency = false) => {
  *  cell already shows them whole); a column's own `title` wins. */
 const NO_TITLE_TYPES = new Set(["Check", "Date", "Datetime", "Currency", "Int", "Float", "Percent", "Attach Image", "Image", "Color"]);
 function cellTitle<T>(c: ColumnDef<T>, row: T): string | undefined {
-  const v = (row as Record<string, unknown>)[fieldOf(c)];
+  const f = fieldOf(c);
+  // Desk's row-meta fields (`_assign`, `_user_tags`, `_comments`, `_liked_by`) hold raw JSON / ids: their cells say it
+  if (f.startsWith("_")) return undefined;
+  const v = (row as Record<string, unknown>)[f];
   if (typeof v !== "string" && typeof v !== "number") return undefined;
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) return undefined;
   if (v === "" || NO_TITLE_TYPES.has(c.fieldtype ?? "") || c.type === "number" || c.type === "date" || c.type === "boolean") return undefined;
   const ft = c.fieldtype ?? "";
   return ft === "Text Editor" || ft === "Markdown Editor" || ft === "HTML Editor" ? htmlToText(String(v)) || undefined : String(v);
@@ -336,7 +340,7 @@ export function ListTable<T>({
           return (
             <td key={c.key} className={cn("whitespace-nowrap px-4 py-2.5", c.align === "end" && "text-end", c.className)} title={c.title?.(row) ?? cellTitle(c, row)} data-cell-line="single">
               <CellLinesContext.Provider value="single">
-                <div className="-mx-1 h-6 max-w-[20.5rem] truncate px-1 leading-6 [&_.flex-wrap]:flex-nowrap" data-cell-text="">{content}</div>
+                <div className="-m-1 max-w-[20.5rem] truncate p-1 leading-6 [&_.flex-wrap]:flex-nowrap" data-cell-text="">{content}</div>
               </CellLinesContext.Provider>
             </td>
           );

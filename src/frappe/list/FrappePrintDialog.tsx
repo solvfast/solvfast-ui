@@ -20,6 +20,8 @@ import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { saveFile } from "./export";
+import { PrintPreviewFrame } from "../../record/PrintPreviewFrame";
+import { PRINT_PREVIEW_METHOD, parsePrintPreview } from "../record/formPrint";
 import {
   BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, letterheadOptions,
   pdfOptions, printFormatOptions, type PrintSettingsInput, type PrintTaskSubscriber,
@@ -39,6 +41,10 @@ export interface FrappePrintDialogProps {
   /** 0.11.0-rc.2: stop waiting for `task_complete` after this many ms and say the PDF will be in the user's files
    *  (default 300000 = 5 min; 0 = wait forever, as before). */
   taskTimeoutMs?: number;
+  /** 0.12.0-record.3: a preview of the FIRST selected document in the chosen print format and letter head, rendered by
+   *  the server (`frappe.www.printview.get_html_and_style`, the method Desk's print page uses; it checks read on the
+   *  document) in a sandboxed frame. Default true; `false` = Desk's dialog without a preview. */
+  preview?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** After the server answered: the PDF (sync) or the queued task (background). */
@@ -47,7 +53,7 @@ export interface FrappePrintDialogProps {
 
 type Phase = { kind: "form" } | { kind: "queued"; taskId: string; waiting: boolean; timedOut?: boolean } | { kind: "ready"; fileUrl?: string };
 
-export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, taskTimeoutMs = 300000, open, onOpenChange, onDone }: FrappePrintDialogProps) {
+export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, taskTimeoutMs = 300000, preview = true, open, onOpenChange, onDone }: FrappePrintDialogProps) {
   const { t } = useLocale();
   const s = { ...PRINT_SETTINGS_DEFAULTS, ...settings };
   const formats = React.useMemo(() => printFormatOptions(meta, settings), [meta, settings]);
@@ -81,6 +87,19 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
     if (!o) { unsubscribe.current?.(); unsubscribe.current = null; }
     onOpenChange(o);
   };
+
+  // record.3: the server's rendering of the first document, refreshed when the format or letter head changes
+  const [shown, setShown] = React.useState<{ loading: boolean; html: string | null; style: string; error?: unknown }>({ loading: false, html: null, style: "" });
+  const first = names[0];
+  React.useEffect(() => {
+    if (!open || !preview || !first) return;
+    let live = true;
+    setShown((x) => ({ ...x, loading: true, error: undefined }));
+    Promise.resolve().then(() => api.call(PRINT_PREVIEW_METHOD, { doc: doctype, name: first, print_format: value.format, no_letterhead: value.letterhead === NO_LETTERHEAD ? 1 : 0, letterhead: value.letterhead, settings: "{}" }))
+      .then((res) => { if (live) setShown({ loading: false, ...parsePrintPreview((res ?? {}) as { message?: unknown }) }); })
+      .catch((e: unknown) => { if (live) setShown({ loading: false, html: null, style: "", error: e }); });
+    return () => { live = false; };
+  }, [open, preview, first, doctype, value.format, value.letterhead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (v: PrintDocumentsValue) => {
     setError(null);
@@ -130,6 +149,13 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
       letterheads={letterheads} formats={formats} value={value} onValueChange={setValue}
       letterheadNote={letterheadError ? <>{t("listPrintLetterheadsFailed")} {letterheadError}</> : undefined}
       background={{ forced }} busy={busy} status={status}
+      preview={preview && first ? (
+        <div className="space-y-1">
+          <PrintPreviewFrame title={`${doctype} ${first}`} html={shown.html} style={shown.style} loading={shown.loading} height="60vh"
+            error={shown.error ? <FrappeErrorState error={shown.error} compact /> : undefined} />
+          {names.length > 1 && <p className="text-xs text-muted-foreground">{first} · 1 / {names.length}</p>}
+        </div>
+      ) : undefined}
       error={error ? <FrappeErrorState error={error} compact /> : undefined}
       onPrint={(v) => void run(v)}
     />

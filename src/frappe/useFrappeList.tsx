@@ -384,7 +384,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       // Run 1 B-61: a Select value is shown in the session language (Desk formatters.js Select → __(value)); filtering
       // and sorting keep the stored value
       if (!c.render && df?.fieldtype === "Select") {
-        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="font-normal">{m.translate(String(v), meta?.doctype)}</Badge>; } };
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
       }
       if (c.render || !df || !FORMATTED.has(df.fieldtype)) return c;
       return { ...c, render: (row: T) => { const v = (row as Row)[fieldOf(c)]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <span dir="ltr" className="whitespace-nowrap tabular-nums">{formatValue(v, df, row as never, formatCtx)}</span>; } };

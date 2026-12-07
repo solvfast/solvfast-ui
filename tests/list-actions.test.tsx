@@ -13,6 +13,7 @@ import { ThemeProvider } from "../src";
 import { FrappeListView, FrappeProvider, createFrappeClient, FrappeError, type FrappeTransport } from "../src/frappe";
 import type { FrappeFilesTransport } from "../src/frappe/client";
 import { bulkAddTags, bulkApplyAssignmentRule, bulkClearAssignment } from "../src/frappe/list/bulk";
+import { PRINT_PREVIEW_METHOD } from "../src/frappe/record/formPrint";
 import {
   BACKGROUND_PRINT_THRESHOLD, MAX_PRINT_LIMIT, NO_LETTERHEAD, PRINT_METHODS, checkPrintable, downloadMultiPdf, downloadMultiPdfAsync, letterheadOptions,
   multiPdfArgs, pdfOptions, printFormatOptions,
@@ -391,7 +392,8 @@ describe("Print in the list (bulk_operations.js:7-167)", () => {
     const calls: { method: string; args: Record<string, unknown> }[] = [];
     const api = {
       download: vi.fn(async () => { throw new Error("must not download"); }),
-      call: (async (method: string, args: Record<string, unknown>) => { calls.push({ method, args }); return { message: { task_id: "task-9" } }; }) as never,
+      // record.3: the dialog's preview asks get_html_and_style for the first document — not counted here
+      call: (async (method: string, args: Record<string, unknown>) => { if (method === PRINT_PREVIEW_METHOD) return { message: { html: "<p>n0</p>", style: "" } }; calls.push({ method, args }); return { message: { task_id: "task-9" } }; }) as never,
       getList: (async () => []) as never,
     };
     const names = Array.from({ length: 30 }, (_, i) => `n${i}`);
@@ -441,7 +443,8 @@ describe("Print in the list (bulk_operations.js:7-167)", () => {
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
     expect(within(dialog).getByText(en("listPrintSizeZero"))).toBeTruthy();
     expect(api.download).not.toHaveBeenCalled();
-    expect(api.call).not.toHaveBeenCalled();
+    // record.3: only the preview (get_html_and_style) was asked — no print request
+    expect(api.call.mock.calls.every((c) => (c as unknown[])[0] === PRINT_PREVIEW_METHOD)).toBe(true);
   });
 });
 
