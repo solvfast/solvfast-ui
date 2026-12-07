@@ -14,7 +14,8 @@ const browser = await chromium.launch(process.env.CHROME ? { executablePath: pro
 const PAGES = [
   { id: "record-page-crm", hash: "record-page-crm" },
   { id: "ref-sayr", hash: "ref-sayr" },
-  { id: "ref-record-frappe-page", hash: "ref-record", variant: "frappe-page" },
+  { id: "ref-record-generic", hash: "ref-record", variant: "generic" },
+  { id: "ref-record-frappe-page", hash: "ref-record", variant: "frappe" }, // 0.12.0 P2: the Frappe binding is FrappeRecordPage
   { id: "ref-record-sayr", hash: "ref-record", variant: "sayr" },
 ];
 const out = [];

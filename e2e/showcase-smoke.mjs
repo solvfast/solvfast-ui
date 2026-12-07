@@ -707,8 +707,10 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await form.getByText("Pending Approval").first().waitFor({ timeout: 15_000 });
     if (await form.getByRole("button", { name: T("Submit", "اعتماد"), exact: true }).count()) throw new Error("Submit shown on a workflow document");
   });
-  await check("ref-record: sidebar, seeded timeline, a new comment", async () => {
-    const sec = await go(page, "ref-record");
+  // 0.12.0 (P2): the Desk-style composition moved from #ref-record to #desk-form (unchanged); #ref-record is the canonical
+  // page with the Binding switch (e2e/record-experience/canonical-bindings.mjs)
+  await check("desk-form: sidebar, seeded timeline, a new comment", async () => {
+    const sec = await go(page, "desk-form");
     const rec = sec.getByTestId("ref-record");
     await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
     await rec.getByText("quote-SR-0001.pdf").first().waitFor();
@@ -812,8 +814,8 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await dlg.getByText("Mona Haddad").first().click({ timeout: 10_000 });
     await sec.getByText(/Advanced search → customer = Mona Haddad/).waitFor({ timeout: 5000 });
   });
-  await check("ref-record-social: Followed By, Seen By, See on Website", async () => {
-    const sec = await go(page, "ref-record");
+  await check("desk-form-social: Followed By, Seen By, See on Website", async () => {
+    const sec = await go(page, "desk-form");
     const side = sec.getByTestId("ref-sidebar");
     await side.getByTestId("see-on-website").waitFor({ timeout: 15_000 });
     await side.getByText("Omar Q").first().waitFor();
