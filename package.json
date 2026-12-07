@@ -99,6 +99,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:icons": "node scripts/check-icons.mjs",
     "playground": "vite --config playground/vite.config.ts",
     "playground:build": "vite build --config playground/vite.config.ts",
     "showcase": "vite --config showcase/vite.config.ts",
