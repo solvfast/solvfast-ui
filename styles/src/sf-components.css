@@ -297,8 +297,9 @@
 /* 0.12.0-record.3 — the app shell's geometry as variables: --sf-app-top is the top bar's height (the bar overlays <main>,
  * which pads its top by it, so a sticky element INSIDE <main> needs no offset — sticky offsets count from inside the
  * scroller's padding; something fixed to the viewport uses this), --sf-app-bottom what the phone bottom nav covers (<main>
- * pads its end by it, the safe-area inset included). Outside an AppShell neither is set: readers fall back to 0. */
-[data-sf-app-shell] { --sf-app-top: var(--sf-m-top-bar-h, 3.5rem); --sf-app-bottom: 0px; }
+ * pads its end by it, the safe-area inset included). --sf-shell-header-h is the same bar height under the name the record
+ * page's code uses. Outside an AppShell none is set: readers fall back to 0. */
+[data-sf-app-shell] { --sf-app-top: var(--sf-m-top-bar-h, 3.5rem); --sf-shell-header-h: var(--sf-app-top); --sf-app-bottom: 0px; }
 @media not all and (min-width: 768px) {
   [data-sf-app-shell] { --sf-app-bottom: calc(var(--sf-m-bottom-nav-h, 4rem) + env(safe-area-inset-bottom, 0px)); }
 }
@@ -309,4 +310,7 @@
  * history. Only when the record toolbar really has a Back (a record without `back` keeps the shell's). The hidden Back
  * leaves its slot empty (the bar shows the title from its start; the logo is not brought back — the bar is the app's
  * chrome, not a second way out). Tablet / desktop have no Back in the bar: nothing changes there. */
-.sf-app:has([data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }
+/* Two signals, either suffices (no merge-order dependency): the record root's `data-record-back` (record.3: set while the
+ * page draws its own Back; it also reports through ShellOwnBackContext, which a shell can read instead) or a Back in the
+ * record toolbar itself (earlier builds). */
+.sf-app:has([data-record-page][data-record-back], [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }

@@ -546,7 +546,7 @@
     font-size: var(--sf-m-control-text-sm);
     gap: 0.25rem;
   }
-  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button) {
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button) {
     height: var(--sf-m-control-h);
     padding-inline: var(--sf-m-control-px);
     font-size: var(--sf-m-control-text);
@@ -560,7 +560,7 @@
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button),
-    :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button)
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
   ) {
     --sf-touch-min-h: 0px;
     --sf-touch-min-w: 0px;
@@ -572,7 +572,7 @@
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button),
-    :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button)
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
   )::after {
     content: ""; position: absolute; inset-inline: 0; top: 50%; height: max(100%, var(--sf-m-hit));
     transform: translateY(-50%);
@@ -636,13 +636,13 @@
 }
 
 @media (max-width: 767.98px) {
-  :where(.sf-theme) [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) {
+  :where(.sf-theme) [data-record-page] :is([data-record-toolbar-sticky], [data-sf-header="record-toolbar"]) {
     position: sticky;
     top: var(--sf-record-toolbar-top, 0px);
     z-index: 30;
     background-color: color-mix(in srgb, hsl(var(--background)) 72%, transparent);
-    box-shadow: 0 0 0 0.75rem color-mix(in srgb, hsl(var(--background)) 72%, transparent);
-    clip-path: inset(0 -0.75rem);
+    box-shadow: 0 1px 0 0 hsl(var(--border) / 0.55), 0 0 0 0.75rem color-mix(in srgb, hsl(var(--background)) 72%, transparent);
+    clip-path: inset(0 -0.75rem -1px);
     -webkit-backdrop-filter: blur(12px) saturate(1.4);
     backdrop-filter: blur(12px) saturate(1.4);
   }

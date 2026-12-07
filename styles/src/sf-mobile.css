@@ -44,7 +44,7 @@
     gap: 0.25rem;
   }
   /* page-level: the record toolbar's text buttons (Save / Submit / lifecycle Actions / a labelled Details) */
-  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button) {
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button) {
     height: var(--sf-m-control-h);
     padding-inline: var(--sf-m-control-px);
     font-size: var(--sf-m-control-text);
@@ -57,7 +57,7 @@
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button),
-    :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button)
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
   ) {
     --sf-touch-min-h: 0px;
     --sf-touch-min-w: 0px;
@@ -69,7 +69,7 @@
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button),
-    :is([data-sf-header="record-toolbar"], [data-record-toolbar]) .sf-button:not(.sf-icon-button)
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
   )::after {
     content: ""; position: absolute; inset-inline: 0; top: 50%; height: max(100%, var(--sf-m-hit));
     transform: translateY(-50%);
@@ -145,20 +145,22 @@
 }
 
 /* ── 8. The phone record toolbar is sticky, below the app's top bar ───────────────────────────────────────────────── */
-/* Offset: --sf-record-toolbar-top, default 0. A sticky offset counts from INSIDE the scroller's padding: AppShell's
- * <main> is the scroller and already pads its top by the overlaying bar (pt-14 = --sf-app-top), so 0 sits the toolbar
- * right under the bar (measured: 56 px at 390). An app whose page scrolls under its own fixed header (no padding) sets
- * --sf-record-toolbar-top to that header's height (e.g. `var(--sf-app-top)`). z 30: under the bar (50), the bottom nav
- * (50) and the Details sheet (a portal, 50, after both). A band of the page colour hides what scrolls under it; it bleeds
- * 12 px sideways (the frame's phone padding) as a shadow, which never widens the page, and is clipped above and below. */
+/* RecordPage marks the phone row `[data-record-toolbar-sticky]` (record.3; older builds: `[data-sf-header="record-toolbar"]`).
+ * Offset: --sf-record-toolbar-top, default 0. NOT the shell bar's height: a sticky offset counts from INSIDE the scroller's
+ * padding, and AppShell's <main> (the scroller) already pads its top by the overlaying bar (pt-14), so 0 sits the row right
+ * under the bar (measured 56 px at 390; the bar's height as offset left a 56 px gap). This rule sets `top` itself, so a
+ * `top-[var(--sf-shell-header-h)]` utility on the row is overridden. An app whose WINDOW scrolls under its own fixed
+ * header sets --sf-record-toolbar-top to that header's height. z 30: above the content, under the top bar (50), the bottom
+ * nav (50) and the Details sheet (a portal, 50, after both). Surface: the page colour, translucent with a blur, bleeding
+ * 12 px sideways (the frame's phone padding) as a shadow, which never widens the page; a hairline at its bottom edge. */
 @media (max-width: 767.98px) {
-  :where(.sf-theme) [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) {
+  :where(.sf-theme) [data-record-page] :is([data-record-toolbar-sticky], [data-sf-header="record-toolbar"]) {
     position: sticky;
     top: var(--sf-record-toolbar-top, 0px);
     z-index: 30;
     background-color: color-mix(in srgb, hsl(var(--background)) 72%, transparent);
-    box-shadow: 0 0 0 0.75rem color-mix(in srgb, hsl(var(--background)) 72%, transparent);
-    clip-path: inset(0 -0.75rem);
+    box-shadow: 0 1px 0 0 hsl(var(--border) / 0.55), 0 0 0 0.75rem color-mix(in srgb, hsl(var(--background)) 72%, transparent);
+    clip-path: inset(0 -0.75rem -1px);
     -webkit-backdrop-filter: blur(12px) saturate(1.4);
     backdrop-filter: blur(12px) saturate(1.4);
   }
