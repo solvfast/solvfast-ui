@@ -17,8 +17,8 @@ import { dataStateOptions, type DataState } from "../../../demos/canonical";
 
 export { SR, REPAIR };
 
-export type RecordVariant = "frappe" | "sayr";
-export const VARIANTS: RecordVariant[] = ["frappe", "sayr"];
+export type RecordVariant = "frappe" | "frappe-page" | "sayr";
+export const VARIANTS: RecordVariant[] = ["frappe", "frappe-page", "sayr"];
 /** The variant is stored, so the Tablet / Phone links (an iframe of this page) open the same variant. */
 export const VARIANT_STORAGE_KEY = "sfui-showcase-record-variant";
 export type { SlaScenario };

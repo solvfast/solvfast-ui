@@ -125,3 +125,21 @@ export const ADVANCED: AdvancedExample[] = [
   { id: "print-p36e", title: l("Print (browser)", "الطباعة (المتصفح)"), what: l("Host-rendered PrintView, PrintDocumentsDialog and PrintPreviewFrame.", "PrintView و PrintDocumentsDialog و PrintPreviewFrame.") },
   { id: "ref-coverage", title: l("Coverage map (89 items)", "خريطة التغطية (89 بنداً)"), what: l("The 89-item checklist map: which section covers which item.", "خريطة البنود الـ 89.") },
 ];
+
+/** 0.12.0: the canonical page for a Frappe record (`FrappeRecordPage`). */
+export function frappePageCode(o: FrappeRecordOptions): string {
+  const edit = o.editMode === "always" ? "" : `\n  viewFirst${o.editMode === "record" ? ` editScope="record"` : ""}`;
+  const conn = o.connections === "off" ? `\n  connections={false}` : `\n  connections={{ ${o.connections === "hide-empty" ? "hideWhenEmpty: true, " : ""}canRead }}`;
+  return `import { FrappeRecordPage, DEFAULT_FRAPPE_RECORD_SECTIONS } from "@solvfast/ui/frappe";
+
+// One page: Back, the header card, the form's own toolbar (Save / Submit / workflow actions / ⋯) in the page toolbar,
+// the sections as cards, the CRM rail (Lifecycle, Assignment, Comments, Attachments, Tags, Shared With …) — in a
+// Details sheet on phones. Rights fail closed (unknown → no change offered).
+<FrappeRecordPage
+  doctype="${"Service Request"}"
+  name="${o.record}"
+  onBack={() => navigate("/service-requests")}${edit}${conn}
+  sections={{ sections: [...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen", "likes"] }}
+  notify={toast}
+/>`;
+}

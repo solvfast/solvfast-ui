@@ -21,9 +21,9 @@ import {
 import { Covers, RequestLog, SimulatedBackend, useLog } from "./shared";
 import { SAYR_ENGINE } from "./record/SayrRecordDemo";
 import { Choice, MultiChoice, useStoredChoice } from "./record/Choice";
-import { FrappeRecordDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
+import { FrappeRecordDemo, FrappeRecordPageDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
 import { SayrRecordVariant, type SayrRecordOptions } from "./record/SayrRecordVariant";
-import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, SUPPLIED, frappeCode, sayrCode } from "./record/recipe";
+import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, SUPPLIED, frappeCode, frappePageCode, sayrCode } from "./record/recipe";
 import {
   SAYR_STATES, frappeRecordSite, presentFor, sayrRecordSite, type ErrorKind, type FrappeRecordName, type SayrStateKey, type SlaScenario,
 } from "./record/sites";
@@ -93,7 +93,7 @@ export function RefRecordPage() {
   const [surface, setSurface] = React.useState<"plain" | "glass">("plain");
   const { log, push } = useLog();
 
-  const frappeSite = React.useMemo(() => (variant === "frappe" ? frappeRecordSite({ profile, state, errorKind, workflow: workflow === "on", record }) : null), [variant, profile, state, errorKind, workflow, record]);
+  const frappeSite = React.useMemo(() => (variant !== "sayr" ? frappeRecordSite({ profile, state, errorKind, workflow: workflow === "on", record }) : null), [variant, profile, state, errorKind, workflow, record]);
   const sayrSite = React.useMemo(() => (variant === "sayr" ? sayrRecordSite({ profile, state, errorKind, sla, lifecycle }) : null), [variant, profile, state, errorKind, sla, lifecycle]);
 
   const frappeOptions: FrappeRecordOptions = {
@@ -103,7 +103,7 @@ export function RefRecordPage() {
     editMode, railExtras: railExtras === "on", pageTabs: pageTabs === "on", extraCards: extraCards === "on", headerSlots: headerSlots === "on",
     oneForm: oneForm === "on", surface,
   };
-  const code = variant === "frappe" ? frappeCode(frappeOptions, workflow === "on") : sayrCode(sayrOptions);
+  const code = variant === "frappe" ? frappeCode(frappeOptions, workflow === "on") : variant === "frappe-page" ? frappePageCode(frappeOptions) : sayrCode(sayrOptions);
 
   return (
     <div className="space-y-10">
@@ -111,7 +111,7 @@ export function RefRecordPage() {
       {/* not sticky here: the record's own toolbar, tab bar and sidebar are sticky (lg:top-24) and the bar would cover them */}
       <CanonicalControls pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
         <Choice testId="record-variant" legend={l("Variant", "المتغيّر")} value={variant} onChange={setVariant}
-          options={[{ value: "frappe", label: l("Frappe record", "سجل فرابيه") }, { value: "sayr", label: l("Sayr record", "سجل صاير") }]} />
+          options={[{ value: "frappe", label: l("Frappe record", "سجل فرابيه") }, { value: "frappe-page", label: l("FrappeRecordPage", "FrappeRecordPage") }, { value: "sayr", label: l("Sayr record", "سجل صاير") }]} />
         <Choice testId="record-edit-mode" legend={l("Editing", "التحرير")} value={editMode} onChange={setEditMode}
           options={[{ value: "always", label: l("Always editable", "قابل للتحرير دائماً") }, { value: "section", label: l("Read first · per section", "القراءة أولاً · لكل قسم") }, { value: "record", label: l("Read first · whole record", "القراءة أولاً · السجل كله") }]} />
         {state === "error" && (
@@ -123,8 +123,8 @@ export function RefRecordPage() {
       <div role="note" data-testid="record-honest-note" className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>{tr(l(
-          "Not yet unified: a plain Frappe record has no composed page component — you compose FrappeForm + aside + FrappeTimeline as shown — and on phones its sidebar stacks under the form instead of opening a Details sheet (SayrRecordPage and RecordPage have one). Owner decision RP F-1.",
-          "لم يُوحَّد بعد: لسجل فرابيه العادي لا يوجد مكوّن صفحة مركّب — تركّب FrappeForm مع aside و FrappeTimeline كما هنا — وعلى الهاتف يتراكم شريطه أسفل النموذج بدل لوحة التفاصيل (الموجودة في SayrRecordPage و RecordPage). قرار المالك RP F-1."))}</span>
+          "0.12.0: a plain Frappe record has a composed page — FrappeRecordPage (pick it under Variant): one toolbar, the CRM rail, card sections, the rail in a Details sheet on phones. The \"Frappe record\" variant still shows the parts composed by hand (FrappeForm + aside + FrappeTimeline), which keep working.",
+          "0.12.0: لسجل فرابيه العادي صفحة مركّبة — FrappeRecordPage (اختره من المتغيّر): شريط أدوات واحد وشريط CRM وأقسام كبطاقات ولوحة تفاصيل على الهاتف. ويبقى متغيّر «سجل فرابيه» يعرض التركيب اليدوي (FrappeForm مع aside و FrappeTimeline) الذي يظل يعمل."))}</span>
       </div>
 
       {state === "empty" && (
@@ -135,7 +135,7 @@ export function RefRecordPage() {
 
       <PermissionScope profile={profile} present={presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle })}>
         <Section id="ref-record-page" title={l("A complete record page", "صفحة سجل كاملة")}
-          description={variant === "frappe" ? l(
+          description={variant !== "sayr" ? l(
             "Desk's form page from package components: the header (title_field, image, status pill, Submit, custom buttons, ⋯ menu) and the tabs from FrappeForm; the sidebar (Assigned To, Attachments, Tags, Shared With, Likes, comment count, created / modified) in its aside; the activity timeline below with comments (@mentions), an e-mail Communication, field changes and assignment logs. Switch the profile: every right comes from the simulated server.",
             "صفحة نموذج ديسك من مكوّنات الحزمة: الرأس (العنوان والصورة وحبّة الحالة والاعتماد والأزرار المخصّصة وقائمة ⋯) والتبويبات من FrappeForm؛ الشريط الجانبي في aside؛ وسجل النشاط أسفلها مع التعليقات والإشارات ورسالة بريد وتغييرات الحقول وسجلات الإسناد. بدّل الملف: كل حق يأتي من الخادم المحاكى.")
             : l(
@@ -143,8 +143,8 @@ export function RefRecordPage() {
             "SayrRecordPage على تذكرة الإصلاح RT-0001: دورة الحياة والإجراءات الصالحة والمخطط، SLA مع عدّ تنازلي على ساعة ثابتة، كتيّب الحالة الحالية، الإسناد والمهام والملاحظات والمرفقات وإضافات الشريط؛ وعلى الهاتف لوحة تفاصيل. اختر الحالة وساعة SLA؛ ويحدّد الملف الانتقالات المتاحة وإمكانية تأشير الخطوات.")}>
           <Covers items={COVERS} />
           <div className="space-y-3 rounded-2xl border border-border bg-card/60 p-3" data-testid="record-scenario" data-variant={variant}>
-            <p className="text-xs font-medium text-foreground">{tr(variant === "frappe" ? l("Scenario (server data) and FrappeForm / FrappeFormSidebar / FrappeTimeline props", "السيناريو (بيانات الخادم) وخصائص FrappeForm و FrappeFormSidebar و FrappeTimeline") : l("Scenario (fake Sayr engine) and SayrRecordPage props", "السيناريو (محرّك صاير الوهمي) وخصائص SayrRecordPage"))}</p>
-            {variant === "frappe" ? (
+            <p className="text-xs font-medium text-foreground">{tr(variant !== "sayr" ? l("Scenario (server data) and FrappeForm / FrappeFormSidebar / FrappeTimeline props", "السيناريو (بيانات الخادم) وخصائص FrappeForm و FrappeFormSidebar و FrappeTimeline") : l("Scenario (fake Sayr engine) and SayrRecordPage props", "السيناريو (محرّك صاير الوهمي) وخصائص SayrRecordPage"))}</p>
+            {variant !== "sayr" ? (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Choice testId="record-docstatus" legend={l("Record", "السجل")} value={record} onChange={setRecord}
                   options={[{ value: "SR-0001", label: l("SR-0001 draft", "SR-0001 مسودة") }, { value: "SR-0002", label: l("SR-0002 submitted", "SR-0002 معتمد") }, { value: "SR-0003", label: l("SR-0003 cancelled", "SR-0003 ملغى") }]} />
@@ -174,16 +174,18 @@ export function RefRecordPage() {
               </div>
             )}
           </div>
-          <Example title={variant === "frappe" ? l("FrappeForm + FrappeFormSidebar + FrappeTimeline", "FrappeForm + FrappeFormSidebar + FrappeTimeline") : l("SayrRecordPage", "SayrRecordPage")} code={code} className="p-3 sm:p-6">
+          <Example title={variant === "frappe" ? l("FrappeForm + FrappeFormSidebar + FrappeTimeline", "FrappeForm + FrappeFormSidebar + FrappeTimeline") : variant === "frappe-page" ? l("FrappeRecordPage", "FrappeRecordPage") : l("SayrRecordPage", "SayrRecordPage")} code={code} className="p-3 sm:p-6">
             {variant === "frappe" && frappeSite ? (
               <FrappeRecordDemo key={`${profile}-${state}-${errorKind}-${workflow}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
+            ) : variant === "frappe-page" && frappeSite ? (
+              <FrappeRecordPageDemo key={`${profile}-${state}-${errorKind}-${workflow}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
             ) : sayrSite ? (
               <SayrRecordVariant key={`${profile}-${state}-${errorKind}-${sla}-${lifecycle}`} site={sayrSite} options={sayrOptions} push={push} />
             ) : null}
           </Example>
           <div className="grid gap-3 lg:grid-cols-2">
             <Readout label={tr(l("Host callbacks:", "استدعاءات المضيف:"))}>{log.length ? log.join("\n") : "—"}</Readout>
-            {variant === "frappe" && frappeSite ? <RequestLog site={frappeSite} filter={(m) => !m.includes("getdoctype")} />
+            {variant !== "sayr" && frappeSite ? <RequestLog site={frappeSite} filter={(m) => !m.includes("getdoctype")} />
               : sayrSite ? <RequestLog site={sayrSite as never} filter={(m) => !m.includes("getdoctype")} /> : null}
           </div>
         </Section>

@@ -260,7 +260,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const body = (
     <FrappeForm
       key={formKey}
-      stateInHeader
+      stateInHeader="all"
       {...form}
       className={formClassName}
       doctype={doctype}

@@ -173,8 +173,9 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *    and puts back the saved copy; no per-section buttons. */
   editScope?: "section" | "record";
   /** The host shows the record's state (e.g. a record page's header): no state indicator in the toolbar. The Not saved,
-   *  Draft, Submitted and Cancelled tags stay. */
-  stateInHeader?: boolean;
+   *  Draft, Submitted and Cancelled tags stay. 0.12.0: `"all"` — the host shows those too (FrappeRecordPage's header,
+   *  `FrappeStatusIndicator`): only Not saved stays in the toolbar, so no state is drawn twice. */
+  stateInHeader?: boolean | "all";
   /** Workflow action buttons are shown by the app (they replace Save / Submit / Cancel while clean). */
   workflowActionsShown?: boolean;
   /** `can_cancel_document` for a workflow DocType. */
@@ -983,6 +984,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
   const indColour = ind?.colour && DESK_INDICATOR_COLOURS.includes(ind.colour.toLowerCase()) ? ind.colour.toLowerCase() : undefined;
+  // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
+  const stateElsewhere = props.stateInHeader === "all" ? !!ind && ind.builtin !== "notSaved" : !!props.stateInHeader && !ind?.builtin;
   const indicator = ind ? { text: (ind.builtin && BUILTIN[ind.builtin]) || s.translate(bundle, ind.label), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
@@ -1226,7 +1229,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               // R3: on phones the name and the state pill share one line under the title, so the title keeps the row's width
               <div className="flex min-w-0 items-center gap-1.5">
                 {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-                {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && (
+                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && (
                   <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="shrink-0">{indicator.text}</Badge>
                 )}
               </div>
@@ -1238,12 +1241,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
             )}
           </div>
           </>}
-          {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
+          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
           {/* Open for editing, nothing changed yet, no indicator shown: keep "Not Saved"'s place (invisible), so the first
               change does not push the toolbar's buttons — on a narrow, wrapping toolbar a press on Save would otherwise
               land where Save was a moment before the change committed, and be lost. The label is CSS-generated
               (no text node), so nothing reads or finds a second "Not Saved". */}
-          {held && !ownSave && !(indicator && !(props.stateInHeader && !ind?.builtin)) && (
+          {held && !ownSave && !(indicator && !stateElsewhere) && (
             <Badge variant="outline" className="invisible before:content-[attr(data-label)]" aria-hidden
               data-label={t("formNotSaved")} data-form-indicator-placeholder="" />
           )}

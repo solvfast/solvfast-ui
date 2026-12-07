@@ -68,9 +68,9 @@ const WF: WorkflowInfo = {
   transitions: [{ state: "Open", action: "Close", next_state: "Closed", allowed: "System Manager" }],
 };
 
-type MountOpts = { workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
+type MountOpts = { submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
 function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
-  const raw = createFixtureTransport({ meta: { Ticket: [TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
+  const raw = createFixtureTransport({ meta: { Ticket: [o.submittable ? { ...TICKET, is_submittable: 1 } : TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
     o.reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
   // unknown rights: no roles in the session and no server-evaluated docinfo.permissions (rule 9)
   const transport = o.unknown ? (async (m: string, a: Record<string, unknown>) => {
@@ -103,6 +103,18 @@ const ready = async () => {
 const buttons = (name: string | RegExp) => screen.queryAllByRole("button", { name });
 
 describe("FRP.frame — one frame: one Back, one header, one toolbar, one Save, one ⋯", () => {
+  it("FRP.frame.state a state is drawn once: Draft in the header (the saved copy), not in the toolbar; Not saved stays in the toolbar", async () => {
+    await mount({}, { submittable: true });
+    await ready();
+    const header = document.querySelector("[data-record-header]") as HTMLElement;
+    await waitFor(() => expect(within(header).getByText("Draft")).toBeTruthy());
+    const toolbar = document.querySelector("[data-form-toolbar='frame']") as HTMLElement;
+    expect(toolbar.querySelector("[data-form-indicator]")).toBeNull();
+    expect(screen.getAllByText("Draft")).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    await waitFor(() => expect(toolbar.querySelector("[data-form-indicator]")?.textContent).toBe("Not Saved"));
+  });
   it("FRP.frame.1 the form's toolbar is drawn in the frame's toolbar (no second toolbar, title block or Back)", async () => {
     await mount();
     await ready();

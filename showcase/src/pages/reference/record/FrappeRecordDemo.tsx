@@ -8,7 +8,7 @@ import * as React from "react";
 import { Skeleton, type FormSidebarSectionId } from "@ui";
 import { ExternalLink } from "lucide-react";
 import {
-  FrappeComments, FrappeForm, FrappeFormSidebar, FrappeSidebarFollowers, FrappeSidebarLikes, FrappeSidebarSeenBy, FrappeSidebarShare,
+  FrappeComments, FrappeForm, FrappeFormSidebar, FrappeRecordPage, DEFAULT_FRAPPE_RECORD_SECTIONS, FrappeSidebarFollowers, FrappeSidebarLikes, FrappeSidebarSeenBy, FrappeSidebarShare,
   FrappeTimeline, useDoc, useFrappeSettings, useMetaBundle, websiteRoute, type FrappeDoc,
 } from "@ui/frappe";
 import { l, useTr } from "../../../i18n";
@@ -104,6 +104,38 @@ export function FrappeRecordDemo({ site, state, options, push }: { site: RefSite
           menu={{ onDeleted: () => push("onDeleted → route back"), onRenamed: (n) => push(`onRenamed → ${n}`) }}
           aside={<Sidebar name={record} sections={sections} />} />
         <Activity name={record} showFilters={timelineFilters} canDeleteComment={canDeleteComment} />
+      </div>
+    </RefProvider>
+  );
+}
+
+/** 0.12.0: the same record as the canonical record page — `FrappeRecordPage` (one toolbar, the CRM rail, card sections,
+ *  glass, the rail in a Details sheet on phones). */
+export function FrappeRecordPageDemo({ site, state, options, push }: { site: RefSite; state: DataState; options: FrappeRecordOptions; push: (line: string) => void }) {
+  const { record, editMode, connections } = options;
+  const [ready, setReady] = React.useState(state !== "normal");
+  React.useEffect(() => {
+    if (state !== "normal") { setReady(true); return; }
+    let live = true;
+    setReady(false);
+    void seedRecordActivity(site, record).then(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [site, state, record]);
+  const tr = useTr();
+  const rights = simRights(site.transport);
+  const conn = connections === "off" ? false : connections === "hide-empty" ? { hideWhenEmpty: true, ...rights } : { ...rights };
+  if (!ready) return <Skeleton className="h-96 w-full" />;
+  return (
+    <RefProvider site={site}>
+      <div data-testid="ref-record" data-record-variant="frappe-page" data-record-name={record}>
+        <FrappeRecordPage key={record} doctype={SR} name={record} guardUnload={false}
+          viewFirst={editMode !== "always"} editScope={editMode === "record" ? "record" : undefined}
+          connections={conn}
+          onBack={() => push("onBack → the list")} backLabel={tr(l("Service Requests", "طلبات الخدمة"))}
+          sections={{ sections: [...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen", "likes"] }}
+          notify={(m) => push(`notify: ${m}`)}
+          onSaved={(d: FrappeDoc, a) => push(`onSaved: ${a} → ${d.name}`)}
+          menu={{ onDeleted: () => push("onDeleted → route back"), onRenamed: (n) => push(`onRenamed → ${n}`) }} />
       </div>
     </RefProvider>
   );
