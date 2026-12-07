@@ -94,8 +94,14 @@ describe("FrappeListView: a list with its own Actions keeps only those", () => {
     expect(screen.getByRole("menuitem", { name: en("listBulkDelete") })).toBeTruthy();
   });
 
-  it("with its own bulkActions, only those", async () => {
-    wrap(transport(), <FrappeListView doctype="ToDo" storage={null} selectable bulkActions={[{ key: "mine", label: "Mine", run: () => {} }]} />);
+  // record.3: an app's own Actions are ADDED next to Desk's (no longer instead of them); `bulk={false}` keeps only its own
+  it("with its own bulkActions: those AND Desk's (record.3); bulk={false}: only those", async () => {
+    const { unmount } = wrap(transport(), <FrappeListView doctype="ToDo" storage={null} selectable bulkActions={[{ key: "mine", label: "Mine", run: () => {} }]} />);
+    await openActions();
+    expect(screen.getByRole("menuitem", { name: "Mine" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: en("listBulkDelete") })).toBeTruthy();
+    unmount();
+    wrap(transport(), <FrappeListView doctype="ToDo" storage={null} selectable bulk={false} bulkActions={[{ key: "mine", label: "Mine", run: () => {} }]} />);
     await openActions();
     expect(screen.getByRole("menuitem", { name: "Mine" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: en("listBulkDelete") })).toBeNull();

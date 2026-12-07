@@ -190,11 +190,12 @@ describe("the selection bar: Desk's order and gates (list_view.js:2088-2128)", (
     expect(labels.slice(labels.indexOf("Print"), labels.indexOf("Delete") + 1)).toEqual(["Print", "Submit", "Cancel documents", "Delete"]);
   });
 
-  it("0.11.0 final: a read-only role (no export / print / write right) may do nothing with a selection — no checkboxes, no bar; a writer gets Edit and the assignment / tag group (no Export without its right, no Print, no Delete)", async () => {
+  it("record.3: a read-only role (no export / print / write right) gets Assign to / Clear Assignment only (Frappe's assign_to needs read); a writer gets Edit and the assignment / tag group (no Export without its right, no Print, no Delete)", async () => {
     const r = mountList(["Reader"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByRole("region", { name: /selected/ })).toBeNull();
+    check(1);
+    await screen.findByRole("button", { name: "Clear Assignment" });
+    expect(within(bar()).getAllByRole("button").map((b) => b.textContent?.trim()).filter((l) => l !== en("clearSelection"))).toEqual(["Assign to", "Clear Assignment"]);
     r.unmount();
     const { unmount } = mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -486,7 +487,8 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
   it("an empty answer (no transition the user may perform for this selection): NO Workflow control and no 'no actions' placeholder (0.11.0 final, owner task §5.6 in list form); a new selection asks again", async () => {
     const common: Record<string, unknown>[] = [];
     const approved: unknown[] = [];
-    mountList(["Reader"], WF_META(), {}, (m, a) => {
+    // record.3: a Reader may Assign To / Clear Assignment by default — excluded so the selection has nothing else to offer
+    mountList(["Reader"], WF_META(), { bulk: { exclude: ["assign", "clear_assignment"] } } as never, (m, a) => {
       if (m === WORKFLOW_BULK_METHODS.commonActions) { common.push(a); return ok([]); }
       if (m === WORKFLOW_BULK_METHODS.approve) { approved.push(a); return ok(); }
       return undefined;
