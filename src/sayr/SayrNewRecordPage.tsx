@@ -19,9 +19,15 @@ import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel
 import { useSayrCall } from "./SayrRecordPage";
 import { SayrTypeFinder } from "./SayrTypeFinder";
 import {
-  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railOrder, duration, railStorageKeyOf, useHiddenCards,
-  type RecordRailExtraCard, type T,
+  CustomizeSections, Empty, PHASE_VARIANT, RailCard as SayrRailCard, railLabel, railOrder, duration, railStorageKeyOf, useHiddenCards,
+  type RecordRailExtraCard, type SayrRailCardId, type T,
 } from "./rail";
+import { RecordRailCard, RecordRailCustomize } from "../record/RecordRail";
+
+/** The canonical rail card with the Sayr card's props (`id` → `data-rail-card`). */
+function CanonCard({ id, icon, title, action, children }: React.ComponentProps<typeof SayrRailCard>) {
+  return <RecordRailCard cardId={id} icon={icon} title={title} action={action}>{children}</RecordRailCard>;
+}
 import { Skeleton } from "../primitives/skeleton";
 
 export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps, "layout" | "aside" | "typeHelp"> {
@@ -33,20 +39,23 @@ export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps,
   decisionTree?: string | null;
   /** The app's own rail cards, as on SayrRecordPage; here they wait for the record. */
   extraCards?: readonly RecordRailExtraCard[];
+  /** 0.12.0 (D3): the rail's look, as SayrRecordPage — `"crm"` (default, the canonical rail cards and Customize) or
+   *  `"sayr"` (the 0.11 Sayr cards, kept for one release). Same cards, ids and saved hidden cards either way. */
+  railStyle?: "crm" | "sayr";
 }
 
-export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, ...props }: SayrNewRecordPageProps) {
+export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, railStyle = "crm", ...props }: SayrNewRecordPageProps) {
   return (
     <FrappeNewFamilyRecord {...props} layout="record"
       typeHelp={decisionTree ? ({ types, choose }) => (
         <SayrTypeFinder tree={decisionTree} registry={props.family.registry} types={types} onChoose={choose} />
       ) : undefined}
-      aside={(type) => <TypePreviewRail key={type?.doctype ?? ""} type={type} lifecycleHref={lifecycleHref} extraCards={extraCards} />} />
+      aside={(type) => <TypePreviewRail key={type?.doctype ?? ""} type={type} lifecycleHref={lifecycleHref} extraCards={extraCards} legacy={railStyle === "sayr"} />} />
   );
 }
 
-function TypePreviewRail({ type, lifecycleHref, extraCards }: {
-  type?: FamilyType; lifecycleHref?: (lifecycle: string) => string; extraCards?: readonly RecordRailExtraCard[];
+function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
+  type?: FamilyType; lifecycleHref?: (lifecycle: string) => string; extraCards?: readonly RecordRailExtraCard[]; legacy?: boolean;
 }) {
   const [diagram, setDiagram] = React.useState(false);
   const { t, isRTL } = useLocale();
@@ -58,6 +67,8 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
   const later = <Empty>{t("rpAfterCreate")}</Empty>;
   const choose = <Empty>{t("rpChooseTypePreview")}</Empty>;
   const lc = p?.lifecycle;
+  // a rail card: the canonical one (the CRM look), or the 0.11 Sayr card with railStyle="sayr"
+  const RailCard = legacy ? SayrRailCard : CanonCard;
 
   const cards: Record<string, React.ReactNode> = {
     ...Object.fromEntries((extraCards ?? []).map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.label}>{doctype ? later : choose}</RailCard>])),
@@ -88,7 +99,11 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
 
   return (
     <>
-      {doctype ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : null}
+      {!doctype ? null : legacy ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : (
+        <RecordRailCustomize options={railOrder(extraCards).map((id) => ({ id, label: extraCards?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t) }))}
+          visible={new Set(railOrder(extraCards).filter((id) => !hidden.has(id)))} onToggle={toggle}
+          labels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} />
+      )}
       {/* 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
           its own (no permission-reason placeholder); any other failure without the raw server text */}
       {preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null}

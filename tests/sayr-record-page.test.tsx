@@ -690,6 +690,20 @@ describe("RP.new — a new record laid out like the record page", () => {
   });
 });
 
+describe("RP.new.frame — 0.12.0: the new record is hosted on the canonical RecordPage", () => {
+  it("RP.new.3 one page root (data-record-page + data-new-record-page), one Back, the header above the form, the rail in an aside; plain by default", async () => {
+    const { container } = mountNew("Bug");
+    await waitFor(() => expect(screen.getByText("Test Support SLA")).toBeTruthy());
+    const root = container.querySelector("[data-new-record-page]") as HTMLElement;
+    expect(root.hasAttribute("data-record-page")).toBe(true);
+    expect(root.classList.contains("sf-record-page")).toBe(false);
+    expect(container.querySelectorAll("[data-record-page]")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Tickets" })).toHaveLength(1);
+    expect(container.querySelectorAll("[data-record-header]")).toHaveLength(1);
+    expect(screen.getByText("Test Support SLA").closest("aside")).toBeTruthy();
+  });
+});
+
 describe("RP.oneForm — the record page follows the type's wizard mode", () => {
   it("RP.oneForm.1 oneForm: every field in one form, no tab bar", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
