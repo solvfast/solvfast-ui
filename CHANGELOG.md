@@ -51,6 +51,9 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   (record_page, execute_transition, open_checklist, tick_step, type_preview) from a per-DocType config (lifecycle states /
   transitions / playbooks, SLA policy with a computed clock). The simulator now ships a ToDo meta; `_assign` counts only
   ToDos with an allocated user. The Showcase Sayr site runs on it.
+- (E, FV-145) FrappeRecordPage's header has the image's Change / Remove (`FrappeHeaderImageMenu`, moved from
+  sayr/railExtras where `HeaderImageMenu` stays as an alias): `image_field` + `write` known, disabled while dirty, saved
+  through the existing attach / upload flow, then the record is read again. `headerImage={false}` (new) leaves it out.
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 

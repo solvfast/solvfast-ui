@@ -497,6 +497,7 @@ export function SayrRecordPage({
       formKey={formKey}
       formServices={formServices}
       formClassName={className}
+      headerImage={false} /* Sayr's image menu is its own (railExtras.headerImage, in the chips) */
       headerWebLink={false} /* Sayr's web link is its own opt-in (railExtras); its default stays without one */
       railOverride={railNode}
       rootProps={{ "data-sayr-record-page": "", "data-surface": surface === "glass" ? "glass" : undefined, "data-rail-style": railStyle }}

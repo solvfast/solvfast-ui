@@ -31,7 +31,8 @@ import { htmlToText } from "../../record/sanitize";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
-import { useDoc, useMetaBundle } from "../hooks/useDoc";
+import { useDoc, useMetaBundle, useRefreshDoc } from "../hooks/useDoc";
+import { FrappeHeaderImageMenu } from "./FrappeHeaderImageMenu";
 import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
 import { permitted } from "../services/permissions";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
@@ -180,6 +181,9 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   /** 0.12.0-record.3 (D): ask with the DS UnsavedChangesDialog before leaving unsaved changes (the toolbar's Back and
    *  navigations through the NavigationAdapter). Default true; `false`: no question from the page (record.2). */
   leaveGuard?: boolean;
+  /** 0.12.0-record.3 (E, FV-145): Change / Remove the record's image from the header (a DocType with an `image_field`,
+   *  the `write` right known, the field not read-only; disabled while the form has unsaved edits). Default true. */
+  headerImage?: boolean;
 }
 
 /** @internal What SayrRecordPage adds on top (not part of the public props). */
@@ -218,7 +222,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
-    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true,
+    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
   } = props;
   const { t } = useLocale();
@@ -323,6 +327,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
 
   const phone = useIsPhone();
   const webRoute = phone || !headerWebLink ? null : websiteRoute(doc, meta.data?.meta);
+  // E (FV-145): the header image's Change / Remove — the existing attach / upload flow, saved at once, then the record is
+  // read again (the form takes the new copy). Fail closed: only with `write` known.
+  const refreshDoc = useRefreshDoc();
+  const imageMenu = headerImage && !creating && !!doc && !!meta.data?.meta.image_field && permitted(permissions, "write") && meta.data ? (
+    <FrappeHeaderImageMenu bundle={meta.data} doc={doc} docinfo={docinfo} disabled={dirty}
+      onChanged={() => { void refreshDoc(doctype, doc.name); notify?.(t("formSaved")); }} />
+  ) : null;
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
@@ -331,8 +342,9 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status;
       // 0.12.0-record.2: Desk's "See on Website" (the form's title block is not drawn in a record frame; on phones the
       // form's ⋯ menu has it)
-      titleExtra: ctx.notSaved || webRoute ? (
+      titleExtra: ctx.notSaved || webRoute || imageMenu ? (
         <>
+          {imageMenu}
           {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
           {webRoute ? (
             <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">

@@ -644,3 +644,29 @@ describe("FRP.r3 — 0.12.0-record.3: page Save, leave dialog, one tab bar", () 
     await waitFor(() => expect(document.querySelectorAll("[role='tablist']")).toHaveLength(2));
   });
 });
+
+describe("FRP.r3.image — header image Change / Remove (FV-145)", () => {
+  const withImage = (reader: boolean) => {
+    const meta = { ...TICKET, image_field: "photo", fields: [...TICKET.fields, { fieldname: "photo", fieldtype: "Attach Image", label: "Photo" }] } as DocTypeMeta;
+    const raw = createFixtureTransport({ meta: { Ticket: [meta], "Ticket Item": [ITEM] }, docs: { Ticket: [{ ...doc, photo: "/files/a.png" } as FrappeDoc] } },
+      reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappeProvider client={createFrappeClient({ transport: raw })} session={reader ? { user: "reader@x.test", roles: ["Reader"] } : { user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Ticket" name="TCK-1" />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+  };
+  it("with write: the menu is in the header; a reader gets none", async () => {
+    withImage(false);
+    await waitFor(() => expect(document.querySelector("[data-record-header] [data-header-image-menu]")).toBeTruthy());
+    cleanup();
+    withImage(true);
+    await waitFor(() => expect(document.querySelector("[data-record-header]")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+    expect(document.querySelector("[data-header-image-menu]")).toBeNull();
+  });
+});
