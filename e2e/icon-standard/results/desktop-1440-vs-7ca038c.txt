@@ -1,0 +1,81 @@
+Desktop 1440 x 900, fine pointer: Showcase build of 7ca038c (record.1 + dev.3 merged) vs this branch's source (f7f6858 = HEAD's src/, styles/, showcase/)
+Targets: e2e/icon-standard/pixel-diff.mjs list (all targets), en-light + ar-dark, clock frozen, animations off.
+adv-list timed out in BOTH builds (scrollIntoViewIfNeeded, known); not compared.
+
+Result: 66 images, 59 identical, 7 differ — every difference explained and intended:
+- ref-record (en-light, ar-dark): FrappeRecordPage reads first by default (D5, 3448758): section cards with values + Edit instead of inputs.
+- ref-sayr (en-light 470 px, ar-dark 374 px, one ~100 x 13 band in the header): "See on Website" link next to the status pill (bd72753).
+- ref-form (en-light, ar-dark): page 19 px shorter: the SIMULATED server-call log shows one getdoctype fewer (1081838, meta dedupe).
+  DOM/style check (scratch probe, boxes + 17 computed props of all 873 elements in #ref-form, both themes):
+  507 elements moved/shrunk by exactly 19.5 px, 0 other geometry/style differences, 0 text differences.
+- type-config ar-dark: 2 px (482..488, 519..523) — known antialiasing flake of this target.
+
+Raw per-image result:
+SAME alert-dialog-open-ar-dark.png
+SAME alert-dialog-open-en-light.png
+SAME app-shell-ar-dark.png
+SAME app-shell-demo-ar-dark.png
+SAME app-shell-demo-en-light.png
+SAME app-shell-en-light.png
+SAME breadcrumb-ar-dark.png
+SAME breadcrumb-en-light.png
+SAME button-ar-dark.png
+SAME button-en-light.png
+SAME core-fields-ar-dark.png
+SAME core-fields-en-light.png
+SAME dialog-open-ar-dark.png
+SAME dialog-open-en-light.png
+SAME dropdown-menu-open-ar-dark.png
+SAME dropdown-menu-open-en-light.png
+SAME fields-ar-dark.png
+SAME fields-en-light.png
+SAME frappe-form-sidebar-ar-dark.png
+SAME frappe-form-sidebar-en-light.png
+SAME frappe-forms-ar-dark.png
+SAME frappe-forms-en-light.png
+SAME frappe-list-ar-dark.png
+SAME frappe-list-en-light.png
+SAME frappe-list-view-ar-dark.png
+SAME frappe-list-view-en-light.png
+SAME frappe-record-actions-ar-dark.png
+SAME frappe-record-actions-en-light.png
+SAME list-view-ar-dark.png
+SAME list-view-en-light.png
+SAME menubar-ar-dark.png
+SAME menubar-en-light.png
+SAME navigation-menu-ar-dark.png
+SAME navigation-menu-en-light.png
+SAME p35-list-ar-dark.png
+SAME p35-list-en-light.png
+SAME page-header-ar-dark.png
+SAME page-header-en-light.png
+SAME pagination-ar-dark.png
+SAME pagination-en-light.png
+SAME record-p35-ar-dark.png
+SAME record-p35-en-light.png
+SAME record-page-crm-ar-dark.png
+SAME record-page-crm-en-light.png
+SAME record-page-crm-menu-ar-dark.png
+SAME record-page-crm-menu-en-light.png
+SIZE ref-form-ar-dark.png (1088, 6460) vs (1088, 6441)
+SIZE ref-form-en-light.png (1088, 7231) vs (1088, 7212)
+SAME ref-list-ar-dark.png
+SAME ref-list-en-light.png
+SAME ref-list-menu-ar-dark.png
+SAME ref-list-menu-en-light.png
+DIFF ref-record-ar-dark.png 289446 px outside masks (total 289446) bbox (294, 317, 1044, 2037)
+DIFF ref-record-en-light.png 289205 px outside masks (total 289205) bbox (38, 491, 798, 2231)
+DIFF ref-sayr-ar-dark.png 374 px outside masks (total 374) bbox (402, 546, 504, 559)
+DIFF ref-sayr-en-light.png 470 px outside masks (total 470) bbox (601, 617, 702, 628)
+SAME release-010-ar-dark.png
+SAME release-010-en-light.png
+SAME sheet-open-ar-dark.png
+SAME sheet-open-en-light.png
+SAME shell-parts-ar-dark.png
+SAME shell-parts-en-light.png
+SAME tabs-ar-dark.png
+SAME tabs-en-light.png
+DIFF type-config-ar-dark.png 2 px outside masks (total 2) bbox (482, 519, 488, 523)
+SAME type-config-en-light.png
+
+66 images: 59 identical, 0 differ only inside masks, 7 differ; missing pairs: []
