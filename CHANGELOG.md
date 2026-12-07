@@ -4,6 +4,43 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.3
+
+### Mobile density, shell and sheet (visual / shell layer)
+- **Compact phone density standard** (`--sf-m-*` tokens in `styles/src/sf-components.css`; rules in the new
+  `styles/src/sf-mobile.css`, appended last to `glass.css`). Phones (< 768 px) and coarse pointers only; a fine-pointer
+  desktop is pixel-identical (1440 record page and app shell: 0 changed pixels). The visible control is compact and the
+  44 × 44 touch target is an invisible `::after` hit area (the P0 `sf-icon-button` mechanism, extended to compact text
+  controls): section **Edit** and the generic cards' Edit, **Customize sections** and the header quick actions 28 px
+  (text-xs); the record toolbar's text buttons (Save / Submit / Actions) 36 px; tab bars (About / History, form tabs,
+  every `TabsList`) a 36 px visible bar with 44 px tab hit areas; the record header's icon / avatar tile 44 px (68 / 56),
+  title 18 px, card header strips and header padding tighter; glass buttons a lighter bevel and lift; focus a thin
+  outline with an offset (no ring glow; no ring on a sheet's × focused after a tap); the sheet / dialog × 32 px visible.
+  Mechanism: the 0.11 coarse-pointer min-size rule now reads `min-height: var(--sf-touch-min-h, 2.75rem)` /
+  `min-width: var(--sf-touch-min-w, 2.75rem)`; a compact control sets them to 0 on itself.
+- **Sticky phone record toolbar**: `[data-sf-header="record-toolbar"]` (and a future `[data-record-toolbar]`) is sticky on
+  phones with a page-colour band, z 30 (under the top bar, the bottom nav and the Details sheet). Offset
+  `--sf-record-toolbar-top` (default 0: inside AppShell `<main>` already pads under the bar).
+- **AppShell**: sets `--sf-app-top` (top bar height) and `--sf-app-bottom` (phone bottom nav + safe-area inset) on its root
+  (`data-sf-app-shell`); `<main>`'s phone end padding now includes the safe-area inset (was `pb-16`, which the nav
+  covered on notched phones).
+- **One Back on phones**: while a record page's toolbar shows its own Back, the shell's top-bar Back is hidden (CSS
+  `:has`); a record without `back` keeps the shell's.
+- **Top bar slot**: the phone Navbar wraps app `actions` in `[data-sf-header-slot]` (32 px compact, 44 px hit area);
+  new export **`HeaderIconButton`** (ghost 32 px icon button with the icon-button hook) for app top-bar controls. The
+  user avatar button is an `sf-icon-button` (32 visible, 44 hit area; its `ms-1` applies from `md`).
+- **Phone Details sheet glass**: the rail cards inside `RecordAsideSheet` now use the same record-page glass as the
+  desktop rail (identical computed background, blur, rim, shadow, radius, padding in light and dark): `extract-css.mjs`
+  gives every `.sf-record-page …` rule a twin scoped `.sf-theme:has(.sf-record-page) [data-record-aside-sheet] …`
+  (`surface="plain"` pages unaffected). The sheet is a little more opaque in dark (pane tint 22 %).
+- **List**: beside the search box the phone **Filters** button is a 32 px `sf-icon-button` (44 px hit area), the active
+  count a corner badge; without a search box it keeps its label and 44 px height.
+- **Type configuration / form builder on touch**: drag handles keep 6 px more room (their 44 px area overlapped the
+  field preview's check box) and the "Add section here" strip is 44 px tall (its button covered the section header's
+  column buttons). `touch-sweep` type-config at 390 / 768, en / ar: 0 failures (was 18 per run).
+- **Fix — AppSwitcher**: a plain click on an app row navigates again (`onNavigate`); Radix skipped the item's `onSelect`
+  because the link's `onClick` had already prevented the default. Modified / middle clicks stay the browser's.
+
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
 Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bulk Apply Assignment Rule method,
