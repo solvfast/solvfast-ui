@@ -200,6 +200,8 @@ export { ExportDialog, useExportDialogLabels } from "./list/io/ExportDialog";
 export type { ExportDialogProps, ExportDialogLabels } from "./list/io/ExportDialog";
 export { mandatorySelection, orderedSelection, buildCsv, parseCsv, saveBlob } from "./list/io/export";
 export type { ExportFileType, ExportRecords, ExportField, ExportGroup, ExportRequest } from "./list/io/export";
+export { ListPrintDialog, listCellText } from "./list/io/ListPrintDialog";
+export type { ListPrintDialogProps } from "./list/io/ListPrintDialog";
 export { DataImportDialog } from "./list/io/DataImportDialog";
 export type { DataImportDialogProps, DataImportAdapter, ImportRunInput, ImportRunResult } from "./list/io/DataImportDialog";
 export { ImportPreviewTable, ImportWarningsPanel, ColumnMappingForm, DONT_IMPORT, useDataImportLabels, useImportDialogLabels } from "./list/io/ImportParts";

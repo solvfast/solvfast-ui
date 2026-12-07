@@ -18,7 +18,10 @@ import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import { useFrappeSelectionActions } from "./list/useFrappeSelectionActions";
 import type { RealtimePort } from "./contract";
 import { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
-import { Download, FileSpreadsheet, Lock, MoreHorizontal, PanelLeft, Plus, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
+import { Download, FileSpreadsheet, Lock, MoreHorizontal, PanelLeft, Plus, Printer, RefreshCw, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
+import { ListPrintDialog } from "../list/io/ListPrintDialog";
+import type { RecordMenuItem } from "../record/RecordMenu";
+import type { ColumnDef } from "../list/model/columns";
 import { FrappeListSettingsDialog } from "./list/FrappeListSettingsDialog";
 import { hasIndicator as hasIndicatorFn, indicatorWorkflowFromMeta } from "./list/indicator";
 import { DEFAULT_SIDEBAR_GROUP_BY, FrappeGroupBySidebar } from "./list/FrappeGroupBySidebar";
@@ -64,9 +67,10 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * Desk's Actions on the selection, in Desk's order (`list_view.js:2088-2128`): Edit, Export, Assign To, Clear
    * Assignment, Apply Assignment Rule, Add Tags, Print, Submit, Cancel, Delete, then the workflow's actions — each offered
    * only when `permissions` allow it (Export always). Turns `selectable` on. Runs next to the app's own `bulkActions`.
-   * Default (0.11.0-dev.17): on, as in Desk — every list has its row checkboxes and the Actions the user's rights allow —
-   * unless the list brings its own (`bulkActions`, `renderBulkActions`, `renderActionsMenu`, 0.11.0-dev.18): then only
-   * those. `false` = no Desk actions (and no checkboxes unless `selectable`).
+   * Default (0.11.0-dev.17): on, as in Desk — every list has its row checkboxes and the Actions the user's rights allow.
+   * 0.12.0-record.3: also when the list brings its own (`bulkActions`, `renderBulkActions`, `renderActionsMenu`) — they
+   * are added next to Desk's (0.11.0-dev.18 to record.2: only the app's). `false` = no Desk actions (and no checkboxes
+   * unless `selectable`); `{ exclude: [...] }` drops single ones.
    * `bulk.print` passes the site's Print Settings and a background-print task subscriber; `bulk.hasWorkflow` defaults to
    * the DocType's active Workflow (`__workflow_docs`).
    *
@@ -136,8 +140,19 @@ export interface FrappeListViewProps<T> extends Omit<ListViewProps<T>, Managed>,
    * form for a custom DocType; since 0.11.0-dev.17 offered to the Administrator user only, as it leaves the app for
    * Desk), `listSettings` (the List Settings dialog, `save_listview_settings`). `false`
    * turns one off; `menu={false}` turns every entry off.
+   * 0.12.0-record.3, on by default, each with its own opt-out: `new` ("New {DocType}": the list's create path — `create`
+   * / `onCreate` — offered as the create right allows; nothing without a create path), `reload` (rows and count again,
+   * filters kept), `print` (the list printout: `ListPrintDialog` — page size, preview, then the browser's print dialog;
+   * the level-0 `print` right, known-refused ⇒ disabled with the reason).
    */
-  menu?: boolean | { import?: boolean; export?: boolean; reportExport?: boolean; userPermissions?: boolean; rolePermissions?: boolean; customize?: boolean; listSettings?: boolean };
+  menu?: boolean | { import?: boolean; export?: boolean; reportExport?: boolean; userPermissions?: boolean; rolePermissions?: boolean; customize?: boolean; listSettings?: boolean; new?: boolean; reload?: boolean; print?: boolean };
+  /**
+   * 0.12.0-record.3: the app's own ⋯ menu entries, ADDED after the standard ones (never replacing them) — the same item
+   * shape as `FrappeRecordMenu extra` (Core `RecordMenuItem`): `id`, `label`, `icon`, `group` (groups are separated),
+   * `onSelect`, `hidden`, `permitted` (only `true` / omitted draws it), `disabled` + `disabledReason`, `denied` (lock +
+   * reason), `destructive`. `confirm` and `shortcut` are not used here (ask inside `onSelect`).
+   */
+  menuExtra?: RecordMenuItem[];
   /**
    * 0.11.0-rc.3 (D-C3), opt-in strict mode for the setup entries: with `menuTargets`, Import, User Permissions, Role
    * Permissions and Customize are offered only when the user has the right (as before: `canImport` for Import, System
@@ -205,7 +220,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, menuExtra, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -276,17 +291,19 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const settings = useFrappeSettings();
   const { session } = settings;
   const menuOn = menu === false
-    ? { import: false, export: false, reportExport: false, userPermissions: false, rolePermissions: false, customize: false, listSettings: false }
-    : { import: true, export: true, reportExport: false, userPermissions: true, rolePermissions: true, customize: true, listSettings: true, ...(typeof menu === "object" ? menu : {}) };
+    ? { import: false, export: false, reportExport: false, userPermissions: false, rolePermissions: false, customize: false, listSettings: false, new: false, reload: false, print: false }
+    : { import: true, export: true, reportExport: false, userPermissions: true, rolePermissions: true, customize: true, listSettings: true, new: true, reload: true, print: true, ...(typeof menu === "object" ? menu : {}) };
   // Desk: `frappe.user_roles.includes("System Manager")` (list_view.js:1714-1733, 1772-1776); Customize needs create on
   // Custom Field + Property Setter (:1735-1754) — System Manager / Administrator in stock Frappe
   const sysManager = actsAsSystemManagerFor(session) && !!f.bundle;
   // Customize opens Desk's Customize Form: offered to the Administrator only (owner decision 2026-12-06), not to every
   // System Manager as in Desk
   const administrator = session?.user === "Administrator" && !!f.bundle;
-  // A list that brings its own Actions keeps only those (owner decision 2026-12-06): Desk's are the default without them
-  const ownActions = !!(rest.bulkActions || rest.renderBulkActions || rest.renderActionsMenu);
-  const bulkOn = bulk === false ? undefined : bulk ?? (ownActions ? undefined : {});
+  // 0.12.0-record.3 ("complete experience by default"): Desk's Actions are ALWAYS the default — a list that brings its
+  // own (`bulkActions`, `renderBulkActions`, `renderActionsMenu`) gets them NEXT TO Desk's, no longer instead of them
+  // (that was the 0.11.0-dev.18 / owner decision 2026-12-06 rule). Opt out with `bulk={false}` (no Desk actions) or
+  // narrow with `bulk={{ exclude: [...] }}` / `only`.
+  const bulkOn = bulk === false ? undefined : bulk ?? {};
   // rc.3 D-C3: with `menuTargets` an entry needs the host's destination too (strict); without, Desk's URL
   const targetOf = (key: "import" | "userPermissions" | "rolePermissions" | "customize", desk: string) =>
     menuTargets ? resolveMenuTarget(menuTargets[key], doctype) : { href: desk } as { href?: string; onSelect?: () => void };
@@ -319,6 +336,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // Report-view export (export_query): Desk's report view offers it only with `frappe.model.can_export` (report_view.js:1646)
   const showReportExport = menuOn.reportExport === true && !!f.bundle && !!f.reportExport && canExport(session, perms.levels[0]);
   const [reportExporting, setReportExporting] = React.useState(false);
+  // record.3: the ⋯ Print (the list printout) and the visible columns it prints (the user's column choice)
+  const [printingList, setPrintingList] = React.useState(false);
+  const [visibleColumnKeys, setVisibleColumnKeys] = React.useState<string[] | null>(null);
   const L = { importEntry: t("listMenuImport"), exportEntry: t("listBulkExport"), moreActions: t("listMenuMore"), reportExportEntry: t("listMenuReportExport"), ...ioLabels };
   // Desk's Actions on the checked rows (shared with FrappeReportView, P36b bulk): selection → document names, the
   // header Actions menu (default) or the opt-in bar, the dialogs and the outcome line
@@ -342,24 +362,6 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   // Desk's sidebar (opt-in) and its "Toggle Sidebar" menu entry (list_view.js:1756-1762)
   const sidebarCfg = sidebar ? (typeof sidebar === "object" ? sidebar : {}) : null;
   const [sidebarOpen, setSidebarOpen] = React.useState(sidebarCfg?.open !== false);
-  const menuNode = showImport || showExport || sidebarCfg || navEntries.length || showListSettings ? (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="h-4 w-4" /></Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{importDenied && <><Lock className="ms-auto size-4" aria-hidden /><span className="sr-only">{importDenied}</span></>}</DropdownMenuItem>}
-        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{exportDenied && <><Lock className="ms-auto size-4" aria-hidden /><span className="sr-only">{exportDenied}</span></>}</DropdownMenuItem>}
-        {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
-        {(navEntries.length > 0 || sidebarCfg || showListSettings) && (showImport || showExport || showReportExport) && <DropdownMenuSeparator />}
-        {navEntries.map(([key, , label, target]) => (
-          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
-        ))}
-        {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 h-4 w-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
-        {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 h-4 w-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  ) : null;
 
   // Create: Desk shows "Add {DocType}" and the empty-state create only with `frappe.model.can_create` (list_view.js:279-296, 497-537)
   // `create.canCreate` (rc.4) replaces the DocType's create right when given — a host's `false` is a known refusal
@@ -414,6 +416,58 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     open: creating, onOpenChange: setCreating,
     onCreated: () => { setCreating(false); void invalidateFrappeList(queryClient, doctype); },
   }) : null;
+  // 0.12.0-record.3 ("complete experience by default"): the ⋯ menu carries every applicable standard entry, each with its
+  // own opt-out (`menu={{ new: false, reload: false, print: false, ... }}`) and the app's own entries after them
+  // (`menuExtra`). New: the list's create path (the same as "Add {DocType}"), offered as the create right allows. Reload:
+  // the list's rows and count again, keeping filters / sort / page. Print: the list printout through the DS print flow
+  // (ListPrintDialog: format, page size, preview; the browser's dialog last), gated by the level-0 `print` right as
+  // Desk's report view (report_view.js:1557-1558 `frappe.model.can_print`). Remind / Undo / Redo are record-level in the
+  // DS (FrappeReminder, the form's history): a list has no document for them, so they are not offered here.
+  const showNew = menuOn.new !== false && !!startCreate && (mayCreate || !!createDenied);
+  const showReload = menuOn.reload !== false && !!f.bundle;
+  const printAllowed = rightsKnown && perms.can("print");
+  const printDenied = menuOn.print !== false && rightsKnown && showDenied && !printAllowed ? t("listNoPrintRight").replace("{doctype}", doctypeName) : undefined;
+  const showPrint = menuOn.print !== false && !!f.bundle && (printAllowed || !!printDenied);
+  const extraEntries = (menuExtra ?? []).filter((x) => !x.hidden && x.permitted !== false && x.permitted !== null);
+  const lock = (reason?: string) => (reason ? <><Lock className="ms-auto size-4" aria-hidden /><span className="sr-only">{reason}</span></> : null);
+  const firstGroup = showNew || showReload;
+  const ioGroup = showImport || showExport || showReportExport || showPrint;
+  const deskGroup = navEntries.length > 0 || !!sidebarCfg || showListSettings;
+  const menuNode = firstGroup || ioGroup || deskGroup || extraEntries.length ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {showNew && <DropdownMenuItem data-menu="new" disabled={!!createDenied} title={createDenied} data-denied={createDenied} onSelect={() => startCreate?.()}><Plus className="me-2 h-4 w-4" /> {t("listMenuNew").replace("{doctype}", doctypeLabel)}{lock(createDenied)}</DropdownMenuItem>}
+        {showReload && <DropdownMenuItem data-menu="reload" onSelect={() => { void invalidateFrappeList(queryClient, doctype); }}><RefreshCw className="me-2 h-4 w-4" /> {t("listMenuReload")}</DropdownMenuItem>}
+        {firstGroup && ioGroup && <DropdownMenuSeparator />}
+        {showPrint && <DropdownMenuItem data-menu="print" disabled={!!printDenied} title={printDenied} data-denied={printDenied} onSelect={() => setPrintingList(true)}><Printer className="me-2 h-4 w-4" /> {t("listBulkPrint")}{lock(printDenied)}</DropdownMenuItem>}
+        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{lock(importDenied)}</DropdownMenuItem>}
+        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{lock(exportDenied)}</DropdownMenuItem>}
+        {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
+        {deskGroup && (firstGroup || ioGroup) && <DropdownMenuSeparator />}
+        {navEntries.map(([key, , label, target]) => (
+          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
+        ))}
+        {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 h-4 w-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
+        {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 h-4 w-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}
+        {extraEntries.length > 0 && (firstGroup || ioGroup || deskGroup) && <DropdownMenuSeparator />}
+        {extraEntries.map((x, i) => {
+          const reason = x.disabled ? x.disabledReason : undefined;
+          return (
+            <React.Fragment key={x.id}>
+              {i > 0 && (x.group ?? "") !== (extraEntries[i - 1].group ?? "") && <DropdownMenuSeparator />}
+              <DropdownMenuItem data-menu={`extra:${x.id}`} disabled={!!x.disabled} title={reason} data-denied={x.denied ? reason : undefined}
+                className={x.destructive ? "text-destructive focus:text-destructive" : undefined} onSelect={() => { void x.onSelect?.(); }}>
+                {x.icon ? <span className="me-2 inline-flex [&_svg]:h-4 [&_svg]:w-4" aria-hidden>{x.icon}</span> : null}{x.label}{x.denied ? lock(reason) : null}
+              </DropdownMenuItem>
+            </React.Fragment>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
   const asideNode = React.useMemo(() => {
     if (!sidebarCfg || !f.meta) return undefined;
     const meta = f.meta;
@@ -451,8 +505,9 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       loadOptions={rest.loadOptions ?? loadOptions}
       {...rest}
       // Run 1 B-26: with the Sort-by menu on, its options are Desk's (sort_selector.js), not just the visible columns
-      controls={rest.controls?.sortMenu && !rest.controls.sortMenuOptions?.options && f.bundle
-        ? { ...rest.controls, sortMenuOptions: { ...rest.controls.sortMenuOptions, options: sortOptionsFromMeta(f.bundle.meta as never, t, (x, c) => f.translate(x, c)) } }
+      // record.3: the Sort-by menu is on by default (ListView `controls.sortMenu`), so Desk's options apply unless `false`
+      controls={rest.controls?.sortMenu !== false && !rest.controls?.sortMenuOptions?.options && f.bundle
+        ? { ...rest.controls, sortMenuOptions: { ...rest.controls?.sortMenuOptions, options: sortOptionsFromMeta(f.bundle.meta as never, t, (x, c) => f.translate(x, c)) } }
         : rest.controls}
       storage={storage}
       emptyMessage={rest.emptyMessage ?? t("listEmptyNone").replace("{doctype}", doctypeLabel)}
@@ -475,6 +530,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       toolbarActions={menuNode || rest.toolbarActions ? <>{rest.toolbarActions}{menuNode}</> : undefined}
       {...sa.listProps}
       {...data}
+      onVisibleColumnsChange={(keys: string[]) => { setVisibleColumnKeys(keys); rest.onVisibleColumnsChange?.(keys); }}
       onStateChange={onQueryStateChange ? (st: ListQueryState) => { data.onStateChange(st); onQueryStateChange(st); } : data.onStateChange}
       like={likeConfig}
       rowKey={rowKey ?? data.rowKey}
@@ -484,6 +540,10 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     {showListSettings && f.bundle && listSettingsOpen && (
       <FrappeListSettingsDialog client={c} doctype={doctype} meta={f.bundle.meta as never} settings={f.settings} open onOpenChange={setListSettingsOpen}
         hasIndicator={!!f.meta && hasIndicatorFn({ isSubmittable: f.meta.isSubmittable, workflow: workflow === undefined ? indicatorWorkflowFromMeta(f.bundle.meta) : workflow || undefined, states: f.meta.states, hasField: f.meta.hasField, getIndicator })} />
+    )}
+    {printingList && (
+      <ListPrintDialog<T> open onOpenChange={setPrintingList} title={doctypeLabel} rows={(data.rows ?? []) as T[]}
+        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} />
     )}
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (
@@ -497,6 +557,14 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     )}
     </>
   );
+}
+
+/** record.3: the columns the list printout shows — the user's visible columns (plus always-visible ones), else the
+ *  columns not hidden by default. */
+function printColumns<T>(columns: ColumnDef<T>[], visible: string[] | null): ColumnDef<T>[] {
+  if (!visible) return columns.filter((c) => !c.hidden);
+  const locked = columns.filter((c) => c.alwaysVisible && !visible.includes(c.key));
+  return [...locked, ...visible.map((k) => columns.find((c) => c.key === k)).filter((c): c is ColumnDef<T> => !!c)];
 }
 
 /** `_liked_by` is a JSON list of user ids (desk/like.py); anything else counts as nobody. */

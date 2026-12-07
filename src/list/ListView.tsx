@@ -53,7 +53,8 @@ export interface ListViewControls {
   savedFilters?: boolean;
   filter?: boolean;
   columns?: boolean;
-  /** PMO's "Sort by" menu (with Clear). Default off — header sorting is always there. */
+  /** PMO's "Sort by" menu (with Clear). **Default on since 0.12.0-record.3** (it was off; header sorting is always there
+   *  too); `false` hides it. */
   sortMenu?: boolean;
   /** Run 1 (B-26, Desk sort_selector.js): the Sort-by menu's options independent of the visible columns (e.g. modified,
    *  name, creation, the title field — `frappeSortOptions(meta)`); a separate direction button; `clearable: false` drops
@@ -245,7 +246,7 @@ export function ListView<T>(props: ListViewProps<T>) {
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const totalsCfg = props.totals ? (props.totals === true ? {} : props.totals) : null;
   const s = useListState({ ...props, totalsDefaultShown: totalsCfg?.defaultShown });
-  const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: false, quickFiltersCustomizable: false, ...controls };
+  const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: true, quickFiltersCustomizable: false, ...controls };
 
   // Row actions stay the last column and are not offered in the column manager, filters or sort (Sear's Field Library
   // modelled them as an `actions` field, so it could be hidden, moved, filtered and sorted — docs/FEATURES.md, fixes).

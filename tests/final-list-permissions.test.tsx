@@ -87,9 +87,26 @@ function mountList({ roles, meta = META(), props = {}, extra, rowPatch }: MountO
 const bodyRows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")].filter((tr) => !tr.hasAttribute("aria-hidden") && tr.querySelectorAll("td").length > 1);
 const ready = () => waitFor(() => expect(bodyRows()).toHaveLength(20));
 
+// record.3: by default a Reader may Assign To / Clear Assignment (Frappe's assign_to needs read) and has the ⋯ Reload, so
+// the zero-action surface is reached with the explicit opt-outs (`bulk.exclude`, `menu.reload: false`)
 describe("FINAL-LIST zero actions (read-only user): nothing rendered for a selection, desktop and phone", () => {
-  it("desktop: no checkboxes, no Actions trigger, no ⋯ menu, no Add, no placeholder — data stays visible", async () => {
+  it("record.3 default: a Reader gets Assign To / Clear Assignment in Actions and a ⋯ menu with Reload only", async () => {
     mountList({ roles: ["Reader"], props: { create: { onCreate: vi.fn() } } });
+    await ready();
+    expect(screen.queryByTestId("sf-list-add")).toBeNull();
+    openMenu(screen.getByTestId("sf-list-menu"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim())).toEqual([en("listMenuReload")]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    cleanup();
+    mountList({ roles: ["Reader"], props: { create: { onCreate: vi.fn() } } });
+    await ready();
+    check(1);
+    openMenu(await screen.findByTestId("sf-list-actions"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim())).toEqual([en("listBulkAssign"), "Clear Assignment"]);
+  });
+
+  it("desktop: no checkboxes, no Actions trigger, no ⋯ menu, no Add, no placeholder — data stays visible", async () => {
+    mountList({ roles: ["Reader"], props: { bulk: { exclude: ["assign", "clear_assignment"] }, menu: { reload: false }, create: { onCreate: vi.fn() } } });
     await ready();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.queryByTestId("sf-list-actions")).toBeNull();
@@ -100,7 +117,7 @@ describe("FINAL-LIST zero actions (read-only user): nothing rendered for a selec
 
   it("phone (cards + filter sheet): no checkboxes on cards, no Actions, no Add; the sheet has no action ('more') section", async () => {
     phone = true;
-    mountList({ roles: ["Reader"], props: { create: { onCreate: vi.fn() }, controls: { columns: false } } });
+    mountList({ roles: ["Reader"], props: { bulk: { exclude: ["assign", "clear_assignment"] }, menu: { reload: false }, create: { onCreate: vi.fn() }, controls: { columns: false } } });
     await waitFor(() => expect(screen.getByTestId("sf-list-controls")).toBeTruthy());
     await waitFor(() => expect(loaded()).toBe(true));
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
@@ -114,24 +131,30 @@ describe("FINAL-LIST zero actions (read-only user): nothing rendered for a selec
 });
 
 describe("FINAL-LIST Export follows canExport everywhere (SHOWCASE defect: list ⋯ menu kept Export)", () => {
-  it("Support Viewer (read/report/print/select) with bulk.exportNeedsRight: no Export in the ⋯ menu (no menu at all) nor in Actions; Print stays", async () => {
+  it("Support Viewer (read/report/print/select) with bulk.exportNeedsRight: no Export in the ⋯ menu (record.3: Reload and Print only) nor in Actions; Print stays", async () => {
     mountList({ roles: ["Support Viewer"], props: { bulk: { exportNeedsRight: true } } });
     await ready();
-    expect(screen.queryByTestId("sf-list-menu")).toBeNull();
+    openMenu(screen.getByTestId("sf-list-menu"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim())).toEqual([en("listMenuReload"), "Print"]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
     check(1);
     openMenu(await screen.findByTestId("sf-list-actions"));
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
-    expect(items).toEqual(["Print"]);
+    expect(items).toEqual([en("listBulkAssign"), "Clear Assignment", "Print"]);
   });
   // without the bulk option Desk's Actions are on by default (owner decision 2026-12-06, 0.11.0-dev.17): still no Export
   it("same without the bulk option: the ⋯ menu Export is gated by canExport regardless", async () => {
     mountList({ roles: ["Support Viewer"], props: { bulk: undefined } });
     await ready();
-    expect(screen.queryByTestId("sf-list-menu")).toBeNull();
+    openMenu(screen.getByTestId("sf-list-menu"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim())).not.toContain("Export");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
     check(1);
     openMenu(await screen.findByTestId("sf-list-actions"));
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
-    expect(items).toEqual(["Print"]);
+    expect(items).toEqual([en("listBulkAssign"), "Clear Assignment", "Print"]);
   });
   it("System Manager: Export in the ⋯ menu and in Actions", async () => {
     mountList({ roles: ["System Manager"] });
@@ -185,7 +208,7 @@ describe("FINAL-LIST mixed-permission selections (per-document eligibility)", ()
     const WF = { doctype: "Workflow", name: "WF", document_type: "ToDo", workflow_state_field: "workflow_state", is_active: 1,
       states: [{ state: "Pending", doc_status: "0", allow_edit: "Reader" }], transitions: [{ state: "Pending", action: "Approve", next_state: "Pending", allowed: "Somebody" }] };
     const common: unknown[] = [];
-    mountList({ roles: ["Reader"], meta: META({ __workflow_docs: [WF] }), extra: (m, a) => (m === WORKFLOW_BULK_METHODS.commonActions ? (common.push(a), ok([])) : undefined) });
+    mountList({ roles: ["Reader"], props: { bulk: { exclude: ["assign", "clear_assignment"] } }, meta: META({ __workflow_docs: [WF] }), extra: (m, a) => (m === WORKFLOW_BULK_METHODS.commonActions ? (common.push(a), ok([])) : undefined) });
     await ready();
     check(1);
     await waitFor(() => expect(common.length).toBeGreaterThan(0));
@@ -221,7 +244,8 @@ describe("FINAL-LIST loading, error, change during session, navigation between D
     await ready();
     expect(screen.getByTestId("sf-list-add")).toBeTruthy();
     expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
-    m.rerenderWith(["Reader"]);
+    // record.3: a Reader keeps Assign To / Clear Assignment and the ⋯ Reload by default — opted out here
+    m.rerenderWith(["Reader"], { create: { onCreate: vi.fn() }, bulk: { exclude: ["assign", "clear_assignment"] }, menu: { reload: false } });
     await waitFor(() => expect(screen.queryByTestId("sf-list-add")).toBeNull());
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.queryByTestId("sf-list-menu")).toBeNull();
@@ -360,7 +384,10 @@ describe("FINAL-LIST opt-out bulk.exportNeedsRight=false (Desk's unconditional E
   it("Support Viewer + exportNeedsRight:false → Export in Actions; the ⋯ menu stays canExport-gated", async () => {
     mountList({ roles: ["Support Viewer"], props: { bulk: { exportNeedsRight: false } } });
     await ready();
-    expect(screen.queryByTestId("sf-list-menu")).toBeNull();
+    openMenu(screen.getByTestId("sf-list-menu"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim())).not.toContain("Export");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
     check(1);
     openMenu(await screen.findByTestId("sf-list-actions"));
     const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim());
@@ -375,7 +402,7 @@ describe("FINAL-LIST selection cleared when it can no longer lead anywhere", () 
     await ready();
     check(1);
     expect(screen.getByTestId("sf-list-actions")).toBeTruthy();
-    m.rerenderWith(["Reader"], { onSelectionChange: undefined } as never);
+    m.rerenderWith(["Reader"], { onSelectionChange: undefined, bulk: { exclude: ["assign", "clear_assignment"] } } as never);
     await waitFor(() => expect(screen.queryAllByRole("checkbox")).toHaveLength(0));
     void seen;
     expect(screen.queryByTestId("sf-list-actions")).toBeNull();

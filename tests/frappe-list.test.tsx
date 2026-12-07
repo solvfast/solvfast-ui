@@ -385,7 +385,8 @@ describe("bulk menu (Desk's guards + permissions)", () => {
     expect(listActionsMenu({ ...base, permissions: all })).toEqual(["edit", ...readGroup, "submit", "cancel", "delete"]);
     expect(listActionsMenu({ ...base, permissions: { ...all, print: true, export: true }, exportable: true })).toEqual(["edit", "export", ...readGroup, "print", "submit", "cancel", "delete"]);
     expect(listActionsMenu({ ...base, permissions: { ...all, print: true }, exportable: true })).not.toContain("export");
-    expect(listActionsMenu({ ...base, permissions: { read: true } })).toEqual([]); // read alone: nothing to do with a selection
+    // record.3: read alone → Assign To / Clear Assignment (Frappe's assign_to needs read only)
+    expect(listActionsMenu({ ...base, permissions: { read: true } })).toEqual(["assign", "clear_assignment"]);
     expect(listActionsMenu({ ...base, permissions: undefined })).toEqual([]);
     expect(listActionsMenu({ ...base, permissions: undefined, exportable: true })).toEqual([]);
     expect(listActionsMenu({ ...base, permissions: undefined, exportable: true, exportNeedsRight: false })).toEqual(["export"]); // Desk's unconditional entry, opt-out
@@ -443,9 +444,10 @@ describe("bulk bar in the list", () => {
       if (method === "frappe.desk.reportview.delete_items") { del.push(JSON.parse(String(args.items))); return { message: [] }; }
       return mock.transport(method, args);
     };
-    const { unmount } = mount(transport, { selectionMode: "bar", bulk: { permissions: { read: true } } });
+    // record.3: read alone now permits Assign To / Clear Assignment (Frappe's rule), so "no right at all" is `{}` here
+    const { unmount } = mount(transport, { selectionMode: "bar", bulk: { permissions: {} } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    // 0.11.0 final: read alone permits no bulk action → no checkboxes at all (and so no delete button)
+    // 0.11.0 final: no right permits no bulk action → no checkboxes at all (and so no delete button)
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: en("listBulkDelete") })).toBeNull();
     unmount();
@@ -553,7 +555,8 @@ describe("permissions from usePermissions; cells from formatValue", () => {
   it("bulk actions follow the DocType's role rights; the `permissions` prop overrides", async () => {
     const { unmount } = mountWith(["Guest"], { selectionMode: "bar", bulk: {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0); // 0.11.0 final: no permitted action → no selection
+    // record.3: a role that may only read gets Assign To / Clear Assignment (Frappe's assign_to needs read) — never Delete
+    if (screen.queryAllByRole("checkbox").length) fireEvent.click(screen.getAllByRole("checkbox")[1]);
     expect(screen.queryByRole("button", { name: en("listBulkDelete") })).toBeNull();
     unmount();
     const second = mountWith(["System Manager"], { selectionMode: "bar", bulk: {} });

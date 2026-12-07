@@ -60,6 +60,9 @@ export interface UseListStateOptions<T> {
    *  search, sort, columns, rows), never on paging. For actions on "what the list shows" (export, print, counts). Server
    *  mode: not called. */
   onResultChange?: (result: { rows: T[]; visibleColumns: string[]; filtered: boolean }) => void;
+  /** 0.12.0-record.3: the visible column keys (the user's column choice), in order, whenever they change — in client AND
+   *  server mode (e.g. for a list printout of "what the list shows"). */
+  onVisibleColumnsChange?: (keys: string[]) => void;
   /** Run 1 (E-14): whether the totals row starts shown (the user's choice, stored with the prefs, wins). Default true. */
   totalsDefaultShown?: boolean;
   /** Persistence key for prefs + saved filters. Omit to keep state in memory only. */
@@ -173,6 +176,9 @@ export function useListState<T>(opts: UseListStateOptions<T>) {
   onResultRef.current = opts.onResultChange;
   const resultFiltered = appliedQuery.conditions.length > 0 || appliedSearch.trim() !== "";
   const visibleKeyList = visibleKeys.join("\u0000");
+  const onVisibleRef = React.useRef(opts.onVisibleColumnsChange);
+  onVisibleRef.current = opts.onVisibleColumnsChange;
+  React.useEffect(() => { onVisibleRef.current?.(visibleKeyList ? visibleKeyList.split("\u0000") : []); }, [visibleKeyList]);
   // reported only when the result really changed: the same rows (by reference, in order), columns and flag do not
   // re-fire — a host that re-renders with a fresh array of the same rows (and sets state in the callback) cannot loop
   const lastResult = React.useRef<{ rows: T[]; cols: string; filtered: boolean } | null>(null);
