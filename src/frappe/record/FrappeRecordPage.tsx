@@ -1,0 +1,293 @@
+/**
+ * 0.12.0 (P1 record foundation, D1/D2) — FrappeRecordPage: a Frappe record as the canonical record page. A thin
+ * composition, no engine of its own:
+ *  - the frame is the core `RecordPage` (one full-width toolbar: Back at the start; on phones Back · Details · actions with
+ *    ⋯ last; the 3 + 1 grid; the rail in a Details bottom sheet on phones; glass surfaces);
+ *  - the header is `RecordHeaderCard variant="page"` filled from meta and doc (`useFrappeRecordHeader`: title_field,
+ *    image_field, the status indicator, optional facts / chips / line / actions);
+ *  - the body is the Frappe form engine (`FrappeForm`): its toolbar controls (state indicator, Save / Submit / Update /
+ *    Cancel / Amend, Edit, workflow Actions, custom buttons, the ⋯ menu) are drawn INTO the frame's toolbar
+ *    (`FrappeFormView toolbarContainer`) — the same controls, the same save pipeline, never a second copy; every section
+ *    is a CRM card (`sectionStyle="card"`, D5); read-first (`viewFirst`) stays opt-in;
+ *  - the rail is the core `RecordRail` (the CRM look) over `useFrappeRecordSections` (Lifecycle, Assignment, Comments,
+ *    Attachments, Tags, Shared With …), hidden sections kept per DocType (`sf-record-rail:<doctype>`);
+ *  - the page tabs About · History (+ the app's) are a `RecordTabs` bar above the form; another tab's panel replaces the
+ *    form's fields while the form stays mounted (its edits kept).
+ * Permissions fail closed: the form and the leaves use the user's rights as `usePermissions` knows them (`permitted`,
+ * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
+ */
+import * as React from "react";
+import { FileText, History, UsersRound } from "lucide-react";
+import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
+import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
+import { RecordRail, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
+import { initials } from "../../record/format";
+import { Badge } from "../../primitives/badge";
+import { Skeleton } from "../../primitives/skeleton";
+import { useShellCrumb } from "../../primitives/shell-crumb";
+import { interpolate } from "../../fields/FieldShell";
+import { htmlToText } from "../../record/sanitize";
+import { useLocale } from "../../theme/ThemeProvider";
+import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
+import { useFrappeSettings } from "../FrappeProvider";
+import { useDoc, useMetaBundle } from "../hooks/useDoc";
+import { usePermissions } from "../hooks/usePermissions";
+import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
+import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
+import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
+import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
+import { FrappeTimeline } from "./FrappeTimeline";
+import { useFrappeRecordSections, type FrappeRecordSectionsOptions } from "./recordSections";
+
+type IconType = React.ComponentType<{ className?: string }>;
+
+/** A page tab of the app's (e.g. Activities): rendered only while open, for the record as loaded. */
+export interface FrappeRecordPageTab {
+  id: string;
+  label: string;
+  icon: IconType;
+  render: (doc: Record<string, unknown> | undefined) => React.ReactNode;
+}
+
+export interface FrappeRecordHeaderOptions {
+  /** The record's type, shown as a chip (e.g. "Bug"). */
+  typeLabel?: string;
+  /** A key line under the title (e.g. job title · organization), or made from the record. */
+  headerLine?: React.ReactNode | ((doc: FrappeDoc) => React.ReactNode);
+  /** The record's own buttons in the header card (`RecordQuickAction`, `RecordQuickActionMenu`). */
+  headerActions?: React.ReactNode;
+  /** The facts row (who, when, links), made from the record. */
+  headerFacts?: (doc: FrappeDoc, meta: DocTypeMeta) => RecordHeaderFact[];
+  /** Chips after the facts. */
+  headerChips?: React.ReactNode | ((doc: FrappeDoc) => React.ReactNode);
+  /** The header's icon tile (the record type's icon) when the record has no image. Default: its initials. */
+  headerIcon?: IconType;
+  /** The icon's colour (e.g. the record type's colour). */
+  headerIconColor?: string;
+}
+
+type HeaderBuildArgs = FrappeRecordHeaderOptions & {
+  doctype: string;
+  /** The document as shown (unsaved edits included: the title follows them). */
+  doc?: FrappeDoc;
+  /** The saved copy (its status is the header's; the toolbar says "Not saved"). Default `doc`. */
+  savedDoc?: FrappeDoc;
+  bundle?: MetaBundle;
+};
+
+function buildHeader(a: HeaderBuildArgs, t: ReturnType<typeof useLocale>["t"], translate: FormServices["translate"]): RecordHeaderCardProps & { title: string } {
+  const { doc, bundle, doctype, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor } = a;
+  const saved = a.savedDoc ?? doc;
+  const meta = bundle?.meta;
+  const titleField = meta?.title_field;
+  const docLabel = bundle ? translate(bundle, doctype) : doctype;
+  const title = !doc ? "" : doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String((titleField && doc[titleField]) || "")) || doc.name;
+  const imageField = meta?.image_field;
+  const photo = imageField && doc?.[imageField] ? String(doc[imageField]) : null;
+  const avatar = photo ? (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl ring-2 ring-primary/20" aria-hidden><img src={photo} alt="" className="h-full w-full object-cover" data-record-photo /></div>
+  ) : headerIcon ? <RecordHeaderIcon icon={headerIcon} color={headerIconColor} /> : (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-semibold text-primary ring-2 ring-primary/20" aria-hidden>
+      {initials(title) || <FileText className="h-6 w-6" />}
+    </div>
+  );
+  const chips = doc ? (typeof headerChips === "function" ? headerChips(doc) : headerChips) : undefined;
+  return {
+    variant: "page",
+    title,
+    name: doc && !doc.__islocal ? doc.name : undefined,
+    avatar,
+    statusNode: saved && !saved.__islocal && bundle ? <FrappeStatusIndicator doc={saved} bundle={bundle} /> : undefined,
+    subtitle: typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine,
+    facts: doc && meta && headerFacts ? headerFacts(doc, meta) : undefined,
+    chips: typeLabel || chips ? <div className="flex flex-wrap items-center gap-2">{typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : null}{chips}</div> : undefined,
+    actions: headerActions,
+  };
+}
+
+/**
+ * The header card's props for a Frappe record (`RecordHeaderCard variant="page"`): the title (title_field, HTML
+ * stripped; "New {DocType}" for a new one), `#name`, the image (image_field) or an icon / initials tile, the status
+ * indicator of the saved copy (`FrappeStatusIndicator`: workflow state → Draft / Cancelled → meta.states → status …) and
+ * the options (type chip, line, facts, chips, quick actions).
+ */
+export function useFrappeRecordHeader(args: HeaderBuildArgs): RecordHeaderCardProps & { title: string } {
+  const { t } = useLocale();
+  const services = useFormServices();
+  return buildHeader(args, t, services.translate);
+}
+
+export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
+  "doctype" | "name" | "header" | "toolbarStart" | "tabBar" | "toolbarContainer" | "phoneAside" | "asideLabel" | "pageTabBar" | "pageTabPanel" | "sectionEdit" | "className">,
+  FrappeRecordHeaderOptions {
+  doctype: string;
+  /** A saved document's name; omit (or a `new-…` name) for a new document (no rail until it is saved, as Desk). */
+  name?: string;
+  /** "Back to <list>" at the toolbar's start (an icon on phones). */
+  onBack?: () => void;
+  backLabel?: string;
+  /** The whole header card, instead of the default (`props`: what the default would draw; `editAction`: the record's Edit
+   *  with `viewFirst editScope="record"`, to place by the name). */
+  renderHeader?: (ctx: FrappeFormHeaderContext & { doc?: FrappeDoc; props: RecordHeaderCardProps }) => React.ReactNode;
+  /** The rail: which sections and how (`useFrappeRecordSections` options). */
+  sections?: FrappeRecordSectionsOptions;
+  /** The app's own rail sections (shorthand for `sections.extra`): after the built-ins, hidden like them; an id of a
+   *  built-in replaces it in its place. */
+  extraSections?: ReadonlyArray<RecordRailSectionDef & { after?: string }>;
+  /** "Customize sections" (default true). */
+  customize?: boolean;
+  /** Where the hidden sections are kept (the full localStorage key). Default `sf-record-rail:<doctype>`. */
+  railStorageKey?: string;
+  /** The page tabs after About (the form) and History (the timeline), e.g. the app's Activities. `false`: no page tab bar
+   *  (the form alone). Default: About · History. */
+  pageTabs?: readonly FrappeRecordPageTab[] | false;
+  /** The open page tab (`about`, `history` or a `pageTabs` id; controlled — default: kept by the page, About first). */
+  pageTab?: string;
+  onPageTabChange?: (id: string) => void;
+  /** All fields as one form, no DocType tabs. */
+  oneForm?: boolean;
+  /** Read first (FrappeForm `sectionEdit`): each section reads until its Edit (`editScope="record"`: one Edit). Default
+   *  false — the form is editable as `FrappeForm` is, so moving a screen to this page never changes how it edits. */
+  viewFirst?: boolean;
+  /** The sections' look (FrappeFormView `sectionStyle`). Default "card" (the CRM record page's cards). */
+  sectionStyle?: "plain" | "card";
+  /** The page's surfaces: "glass" (default) or "plain" (RecordPage `surface`). */
+  surface?: RecordPageSurface;
+  /** Where the rail goes on phones: "sheet" (default, a Details bottom sheet) or "stack" (RecordPage `phoneAside`). */
+  phoneAside?: RecordPageProps["phoneAside"];
+  /** The Details button's label / sheet title. */
+  asideLabel?: string;
+  /** A change made in the rail is saved at once (an assignment, a share …): called with "Saved" (translated). */
+  notify?: (message: string) => void;
+  /** The page root's classes. */
+  className?: string;
+}
+
+/** @internal What SayrRecordPage adds on top (not part of the public props). */
+export interface FrappeRecordFrameInternals {
+  /** Remount the form (after a change made outside it, e.g. a Sayr transition). */
+  formKey?: React.Key;
+  /** Form services for the form (memoized by the caller). */
+  formServices?: Partial<FormServices>;
+  /** The rail, drawn instead of the Frappe sections' rail (null: no rail). */
+  railOverride?: React.ReactNode;
+  /** The page root's attributes. */
+  rootProps?: RecordPageProps["rootProps"];
+  /** The form's own className (FrappeForm `className`). */
+  formClassName?: string;
+}
+
+const noTabBreaks = (df: { fieldtype: string }) => df.fieldtype !== "Tab Break";
+const isNewName = (name?: string) => !name || name.startsWith("new-");
+
+/** A Frappe record as the canonical record page (see the module comment). */
+export function FrappeRecordPage(props: FrappeRecordPageProps) {
+  return <FrappeRecordFrame {...props} />;
+}
+
+/** @internal FrappeRecordPage with SayrRecordPage's extras. */
+export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
+  const {
+    doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
+    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst,
+    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className,
+    formKey, formServices, railOverride, rootProps, formClassName, ...form
+  } = props;
+  const { t } = useLocale();
+  const { session } = useFrappeSettings();
+  const meta = useMetaBundle(doctype);
+  const creating = isNewName(name);
+  // the same queries FrappeForm reads (one request each, shared through the query cache)
+  const loaded = useDoc(doctype, creating ? undefined : name);
+  const doc = loaded.data?.doc as FrappeDoc | undefined;
+  const docinfo = loaded.data?.docinfo;
+  const permissions = usePermissions(meta.data, doc, docinfo);
+
+  // the frame's toolbar end: the form draws its controls into it (one toolbar)
+  const [toolbarEl, setToolbarEl] = React.useState<HTMLDivElement | null>(null);
+
+  const services = useFormServices();
+  const headerOpts: HeaderBuildArgs = { doctype, doc, bundle: meta.data, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor };
+  useShellCrumb(doc ? buildHeader(headerOpts, t, services.translate).title : undefined);
+
+  // page tabs: About (the form) · History (the timeline) · the app's
+  const [ownTab, setOwnTab] = React.useState("about");
+  const openTab = pageTab ?? ownTab;
+  const showTab = (id: string) => {
+    // A field keeps what is typed until it loses focus; a tab opens on mouse-down, before that, and would drop it.
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setOwnTab(id);
+    onPageTabChange?.(id);
+  };
+  const tabs = pageTabs === false ? null : [
+    { id: "about", label: t("rpAbout"), icon: UsersRound },
+    ...(creating ? [] : [{ id: "history", label: t("rpHistory"), icon: History }]),
+    ...(pageTabs ?? []),
+  ];
+  const pageTabBar = tabs && tabs.length > 1 ? (
+    <RecordTabs value={openTab} onValueChange={showTab} overflow="scroll" ariaLabel={t("rpPageTabs")}
+      tabs={tabs.map((tab) => ({ value: tab.id, label: <span className="truncate">{tab.label}</span>, icon: tab.icon }))}
+      listProps={{ "data-page-tabs": "" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
+  ) : undefined;
+  const pageTabPanel = !pageTabBar || openTab === "about" ? undefined : openTab === "history" ? (
+    doc && session?.user ? <FrappeTimeline doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} /> : <Skeleton className="h-32" />
+  ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
+
+  // the rail
+  const { sections, footer } = useFrappeRecordSections({
+    doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
+    ...sectionOpts,
+    extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
+  });
+  const railKey = railStorageKey ?? recordRailStorageName(doctype);
+  const rail = useRecordRailHidden(railKey);
+  const railNode = railOverride !== undefined ? railOverride : sections.length ? (
+    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize}
+      customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} footer={footer} ariaLabel={t("rpVisibleSections")}
+      className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" />
+  ) : null;
+
+  const ownFilter = form.fieldFilter;
+  const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
+
+  const headerFn = (ctx: FrappeFormHeaderContext) => {
+    // the title follows the form's live document (a new one too); the status is the saved copy's
+    const live = ctx.doc ?? doc;
+    const cardProps: RecordHeaderCardProps = { ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), nameAction: ctx.editAction };
+    return renderHeader ? renderHeader({ ...ctx, doc: live, props: cardProps }) : <RecordHeaderCard {...cardProps} />;
+  };
+
+  const body = (
+    <FrappeForm
+      key={formKey}
+      stateInHeader
+      {...form}
+      className={formClassName}
+      doctype={doctype}
+      name={name}
+      header={headerFn}
+      tabBar="record"
+      sectionEdit={!!viewFirst}
+      sectionStyle={sectionStyle}
+      toolbarContainer={toolbarEl}
+      pageTabBar={pageTabBar}
+      pageTabPanel={pageTabPanel}
+      fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
+    />
+  );
+
+  return (
+    <RecordPage
+      back={onBack ? { label: backLabel ?? t("rpBack"), onClick: onBack } : undefined}
+      actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
+      aside={railNode ?? undefined}
+      surface={surface}
+      phoneAside={phoneAside}
+      asideLabel={asideLabel}
+      className={className}
+      rootProps={rootProps}
+    >
+      {formServices ? <FrappeFormServices value={formServices}>{body}</FrappeFormServices> : body}
+    </RecordPage>
+  );
+}

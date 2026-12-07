@@ -119,7 +119,9 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   const { t, language } = useLocale();
   const trProvider = useFrappeTranslate();
   const translate = translateProp ?? ((x: string) => trProvider(x, null));
-  const w = useWorkflow({ doc, user, roles });
+  // 0.12.0: the read-only rail shows where the workflow goes from the DEFINITION — it never asks for this user's
+  // transitions (no get_transitions next to the form's own)
+  const w = useWorkflow({ doc, user, roles, transitions: !(variant === "rail" && !applyFromRail) });
   const withHistory = variant === "rail";
   const info = useRecordDocInfo(withHistory && !doc.__islocal ? doc.doctype : undefined, doc.name, docinfo);
   const formOf = (): FormController | null => (frm && "current" in frm ? frm.current : (frm as FormController | null | undefined) ?? null);

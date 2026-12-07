@@ -84,3 +84,9 @@ export { deliveryStatusTone } from "./timeline";
 // 0.11.0-rc.4 (DSGAPS, SHOWCASE B-05 / B-10 / A-19) — Followed by, Seen by / views, web route for any Frappe form
 export { FrappeSidebarFollowers, FrappeSidebarSeenBy, FrappeFollowersBody, FrappeSeenByBody, canFollow, canSeeViews, websiteRoute, seenUsers, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD } from "./followSeen";
 export type { FrappeFollowersBodyProps, FrappeSeenByBodyProps } from "./followSeen";
+
+// 0.12.0 (P1 record foundation): the canonical Frappe record page and its reusable parts
+export { FrappeRecordPage, useFrappeRecordHeader } from "./FrappeRecordPage";
+export type { FrappeRecordPageProps, FrappeRecordPageTab, FrappeRecordHeaderOptions } from "./FrappeRecordPage";
+export { useFrappeRecordSections, FRAPPE_RECORD_SECTIONS, DEFAULT_FRAPPE_RECORD_SECTIONS } from "./recordSections";
+export type { FrappeRecordSectionId, FrappeRecordSectionsOptions, UseFrappeRecordSectionsArgs, FrappeRecordSections } from "./recordSections";

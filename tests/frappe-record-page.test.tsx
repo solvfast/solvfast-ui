@@ -1,0 +1,390 @@
+/**
+ * 0.12.0 (P1 record foundation) — FrappeRecordPage on the in-package SIMULATOR (createFixtureTransport; never a real
+ * site): one frame (Back · header · one toolbar · tabs · form · rail), the lifted form toolbar (no duplicate Save / ⋯ /
+ * header / requests), the Frappe rail sections (render, customise, persist; late sections; unknown ids kept), phone /
+ * tablet / rotation, fail-closed permissions, the D5 card body, and FrappeFormView `phoneAside="sheet"` (D6).
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import * as React from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createFixtureTransport } from "../src/frappe/testing";
+import { createFrappeClient } from "../src/frappe/client";
+import { FrappeProvider } from "../src/frappe/FrappeProvider";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
+import type { DocPerm, DocTypeMeta, FrappeDoc, WorkflowInfo } from "../src/frappe/contract";
+import { FrappeForm } from "../src/frappe/form/FrappeForm";
+import { FrappeRecordPage, type FrappeRecordPageProps } from "../src/frappe";
+import { harness, polyfills } from "./helpers/form-harness";
+
+// ---- a controllable matchMedia (width; change events) ------------------------------------------------------------------
+let width = 1440;
+const listeners = new Set<() => void>();
+function evalQuery(q: string): boolean {
+  const neg = q.trim().startsWith("not all and ");
+  const body = neg ? q.trim().slice("not all and ".length) : q;
+  const min = /min-width:\s*(\d+)px/.exec(body);
+  const max = /max-width:\s*(\d+)px/.exec(body);
+  let m = false;
+  if (min) m = width >= Number(min[1]);
+  else if (max) m = width <= Number(max[1]);
+  else if (/pointer:\s*coarse/.test(body)) m = width < 768;
+  return neg ? !m : m;
+}
+function setWidth(w: number) { width = w; act(() => { for (const l of [...listeners]) l(); }); }
+beforeAll(() => {
+  polyfills();
+  window.matchMedia = ((q: string) => ({
+    get matches() { return evalQuery(q); }, media: q, onchange: null,
+    addEventListener: (_: string, l: () => void) => listeners.add(l), removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    addListener: (l: () => void) => listeners.add(l), removeListener: (l: () => void) => listeners.delete(l), dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+beforeEach(() => { width = 1440; });
+afterEach(() => { cleanup(); window.localStorage.clear(); });
+
+// ---- fixtures -------------------------------------------------------------------------------------------------------------
+const T = "2026-11-10 09:00:00.000000";
+const PERMS: DocPerm[] = [
+  { role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, share: 1, print: 1, email: 1 },
+  { role: "Reader", permlevel: 0, read: 1 },
+];
+const ITEM: DocTypeMeta = { name: "Ticket Item", istable: 1, fields: [{ fieldname: "item", fieldtype: "Data", label: "Item", in_list_view: 1 }] };
+const TICKET: DocTypeMeta = {
+  name: "Ticket", autoname: "hash", title_field: "subject", permissions: PERMS, track_changes: 1,
+  fields: [
+    { fieldname: "subject", fieldtype: "Data", label: "Subject", reqd: 1 },
+    { fieldname: "priority", fieldtype: "Select", label: "Priority", options: "Low\nHigh" },
+    { fieldname: "notes_section", fieldtype: "Section Break", label: "Notes" },
+    { fieldname: "description", fieldtype: "Small Text", label: "Description" },
+    { fieldname: "items", fieldtype: "Table", label: "Items", options: "Ticket Item" },
+    { fieldname: "workflow_state", fieldtype: "Data", label: "State", hidden: 1 },
+  ],
+};
+const doc = { doctype: "Ticket", name: "TCK-1", owner: "omar@x.test", creation: T, modified: T, modified_by: "Administrator", docstatus: 0, subject: "Printer jams", priority: "High", description: "Paper tray 2", items: [], workflow_state: "Open" } as FrappeDoc;
+const WF: WorkflowInfo = {
+  name: "Ticket Flow", document_type: "Ticket", workflow_state_field: "workflow_state",
+  states: [{ state: "Open", doc_status: "0", allow_edit: "System Manager", style: "Info" }, { state: "Closed", doc_status: "0", allow_edit: "System Manager", style: "Success" }],
+  transitions: [{ state: "Open", action: "Close", next_state: "Closed", allowed: "System Manager" }],
+};
+
+type MountOpts = { workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
+function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
+  const raw = createFixtureTransport({ meta: { Ticket: [TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
+    o.reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
+  // unknown rights: no roles in the session and no server-evaluated docinfo.permissions (rule 9)
+  const transport = o.unknown ? (async (m: string, a: Record<string, unknown>) => {
+    const r = await raw(m, a) as { docinfo?: Record<string, unknown>; message?: Record<string, unknown> };
+    if (r?.docinfo) delete r.docinfo.permissions;
+    if (m.includes("docinfo") && r?.message && typeof r.message === "object") delete r.message.permissions;
+    return r as never;
+  }) : raw;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const session = o.unknown ? { user: "someone@x.test" } : o.reader ? { user: "reader@x.test", roles: ["Reader"] } : { user: "Administrator", roles: ["System Manager"] };
+  const r = render(
+    <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
+      <QueryClientProvider client={qc}>
+        <FrappeProvider client={createFrappeClient({ transport })} session={session}>
+          {o.ui ?? <FrappeRecordPage doctype="Ticket" name="TCK-1" onBack={() => {}} backLabel="Back to Tickets" {...props} />}
+        </FrappeProvider>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+  return { ...r, calls: (m?: string) => raw.store.calls.filter((c) => !m || c.method === m) };
+}
+const mountWf = (props: Partial<FrappeRecordPageProps> = {}) => mount(props, { workflow: true });
+
+const page = () => document.querySelector("[data-record-page]") as HTMLElement;
+const ready = async () => {
+  await waitFor(() => expect(document.querySelector("[data-record-header]")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+};
+const buttons = (name: string | RegExp) => screen.queryAllByRole("button", { name });
+
+describe("FRP.frame — one frame: one Back, one header, one toolbar, one Save, one ⋯", () => {
+  it("FRP.frame.1 the form's toolbar is drawn in the frame's toolbar (no second toolbar, title block or Back)", async () => {
+    await mount();
+    await ready();
+    expect(document.querySelectorAll("[data-record-page]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-record-header]")).toHaveLength(1);
+    expect(buttons("Back to Tickets")).toHaveLength(1);
+    // the form's own toolbar row is not drawn; its controls are in the frame's toolbar
+    expect(document.querySelector('[data-sf-header="form"]')).toBeNull();
+    const target = document.querySelector("[data-record-toolbar-target]") as HTMLElement;
+    expect(target.querySelectorAll('[data-form-toolbar="frame"]')).toHaveLength(1);
+    expect(buttons("Save")).toHaveLength(1);
+    expect(within(target).getByRole("button", { name: "Save" })).toBeTruthy();
+    // the ⋯ menu (FrappeRecordMenu) once, in the frame toolbar
+    const menus = document.querySelectorAll("[data-record-menu], [data-sf-record-menu], button[aria-label='More actions'], button[aria-label='Menu']");
+    expect(menus.length).toBeLessThanOrEqual(1);
+    // the header: title, #name; the title drawn once on the page (not again in a toolbar)
+    const header = document.querySelector("[data-record-header]") as HTMLElement;
+    expect(within(header).getByText("Printer jams")).toBeTruthy();
+    expect(within(header).getByText("#TCK-1")).toBeTruthy();
+    expect(screen.getAllByText("Printer jams").filter((el) => !el.closest("[data-record-header]") && !el.closest("input"))).toEqual([]);
+    // glass surface by default, the rail in an aside next to the form
+    expect(page().classList.contains("sf-record-page")).toBe(true);
+    expect(document.querySelector("aside[data-record-rail]")).toBeTruthy();
+  });
+
+  it("FRP.frame.2 page tabs About · History; History shows the timeline and keeps the form (and its edits)", async () => {
+    await mount();
+    await ready();
+    expect([...document.querySelectorAll("[data-page-tab]")].map((t) => t.getAttribute("data-page-tab"))).toEqual(["about", "history"]);
+    const subject = screen.getByLabelText(/Subject/) as HTMLInputElement;
+    fireEvent.change(subject, { target: { value: "Printer jams twice" } });
+    fireEvent.blur(subject);
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='about']") as HTMLElement);
+    await waitFor(() => expect((screen.getByLabelText(/Subject/) as HTMLInputElement).value).toBe("Printer jams twice"));
+  });
+
+  it("FRP.frame.3 one save pipeline: Save sends one savedocs, the header follows", async () => {
+    const h = await mount();
+    await ready();
+    const subject = screen.getByLabelText(/Subject/) as HTMLInputElement;
+    fireEvent.change(subject, { target: { value: "Printer fixed" } });
+    fireEvent.blur(subject);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(h.calls("frappe.desk.form.save.savedocs")).toHaveLength(1));
+    await waitFor(() => expect(within(document.querySelector("[data-record-header]") as HTMLElement).getByText("Printer fixed")).toBeTruthy());
+  });
+});
+
+describe("FRP.calls — no duplicate requests (compared with FrappeForm alone)", () => {
+  it("FRP.calls.1 getdoctype / getdoc once each, as FrappeForm alone; no method twice", async () => {
+    const alone = harness(<FrappeForm doctype="Ticket" name="TCK-1" />, { meta: { Ticket: [TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] } });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    const formCounts = count(alone.calls().map((c) => c.method));
+    cleanup();
+    const h = await mount();
+    await ready();
+    await new Promise((r) => setTimeout(r, 50));
+    const pageCounts = count(h.calls().map((c) => c.method));
+    for (const m of ["frappe.desk.form.load.getdoctype", "frappe.desk.form.load.getdoc"]) expect(pageCounts[m], m).toBe(formCounts[m]);
+    for (const [m, n] of Object.entries(pageCounts)) expect(n, m).toBeLessThanOrEqual(Math.max(1, formCounts[m] ?? 0));
+  });
+  it("FRP.calls.2 with a workflow: no request more than FrappeForm alone makes; one Actions control, the rail read-only", async () => {
+    const alone = mount({}, { workflow: true, ui: <FrappeForm doctype="Ticket" name="TCK-1" /> });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^(Actions|Close)/ }).length).toBeGreaterThan(0));
+    await new Promise((res) => setTimeout(res, 80));
+    const formCounts = count(alone.calls().map((x) => x.method));
+    cleanup();
+    const r = await mountWf();
+    await ready();
+    await waitFor(() => expect(document.querySelector("[data-rail-card='lifecycle']")).toBeTruthy());
+    await new Promise((res) => setTimeout(res, 80));
+    const c = count(r.calls().map((x) => x.method));
+    for (const [m, n] of Object.entries(c)) expect(n, m).toBeLessThanOrEqual(formCounts[m] ?? 1);
+    // the transitions run from the toolbar's Actions (one), never from the rail (read-only)
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^(Actions|Close)/ }).length).toBeGreaterThan(0));
+    expect(within(document.querySelector("[data-rail-card='lifecycle']") as HTMLElement).queryByRole("button", { name: /^Close$/ })).toBeNull();
+  });
+});
+const count = (xs: string[]) => xs.reduce<Record<string, number>>((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {});
+
+describe("FRP.rail — the Frappe sections over RecordRail", () => {
+  it("FRP.rail.1 the sections in order; Customize hides one and the choice is kept for the DocType (same key / format)", async () => {
+    await mount();
+    await ready();
+    const ids = () => [...document.querySelectorAll("[data-rail-card]")].map((c) => c.getAttribute("data-rail-card"));
+    expect(ids()).toEqual(["assignment", "notes", "attachments", "tags", "shared"]);
+    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='tags']") as HTMLElement));
+    await waitFor(() => expect(document.querySelector("[data-rail-card='tags']")).toBeNull());
+    expect(JSON.parse(window.localStorage.getItem("sf-record-rail:Ticket") ?? "[]")).toEqual(["tags"]);
+    cleanup();
+    await mount();
+    await ready();
+    expect(document.querySelector("[data-rail-card='tags']")).toBeNull();
+    expect(document.querySelector("[data-rail-card='shared']")).toBeTruthy();
+  });
+
+  it("FRP.rail.2 an id saved for a section not shown is kept; a section never hidden (late, the app's) is visible", async () => {
+    window.localStorage.setItem("sf-record-rail:Ticket", JSON.stringify(["sla", "shared"]));
+    const Late = () => {
+      const [on, setOn] = React.useState(false);
+      React.useEffect(() => { const id = setTimeout(() => setOn(true), 20); return () => clearTimeout(id); }, []);
+      return on ? <p>late body</p> : null;
+    };
+    await mount({ extraSections: [{ id: "contact", label: "Contact", render: () => <div data-rail-card="contact"><Late /></div> }] });
+    await ready();
+    expect(document.querySelector("[data-rail-card='shared']")).toBeNull();
+    expect(document.querySelector("[data-rail-card='contact']")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='tags']") as HTMLElement));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("sf-record-rail:Ticket") ?? "[]").sort()).toEqual(["shared", "sla", "tags"]));
+  });
+
+  it("FRP.rail.3 sections: include / order / replace / exclude", async () => {
+    await mount({ sections: { include: ["attachments", "assignment", "custom"], order: ["attachments"], extra: [{ id: "custom", label: "Custom", render: () => <div data-rail-card="custom" /> }] } });
+    await ready();
+    expect([...document.querySelectorAll("[data-rail-card]")].map((c) => c.getAttribute("data-rail-card"))).toEqual(["attachments", "assignment", "custom"]);
+  });
+
+  it("FRP.rail.4 with a workflow the Lifecycle section is pinned first and not in Customize", async () => {
+    await mountWf();
+    await ready();
+    await waitFor(() => expect(document.querySelector("[data-rail-card]")?.getAttribute("data-rail-card")).toBe("lifecycle"));
+    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+    await waitFor(() => expect(document.querySelector("[data-rail-toggle='assignment']")).toBeTruthy());
+    expect(document.querySelector("[data-rail-toggle='lifecycle']")).toBeNull();
+  });
+});
+
+describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a sheet; tablets stack; one tree across 768 px", () => {
+  it("FRP.phone.1 phone: no rail inline; Details opens the sheet with the rail", async () => {
+    width = 390;
+    await mount();
+    await waitFor(() => expect(document.querySelector("[data-record-header]")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-record-aside-open]")).toBeTruthy());
+    expect(page().querySelector("[data-record-rail]")).toBeNull();
+    // order in the toolbar: Back, then Details, then the form's controls; the ⋯ menu is the last control
+    const bar = document.querySelector("[data-sf-header='record-toolbar']") as HTMLElement;
+    const controls = [...bar.querySelectorAll("button")];
+    expect(controls[0].getAttribute("aria-label")).toBe("Back to Tickets");
+    expect(controls[1].hasAttribute("data-record-aside-open")).toBe(true);
+    fireEvent.click(document.querySelector("[data-record-aside-open]") as HTMLElement);
+    const sheet = await waitFor(() => document.querySelector("[data-record-aside-sheet]") as HTMLElement);
+    await waitFor(() => expect(sheet.querySelector("[data-rail-card='attachments']")).toBeTruthy());
+  });
+
+  it("FRP.phone.2 tablet: the rail stacks under the form, no Details button", async () => {
+    width = 800;
+    await mount();
+    await ready();
+    expect(document.querySelector("[data-record-aside-open]")).toBeNull();
+    expect(page().querySelector("[data-record-rail]")).toBeTruthy();
+  });
+
+  it("FRP.phone.3 rotating across 768 px keeps the form's edits and the rail mounted (no remount)", async () => {
+    let mounts = 0;
+    const Probe = () => { React.useEffect(() => { mounts += 1; }, []); return <span data-probe="" />; };
+    await mount({ extraSections: [{ id: "probe", label: "Probe", render: () => <div data-rail-card="probe"><Probe /></div> }] });
+    await ready();
+    const subject = screen.getByLabelText(/Subject/) as HTMLInputElement;
+    fireEvent.change(subject, { target: { value: "Edited before rotating" } });
+    expect(mounts).toBe(1);
+    setWidth(390);
+    await waitFor(() => expect(document.querySelector("[data-record-aside-open]")).toBeTruthy());
+    expect(screen.getByLabelText(/Subject/)).toBe(subject);
+    expect(subject.value).toBe("Edited before rotating");
+    fireEvent.click(document.querySelector("[data-record-aside-open]") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-record-aside-sheet] [data-probe]")).toBeTruthy());
+    setWidth(1440);
+    await waitFor(() => expect(page().querySelector("[data-record-rail] [data-probe]")).toBeTruthy());
+    expect(mounts).toBe(1);
+    expect((screen.getByLabelText(/Subject/) as HTMLInputElement).value).toBe("Edited before rotating");
+  });
+});
+
+describe("FRP.perm — fail closed (allowed / known denied / unknown)", () => {
+  it("FRP.perm.1 allowed: Save, the assignment's add, attach, tags, share offered", async () => {
+    await mount();
+    await ready();
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+    const rail = document.querySelector("[data-record-rail]") as HTMLElement;
+    expect(rail.querySelector("[data-rail-card='attachments'] button")).toBeTruthy();
+    expect(rail.querySelector("[data-rail-card='assignment'] button")).toBeTruthy();
+    await waitFor(() => expect(rail.querySelector("[data-rail-card='shared'] [data-share-open]")).toBeTruthy());
+  });
+
+  it("FRP.perm.2 known denied (read only): Save shown disabled with the reason; no rail change offered; fields read", async () => {
+    await mount({}, { reader: true });
+    await ready();
+    const denied = document.querySelector("[data-save-denied]") as HTMLButtonElement;
+    expect(denied).toBeTruthy();
+    expect(denied.disabled).toBe(true);
+    expect(denied.closest("[data-denied]")).toBeTruthy();
+    const rail = document.querySelector("[data-record-rail]") as HTMLElement;
+    expect(rail.querySelector("[data-rail-card='shared'] [data-share-open]")).toBeNull();
+    expect(rail.querySelector("[data-rail-card='tags'] input")).toBeNull();
+    expect(document.querySelector("input[name='subject'], [data-fieldname='subject'] input:not([readonly])")).toBeNull();
+  });
+
+  it("FRP.perm.3 unknown (no roles in the session, a new record): no Save at all, the read-only notice", async () => {
+    // A saved record always carries server-evaluated docinfo.permissions (the client normalises it), so "unknown"
+    // is reachable on a new record whose rights come from the session roles alone.
+    await mount({ name: undefined }, { unknown: true });
+    await waitFor(() => expect(document.querySelector("[data-permissions='unknown']")).toBeTruthy());
+    expect(buttons("Save")).toHaveLength(0);
+  });
+});
+
+describe("FRP.body — D5: the CRM card body (editing too), new records, child tables, Missing Fields", () => {
+  it("FRP.body.1 every section is a card (icon chip, title) and stays editable; a one-column section is two to a line", async () => {
+    await mount();
+    await ready();
+    const cards = [...document.querySelectorAll("section[data-section]")] as HTMLElement[];
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Details", "Notes"]);
+    for (const c of cards) expect(c.className).toContain("rounded-xl");
+    expect(cards[0].querySelector("[data-card-grid]")?.className).toContain("md:grid-cols-2");
+    expect((screen.getByLabelText(/Subject/) as HTMLInputElement).readOnly).toBeFalsy();
+    // the child table is inside its card, on the whole line
+    expect(cards[1].querySelector("[data-card-grid] .md\\:col-span-2")).toBeTruthy();
+  });
+
+  it("FRP.body.2 a new record: cards, \"New Ticket\", no rail and no History; Save with a required field empty → Missing Fields", async () => {
+    await mount({ name: undefined });
+    await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
+    expect(within(document.querySelector("[data-record-header]") as HTMLElement).getByText("New Ticket")).toBeTruthy();
+    expect(document.querySelector("[data-record-rail]")).toBeNull();
+    expect(document.querySelector("[data-page-tabs]")).toBeNull();
+    expect(document.querySelectorAll("section[data-section]").length).toBeGreaterThan(0);
+    const priority = document.querySelector("section[data-section]") as HTMLElement;
+    expect(priority).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByText("Missing Fields")).toBeTruthy());
+  });
+
+  it("FRP.body.3 viewFirst: read rows; Edit opens the section", async () => {
+    await mount({ viewFirst: true });
+    await ready();
+    expect(document.querySelector("[data-read-row='subject']")).toBeTruthy();
+    fireEvent.click(document.querySelector("[data-section-edit]") as HTMLElement);
+    await waitFor(() => expect(screen.getByLabelText(/Subject/)).toBeTruthy());
+  });
+
+  it("FRP.body.4 sectionStyle=\"plain\" keeps Desk's sections; surface=\"plain\" has no glass class", async () => {
+    await mount({ sectionStyle: "plain", surface: "plain" });
+    await ready();
+    expect(document.querySelector("section[data-section]")?.className).toBe("space-y-3");
+    expect(page().classList.contains("sf-record-page")).toBe(false);
+  });
+
+  it("FRP.body.5 Arabic: the page tabs and Customize in Arabic", async () => {
+    await mount({}, { lang: "ar" });
+    await ready();
+    expect(screen.getByRole("button", { name: "تخصيص الأقسام" })).toBeTruthy();
+  });
+});
+
+describe("FV.phoneAside — D6: standalone FrappeForm aside in a phone sheet (opt-in)", () => {
+  const mk = (phoneAside?: "sheet" | "stack") => harness(
+    <FrappeForm doctype="Ticket" name="TCK-1" phoneAside={phoneAside} aside={<div data-testid="aside">rail</div>} />,
+    { meta: { Ticket: [TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] } },
+  );
+  it("FV.phoneAside.1 default (stack): the aside under the form, no Details", async () => {
+    width = 390;
+    mk();
+    await waitFor(() => expect(screen.getByTestId("aside")).toBeTruthy());
+    expect(document.querySelector("[data-record-aside-open]")).toBeNull();
+  });
+  it("FV.phoneAside.2 sheet: Details in the toolbar opens the aside in a bottom sheet; desktop unchanged", async () => {
+    width = 390;
+    mk("sheet");
+    await waitFor(() => expect(document.querySelector("[data-record-aside-open]")).toBeTruthy());
+    expect(screen.queryByTestId("aside")).toBeNull();
+    fireEvent.click(document.querySelector("[data-record-aside-open]") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-record-aside-sheet] [data-testid='aside']")).toBeTruthy());
+    cleanup();
+    width = 1440;
+    mk("sheet");
+    await waitFor(() => expect(document.querySelector("[data-form-layout='aside'] [data-testid='aside']")).toBeTruthy());
+    expect(document.querySelector("[data-record-aside-open]")).toBeNull();
+  });
+});

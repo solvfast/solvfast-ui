@@ -17,6 +17,9 @@ export interface UseWorkflowOptions {
   roles?: string[];
   /** Skip the workflow query (the DocType is known not to have one). */
   enabled?: boolean;
+  /** 0.12.0: false = only the definition, not this user's transitions (`get_transitions` is not called; `transitions`
+   *  stays []) — for a read-only view of the lifecycle (FrappeWorkflowActions' read-only `rail`). Default true. */
+  transitions?: boolean;
 }
 
 /** The workflow definition of a DocType: `client.getWorkflow` when the foundation provides it, else `meta.__workflow_docs`. */
@@ -43,7 +46,7 @@ export function useWorkflowDefinition(doctype: string | undefined, enabled = tru
  * are applied on top (`visibleTransitions`). No transitions are computed from the definition here. When the answer is not
  * available (`error`) or the user is unknown, `transitionsKnown` is false and the UI says so instead of showing nothing.
  */
-export function useWorkflow({ doc, user, roles, enabled = true }: UseWorkflowOptions) {
+export function useWorkflow({ doc, user, roles, enabled = true, transitions: withTransitions = true }: UseWorkflowOptions) {
   const c = useRecordApi();
   const actions = useDocAction();
   const doctype = doc?.doctype;
@@ -55,7 +58,7 @@ export function useWorkflow({ doc, user, roles, enabled = true }: UseWorkflowOpt
   const trQ = useQuery<WorkflowTransition[], Error>({
     queryKey: ["sf-frappe", "workflow-transitions", doctype, doc?.name, state, doc?.modified],
     queryFn: () => c.getWorkflowTransitions(doc!),
-    enabled: enabled && !!wf && saved,
+    enabled: enabled && withTransitions && !!wf && saved,
   });
 
   const transitions = React.useMemo(
