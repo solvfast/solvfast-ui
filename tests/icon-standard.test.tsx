@@ -151,6 +151,10 @@ describe("0.12 icon standard — the icon-only hook", () => {
     expect(ICON_BUTTON_CLASS).toBe("sf-icon-button");
     for (const l of ["i", "s", "link", "custom"]) expect(getByLabelText(l).classList.contains(ICON_BUTTON_CLASS)).toBe(true);
     expect(getByText("Text").classList.contains(ICON_BUTTON_CLASS)).toBe(false);
+    cleanup();
+    // Calendar's day cell is `variant="text" size="icon"`: a date, not an icon button — no hook
+    const day = inTheme(<Button variant="text" size="icon">14</Button>).getByText("14");
+    expect(day.classList.contains(ICON_BUTTON_CLASS)).toBe(false);
   });
   it("on a coarse pointer the hook is exempt from the 44 px min-size rule and gets an invisible 44 px ::after hit area", () => {
     const coarse: postcss.Rule[] = [];

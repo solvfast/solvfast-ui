@@ -50,17 +50,21 @@ const buttonVariants = cva(
         xs: "h-7 gap-1.5 px-2.5 text-xs",
         sm: "h-8 px-3 text-sm",
         default: "h-10 px-4 text-sm",
-        // 0.12 icon standard: `sf-icon-button` marks an icon-only button (the stable hook). On a coarse pointer it keeps
-        // its visible size and gets an invisible 44 × 44 hit area plus the inline spacing that keeps hit areas apart
-        // (styles/src/sf-components.css). Give the same class to any other icon-only control.
-        icon: "sf-icon-button size-10",
-        "icon-sm": "sf-icon-button size-8",
+        icon: "size-10",
+        "icon-sm": "size-8",
       },
       shape: {
         square: "rounded-full",
       },
       fullWidth: { true: "w-full", false: "" },
     },
+    // 0.12 icon standard: `sf-icon-button` marks an icon-only button (the stable hook). On a coarse pointer it keeps its
+    // visible size and gets an invisible 44 × 44 hit area plus the spacing that keeps hit areas apart
+    // (styles/src/sf-components.css). Give the same class to any other icon-only control. Not on `text`: that variant
+    // is Calendar's day cell (a date, sized by the grid's --cell-size), not an icon button.
+    compoundVariants: [
+      { size: ["icon", "icon-sm"], variant: ["default", "secondary", "outline", "ghost", "ai-outline", "destructive"], className: "sf-icon-button" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
