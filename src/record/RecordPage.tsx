@@ -187,7 +187,11 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
         </Button>
       )) : <span />}
       {start && !phone ? start : null}
-      <div className={phone ? "flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [&>*]:shrink-0" : "flex items-center gap-2"} data-record-toolbar-actions={phone ? "" : undefined}>
+      {/* 0.12.0-record.2 (DS-1): the phone row scrolls sideways, so it clips its children (overflow-x: auto makes the
+          block axis clip too). It is at least 44 px tall (min-h-11, the toolbar row's own height, so nothing moves) and an
+          icon-only control's 44 × 44 touch hit area (sf-icon-button ::after) fits inside it, even when the row holds only
+          icon buttons (no Save / Actions); the hook's inline margins keep it clear of the row's ends and neighbours. */}
+      <div className={phone ? "flex min-h-11 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [&>*]:shrink-0" : "flex items-center gap-2"} data-record-toolbar-actions={phone ? "" : undefined}>
         {details}
         {actions}
       </div>

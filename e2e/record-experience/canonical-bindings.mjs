@@ -1,5 +1,5 @@
 // The canonical Record Page (#ref-record) in its three bindings — Generic (RecordPage + RecordRail), Frappe
-// (FrappeRecordPage) and Sayr (SayrRecordPage) — on the BUILT Showcase, at 1440 (fine pointer) and 390 (touch), in
+// (FrappeRecordPage) and Sayr (SayrRecordPage) — on the BUILT Showcase, at 1440 (fine pointer), 390 and 360 (touch; 360 light only), in
 // English and Arabic, light and dark. Browser-simulated (headless Chromium + the Showcase's simulated Frappe site and fake
 // Sayr engine; the Generic binding has illustrative data) — never real-backend or real-device evidence.
 //
@@ -12,14 +12,17 @@
 //  B2  rail sections render: inline on 1440 (≥ 2 cards, Lifecycle among them); on 390 NOT inline — the Details button
 //      opens a sheet (dialog) with the cards
 //  B3  no horizontal overflow: the page, and the phone toolbar row (its actions never scroll sideways; ⋯ on screen)
-//  B4  touch (390): every visible icon-only control in the toolbar and header is drawn < 44 px and its hit area is ≥ 44
-//      (elementFromPoint at ±21 px from its centre resolves to it); no page errors
+//  B4  touch (390): every visible icon-only control in the toolbar and header is drawn < 44 px and its whole 44 × 44 hit
+//      area is reachable: elementFromPoint at a 7 × 7 lattice over the max(box, 44) square (edges inset 1 px) resolves to
+//      the control or a descendant (not clipped by an overflow container, not covered by a neighbour); no page errors
 // Once per binding × width (English, light):
-//  P1  profiles: read-only → no mutation control (the profile's absent names; no Save, no lifecycle Actions);
+//  P1  profiles: read-only → no mutation control (the profile's absent names; no Save, no lifecycle Actions; on touch the
+//      B4 lattice on the then icon-only toolbar);
 //      restricted-actions → only the restricted transition; unknown rights → nothing that changes the record
 //      (Generic saved; Frappe new record; Sayr new record: no Create)
-//  F1  (Frappe, 390, en + ar) workflow record after an edit: Back · Details · Save · ⋯ fit the row (no sideways scroll)
-//  G1  (Generic, 390, en + ar) the same after an edit of a card
+//  F1  (Frappe, 390 / 360, en + ar) workflow record after an edit: Back · Details · Save · ⋯ fit the row (no sideways
+//      scroll) and their hit areas pass the B4 lattice
+//  G1  (Generic, 390 / 360, en + ar) the same after an edit of a card
 //  W1  (Frappe, 1440, en) Frappe Workflow: the Lifecycle card, Send for Approval → Pending Approval; Approved (end of the
 //      lifecycle) offers no Actions
 import fs from "node:fs";
@@ -103,7 +106,7 @@ const overflow = (page) => page.evaluate(() => {
   return { doc, row, offscreen };
 });
 
-/** Touch: icon-only controls of the toolbar and header — drawn < 44 px, hit area ≥ 44 (elementFromPoint at ±21 px). */
+/** Touch: icon-only controls of the toolbar and header — drawn < 44 px, the whole 44 × 44 hit area reachable (B4). */
 async function touchTargets(page) {
   return page.evaluate(async () => {
     const frame = document.querySelector('[data-testid="record-binding"] [data-record-page]');
@@ -119,13 +122,20 @@ async function touchTargets(page) {
       const r = b.getBoundingClientRect();
       const label = b.getAttribute("aria-label") || b.getAttribute("title") || "?";
       if (r.width >= 44 && r.height >= 44) bad.push(`${label}: drawn ${Math.round(r.width)}×${Math.round(r.height)} (visible chrome must stay < 44)`);
+      // The honest tap test (DS-1): a 7 × 7 lattice over the control's max(box, 44) × max(box, 44) hit square, edges inset
+      // 1 px, centred on the control. Every in-viewport point must resolve (elementFromPoint) to the control or one of its
+      // descendants — a hit area clipped by an overflow container, or covered by a neighbour's, fails here.
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      for (const [dx, dy] of [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21]]) {
+      const hw = Math.max(r.width, 44) / 2 - 1, hh = Math.max(r.height, 44) / 2 - 1;
+      const misses = [];
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+        const dx = -hw + (2 * hw * i) / 6, dy = -hh + (2 * hh * j) / 6;
         const x = cx + dx, y = cy + dy;
         if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
         const hit = document.elementFromPoint(x, y);
-        if (!hit || !(hit === b || b.contains(hit))) { bad.push(`${label}: (${dx},${dy}) hits ${hit?.tagName ?? "nothing"}${hit?.getAttribute?.("aria-label") ? ` "${hit.getAttribute("aria-label")}"` : ""}`); break; }
+        if (!hit || !(hit === b || b.contains(hit))) misses.push(`(${Math.round(dx)},${Math.round(dy)}) → ${hit?.tagName ?? "nothing"}${hit?.getAttribute?.("aria-label") ? ` "${hit.getAttribute("aria-label")}"` : ""}`);
       }
+      if (misses.length) bad.push(`${label}: ${misses.length}/49 hit-box points miss, e.g. ${misses.slice(0, 2).join(", ")}`);
     }
     return { count: icons.length, bad };
   });
@@ -218,6 +228,8 @@ async function run({ binding, width, lang, theme }) {
       absent = [...absent, "Resolve", "Ask the customer", "Mark as won", "Start negotiation", "Back to qualification", "Log Call"];
       let shown = (await names(page)).filter((n) => absent.includes(n) || ACTIONS.test(n) || n === "Menu" && binding === "generic");
       if (shown.length) throw new Error(`read-only renders: ${shown.join(", ")}`);
+      // DS-1: a toolbar with only icon-only controls (no Save, no Actions) must not clip their hit areas
+      if (touch) { const tt = await touchTargets(page); if (tt.bad.length) throw new Error(`read-only hit areas: ${tt.bad.slice(0, 3).join("; ")}`); }
       // restricted actions: only the restricted transition
       await profile(sec, "restricted-actions");
       await ready(page, sec, binding);
@@ -248,6 +260,7 @@ async function run({ binding, width, lang, theme }) {
       const n = await names(page);
       const mut = n.filter((x) => ["Save", "Submit", "Delete", "Duplicate", "Add a tag", "Attach a file", "Share this document", "Edit", "Create Ticket", "Mark as won", "Start negotiation", "Back to qualification", "Resolve", "Ask the customer", "Log Call"].includes(x) || ACTIONS.test(x) || (binding === "generic" && x === "Menu"));
       if (mut.length) throw new Error(`unknown rights render: ${mut.join(", ")}`);
+      if (touch) { const tt = await touchTargets(page); if (tt.bad.length) throw new Error(`unknown-rights hit areas: ${tt.bad.slice(0, 3).join("; ")}`); }
       if (binding !== "sayr" && !(await sec.getByTestId("record-binding").locator("[data-permissions='unknown']").count())) throw new Error("no read-only notice for unknown rights");
       await page.screenshot({ path: path.join(SHOTS, `${binding}-${width}-unknown-rights.png`) });
       await radio(sec, "record-rights", "known");
@@ -267,9 +280,11 @@ async function run({ binding, width, lang, theme }) {
       await page.waitForTimeout(400);
       const o = await overflow(page);
       const c = await frameCounts(page);
-      await root.locator("[data-record-page] > div").first().screenshot({ path: path.join(SHOTS, `generic-390-${lang}-dirty-toolbar.png`) });
+      await root.locator("[data-record-page] > div").first().screenshot({ path: path.join(SHOTS, `generic-${width}-${lang}-dirty-toolbar.png`) });
       if (o.row > 0 || o.offscreen || o.doc > 0) throw new Error(`row overflow ${o.row}px, ${o.offscreen} off screen (${c.toolbarNames.join(" | ")})`);
       if (c.save !== 1 || c.menu !== 1) throw new Error(`toolbar: ${c.toolbarNames.join(" | ")}`);
+      const tt = await touchTargets(page);
+      if (tt.bad.length) throw new Error(`crowded row hit areas: ${tt.bad.slice(0, 3).join("; ")}`);
     });
   }
 
@@ -306,9 +321,11 @@ async function run({ binding, width, lang, theme }) {
       await page.waitForTimeout(500);
       const o = await overflow(page);
       const c = await frameCounts(page);
-      await root.locator("[data-record-page] > div").first().screenshot({ path: path.join(SHOTS, `frappe-390-${lang}-workflow-dirty-toolbar.png`) });
+      await root.locator("[data-record-page] > div").first().screenshot({ path: path.join(SHOTS, `frappe-${width}-${lang}-workflow-dirty-toolbar.png`) });
       if (o.row > 0 || o.offscreen || o.doc > 0) throw new Error(`row overflow ${o.row}px, ${o.offscreen} off screen, page ${o.doc}px (${c.toolbarNames.join(" | ")})`);
       if (c.menu !== 1 || c.save !== 1) throw new Error(`toolbar: ${c.toolbarNames.join(" | ")}`);
+      const tt = await touchTargets(page);
+      if (tt.bad.length) throw new Error(`crowded row hit areas: ${tt.bad.slice(0, 3).join("; ")}`);
     });
   }
 
@@ -316,7 +333,8 @@ async function run({ binding, width, lang, theme }) {
   await ctx.close();
 }
 
-for (const binding of ["generic", "frappe", "sayr"]) for (const width of [1440, 390]) for (const lang of ["en", "ar"]) for (const theme of ["light", "dark"]) {
+for (const binding of ["generic", "frappe", "sayr"]) for (const width of [1440, 390, 360]) for (const lang of ["en", "ar"]) for (const theme of ["light", "dark"]) {
+  if (width === 360 && theme === "dark") continue; // 360: the narrowest phone, light only (DS-1 hit areas, rows that fit)
   await run({ binding, width, lang, theme });
 }
 await browser.close();
