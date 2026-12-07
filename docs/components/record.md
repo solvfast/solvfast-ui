@@ -1055,7 +1055,7 @@ SLA and Playbook come from Sayr's `record_page` / `open_checklist`: on a Sayr si
 
 **Page Save.** In a record frame one Save sits in the toolbar (`data-page-save`) while a section is open or the record
 is not saved — the form's one save pipeline (Ctrl/⌘+S too); open sections keep Cancel. `toolbarSave={false}` keeps the
-section's own Save. On phones the toolbar row is sticky (`data-record-toolbar-sticky`).
+section's own Save. On phones the toolbar row is sticky (`data-record-toolbar-sticky`; offset and surface from the CSS).
 
 **Tabs.** One tab bar: About (the DocType's first tab) · its other tabs · Connections · History · the app's tabs.
 `tabsLayout="nested"` restores the page bar with the form's own bar under About.

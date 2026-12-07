@@ -182,9 +182,9 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
   const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
     // 0.12.0-record.3 (B): on phones the toolbar row stays in view while the page scrolls (Save / the actions reachable in a
-    // long section): sticky under the shell's header (`--sf-shell-header-h`, 0 without one); the surface is the CSS's
-    // (`[data-record-toolbar-sticky]`), the opaque fallback only keeps the scrolled content from showing through.
-    <div className={cn(phone ? "sticky top-[var(--sf-shell-header-h,0px)] z-20 flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5 bg-background/95 backdrop-blur" : "flex items-center justify-between", className)}
+    // long section): `position: sticky` only — the offset (`--sf-record-toolbar-top`), z-index and surface are the CSS's
+    // (`[data-record-toolbar-sticky]`, styles/src).
+    <div className={cn(phone ? "sticky flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)}
       data-sf-header={phone ? "record-toolbar" : undefined} data-record-toolbar="" data-record-toolbar-sticky={phone ? "" : undefined}>
       {back ? (phone ? (
         <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">

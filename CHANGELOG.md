@@ -19,7 +19,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   Save (`data-page-save`) while any section is open or the record is not saved — the same save as a section's Save
   (FrappeForm's one pipeline; Ctrl/⌘+S unchanged); the open section keeps Cancel only. `toolbarSave={false}`
   (FrappeForm / FrappeFormView, new) keeps the section's own Save (record.2). On phones the record toolbar row is sticky
-  (`data-record-toolbar-sticky`, under `--sf-shell-header-h`), so Save stays reachable in a long section.
+  (`data-record-toolbar-sticky`; offset, z-index and surface come from the CSS), so Save stays reachable in a long section.
 - **Default change (J), one tab bar:** FrappeRecordPage merges the DocType's own tabs (Tab Breaks) and the form's extra
   tabs (Connections) into the page tab bar — About (the form's first tab) · the other DocType tabs · Connections · History ·
   the app's tabs (`data-tabs-layout="merged"`); no second bar. `tabsLayout="nested"` (new) keeps record.2's page bar with
