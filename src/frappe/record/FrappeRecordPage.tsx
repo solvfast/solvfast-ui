@@ -18,7 +18,7 @@
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
 import * as React from "react";
-import { ExternalLink, FileText, History, UsersRound } from "lucide-react";
+import { ExternalLink, FileText, History, Link2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
 import { RecordRail, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
@@ -150,6 +150,10 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   onPageTabChange?: (id: string) => void;
   /** All fields as one form, no DocType tabs. */
   oneForm?: boolean;
+  /** 0.12.0-record.3 (J): how the DocType's own tabs (Tab Breaks) and the form's extra tabs (Connections) sit with the page
+   *  tabs. "merged" (default): ONE tab bar — About (the form's first tab) · the DocType's other tabs · Connections · History ·
+   *  the app's tabs. "nested": the record.2 layout — the page bar (About · History) with the form's own bar under About. */
+  tabsLayout?: "merged" | "nested";
   /** Read first (FrappeForm `sectionEdit`): each section card shows its values and opens with its own Edit (`editScope=
    *  "record"`: one Edit by the name) — the CRM record page (D5). A new record is always editable. Default true since
    *  0.12.0-record.2 (was false in record.1); `false`: every field editable as `FrappeForm` (the Desk-like body). */
@@ -207,7 +211,7 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
-    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst = true,
+    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps,
     formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
   } = props;
@@ -236,27 +240,52 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const comment = commentGate(permissions, deniedControls, t("rpNoCommentRight"));
 
   // page tabs: About (the form) · History (the timeline) · the app's
+  // 0.12.0-record.3 (J): "merged" — the form's own tabs (its DocType's Tab Breaks) and its extra tabs (Connections) join this
+  // bar, so the page has ONE tab bar: About (the form's first tab) · its other tabs · Connections · History · the app's.
+  // A page tab of the form ("form:<key>", "extra:<key>") shows the form with that tab open; History / the app's tabs
+  // replace the form's fields (the form stays mounted, its edits kept).
   const [ownTab, setOwnTab] = React.useState("about");
   const openTab = pageTab ?? ownTab;
+  const [formTabs, setFormTabs] = React.useState<{ key: string; label: string }[]>([]);
+  const [formExtras, setFormExtras] = React.useState<{ key: string; label: string }[]>([]);
   const showTab = (id: string) => {
     // A field keeps what is typed until it loses focus; a tab opens on mouse-down, before that, and would drop it.
     if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setOwnTab(id);
     onPageTabChange?.(id);
   };
+  const merged = tabsLayout === "merged" && pageTabs !== false;
+  const ownFormTabs = merged && !oneForm ? formTabs : [];
   const tabs = pageTabs === false ? null : [
-    { id: "about", label: t("rpAbout"), icon: UsersRound },
+    { id: "about", label: ownFormTabs.length > 1 && ownFormTabs[0]!.label !== t("formDetails") ? ownFormTabs[0]!.label : t("rpAbout"), icon: UsersRound },
+    ...ownFormTabs.slice(1).map((ft) => ({ id: `form:${ft.key}`, label: ft.label, icon: FileText })),
+    ...(merged ? formExtras.map((x) => ({ id: x.key, label: x.label, icon: x.key === "extra:connections" ? Link2 : FileText })) : []),
     ...(creating ? [] : [{ id: "history", label: t("rpHistory"), icon: History }]),
     ...(pageTabs ?? []),
   ];
   const pageTabBar = tabs && tabs.length > 1 ? (
     <RecordTabs value={openTab} onValueChange={showTab} overflow="scroll" ariaLabel={t("rpPageTabs")}
       tabs={tabs.map((tab) => ({ value: tab.id, label: <span className="truncate">{tab.label}</span>, icon: tab.icon }))}
-      listProps={{ "data-page-tabs": "" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
+      listProps={{ "data-page-tabs": "", "data-tabs-layout": merged ? "merged" : "nested" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
-  const pageTabPanel = !pageTabBar || openTab === "about" ? undefined : openTab === "history" ? (
+  const isFormTab = (id: string) => id === "about" || id.startsWith("form:") || id.startsWith("extra:");
+  const pageTabPanel = !pageTabBar || isFormTab(openTab) ? undefined : openTab === "history" ? (
     doc && session?.user ? <FrappeTimeline {...historyProps} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
   ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
+  // the form's tab for the open page tab (merged): its first tab for About
+  const formActiveTab = !merged || !pageTabBar ? undefined
+    : openTab.startsWith("form:") ? openTab.slice(5) : openTab.startsWith("extra:") ? openTab : formTabs[0]?.key;
+  // the form's tabs are always followed (a later switch to the merged bar knows them at once)
+  const mergedFormProps: Partial<FrappeFormProps> = {
+    onTabsChange: (list) => { setFormTabs(list); form.onTabsChange?.(list); },
+    onExtraTabsChange: (list) => { setFormExtras(list); form.onExtraTabsChange?.(list); },
+    ...(merged && pageTabBar ? {
+      hideTabBar: true,
+      activeTab: formActiveTab,
+      // the form opened a tab itself (a field with an error, ⋯ Links → Connections): the page bar follows
+      onActiveTabChange: (key: string) => { showTab(key.startsWith("extra:") ? key : key === formTabs[0]?.key ? "about" : `form:${key}`); form.onActiveTabChange?.(key); },
+    } : {}),
+  };
 
   // the rail
   const { sections, footer } = useFrappeRecordSections({
@@ -315,6 +344,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       pageTabBar={pageTabBar}
       pageTabPanel={pageTabPanel}
       fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
+      {...mergedFormProps}
     />
   );
 

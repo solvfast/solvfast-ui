@@ -221,6 +221,11 @@ export interface FrappeFormViewProps extends FormEventsConfig {
   hideTabBar?: boolean;
   /** The form's visible tabs in order (key + label), whenever they change. */
   onTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the extra tabs (Connections, the app's `extraTabs`) in order, keys as `extra:<key>`, whenever they
+   *  change — for a host that draws one tab bar for both (FrappeRecordPage). */
+  onExtraTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the form opened a tab itself (a field it scrolls to, `showTab`, its own tab bar). */
+  onActiveTabChange?: (key: string) => void;
   /** Draw a field the host's way (e.g. an icon and its colour as one picker): return a node, or `undefined` for the
    *  form's own control. `setValue` writes any field of the document, as the form's controls do. */
   renderField?: (df: FrappeDocField, context: { value: unknown; doc: FrappeDoc; setValue: (fieldname: string, value: unknown) => void; status: FieldDisplayStatus }) => React.ReactNode | undefined;
@@ -336,6 +341,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const fieldtypeIssues = React.useMemo(() => analyzeFieldtypes(bundle), [bundle]);
   const seenIssues = React.useRef(new Set<string>(initialIssues.map(issueKey)));
   const [activeTab, setActiveTab] = React.useState<string | null>(null);
+  // 0.12.0-record.3 (J): a tab the form opens itself (a field's error, the ⋯ Links entry, its own bar) is also told to the
+  // host — with a controlled `activeTab` (a record page's merged tab bar) the host then follows
+  const goTab = (key: string) => { setActiveTab(key); latestPropsTab.current?.(key); };
+  const latestPropsTab = React.useRef<((key: string) => void) | undefined>(undefined);
+  latestPropsTab.current = props.onActiveTabChange;
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [saving, setSaving] = React.useState<FormAction | null>(null);
   const [error, setError] = React.useState<unknown>(null);
@@ -697,7 +707,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const scrollToField = (fieldname: string) => {
     const at = locate(fieldname);
     if (!at) return;
-    setActiveTab(at.tab);
+    goTab(at.tab);
     setCollapsed((c) => ({ ...c, [at.section]: false }));
     // A field to fix in a section that reads opens it.
     if (latestProps.current.sectionEdit) setOpenSections((o) => (o.has(at.section) ? o : new Set(o).add(at.section)));
@@ -1183,6 +1193,10 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => {
     props.onTabsChange?.(visibleTabs.map((tab) => ({ key: tab.key, label: tabLabel(tab) })));
   }, [tabsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+  const extraSignature = extraTabs.map((x) => `${x.tabKey}\u0001${x.label}`).join("\u0002");
+  React.useEffect(() => {
+    props.onExtraTabsChange?.(extraTabs.map((x) => ({ key: x.tabKey, label: x.label })));
+  }, [extraSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineText = (l: MandatoryLine) => missingLineText(l, t as (key: string) => string);
 
   // Open for editing but nothing changed yet: Save (or Update) shows, disabled until a value changes — also where a
@@ -1213,7 +1227,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc, notSaved: notSavedElsewhere && ind?.builtin === "notSaved" && !ownSave }) : props.header;
 
   const liveCtx = (): FrappeFormMenuContext => ({
-    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
+    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => goTab(key),
     tabs: [...visibleTabs.map((tb) => tb.key), ...extraTabs.map((x) => x.tabKey)],
     overflow: mergeOverflow ? phoneOverflow : [],
   });
@@ -1377,7 +1391,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
-        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => setActiveTab(v)}>
+        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => goTab(v)}>
           <TabsList className={props.tabBar === "record" ? "flex w-full max-w-full overflow-x-auto" : "max-w-full overflow-x-auto"} data-tab-bar={props.tabBar ?? "default"}>
             {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{tabLabel(tab)}</TabsTrigger>)}
             {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{x.label}</TabsTrigger>)}

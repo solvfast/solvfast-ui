@@ -20,6 +20,11 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   (FrappeForm's one pipeline; Ctrl/⌘+S unchanged); the open section keeps Cancel only. `toolbarSave={false}`
   (FrappeForm / FrappeFormView, new) keeps the section's own Save (record.2). On phones the record toolbar row is sticky
   (`data-record-toolbar-sticky`, under `--sf-shell-header-h`), so Save stays reachable in a long section.
+- **Default change (J), one tab bar:** FrappeRecordPage merges the DocType's own tabs (Tab Breaks) and the form's extra
+  tabs (Connections) into the page tab bar — About (the form's first tab) · the other DocType tabs · Connections · History ·
+  the app's tabs (`data-tabs-layout="merged"`); no second bar. `tabsLayout="nested"` (new) keeps record.2's page bar with
+  the form's own bar under About. New additive FrappeFormView callbacks: `onExtraTabsChange`, `onActiveTabChange`
+  (the form's own tab switches — a field's error, ⋯ Links — reach a host that controls `activeTab`).
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
