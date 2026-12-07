@@ -276,7 +276,7 @@ describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a she
     expect(within(bar).getByRole("button", { name: "Save" })).toBeTruthy();
     expect(screen.getAllByText("Not Saved")).toHaveLength(1);
   });
-  it("FRP.phone.dirty phone: an edit says Not saved in the header (not the toolbar row), Save is in the toolbar", async () => {
+  it("FRP.phone.dirty2 phone, no workflow: an edit says Not saved in the header (not the toolbar row), Save is in the toolbar", async () => {
     width = 390;
     await mount();
     await waitFor(() => expect(document.querySelector("[data-form-fields]")).toBeTruthy());
