@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, PanelBottomOpen } from "lucide-react";
 import { cn } from "../lib/cn";
 import { hasVisibleActions, visibleActions } from "../lib/actions";
@@ -49,6 +50,14 @@ export interface RecordPageProps {
   phoneAside?: "sheet" | "stack";
   /** The Details button's label and the sheet's title (default "Details" / "التفاصيل"). */
   asideLabel?: string;
+  /** 0.12.0: the record's page tabs (About · History · …) as a full-width `RecordTabs` bar between the header and
+   *  `children` (the panels stay the host's: render the open one in `children`). */
+  tabs?: RecordTabsProps;
+  /** 0.12.0: the phone Details sheet, controlled (default: kept by the page). */
+  asideOpen?: boolean;
+  onAsideOpenChange?: (open: boolean) => void;
+  /** 0.12.0: attributes for the page's root element (e.g. `{ "data-my-page": "" }`); `className` stays the prop above. */
+  rootProps?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | number | boolean | undefined>;
 }
 
 /** 0.11.0-rc.4 (R3): the phone "Details" button that opens a record's rail in a bottom sheet. */
@@ -77,14 +86,53 @@ export function RecordAsideSheet({ open, onOpenChange, title, children }: { open
   );
 }
 
-export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass", phoneAside = "sheet", asideLabel }: RecordPageProps) {
+/**
+ * @internal 0.12.0: keeps a record's rail ONE mounted tree whether it sits in the page's grid or in the phone Details sheet
+ * (or nowhere, while the sheet is closed): the rail renders through a portal into a host element that is moved between
+ * the two places. A phone rotating past 768 px, or the sheet opening and closing, never remounts the rail (its state,
+ * its requests). `inSheet` false → the host is in the grid slot; true → in the sheet slot while the sheet shows, else
+ * detached. Without a DOM (server rendering) the content renders in place.
+ */
+export function useRecordAsideHost(content: React.ReactNode, inSheet: boolean) {
+  const [host] = React.useState<HTMLDivElement | null>(() => {
+    if (typeof document === "undefined") return null;
+    const el = document.createElement("div");
+    el.style.display = "contents";
+    el.setAttribute("data-record-aside-host", "");
+    return el;
+  });
+  const [gridSlot, setGridSlot] = React.useState<HTMLDivElement | null>(null);
+  const [sheetSlot, setSheetSlot] = React.useState<HTMLDivElement | null>(null);
+  const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
+  useIsoLayoutEffect(() => {
+    if (!host) return;
+    const target = inSheet ? sheetSlot : gridSlot;
+    if (target) { if (host.parentNode !== target) target.appendChild(host); }
+    else if (host.parentNode) host.parentNode.removeChild(host);
+  }, [host, inSheet, gridSlot, sheetSlot]);
+  React.useEffect(() => () => { host?.parentNode?.removeChild(host); }, [host]);
+  return {
+    /** Render once, anywhere in the component's tree (nothing visual). */
+    portal: host && content != null ? createPortal(content, host) : null,
+    /** In the grid, where the rail goes on wide screens. */
+    gridSlot: host ? <div ref={setGridSlot} style={{ display: "contents" }} data-record-aside-slot="" /> : (inSheet ? null : content),
+    /** Inside the sheet's content. */
+    sheetSlot: host ? <div ref={setSheetSlot} className="space-y-4" data-record-aside-slot="sheet" /> : content,
+  };
+}
+
+export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass", phoneAside = "sheet", asideLabel, tabs, asideOpen: asideOpenProp, onAsideOpenChange, rootProps }: RecordPageProps) {
   const phone = useIsPhone();
-  const [asideOpen, setAsideOpen] = React.useState(false);
+  const [ownAsideOpen, setOwnAsideOpen] = React.useState(false);
+  const asideOpen = asideOpenProp ?? ownAsideOpen;
+  const setAsideOpen = (open: boolean) => { setOwnAsideOpen(open); onAsideOpenChange?.(open); };
   // R3: ONE tree at every width (the header, children and actions keep their place — nothing remounts when a phone
   // rotates past 768 px); on phones only the classes change, Back is an icon and the rail moves into a Details sheet.
+  // 0.12.0: the rail too stays mounted across the breakpoint and while the sheet opens / closes (useRecordAsideHost).
   const asideInSheet = phone && !!aside && phoneAside === "sheet";
+  const asideHost = useRecordAsideHost(aside, asideInSheet);
   return (
-    <div className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
+    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
       {banner}
       <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
         details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />
@@ -92,11 +140,13 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         <div className="lg:col-span-3 min-w-0 space-y-5">
           {header}
+          {tabs ? <RecordTabs {...tabs} /> : null}
           {children}
         </div>
-        {asideInSheet ? null : aside}
+        {asideInSheet ? null : asideHost.gridSlot}
       </div>
-      {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{aside}</RecordAsideSheet> : null}
+      {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={asideLabel}>{asideHost.sheetSlot}</RecordAsideSheet> : null}
+      {asideHost.portal}
     </div>
   );
 }
@@ -247,15 +297,19 @@ export interface RecordTabsProps {
   /** The panels (`TabsContent`), after the bar. */
   children?: React.ReactNode;
   className?: string;
+  /** 0.12.0: attributes for the tab list (e.g. `{ "data-page-tabs": "" }`). */
+  listProps?: Record<`data-${string}`, string | number | boolean | undefined>;
+  /** 0.12.0: attributes for each tab (e.g. `(tab) => ({ "data-page-tab": tab.value })`). */
+  tabProps?: (tab: RecordTab) => Record<`data-${string}`, string | number | boolean | undefined>;
 }
 
 /** The record page's full-width tab bar (About · History · Activities · …): equal tabs, an icon before each label. */
-export function RecordTabs({ value, onValueChange, tabs, overflow = "fill", ariaLabel, children, className }: RecordTabsProps) {
+export function RecordTabs({ value, onValueChange, tabs, overflow = "fill", ariaLabel, children, className, listProps, tabProps }: RecordTabsProps) {
   const scroll = overflow === "scroll";
   const list = (
-    <TabsList className={scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
+    <TabsList {...listProps} className={scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
       {tabs.filter((t) => !t.hidden).map((t) => (
-        <TabsTrigger key={t.value} value={t.value} className={scroll ? "min-w-0 flex-1 gap-1.5 whitespace-nowrap" : "min-w-0 flex-1 gap-1.5"}>
+        <TabsTrigger {...tabProps?.(t)} key={t.value} value={t.value} className={scroll ? "min-w-0 flex-1 gap-1.5 whitespace-nowrap" : "min-w-0 flex-1 gap-1.5"}>
           {t.icon ? <t.icon className="h-3.5 w-3.5" /> : null}{t.label}
         </TabsTrigger>
       ))}

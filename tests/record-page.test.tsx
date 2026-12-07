@@ -46,7 +46,12 @@ describe("RecordPage", () => {
     const main = grid.children[0];
     expect(has(main, "lg:col-span-3 min-w-0 space-y-5")).toBe(true);
     expect(Array.from(main.children).map((c) => c.getAttribute("data-testid"))).toEqual(["header", "tabs"]);
-    expect(grid.children[1].getAttribute("data-testid")).toBe("aside");
+    // 0.12.0: the rail is the grid's second item through a `display: contents` slot (it stays one mounted tree across
+    // the phone breakpoint and the Details sheet — useRecordAsideHost); no box of its own around it
+    const slot = grid.children[1] as HTMLElement;
+    expect(slot.style.display).toBe("contents");
+    expect((slot.firstElementChild as HTMLElement).style.display).toBe("contents");
+    expect(slot.firstElementChild!.children[0].getAttribute("data-testid")).toBe("aside");
   });
 
   it("Back points the other way in RTL; a host icon wins", () => {

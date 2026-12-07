@@ -51,14 +51,16 @@ export interface RecordRailCardProps {
   gripIcon?: IconType;
   className?: string;
   children?: React.ReactNode;
+  /** 0.12.0: the card's id as `data-rail-card` (a record page's rail sections: tests, Customize, app styles). */
+  cardId?: string;
 }
 
 /** One rail card: a hover grip, the icon, the uppercase title and an end action; the body is the caller's rows. */
-export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, dragLabel, gripIcon: Grip = GripVertical, className, children }: RecordRailCardProps) {
+export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, dragLabel, gripIcon: Grip = GripVertical, className, children, cardId }: RecordRailCardProps) {
   const { t } = useLocale();
   const { className: gripClass, style: gripStyle, ...grip } = dragHandle ?? {};
   return (
-    <div data-record-rail-card="" className={cn(recordRailCardClass(accent), className)}>
+    <div data-record-rail-card="" data-rail-card={cardId} className={cn(recordRailCardClass(accent), className)}>
       <div className="flex items-center justify-between gap-2">
         <h4 className="min-w-0 text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 text-foreground">
           <span
@@ -241,7 +243,7 @@ export function RecordRailCustomize({ options, visible, onToggle, labels, icon: 
           <div className="space-y-0.5 max-h-80 overflow-y-auto" role="group" aria-label={heading}>
             {options.map((opt) => (
               <label key={opt.id} className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted text-start cursor-pointer">
-                <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" />
+                <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" data-rail-toggle={opt.id} />
                 <span className="flex-1 truncate">{opt.label}</span>
               </label>
             ))}
@@ -268,16 +270,19 @@ export interface RecordRailFooterProps {
   lines: RecordRailFooterLine[];
   seenBy?: { label: string; people: { name: string; title?: string }[] };
   className?: string;
+  /** 0.12.0: replaces the "Created by / Last edited by" lines (e.g. lines with their own markup); `lines` is then
+   *  not drawn. */
+  children?: React.ReactNode;
 }
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
 /** The always-shown rail footer: Created by / Last edited by, and "Seen by" avatars. */
-export function RecordRailFooter({ lines, seenBy, className }: RecordRailFooterProps) {
+export function RecordRailFooter({ lines, seenBy, className, children }: RecordRailFooterProps) {
   return (
     <div data-record-rail-footer="" className={cn("space-y-3 rounded-xl border border-border bg-card p-4", className)}>
       <div className="space-y-1">
-        {lines.map((l, i) => l.who ? (
+        {children ?? lines.map((l, i) => l.who ? (
           <div key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span>{l.label}</span>
             <span className="font-medium text-foreground">{l.who}</span>
@@ -558,8 +563,15 @@ export interface RecordRailProps {
   onVisibleChange?: (visible: Set<string>) => void;
   /** Uncontrolled initial visible ids (default: every section). */
   defaultVisible?: Iterable<string>;
-  /** Opt-in persistence of the hidden ids in localStorage (`sf-record-rail:<key>`) (e.g. one key per page view). */
+  /** Opt-in persistence of the hidden ids in localStorage (`sf-record-rail:<key>`) (e.g. one key per page view).
+   *  0.12.0: the stored list keeps ids of sections not rendered right now (a card that appears later, or only on some
+   *  records, keeps its choice), a section never chosen is visible, and a new key is read again. */
   storageKey?: string;
+  /** 0.12.0: the HIDDEN (non-pinned) section ids — controlled (e.g. `useRecordRailHidden`). Ids of sections not rendered
+   *  are kept as they are; a section not in the set is visible. Ignored when `visible` is given. */
+  hidden?: ReadonlySet<string>;
+  /** 0.12.0: with `hidden`, a Customize toggle (the whole new hidden set, unknown ids included). */
+  onHiddenChange?: (hidden: Set<string>) => void;
   /** Show "Customize sections" (default true). */
   customize?: boolean;
   customizeLabels?: RecordRailCustomizeProps["labels"];
@@ -568,42 +580,142 @@ export interface RecordRailProps {
   footer?: React.ReactNode;
   /** After the footer, outside Customize (e.g. RecordRailArticles). */
   after?: React.ReactNode;
+  /** 0.12.0: between Customize and the sections (e.g. a load error line). */
+  before?: React.ReactNode;
+  /** 0.12.0: the rail's accessible name (`aria-label` of its `aside`). */
+  ariaLabel?: string;
   className?: string;
 }
 
 const storageName = (key: string) => `sf-record-rail:${key}`;
-function readHidden(key: string | undefined): string[] | null {
-  if (!key) return null;
-  try { const v = JSON.parse(window.localStorage.getItem(storageName(key)) ?? "null"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null; } catch { return null; }
+/** 0.12.0: the localStorage key RecordRail's `storageKey` uses (`sf-record-rail:<key>`). */
+export const recordRailStorageName = storageName;
+
+function readHiddenList(name: string | undefined): string[] | null {
+  if (!name || typeof window === "undefined") return null;
+  try { const v = JSON.parse(window.localStorage.getItem(name) ?? "null"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null; } catch { return null; }
+}
+function writeHiddenList(name: string | undefined, hidden: ReadonlySet<string>) {
+  if (!name || typeof window === "undefined") return;
+  try { window.localStorage.setItem(name, JSON.stringify([...hidden])); } catch { /* storage unavailable: this visit only */ }
+}
+
+export interface RecordRailHiddenState {
+  /** The hidden section ids (unknown ids included). */
+  hidden: ReadonlySet<string>;
+  /** Hide a shown section / show a hidden one; saved at once. */
+  toggle: (id: string) => void;
+  /** Replace the whole set; saved at once. */
+  setHidden: (hidden: Iterable<string>) => void;
+}
+
+/**
+ * 0.12.0: a record rail's hidden sections, kept in localStorage under `storageName` (the FULL key, e.g.
+ * `recordRailStorageName("Deal")` or Sayr's `sf-record-rail:<doctype>`) as a JSON array of ids — the format RecordRail and
+ * SayrRecordPage have always written. Ids of sections not rendered right now are kept; a section never hidden is visible
+ * (a late section shows); a new `storageName` is read again. Without `storageName` the choice lasts for the mount only.
+ * `initialHidden`: the hidden ids when nothing is stored.
+ */
+export function useRecordRailHidden(storageName?: string, initialHidden?: () => Iterable<string>): RecordRailHiddenState {
+  const read = (name: string | undefined) => new Set(readHiddenList(name) ?? (initialHidden ? [...initialHidden()] : []));
+  const [state, setState] = React.useState<{ name?: string; hidden: Set<string> }>(() => ({ name: storageName, hidden: read(storageName) }));
+  let current = state;
+  if (state.name !== storageName) {
+    current = { name: storageName, hidden: read(storageName) };
+    setState(current);
+  }
+  const toggle = React.useCallback((id: string) => setState((prev) => {
+    const next = new Set(prev.hidden);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    writeHiddenList(prev.name, next);
+    return { name: prev.name, hidden: next };
+  }), []);
+  const setHidden = React.useCallback((ids: Iterable<string>) => setState((prev) => {
+    const next = new Set(ids);
+    writeHiddenList(prev.name, next);
+    return { name: prev.name, hidden: next };
+  }), []);
+  return { hidden: current.hidden, toggle, setHidden };
 }
 
 /** The whole rail: Customize, pinned sections, the visible sections in order, the footer, then `after`. Renders an `aside`. */
-export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, customize = true, customizeLabels, customizeIcon, footer, after, className }: RecordRailProps) {
+export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, hidden: hiddenProp, onHiddenChange, customize = true, customizeLabels, customizeIcon, footer, after, before, ariaLabel, className }: RecordRailProps) {
   const toggleable = sections.filter((s) => !s.pinned);
-  const [own, setOwn] = React.useState<Set<string>>(() => {
-    const hidden = readHidden(storageKey);
-    if (hidden) return new Set(toggleable.map((s) => s.id).filter((id) => !hidden.includes(id)));
-    return new Set(defaultVisible ?? toggleable.map((s) => s.id));
-  });
-  const shown = visible ?? own;
+  // 0.12.0: one hidden-set (not a visible-set computed once at mount): unknown ids kept, late sections visible,
+  // a new storageKey read again. Not used while the host controls `visible` or `hidden`.
+  const own = useRecordRailHidden(visible || hiddenProp || !storageKey ? undefined : storageName(storageKey),
+    () => (defaultVisible ? ((shown) => toggleable.map((s) => s.id).filter((id) => !shown.has(id)))(new Set(defaultVisible)) : []));
+  const hiddenSet = hiddenProp ?? own.hidden;
+  const shown: ReadonlySet<string> = visible ?? new Set(toggleable.map((s) => s.id).filter((id) => !hiddenSet.has(id)));
   const toggle = (id: string) => {
     const next = new Set(shown);
     if (next.has(id)) next.delete(id); else next.add(id);
-    if (!visible) setOwn(next);
-    if (storageKey) {
-      try { window.localStorage.setItem(storageName(storageKey), JSON.stringify(toggleable.map((s) => s.id).filter((x) => !next.has(x)))); } catch { /* storage unavailable */ }
+    if (visible) {
+      if (storageKey) writeHiddenList(storageName(storageKey), new Set(toggleable.map((s) => s.id).filter((x) => !next.has(x))));
+    } else if (hiddenProp) {
+      const nextHidden = new Set(hiddenProp);
+      if (nextHidden.has(id)) nextHidden.delete(id); else nextHidden.add(id);
+      onHiddenChange?.(nextHidden);
+    } else {
+      own.toggle(id);
+      if (onHiddenChange) { const nextHidden = new Set(own.hidden); if (nextHidden.has(id)) nextHidden.delete(id); else nextHidden.add(id); onHiddenChange(nextHidden); }
     }
     onVisibleChange?.(next);
   };
   return (
-    <aside data-record-rail="" className={className}>
+    <aside data-record-rail="" className={className} aria-label={ariaLabel}>
       {customize && toggleable.length > 0 && (
         <RecordRailCustomize options={toggleable.map((s) => ({ id: s.id, label: s.label }))} visible={shown} onToggle={toggle} labels={customizeLabels} icon={customizeIcon} />
       )}
+      {before}
       {sections.filter((s) => s.pinned).map((s) => <React.Fragment key={s.id}>{s.render()}</React.Fragment>)}
       {toggleable.filter((s) => shown.has(s.id)).map((s) => <React.Fragment key={s.id}>{s.render()}</React.Fragment>)}
       {footer}
       {after}
     </aside>
   );
+}
+
+/* ── Section composition (0.12.0) ─────────────────────────────────────────────────────────────────────────────────── */
+
+/** How a record page's rail sections are chosen from a provider's list (Frappe, Sayr or the app's own). */
+export interface RecordSectionsOptions {
+  /** Only these ids (in the provider's order unless `order` says otherwise). */
+  include?: readonly string[];
+  /** Leave these ids out. */
+  exclude?: readonly string[];
+  /** These ids first, in this order; the rest after, in the provider's order. */
+  order?: readonly string[];
+  /** A section given here replaces the provider's section of the same id, in its place. */
+  replace?: Readonly<Record<string, RecordRailSectionDef | ((base: RecordRailSectionDef) => RecordRailSectionDef)>>;
+  /** The app's own sections: after the provider's (or at `after: <id>`), hidden and shown like the others. An id of a
+   *  provider's section replaces it in its place. */
+  extra?: ReadonlyArray<RecordRailSectionDef & { after?: string }>;
+}
+
+/** 0.12.0 (Frappe-free): apply `RecordSectionsOptions` to a provider's sections. Pinned sections stay first. */
+export function composeRecordSections(base: readonly RecordRailSectionDef[], opts: RecordSectionsOptions = {}): RecordRailSectionDef[] {
+  const extra = opts.extra ?? [];
+  const extraById = new Map(extra.map((e) => [e.id, e]));
+  let list: RecordRailSectionDef[] = base.map((s) => {
+    const r = opts.replace?.[s.id];
+    const replaced = r ? (typeof r === "function" ? r(s) : r) : s;
+    const e = extraById.get(s.id);
+    if (!e) return replaced;
+    const { after: _after, ...own } = e;
+    return own;
+  });
+  for (const e of extra) {
+    if (base.some((s) => s.id === e.id)) continue;
+    const { after, ...own } = e;
+    const at = after ? list.findIndex((s) => s.id === after) : -1;
+    if (at >= 0) list.splice(at + 1, 0, own); else list.push(own);
+  }
+  if (opts.include) { const keep = new Set(opts.include); list = list.filter((s) => keep.has(s.id)); }
+  if (opts.exclude) { const drop = new Set(opts.exclude); list = list.filter((s) => !drop.has(s.id)); }
+  if (opts.order?.length) {
+    const rank = new Map(opts.order.map((id, i) => [id, i]));
+    list = list.map((s, i) => ({ s, i })).sort((a, b) => (rank.get(a.s.id) ?? opts.order!.length + a.i) - (rank.get(b.s.id) ?? opts.order!.length + b.i)).map((x) => x.s);
+  }
+  return [...list.filter((s) => s.pinned), ...list.filter((s) => !s.pinned)];
 }
