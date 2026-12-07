@@ -210,7 +210,7 @@ export function RecordQuickAction({ icon: Icon, label, onClick, variant = "ghost
   return (
     <Button type="button" size="sm" variant={variant === "primary" ? "secondary" : "outline"} onClick={onClick} disabled={disabled}
       className={cn("h-8 gap-1.5 px-3 rounded-full text-xs font-medium", className)}>
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className="size-4" />
       <span>{label}</span>
     </Button>
   );
@@ -247,7 +247,7 @@ export function RecordQuickActionMenu({ label, items: given, variant = "split", 
   if (!hasVisibleActions(items)) return null;
   const trigger = variant === "more" ? (
     <Button type="button" size="sm" variant="outline" className={cn("h-8 gap-1 px-2.5 rounded-full text-xs font-medium", className)}>
-      {label}<Chevron className="h-3.5 w-3.5" />
+      {label}<Chevron className="size-4" />
     </Button>
   ) : (
     <Button type="button" variant="outline" size="sm"
@@ -256,9 +256,9 @@ export function RecordQuickActionMenu({ label, items: given, variant = "split", 
         "border border-border/70 bg-card/60 text-foreground/80 hover:border-brand-violet/30 hover:text-brand-violet hover:bg-brand-violet/5",
         className,
       )}>
-      {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
+      {Icon ? <Icon className="size-4" /> : null}
       <span>{label}</span>
-      <Chevron className="h-3 w-3 opacity-60" />
+      <Chevron className="size-4 opacity-60" />
     </Button>
   );
   return (

@@ -1086,13 +1086,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     ) : (
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => openSection(sec.key)} data-section-edit={sec.key}
         aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
-        <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
+        <Pencil className="size-4" aria-hidden />{t("formSectionEdit")}
       </Button>
     )) : !recordScope && sectionEdit && saveDenied && sectionFields(sec).length > 0 ? (
       <Denied reason={saveDenied}>
         <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" data-section-edit={sec.key}
           aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
+          <Pencil className="size-4" aria-hidden />{t("formSectionEdit")}
         </Button>
       </Denied>
     ) : null;
@@ -1194,7 +1194,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const editAction = recordScope && !recordEditing && (editableSections().length > 0 || !!saveDenied) ? (
     <Denied reason={editableSections().length > 0 ? undefined : saveDenied}>
       <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={openRecord} data-record-edit>
-        <Pencil className="h-3.5 w-3.5" aria-hidden />{t("rpEdit")}
+        <Pencil className="size-4" aria-hidden />{t("rpEdit")}
       </Button>
     </Denied>
   ) : undefined;

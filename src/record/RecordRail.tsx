@@ -129,8 +129,8 @@ export function RecordRailSection({ title, spec, notice, labels, icons, children
     if (spec.kind === "single" && (spec.onChange || spec.onClear))
       return (
         <span className="flex items-center gap-0.5">
-          {spec.onChange && iconButton(L.change, spec.onChange, ChangeIcon, "text-muted-foreground", "h-3.5 w-3.5")}
-          {spec.onClear && iconButton(L.clear, spec.onClear, ClearIcon, "text-muted-foreground hover:text-destructive", "h-3.5 w-3.5")}
+          {spec.onChange && iconButton(L.change, spec.onChange, ChangeIcon, "text-muted-foreground", "size-4")}
+          {spec.onClear && iconButton(L.clear, spec.onClear, ClearIcon, "text-muted-foreground hover:text-destructive", "size-4")}
         </span>
       );
     // A `single` section without controls keeps the CRM's empty end slot (an empty span).
@@ -234,7 +234,7 @@ export function RecordRailCustomize({ options, visible, onToggle, labels, icon: 
         <PopoverTrigger asChild>
           <Button type="button" variant="outline" size="sm"
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-xs font-medium transition-colors border-border bg-card hover:border-primary/40 hover:text-primary">
-            <Icon className="h-3.5 w-3.5" />
+            <Icon className="size-4" />
             <span>{labels?.trigger ?? t("rrCustomize")}</span>
           </Button>
         </PopoverTrigger>
@@ -358,7 +358,7 @@ function TeamChange({ value, options, onChange, label }: { value: string; option
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon-sm" className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
           aria-label={label} title={label} data-record-rail-team-change="">
-          <Pencil className="h-3 w-3" aria-hidden />
+          <Pencil className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[11rem]">
