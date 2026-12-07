@@ -39,6 +39,7 @@
  */
 import { isFormDialogRefusal } from "../feedback/refusalModel";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ExternalLink, LayoutList, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
 import { cn } from "../../lib/cn";
@@ -85,6 +86,8 @@ import { missingLineText } from "./missingLines";
 import { RenameDialog } from "../../record/RenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
+import { RecordAsideButton, RecordAsideSheet, useRecordAsideHost } from "../../record/RecordPage";
+import { WIDE_READ_TYPES } from "./ReadRow";
 
 /** What the form needs from `usePermissions` (foundation). */
 export interface FormPermissions {
@@ -237,6 +240,27 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  below `lg` the rail follows the form. A function receives the same live context as `menu`. Absent → the form's
    *  layout is unchanged. */
   aside?: React.ReactNode | ((ctx: FrappeFormMenuContext) => React.ReactNode);
+  /** 0.12.0 (D6), opt-in: where `aside` goes below 768 px. "stack" (default, unchanged): under the form. "sheet": behind a
+   *  Details button in the toolbar (`data-record-aside-open`), in a bottom sheet — as `RecordPage` does. Tablets and
+   *  desktops are unchanged. */
+  phoneAside?: "stack" | "sheet";
+  /** 0.12.0: with `phoneAside="sheet"`, the Details button's label and the sheet's title (default "Details"). */
+  asideLabel?: string;
+  /** 0.12.0 (D5), opt-in: how sections are drawn. "plain" (default, unchanged): Desk's sections, a card only for a read-first
+   *  record (`sectionEdit`). "card": every section is a record page card (icon chip, title, body; glass inside a
+   *  `RecordPage` / `sf-record-page`), also while editing, on a new record and without `sectionEdit` — a one-column
+   *  section lays its fields two to a line from `md` up (long text and tables take the whole line). How the form edits
+   *  and saves does not change. */
+  sectionStyle?: "plain" | "card";
+  /**
+   * 0.12.0: draw the toolbar's controls (the state indicator, Save / Submit / Update / Cancel / Amend, Edit / Cancel edit,
+   * the workflow actions and the host's `toolbarExtra`, custom buttons, the ⋯ `menu`) INTO this element — a record
+   * frame's own full-width toolbar (`FrappeRecordPage` passes RecordPage's toolbar end). The title block and
+   * `toolbarStart` are not drawn (the frame has its own Back and header). `null`: the element is not there yet (nothing is
+   * drawn until it is). Omitted (default): the toolbar is the form's own, as before. One toolbar, one save pipeline: the
+   * controls are the same ones, only placed elsewhere.
+   */
+  toolbarContainer?: HTMLElement | null;
 }
 
 /** What a `header` render function receives. */
@@ -246,6 +270,8 @@ export interface FrappeFormHeaderContext {
   editAction?: React.ReactNode;
   /** `editScope="record"`: the record is open for editing. */
   editing: boolean;
+  /** 0.12.0: the document as the form holds it now (unsaved edits included; a new document too). */
+  doc?: FrappeDoc;
 }
 
 /** What a `menu` render function receives (P35 integration). */
@@ -536,6 +562,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     [meta, doc.__islocal, hasFieldFilter],
   );
   const sectionEdit = !!props.sectionEdit && !doc.__islocal;
+  // 0.12.0 (D5): every section a record page card (a read-first record's sections are cards anyway)
+  const cardStyle = sectionEdit || props.sectionStyle === "card";
   // editScope "record": the same open sections, opened and closed all at once (one Edit, one Cancel).
   const recordScope = sectionEdit && props.editScope === "record";
   // editScope "section" (the default): each section has its own Save and "Not saved" in its header; the toolbar has none.
@@ -1064,13 +1092,24 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       ) : (
         <div id={regionId} data-read-grid>{readList(sec.columns[0]?.fields ?? [], true)}</div>
       )
+    ) : cardStyle && !sectionEdit && sec.columns.length <= 1 ? (
+      // 0.12.0 (D5) card style: a one-column section's fields two to a line from `md` up (the record page's field grid,
+      // RecordFieldGrid); long text, pictures and tables take the whole line
+      <div id={regionId} className="grid grid-cols-1 gap-4 md:grid-cols-2" data-card-grid="">
+        {(sec.columns[0]?.fields ?? []).map((f) => {
+          const node = renderField(f);
+          if (node == null) return null;
+          const wide = TABLE_TYPES.has(f.fieldtype) || WIDE_READ_TYPES.has(f.fieldtype) || f.fieldtype === "HTML" || f.fieldtype === "Button";
+          return <div key={f.fieldname} className={cn("min-w-0", wide && "md:col-span-2")}>{node}</div>;
+        })}
+      </div>
     ) : (
       // columns side by side from `sm` up, stacked on a phone (Desk's `.form-column.col-sm-*`)
       <div id={regionId} className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-[repeat(var(--sf-cols),minmax(0,1fr))]" style={{ "--sf-cols": Math.max(1, sec.columns.length) } as React.CSSProperties}>
         {sec.columns.map((c) => <div key={c.key} className="min-w-0 space-y-4">{sectionEdit ? readList(c.fields, false) : c.fields.map(renderField)}</div>)}
       </div>
     );
-    if (sectionEdit) {
+    if (cardStyle) {
       // A record page's section: a card with its title and Edit / Cancel (the CRM reference's editable card).
       const title = label ?? untitledSectionTitle(sec);
       return (
@@ -1092,7 +1131,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           </header>
           {!isCollapsed && (
             <div className="space-y-3 p-4">
-              {isOpen && sec.df?.description && <p className="text-xs text-muted-foreground">{s.translate(bundle, String(sec.df.description))}</p>}
+              {(isOpen || !sectionEdit) && sec.df?.description && <p className="text-xs text-muted-foreground">{s.translate(bundle, String(sec.df.description))}</p>}
               {body}
             </div>
           )}
@@ -1146,7 +1185,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </Denied>
   ) : undefined;
   const headerPlacesEdit = typeof props.header === "function";
-  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing }) : props.header;
+  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc }) : props.header;
 
   const liveCtx = (): FrappeFormMenuContext => ({
     frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
@@ -1161,11 +1200,17 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     ...(webRoute ? [{ id: "web-link", label: t("formSeeOnWebsite"), icon: ExternalLink, separatorBefore: true, onSelect: () => { window.open(webRoute, "_blank", "noopener,noreferrer"); } }] : []),
     ...(actions.secondary && onCancelDoc ? [{ id: "cancel-doc", label: actionLabel("Cancel"), onSelect: () => void startCancel(), disabled: !!saving, destructive: true, separatorBefore: true }] : []),
   ];
-  const form = (
-    <div className={cn("min-w-0 space-y-5", props.aside ? "lg:col-span-3" : className)} data-doctype={meta.name}>
-      {!props.hideToolbar && (
-        <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
-          {props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
+  // 0.12.0: the toolbar's controls drawn into a record frame's toolbar (`toolbarContainer`): no title block, no
+  // toolbarStart, the host's toolbarExtra in the same row on phones (the frame's row scrolls sideways)
+  const portalToolbar = props.toolbarContainer !== undefined;
+  // 0.12.0 (D6): `aside` behind a Details button in a bottom sheet on phones (opt-in)
+  const asideNode = props.aside ? (typeof props.aside === "function" ? props.aside(liveCtx()) : props.aside) : null;
+  const asideInSheet = phone && !!asideNode && props.phoneAside === "sheet";
+  const asideHost = useRecordAsideHost(asideNode, asideInSheet);
+  const [asideOpen, setAsideOpen] = React.useState(false);
+  const toolbarControls = (
+        <>
+          {portalToolbar ? null : props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && !viewOnly && (() => { const idf = eff.get(imageField) ?? fieldsByName.get(imageField); return !!idf && statusOf(idf, doc) === "Write"; })()}
               initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
@@ -1204,7 +1249,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           )}
           {notice && !phone && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
           {!notice && permissionsUnknown && !phone && <span role="status" data-permissions="unknown" className="text-xs text-muted-foreground">{t("formReadOnly")}</span>}
-          {phone ? null : props.toolbarExtra}
+          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={props.asideLabel} /> : null}
+          {phone && !portalToolbar ? null : props.toolbarExtra}
           {!headerPlacesEdit && editAction}
           {recordEditing && (
             <Button type="button" variant="outline" disabled={!!saving} onClick={cancelRecord} data-record-cancel-edit>{t("rpCancelEdit")}</Button>
@@ -1242,10 +1288,21 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           )}
           {phone ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
           {typeof props.menu === "function" ? props.menu(liveCtx()) : props.menu}
+        </>
+  );
+  const form = (
+    <div className={cn("min-w-0 space-y-5", props.aside ? "lg:col-span-3" : className)} data-doctype={meta.name}>
+      {!props.hideToolbar && !portalToolbar && (
+        <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
+          {toolbarControls}
         </div>
       )}
+      {!props.hideToolbar && portalToolbar && props.toolbarContainer ? createPortal(
+        <div className={phone ? "flex flex-nowrap items-center gap-1.5" : "flex flex-wrap items-center justify-end gap-2"} data-form-toolbar="frame">{toolbarControls}</div>,
+        props.toolbarContainer,
+      ) : null}
       {/* R3: the host's toolbar buttons on phones: their own row under the header line, scrolling sideways when wide */}
-      {phone && props.toolbarExtra && !props.hideToolbar ? (
+      {phone && props.toolbarExtra && !props.hideToolbar && !portalToolbar ? (
         <div className="-mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1" data-sf-toolbar-strip="">{props.toolbarExtra}</div>
       ) : null}
       {phone && (notice || permissionsUnknown) ? (
@@ -1299,7 +1356,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         </Tabs>
       )}
       {activeExtra && <div className="space-y-8" role="tabpanel" data-extra-tab-panel={activeExtra.key}>{activeExtra.render()}</div>}
-      {currentTab && <div className={sectionEdit ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}
+      {currentTab && <div className={cardStyle ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}
         data-saving={saving ? "" : undefined} {...({ inert: saving ? "" : undefined } as Record<string, unknown>)}>{currentTab.sections.map(renderSection)}</div>}
       </>}
 
@@ -1358,7 +1415,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.aside ? (
         <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", className)} data-form-layout="aside">
           {form}
-          {typeof props.aside === "function" ? props.aside(liveCtx()) : props.aside}
+          {props.phoneAside === "sheet" ? (asideInSheet ? null : asideHost.gridSlot) : asideNode}
+          {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={props.asideLabel}>{asideHost.sheetSlot}</RecordAsideSheet> : null}
+          {props.phoneAside === "sheet" ? asideHost.portal : null}
         </div>
       ) : form}
     </FrappeAttachHost>
