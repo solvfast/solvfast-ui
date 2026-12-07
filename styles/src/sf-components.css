@@ -229,6 +229,9 @@
   :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-8):is(button, *) { margin-block: 0.375rem; }
   :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-9):is(button, *) { margin-block: 0.25rem; }
   :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-10):is(button, *) { margin-block: 0.125rem; }
+  /* 0.12.0-record.2: DataGrid's row-action column (the end column of a rounded, sideways-scrolling box) is 3.5rem on
+     touch, so the 44 x 44 hit area of its 32 px button (+ the hook's margins) clears the box's rounded clip */
+  :where(.sf-theme) col[data-grid-actions-col] { width: 3.5rem; }
 }
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
