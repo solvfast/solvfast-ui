@@ -168,7 +168,9 @@ function PhoneNavbar({
         {searchEl}
         {primaryAction ? <HeaderPrimaryButton action={primaryAction} compact /> : null}
         {notificationsEl}
-        {actions}
+        {/* 0.12.0-record.3: the app's own controls get the standard compact slot (32 px visible, 44 px hit area on touch;
+            sf-mobile.css). HeaderIconButton is the ready-made icon button for it. */}
+        {actions ? <div className="contents" data-sf-header-slot="">{actions}</div> : null}
         <HeaderOverflowMenu actions={menu} />
         {user && <UserMenu user={user} />}
       </div>

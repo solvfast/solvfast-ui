@@ -159,7 +159,7 @@ describe("0.12 icon standard — the icon-only hook", () => {
   it("on a coarse pointer the hook is exempt from the 44 px min-size rule and gets an invisible 44 px ::after hit area", () => {
     const coarse: postcss.Rule[] = [];
     postcss.parse(THEME_CSS).walkAtRules("media", (m) => { if (m.params === "(pointer: coarse)") m.walkRules((r) => { coarse.push(r); }); });
-    const grow = coarse.find((r) => r.nodes.some((d) => d.type === "decl" && d.prop === "min-width" && d.value === "2.75rem"))!;
+    const grow = coarse.find((r) => r.nodes.some((d) => d.type === "decl" && d.prop === "min-width" && /(^|, )2\.75rem\)?$/.test(d.value)))!;
     for (const sel of grow.selectors.filter((s) => /button|role="(button|tab|combobox)"|a\[aria-label\]|data-sf-touch/.test(s)))
       expect(sel, sel).toContain(":not(.sf-icon-button)");
     const hit = coarse.find((r) => r.selector.includes(".sf-icon-button::after"))!;
