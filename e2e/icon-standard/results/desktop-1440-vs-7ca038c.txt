@@ -10,7 +10,12 @@ Result: 66 images, 59 identical, 7 differ — every difference explained and int
   507 elements moved/shrunk by exactly 19.5 px, 0 other geometry/style differences, 0 text differences.
 - type-config ar-dark: 2 px (482..488, 519..523) — known antialiasing flake of this target.
 
-Raw per-image result:
+UPDATE after a139372 (SayrRecordPage draws no frame-level See on Website): ref-sayr, ref-record, ref-form re-shot on the
+rebuilt Showcase and compared with the same 7ca038c shots: ref-sayr en-light + ar-dark IDENTICAL; ref-record differs
+(read first, intended); ref-form 19 px shorter (one getdoctype fewer, intended). Final: 66 images, 61 identical, 5 differ
+(ref-record x2, ref-form x2, type-config ar-dark 2 px flake).
+
+Raw per-image result (before a139372):
 SAME alert-dialog-open-ar-dark.png
 SAME alert-dialog-open-en-light.png
 SAME app-shell-ar-dark.png
