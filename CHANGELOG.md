@@ -54,6 +54,9 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - (E, FV-145) FrappeRecordPage's header has the image's Change / Remove (`FrappeHeaderImageMenu`, moved from
   sayr/railExtras where `HeaderImageMenu` stays as an alias): `image_field` + `write` known, disabled while dirty, saved
   through the existing attach / upload flow, then the record is read again. `headerImage={false}` (new) leaves it out.
+- (H) Undo / Redo stays field edits only: rail actions are saved on the server at once and are not on the undo stack
+  (documented in docs/components/record.md §11; no fake undo). (K) ⋯ Print opens the DS print flow (pinned by a test on
+  the simulator).
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
