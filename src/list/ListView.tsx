@@ -179,6 +179,10 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
   layout?: "table" | "cards" | "auto";
   /** 0.11.0-rc.4: label / value lines per card (`ListTable` `cardFields`). Default 4. */
   cardFields?: number;
+  /** 0.12.0-record.3: desktop / tablet cells wrap onto several lines, as before record.3. Default false: one line per
+   *  cell (ellipsis, full value in the tooltip, ids never wrap), so rows have one height. Per column:
+   *  `ColumnDef.multiline`. */
+  multiline?: boolean;
   /**
    * 0.11.0-rc.4 (R3): on phones (< 768 px) the toolbar is the search, ONE "Filters" button (with the active-filter count)
    * and the primary action / Actions menu; the button opens a bottom sheet with the quick filters, the filter editor,
@@ -238,7 +242,7 @@ export function ListView<T>(props: ListViewProps<T>) {
   const { t, language } = useLocale();
   const {
     like, activity: activityProp, count, onRowClick, rowHref, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
-    emptyMessage, toolbarActions, toolbarLeading, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true,
+    emptyMessage, toolbarActions, toolbarLeading, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true, multiline,
   } = props;
   const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
   const phone = useIsPhone();
@@ -266,7 +270,7 @@ export function ListView<T>(props: ListViewProps<T>) {
       count: s.selected.size, onClear: s.clearSelection,
       matching: selectAllMatching && !s.grouped && !totalPending ? { total: s.total, label: totalLabel || undefined, active: s.allMatching, onSelect: s.selectAllMatching } : undefined,
     } : undefined,
-    layout, cardFields,
+    layout, cardFields, multiline,
     totals: totalsCfg && s.showTotals ? { rows: s.totalRows, label: totalsCfg.label } : undefined,
     columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowHref, rowClassName, like, activity,
     selection: selectable ? { isSelected: s.isSelected, toggleRow: s.toggleRow, setRowsSelected: s.setRowsSelected } : undefined,
