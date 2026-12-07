@@ -32,7 +32,7 @@ async function lattice(page, sels) {
     return { count: els.length, out };
   }, sels);
 }
-for (const binding of bindingsArg.split(",")) for (const width of [360, 390, 430]) for (const lang of ["en", "ar"]) {
+for (const binding of bindingsArg.split(",")) for (const width of (process.env.WIDTHS ?? "360,390,430").split(",").map(Number)) for (const lang of ["en", "ar"]) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
   await ctx.addInitScript(([l, t, b]) => { localStorage.setItem("sfui-showcase-lang", l); localStorage.setItem("sfui-showcase-theme", t); localStorage.setItem("sfui-showcase-record-variant", b); localStorage.setItem("sfui-showcase-perm-profile", "full"); }, [lang, theme, binding]);
   const page = await ctx.newPage();
@@ -44,7 +44,7 @@ for (const binding of bindingsArg.split(",")) for (const width of [360, 390, 430
   await page.addStyleTag({ content: "body > div header.fixed, [data-showcase-header]{visibility:hidden!important}" });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const a = await lattice(page, SEL);
-  await root.locator("[data-record-aside-open]").first().click(); await page.waitForTimeout(900);
+  if (width < 768) { await root.locator("[data-record-aside-open]").first().click(); await page.waitForTimeout(900); }
   const sheetOverflow = await page.evaluate(() => { const s = document.querySelector("[data-record-aside-sheet]"); return s ? s.scrollWidth - s.clientWidth : -1; });
   const b = await lattice(page, SHEET_SEL);
   const bad = overflow > 0 || sheetOverflow > 0 || a.out.length || b.out.length;
