@@ -246,9 +246,9 @@ await w.apply("Approve");                 // doc cache now holds the new state
 
 ### 3.3 `FrappeTimeline`
 
-`<FrappeTimeline doc user docinfo? bundle? activity? canComment? isSystemManager? canDeleteComment? canSeeField? translate? searchMentions? error? order? showFilters? hiddenKinds? labels? composerLabels? className? />`
+`<FrappeTimeline doc user docinfo? bundle? activity? canComment? commentDisabledReason? isSystemManager? canDeleteComment? canSeeField? translate? searchMentions? error? order? showFilters? hiddenKinds? labels? composerLabels? className? />`
 
-Renders the comment box (if `canComment`, default true) above a `Timeline`. Nothing for new documents (Desk hides the timeline too).
+Renders the comment box (if `canComment`, default true) above a `Timeline`. Nothing for new documents (Desk hides the timeline too). `commentDisabledReason` (0.12.0-record.2): the box is drawn disabled with that reason (its tooltip and a line under it). `FrappeRecordPage` / `SayrRecordPage` History set both from the user's rights: `read` known → enabled; known and refused → disabled with the reason (`deniedControls="hide"`: no box); unknown → no box.
 
 **docinfo buckets → items** (`buildTimelineItems`):
 

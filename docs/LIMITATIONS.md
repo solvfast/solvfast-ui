@@ -446,4 +446,18 @@ Evidence: jsdom tests with the simulated backend (`tests/frappe-record-page.test
 - **A getdoc answer without `docinfo.permissions`** (a real Frappe always sends them) is normalised to "no rights known
   to be granted" — on a saved record the form then shows no fields — rather than "unknown". Unknown rights (the session
   has no roles) therefore show on new records only; the Showcase's Rights: Unknown control says so.
+  0.12.0-record.2: in that case the record page's comment boxes follow the same answer — the History tab's box is
+  shown disabled with "You don't have permission to comment on this record" (`deniedControls="hide"`: not drawn), and
+  the rail's Comments / Sayr Notes cards draw no box. This is fail-closed and deliberate; a real Frappe always sends
+  `docinfo.permissions`.
+- **Comment boxes follow `read` (0.12.0-record.2).** Frappe's `add_comment` checks `read` on the document
+  (`desk/form/utils.py`, `check_permission()`), so a read-only user may comment and the record page offers the box.
+  Rights unknown (rule 9, e.g. no roles on a workflow record) → no box; known and refused → disabled with the reason.
+  The standalone `FrappeTimeline` / `FrappeComments` keep their own props (`canComment` default true, `readOnly`):
+  hosts that use them outside the record page pass the rights themselves.
+- **Touch hit areas inside clipping rows (0.12.0-record.2).** The record page's phone toolbar row and DataGrid's
+  row-action column now leave room for the 44 × 44 hit areas (proved by an `elementFromPoint` lattice). Other
+  sideways-scrolling rows (the record header's phone actions row, tab bars) are not padded: an icon-only control placed
+  at their very edge can have its hit area clipped there. The form builder's (`#type-config`) column-count buttons and
+  reorder handles still overlap neighbouring targets on touch (45 controls in the sweep, unchanged since 0.11).
 - <!-- GAP-GRIP --> **Rail card grip — fixed in 0.12.0-record.1.** `RecordRailCard` drew its hover drag grip even when the rail has no reordering. It now draws the grip only when a `dragHandle` is given; without one, an empty slot of the same width keeps the header aligned. Rails with reordering pass `dragHandle` and keep the grip. Drag reordering itself is not built into `RecordRail`.

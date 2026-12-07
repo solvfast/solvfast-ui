@@ -138,7 +138,7 @@ own permission check.
 | `FrappeRecordMenu.onError` | `(error, { id }) => boolean \| void` | none | **rc.4.** Return `true` to claim a failure (you showed it); nothing is printed under the menu. |
 | `FrappeFormSidebar.sections` | `FormSidebarSectionId[]` | Desk order | Hide or reorder sections (`FORM_SIDEBAR_SECTIONS`). |
 | `FrappeFormSidebar.share` / `likes` / `comments` | `ReactNode` | none | Slots, e.g. `<FrappeSidebarShare>`, `<FrappeSidebarLikes>`, `<FrappeComments>`. |
-| `FrappeTimeline.doc` / `user` | `FrappeDoc` / `string` | required | `canComment`, `allowPublish`, `searchMentions` optional. |
+| `FrappeTimeline.doc` / `user` | `FrappeDoc` / `string` | required | `canComment`, `commentDisabledReason` (0.12.0-record.2), `allowPublish`, `searchMentions` optional. On `FrappeRecordPage` / `SayrRecordPage` the History box follows the rights (`read`; unknown → none). |
 | `FrappeAssignTo.layout` | `"group" \| "sidebar"` | `"group"` | `sidebar` = Desk's "Assigned To" section with the Add to ToDo dialog. |
 | `FrappeWorkflowActions.variant` | `"compact" \| "actions" \| "rail"` | `"compact"` | Badge + Actions menu, Actions menu alone, or the Lifecycle rail card (read-only unless `applyFromRail`). |
 | `FrappeConnections.meta` / `doc` | `DocTypeMeta` / `FrappeDoc` | required | `canRead`, `canCreate`, `onOpenList`, `onNew` optional. |
