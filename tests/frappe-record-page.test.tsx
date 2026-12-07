@@ -589,3 +589,56 @@ describe("FV.phoneAside — D6: standalone FrappeForm aside in a phone sheet (op
     expect(document.querySelector("[data-record-aside-open]")).toBeNull();
   });
 });
+
+describe("FRP.r3 — 0.12.0-record.3: page Save, leave dialog, one tab bar", () => {
+  it("FRP.r3.save one Save in the toolbar while a section is open; the section keeps Cancel only; it saves", async () => {
+    const r = mount({ viewFirst: true });
+    await ready();
+    expect(document.querySelector("[data-page-save]")).toBeNull();
+    fireEvent.click(document.querySelector("[data-section-edit]") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-page-save]")).not.toBeNull());
+    expect(document.querySelector("[data-section-save]")).toBeNull();
+    expect(document.querySelector("[data-section-cancel]")).not.toBeNull();
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Printer jams twice" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    expect(buttons("Save")).toHaveLength(1);
+    fireEvent.click(document.querySelector("[data-page-save]") as HTMLElement);
+    await waitFor(() => expect(r.calls("frappe.desk.form.save.savedocs")).toHaveLength(1));
+  });
+  it("FRP.r3.leave Back with unsaved changes asks with the DS dialog; Discard leaves; clean Back leaves at once", async () => {
+    let left = 0;
+    mount({ onBack: () => { left += 1; } });
+    await ready();
+    fireEvent.click(buttons("Back to Tickets")[0]);
+    expect(left).toBe(1);
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "Edited" } });
+    fireEvent.blur(screen.getByLabelText(/Subject/));
+    fireEvent.click(buttons("Back to Tickets")[0]);
+    await waitFor(() => expect(document.querySelector("[data-unsaved-dialog]")).not.toBeNull());
+    expect(left).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(left).toBe(2);
+  });
+  it("FRP.r3.tabs DocType tabs join the page tab bar (one bar); tabsLayout=\"nested\" keeps the form's own bar", async () => {
+    const tabbed = { ...TICKET, fields: [{ fieldname: "main_tab", fieldtype: "Tab Break", label: "Main" }, ...TICKET.fields.slice(0, 2), { fieldname: "more_tab", fieldtype: "Tab Break", label: "More" }, ...TICKET.fields.slice(2)] } as DocTypeMeta;
+    const raw = createFixtureTransport({ meta: { Ticket: [tabbed], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] } });
+    const ui = (layout?: "nested") => (
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappeProvider client={createFrappeClient({ transport: raw })} session={{ user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Ticket" name="TCK-1" tabsLayout={layout} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+    const r = render(ui());
+    await waitFor(() => expect(document.querySelector("[data-page-tab='form:more_tab']")).toBeTruthy());
+    expect(document.querySelectorAll("[role='tablist']")).toHaveLength(1);
+    expect(document.querySelector("[data-page-tab='about']")?.textContent).toContain("Main");
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='form:more_tab']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-section='notes_section'], [data-section]")).toBeTruthy());
+    r.unmount();
+    render(ui("nested"));
+    await waitFor(() => expect(document.querySelectorAll("[role='tablist']")).toHaveLength(2));
+  });
+});

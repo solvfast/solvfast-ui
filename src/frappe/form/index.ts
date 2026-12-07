@@ -25,9 +25,9 @@ export * from "./model";
 // P35 form
 export { FrappeQuickEntry, useQuickEntryHost } from "./FrappeQuickEntry";
 export type { FrappeQuickEntryProps } from "./FrappeQuickEntry";
-export { useUnsavedChangesBlocker } from "./unsavedChanges";
+export { useUnsavedChangesBlocker, useUnsavedChangesDialog } from "./unsavedChanges";
 export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from "./UnsavedChangesDialog";
-export type { UnsavedChangesBlocker, UnsavedChangesBlockerOptions } from "./unsavedChanges";
+export type { UnsavedChangesBlocker, UnsavedChangesBlockerOptions, UnsavedChangesDialogApi, UnsavedChangesDialogOptions } from "./unsavedChanges";
 export { defaultLinkHref } from "./services";
 // P36b attachimage — Desk's Attach / Attach Image controls (attach.js, attach_image.js) and the image_field menu (user_image.js)
 export { FrappeAttachField, useFrappeAttach, attachUploadOptions, fileIdForUrl, MAX_FILE_SIZE_METHOD, ATTACH_FIELD_FOLDER } from "./FrappeAttachField";

@@ -127,6 +127,9 @@ export type { StatCardProps, IconStatCardProps } from "./cards/StatCard";
 export { AppShell } from "./shell/AppShell";
 export type { AppShellProps } from "./shell/AppShell";
 export { useShellCrumb, ShellCrumbContext, useShellCrumbHost } from "./primitives/shell-crumb";
+// 0.12.0-record.3 (L): a page with its own Back makes the shell's phone Back yield (one Back)
+export { useShellOwnBack, useShellOwnBackHost, ShellOwnBackContext } from "./primitives/shell-back";
+export type { ShellOwnBackApi } from "./primitives/shell-back";
 export { AssistantLauncher, readShellAssistant } from "./shell/AssistantLauncher";
 export type { AssistantLauncherProps, ShellAssistant } from "./shell/AssistantLauncher";
 export { Navbar } from "./shell/Navbar";

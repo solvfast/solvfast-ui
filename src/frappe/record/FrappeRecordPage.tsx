@@ -36,6 +36,9 @@ import { usePermissions, type PermissionsResult } from "../hooks/usePermissions"
 import { permitted } from "../services/permissions";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
+import { useUnsavedChangesDialog } from "../form/unsavedChanges";
+import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
+import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
@@ -174,6 +177,9 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   notify?: (message: string) => void;
   /** The page root's classes. */
   className?: string;
+  /** 0.12.0-record.3 (D): ask with the DS UnsavedChangesDialog before leaving unsaved changes (the toolbar's Back and
+   *  navigations through the NavigationAdapter). Default true; `false`: no question from the page (record.2). */
+  leaveGuard?: boolean;
 }
 
 /** @internal What SayrRecordPage adds on top (not part of the public props). */
@@ -212,7 +218,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
-    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps,
+    sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true,
     formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
   } = props;
   const { t } = useLocale();
@@ -227,6 +233,15 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
 
   // the frame's toolbar end: the form draws its controls into it (one toolbar)
   const [toolbarEl, setToolbarEl] = React.useState<HTMLDivElement | null>(null);
+
+  // 0.12.0-record.3 (D): leaving with unsaved changes — the toolbar's Back and any navigation through the NavigationAdapter
+  // — asks with the DS UnsavedChangesDialog (Keep editing / Discard / Save and leave); "Save and leave" is the form's own
+  // save (`frm.save()`, the one pipeline) and leaves only when it succeeded. A reload / tab close keeps the browser's
+  // native prompt (beforeunload). `leaveGuard={false}` restores record.2 (no question from the frame).
+  const ownCtrl = React.useRef<FormController | null>(null);
+  const ctrlRef = form.controllerRef ?? ownCtrl;
+  const [dirty, setDirty] = React.useState(false);
+  const leave = useUnsavedChangesDialog(leaveGuard ? dirty : false, { onSave: async () => (ctrlRef.current ? ctrlRef.current.save() : false) });
 
   const services = useFormServices();
   const headerOpts: HeaderBuildArgs = { doctype, doc, bundle: meta.data, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor };
@@ -345,12 +360,15 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       pageTabPanel={pageTabPanel}
       fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
       {...mergedFormProps}
+      controllerRef={ctrlRef}
+      onDirtyChange={(d) => { setDirty(d); form.onDirtyChange?.(d); }}
     />
   );
 
   return (
     <RecordPage
-      back={onBack ? { label: backLabel ?? t("rpBack"), onClick: onBack } : undefined}
+      back={onBack ? { label: backLabel ?? t("rpBack"), onClick: () => leave.requestLeave(onBack) } : undefined}
+      between={<UnsavedChangesDialog {...leave.dialogProps} />}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       aside={railNode ?? undefined}
       surface={surface}

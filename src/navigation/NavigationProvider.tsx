@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 import { createBrowserNavigationAdapter, safeInAppHref, type NavigationAdapter, type NavigationLocation } from "./adapter";
+import { guardedAdapter } from "./leaveGuard";
 
 interface NavigationContextValue { adapter: NavigationAdapter; basePath?: string }
 const NavigationContext = React.createContext<NavigationContextValue | null>(null);
@@ -23,7 +24,9 @@ export function NavigationProvider({ adapter, basePath, children }: NavigationPr
 
 /** The provider's adapter, or null (no provider: components fall back to their previous behaviour). */
 export function useNavigation(): NavigationAdapter | null {
-  return React.useContext(NavigationContext)?.adapter ?? null;
+  // 0.12.0-record.3 (D): navigate / back ask the leave guards first (a dirty record's Unsaved changes dialog)
+  const adapter = React.useContext(NavigationContext)?.adapter;
+  return adapter ? guardedAdapter(adapter) : null;
 }
 
 let shared: NavigationAdapter | null = null;
@@ -64,7 +67,10 @@ export interface BackAction {
  * `basePath` becomes the app's root — Back never leaves the app.
  */
 export function useBackAction(opts: { fallbackHref?: string } = {}): BackAction {
-  const { adapter, basePath } = useAdapterOrBrowser();
+  const raw = useAdapterOrBrowser();
+  const basePath = raw.basePath;
+  // 0.12.0-record.3 (D): the Back asks the leave guards first (URL list state keeps the raw adapter: no question)
+  const adapter = raw.adapter ? guardedAdapter(raw.adapter) : null;
   const canGoBack = React.useSyncExternalStore(
     adapter ? adapter.subscribe : noop,
     () => !!adapter?.canGoBack(),

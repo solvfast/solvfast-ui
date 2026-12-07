@@ -25,6 +25,18 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   the app's tabs (`data-tabs-layout="merged"`); no second bar. `tabsLayout="nested"` (new) keeps record.2's page bar with
   the form's own bar under About. New additive FrappeFormView callbacks: `onExtraTabsChange`, `onActiveTabChange`
   (the form's own tab switches — a field's error, ⋯ Links — reach a host that controls `activeTab`).
+- **Default change (D), unsaved-changes dialog:** leaving a dirty record — the toolbar's Back, and any navigation through
+  the NavigationAdapter (`useNavigation()`, `useBackAction()`, the shell) — asks with the DS `UnsavedChangesDialog`
+  (Keep editing / Discard / Save and leave; Save and leave is the form's own `frm.save()` and leaves only on success)
+  instead of nothing / the native confirm. The native prompt stays only for reload / tab close (`beforeunload`).
+  `leaveGuard={false}` (FrappeRecordPage, new) turns it off. New: `useUnsavedChangesDialog` (async API next to the
+  synchronous `useUnsavedChangesBlocker`, which a router's `useBlocker` still uses), `UnsavedChangesDialog canSave`,
+  and the leave-guard registry `addLeaveGuard` / `runGuarded` / `hasLeaveGuards` (`@solvfast/ui` navigation). Not
+  covered: the browser's own Back / Forward buttons (popstate) — an app's router blocker covers those.
+- **(L) one Back on phones:** decision — the record toolbar's Back is kept (it guards unsaved edits and knows the list);
+  the shell yields. `RecordPage` claims `ShellOwnBackContext` (new: `useShellOwnBack` / `useShellOwnBackHost`) while it
+  has a Back and marks its root `data-record-back`; the shell side (AppShell hiding its phone Back while claimed) is the
+  shell's.
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 

@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useIsPhone } from "../theme/breakpoints";
+import { useShellOwnBack } from "../primitives/shell-back";
 
 /**
  * RecordPage — a record's details page as a layout: the toolbar (Back on the start side; Save, Actions and ⋯ on the
@@ -131,8 +132,12 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
   // 0.12.0: the rail too stays mounted across the breakpoint and while the sheet opens / closes (useRecordAsideHost).
   const asideInSheet = phone && !!aside && phoneAside === "sheet";
   const asideHost = useRecordAsideHost(aside, asideInSheet);
+  // 0.12.0-record.3 (L): one Back on phones — the toolbar's Back (it guards unsaved edits and knows the record's list) is
+  // kept; a shell that reads `ShellOwnBackContext` (AppShell) leaves its own phone Back out while this page has one.
+  useShellOwnBack(!!back);
   return (
-    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page>
+    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page
+      data-record-back={back ? "" : undefined}>
       {banner}
       <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
         details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />

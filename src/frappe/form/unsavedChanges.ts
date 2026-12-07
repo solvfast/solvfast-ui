@@ -17,6 +17,7 @@
  */
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";
+import { addLeaveGuard } from "../../navigation/leaveGuard";
 
 export interface UnsavedChangesBlockerOptions {
   /** The prompt (default: the translated `formLeaveUnsaved`). */
@@ -51,4 +52,72 @@ export function useUnsavedChangesBlocker(dirty: boolean, opts: UnsavedChangesBlo
     return typeof window !== "undefined" && typeof window.confirm === "function" ? window.confirm(message) : false;
   }, [dirty, ask, message]);
   return { dirty, confirmLeave, message };
+}
+
+export interface UnsavedChangesDialogOptions {
+  /** "Save and leave": save, resolve true when it succeeded (the page then leaves). Without it the dialog offers Keep
+   *  editing / Discard only. */
+  onSave?: () => Promise<boolean>;
+  /** Ask before a navigation through the package's NavigationAdapter (`useNavigation()`, `useBackAction()`, the shell)
+   *  while dirty. Default true. */
+  guardNavigation?: boolean;
+}
+
+export interface UnsavedChangesDialogApi {
+  dirty: boolean;
+  /** Leave (`proceed`) now when nothing is unsaved, else after the user answers the DS dialog (Discard, or a successful
+   *  Save and leave). */
+  requestLeave: (proceed: () => void) => void;
+  /** The dialog's props: render `<UnsavedChangesDialog {...dialogProps} />` (open only while asking). */
+  dialogProps: { open: boolean; saving: boolean; onSave: () => void; onDiscard: () => void; onStay: () => void; canSave: boolean };
+}
+
+/**
+ * 0.12.0-record.3 (D): leaving a dirty page with the DS-styled `UnsavedChangesDialog` (Keep editing / Discard / Save and
+ * leave) instead of the native confirm — for the page's own Back (`requestLeave`) and, while dirty, every navigation
+ * through the NavigationAdapter (a leave guard). The browser's reload / tab close keeps its native prompt (beforeunload:
+ * browsers allow nothing else). Async, so a router's synchronous blocker uses `useUnsavedChangesBlocker` instead.
+ */
+export function useUnsavedChangesDialog(dirty: boolean, opts: UnsavedChangesDialogOptions = {}): UnsavedChangesDialogApi {
+  const [pending, setPending] = React.useState<(() => void) | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const dirtyRef = React.useRef(dirty);
+  dirtyRef.current = dirty;
+  const onSaveRef = React.useRef(opts.onSave);
+  onSaveRef.current = opts.onSave;
+  const requestLeave = React.useCallback((proceed: () => void) => {
+    if (!dirtyRef.current) { proceed(); return; }
+    setPending(() => proceed);
+  }, []);
+  const guard = opts.guardNavigation !== false;
+  React.useEffect(() => {
+    if (!guard || !dirty) return;
+    return addLeaveGuard((proceed) => {
+      if (!dirtyRef.current) return true;
+      setPending(() => proceed);
+      return false;
+    });
+  }, [guard, dirty]);
+  const leave = (go: (() => void) | null) => { setPending(null); go?.(); };
+  return {
+    dirty,
+    requestLeave,
+    dialogProps: {
+      open: pending !== null,
+      saving,
+      canSave: !!opts.onSave,
+      onStay: () => setPending(null),
+      onDiscard: () => { dirtyRef.current = false; leave(pending); },
+      onSave: () => {
+        const save = onSaveRef.current;
+        if (!save) return;
+        const go = pending;
+        setSaving(true);
+        void save().then((ok) => {
+          setSaving(false);
+          if (ok) { dirtyRef.current = false; leave(go); } else setPending(null);
+        }, () => { setSaving(false); setPending(null); });
+      },
+    },
+  };
 }
