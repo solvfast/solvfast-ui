@@ -135,7 +135,7 @@ describe("RecordQuickAction / RecordQuickActionMenu", () => {
     ]} />);
     const t = screen.getByRole("button", { name: "Meeting" });
     expect(has(t, "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-colors border border-border/70 bg-card/60 text-foreground/80")).toBe(true);
-    expect(t.querySelectorAll("svg")[1].getAttribute("class")).toContain("h-3 w-3 opacity-60");
+    expect(t.querySelectorAll("svg")[1].getAttribute("class")).toContain("size-4 opacity-60"); // 0.12 icon standard: was `h-3 w-3`, which Button drew at 16 px — same glyph, explicit spelling
     fireEvent.pointerDown(t, { button: 0, ctrlKey: false }); fireEvent.keyDown(t, { key: "Enter" });
     const item = screen.getByRole("menuitem", { name: "Schedule meeting" });
     expect(item.querySelector("svg")?.getAttribute("class")).toContain("text-brand-violet");

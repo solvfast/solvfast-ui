@@ -181,7 +181,8 @@ describe("RP F-8: RecordHeaderCard existing output is unchanged", () => {
     it(name, () => {
       const { container } = wrap(ui(), lang);
       // 0.12 icon standard: the Button's deliberate class changes are mapped back (tests/helpers/icon-standard.ts)
-      expect(undoIconStandard(container.innerHTML)).toMatchSnapshot();
+      // + RecordQuickAction's icon: `h-3.5 w-3.5` → `size-4` (Button drew it at 16 px before and after; spelling only)
+      expect(undoIconStandard(container.innerHTML, [['lucide-phone-call h-3.5 w-3.5"', 'lucide-phone-call size-4"']])).toMatchSnapshot();
     });
   }
 });
