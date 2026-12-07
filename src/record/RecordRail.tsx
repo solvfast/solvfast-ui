@@ -44,7 +44,8 @@ export interface RecordRailCardProps {
   action?: React.ReactNode;
   /** Accent border classes, e.g. `"border-cyan-500/20 hover:border-cyan-500/40"`. Default: primary. */
   accent?: string;
-  /** Grip props from a sortable list; the grip shows on hover either way. */
+  /** Grip props from a sortable list. 0.12.0: the hover grip is drawn only with a handle (a rail without reordering
+   *  shows none; its slot keeps the header's alignment). */
   dragHandle?: RecordRailDragHandle;
   dragLabel?: string;
   /** The grip glyph (default GripVertical). Hosts on another lucide-react version pass theirs to keep their glyphs. */
@@ -55,7 +56,7 @@ export interface RecordRailCardProps {
   cardId?: string;
 }
 
-/** One rail card: a hover grip, the icon, the uppercase title and an end action; the body is the caller's rows. */
+/** One rail card: a hover grip (with `dragHandle`), the icon, the uppercase title and an end action; the body is the caller's rows. */
 export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, dragLabel, gripIcon: Grip = GripVertical, className, children, cardId }: RecordRailCardProps) {
   const { t } = useLocale();
   const { className: gripClass, style: gripStyle, ...grip } = dragHandle ?? {};
@@ -63,17 +64,24 @@ export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, 
     <div data-record-rail-card="" data-rail-card={cardId} className={cn(recordRailCardClass(accent), className)}>
       <div className="flex items-center justify-between gap-2">
         <h4 className="min-w-0 text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 text-foreground">
-          <span
-            {...grip}
-            className={cn(
-              "inline-flex items-center justify-center h-5 w-4 shrink-0 rounded text-muted-foreground/40 hover:text-foreground hover:bg-muted/60 opacity-0 group-hover:opacity-100 transition-opacity",
-              gripClass,
-            )}
-            style={gripStyle}
-            title={dragLabel ?? t("rrDragToReorder")}
-          >
-            <Grip className="h-3.5 w-3.5" />
-          </span>
+          {dragHandle ? (
+            <span
+              {...grip}
+              data-rail-grip=""
+              className={cn(
+                "inline-flex items-center justify-center h-5 w-4 shrink-0 rounded text-muted-foreground/40 hover:text-foreground hover:bg-muted/60 opacity-0 group-hover:opacity-100 transition-opacity",
+                gripClass,
+              )}
+              style={gripStyle}
+              title={dragLabel ?? t("rrDragToReorder")}
+            >
+              <Grip className="h-3.5 w-3.5" />
+            </span>
+          ) : (
+            // 0.12.0: no reordering → no hover grip ("Drag to reorder" would be untrue); the slot keeps its width so the
+            // header (icon, title) sits exactly where it did
+            <span aria-hidden data-rail-grip-space="" className="inline-block h-5 w-4 shrink-0" />
+          )}
           <Icon className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{title}</span>
         </h4>

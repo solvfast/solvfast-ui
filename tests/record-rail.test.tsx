@@ -29,7 +29,7 @@ describe("RecordRail — exports", () => {
 
 describe("RecordRailCard — the CRM SidebarCard", () => {
   it("draws the CRM card: surface classes, uppercase header, hover grip, icon, title, action", () => {
-    const { container } = wrap(<RecordRailCard title="Contacts (3)" icon={User} accent="border-cyan-500/20 hover:border-cyan-500/40" action={<button>+</button>}><p>rows</p></RecordRailCard>);
+    const { container } = wrap(<RecordRailCard title="Contacts (3)" icon={User} accent="border-cyan-500/20 hover:border-cyan-500/40" action={<button>+</button>} dragHandle={{}}><p>rows</p></RecordRailCard>);
     const card = container.querySelector("[data-record-rail-card]");
     // the CRM's SidebarCard string + the accent (the CRM's DS look turns `.bg-card.rounded-xl` into the glass pane)
     expect(hasAll(card, "group rounded-xl border bg-card p-4 space-y-3 shadow-sm hover:shadow-md transition-shadow border-cyan-500/20 hover:border-cyan-500/40")).toBe(true);
@@ -47,6 +47,22 @@ describe("RecordRailCard — the CRM SidebarCard", () => {
     const { container } = wrap(<RecordRailCard title="X" icon={User} />);
     expect(hasAll(container.querySelector("[data-record-rail-card]"), "border-primary/20 hover:border-primary/40")).toBe(true);
     expect(recordRailCardClass("border-teal-500/20", false)).toBe("group rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow border-teal-500/20");
+  });
+
+  it("0.12.0: no dragHandle (a rail without reordering) → no hover grip, no 'Drag to reorder'; the slot keeps the header's alignment", () => {
+    const { container } = wrap(<RecordRailCard title="Lifecycle" icon={User} />);
+    const h4 = container.querySelector("h4")!;
+    expect(h4.querySelector("[data-rail-grip]")).toBeNull();
+    expect(h4.querySelector("[title]")).toBeNull();
+    expect(h4.querySelector("svg.lucide-grip-vertical, [class*='grip']")).toBeNull();
+    const space = h4.querySelector("[data-rail-grip-space]")!;
+    expect(space.getAttribute("aria-hidden")).toBe("true");
+    expect(hasAll(space, "h-5 w-4 shrink-0")).toBe(true);
+    expect(screen.queryByTitle("Drag to reorder")).toBeNull();
+    // with a handle (a sortable rail): the grip is there, as before
+    const { container: c2 } = wrap(<RecordRailCard title="Contacts" icon={User} dragHandle={{ draggable: true }} />);
+    expect(c2.querySelector("[data-rail-grip]")?.getAttribute("title")).toBe("Drag to reorder");
+    expect(c2.querySelector("[data-rail-grip-space]")).toBeNull();
   });
 
   it("spreads drag-handle props on the grip", () => {
@@ -255,7 +271,7 @@ describe("RecordRail modules", () => {
     const G = (name: string) => function Glyph({ className }: { className?: string }) { return <svg data-glyph={name} className={className} />; };
     const { container } = wrap(<>
       <RecordRailCustomize options={[{ id: "a", label: "A" }]} visible={new Set(["a"])} onToggle={() => {}} icon={G("settings")} />
-      <RecordRailSection title="C" icon={User} spec={{ kind: "multi", count: 1, onAdd: () => {} }} icons={{ add: G("plus") }} gripIcon={G("grip")}>x</RecordRailSection>
+      <RecordRailSection title="C" icon={User} spec={{ kind: "multi", count: 1, onAdd: () => {} }} icons={{ add: G("plus") }} gripIcon={G("grip")} dragHandle={{}}>x</RecordRailSection>
       <RecordRailAssignment team={{ label: "Team", value: "R" }} autoAssign={{ label: "Auto", onClick: () => {} }} icons={{ team: G("team"), autoAssign: G("auto") }}>a</RecordRailAssignment>
       <RecordRailTasks title="T" emptyLabel="-" openLabel="Open" openIcon={G("open")} tasks={[{ id: "1", title: "t", onOpen: () => {} }]} />
       <RecordRailArticles articles={[{ id: "a", title: "A" }]} onOpen={() => {}} icons={{ header: G("book"), row: G("file"), chevron: G("chev") }} />
