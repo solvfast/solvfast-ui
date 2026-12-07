@@ -4,7 +4,7 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
-## 0.12.0-record.3
+## 0.12.0-record.3 — complete experience by default (local RC, not published)
 
 ### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)
 
@@ -103,7 +103,6 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **Fix — AppSwitcher**: a plain click on an app row navigates again (`onNavigate`); Radix skipped the item's `onSelect`
   because the link's `onClick` had already prevented the default. Modified / middle clicks stay the browser's.
 
-## 0.12.0-record.3 — complete experience by default (local RC, not published)
 
 ### List (default changes — read these before upgrading)
 
