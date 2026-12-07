@@ -265,6 +265,13 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    * controls are the same ones, only placed elsewhere.
    */
   toolbarContainer?: HTMLElement | null;
+  /**
+   * 0.12.0-record.3 (B): with `sectionEdit` (each section's own Edit), one Save in the toolbar while any section is open or
+   * the record is not saved — the SAME save as a section's Save (`runHeld` → the form's one save pipeline; Ctrl/⌘+S
+   * unchanged). The open section's header then keeps Cancel only (no second Save). Default: on in a record frame
+   * (`toolbarContainer` given — FrappeRecordPage / SayrRecordPage), off otherwise; `false`: the section's own Save (record.2).
+   */
+  toolbarSave?: boolean;
 }
 
 /** What a `header` render function receives. */
@@ -578,6 +585,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const recordScope = sectionEdit && props.editScope === "record";
   // editScope "section" (the default): each section has its own Save and "Not saved" in its header; the toolbar has none.
   const ownSave = sectionEdit && !recordScope;
+  // 0.12.0-record.3 (B): the section's Save moves to the toolbar (one visible Save, the same pipeline)
+  const toolbarSave = ownSave && (props.toolbarSave ?? props.toolbarContainer !== undefined);
   const sectionOf = React.useMemo(() => {
     const m = new Map<string, string>();
     for (const tab of layout.tabs) for (const sec of tab.sections) for (const f of sectionFields(sec)) m.set(f.fieldname, sec.key);
@@ -1078,10 +1087,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         </Button>
         {/* Clickable while nothing changed (a click blurs the field being typed in, which commits its value): with no
             change it just closes the section, with one it saves — only this section is open, so only its changes. */}
-        <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
-          onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
-          {actionLabel(sectionPrimary)}
-        </Button>
+        {toolbarSave ? null : (
+          <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
+            onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
+            {actionLabel(sectionPrimary)}
+          </Button>
+        )}
       </span>
     ) : (
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => openSection(sec.key)} data-section-edit={sec.key}
@@ -1293,10 +1304,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           )}
           </>}
           {primary && !(viewOnly && (primary === "Save" || primary === "Update")) && !(sectionEdit && primary === "Save" && !unsaved && !held)
-            && !(ownSave && (primary === "Save" || primary === "Update")) && (
+            && !(ownSave && (primary === "Save" || primary === "Update") && !(toolbarSave && (openKeys.size > 0 || unsaved))) && (
             <Button type="button" disabled={!!saving || (!held && actions.primaryDisabled) || (primary === "Amend" && !props.onAmend && !canAmend(meta))}
               title={!held && actions.primaryDisabled ? t("formAlreadyAmended") : undefined} loading={saving === primary}
-              data-primary-held={held ? "" : undefined} onClick={() => (held ? runHeld(held) : runPrimary(primary))}>
+              data-primary-held={held ? "" : undefined} data-page-save={toolbarSave && (primary === "Save" || primary === "Update") ? "" : undefined}
+              onClick={() => (held ? runHeld(held) : toolbarSave && openKeys.size > 0 ? runHeld(sectionPrimary) : runPrimary(primary))}>
               {actionLabel(primary)}
             </Button>
           )}

@@ -155,7 +155,7 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(container.querySelector('[data-section][aria-label="Details"] [data-read-row="summary"]')?.textContent).toContain("Fails on Chrome");
   });
 
-  it("RP.view.2 one section at a time, each with its own Save and Not saved in its header; switching with changes asks first", async () => {
+  it("RP.view.2 one section at a time, Not saved in its header and ONE Save (the toolbar's, record.3 B); switching with changes asks first", async () => {
     const dirty: boolean[] = [];
     const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: true, onDirtyChange: (d) => dirty.push(d) });
     const edits = await waitFor(() => {
@@ -166,15 +166,17 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     fireEvent.click(edits[0]);
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     expect(screen.queryByDisplayValue("Fails on Chrome")).toBeNull();
-    // Opening is not a change (A-3): the section's own Save shows (clickable); no Not saved, no onDirtyChange(true).
+    // Opening is not a change (A-3): the page's Save shows in the toolbar (clickable), the section keeps Cancel only;
+    // no Not saved, no onDirtyChange(true).
     const first = container.querySelectorAll("[data-section]")[0] as HTMLElement;
-    expect(first.querySelector("[data-section-save]")).not.toBeNull();
+    expect(first.querySelector("[data-section-save]")).toBeNull();
+    expect(container.querySelector("[data-page-save]")).not.toBeNull();
     expect(screen.queryByText("Not Saved")).toBeNull();
     expect(dirty.includes(true)).toBe(false);
     fireEvent.change(title, { target: { value: "Changed, then discarded" } });
     fireEvent.blur(title);
     expect(within(first).getByText("Not Saved")).toBeTruthy();
-    // No Save and no Not saved at the top: only in the section being edited.
+    // One Save (the toolbar's) and Not saved only in the section being edited.
     expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
     expect(screen.getAllByText("Not Saved")).toHaveLength(1);
     // Another section while this one has changes: Save / Discard / Keep editing. Discard puts this one back and opens it.

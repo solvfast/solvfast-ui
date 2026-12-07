@@ -15,6 +15,11 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Read cards (F): a Select's value reads through the translation (`__()`), as its dropdown does; stored values unchanged.
 - Record IDs (G): `#name` in `RecordHeaderCard` and `RecordRailRow`'s `recordId` are isolated left-to-right
   (`<bdi dir="ltr">`, `data-record-id` / `data-record-rail-id`), so RTL shows `#CON-0016`.
+- **Default change (B), page-level Save:** in a record frame (FrappeRecordPage / SayrRecordPage) the toolbar shows one
+  Save (`data-page-save`) while any section is open or the record is not saved — the same save as a section's Save
+  (FrappeForm's one pipeline; Ctrl/⌘+S unchanged); the open section keeps Cancel only. `toolbarSave={false}`
+  (FrappeForm / FrappeFormView, new) keeps the section's own Save (record.2). On phones the record toolbar row is sticky
+  (`data-record-toolbar-sticky`, under `--sf-shell-header-h`), so Save stays reachable in a long section.
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 

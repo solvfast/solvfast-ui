@@ -176,7 +176,11 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
   const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
   const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
-    <div className={cn(phone ? "flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)} data-sf-header={phone ? "record-toolbar" : undefined}>
+    // 0.12.0-record.3 (B): on phones the toolbar row stays in view while the page scrolls (Save / the actions reachable in a
+    // long section): sticky under the shell's header (`--sf-shell-header-h`, 0 without one); the surface is the CSS's
+    // (`[data-record-toolbar-sticky]`), the opaque fallback only keeps the scrolled content from showing through.
+    <div className={cn(phone ? "sticky top-[var(--sf-shell-header-h,0px)] z-20 flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5 bg-background/95 backdrop-blur" : "flex items-center justify-between", className)}
+      data-sf-header={phone ? "record-toolbar" : undefined} data-record-toolbar="" data-record-toolbar-sticky={phone ? "" : undefined}>
       {back ? (phone ? (
         <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
           <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
