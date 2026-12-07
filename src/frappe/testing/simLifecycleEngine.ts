@@ -20,7 +20,7 @@ import type { FixtureContext, FixtureHandler, FixtureStore } from "./fixtureTran
 import {
   OPEN_CHECKLIST_METHOD, RECORD_PAGE_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD, TYPE_PREVIEW_METHOD,
   type ChecklistData, type RecordPageData, type SlaTargetClock, type TypePreviewData,
-} from "../../sayr/recordPage";
+} from "../record/lifecycleCards/recordPage";
 
 export type SimSayrPhase = "open" | "on_hold" | "closed";
 

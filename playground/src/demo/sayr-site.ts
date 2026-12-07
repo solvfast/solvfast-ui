@@ -121,7 +121,7 @@ export interface SayrSiteOptions {
 }
 
 /** One fresh simulated Sayr site. `sla` picks the SLA clock the fake engine reports for RT-0001. 0.12.0-record.3: the engine is
- *  the package's doctype-agnostic `sayrHandlers` (src/frappe/testing/sayr.ts) over this demo's config — one engine, not two. */
+ *  the package's doctype-agnostic `sayrHandlers` (src/frappe/testing/simLifecycleEngine.ts) over this demo's config — one engine, not two. */
 export function createSayrSite(o: SayrSiteOptions = {}): SayrSite {
   const scenario = o.sla ?? "running";
   const following = new Set<string>(["khaled@example.com"]);

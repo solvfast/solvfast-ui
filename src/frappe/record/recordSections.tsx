@@ -33,8 +33,8 @@ import { parseFrappeTime } from "./timeline";
 import { FrappeRecordTasks, useRecordTasks, type FrappeRecordTasksProps } from "./FrappeRecordTasks";
 import { useFormatContext, useFrappeCapabilities } from "../FrappeProvider";
 import { useRefreshDoc } from "../hooks/useDoc";
-import { PlaybookBody, SayrLifecycleBody, SlaBody, useSayrCall, type SlaCountdownOptions } from "../../sayr/railCards";
-import { RECORD_PAGE_METHOD, type RecordPageData } from "../../sayr/recordPage";
+import { PlaybookBody, SayrLifecycleBody, SlaBody, useSayrCall, type SlaCountdownOptions } from "./lifecycleCards/railCards";
+import { RECORD_PAGE_METHOD, type RecordPageData } from "./lifecycleCards/recordPage";
 import { htmlToText } from "../../record/sanitize";
 
 /** The built-in sections' ids (the same ids SayrRecordPage's cards use). */

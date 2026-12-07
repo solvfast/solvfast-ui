@@ -17,7 +17,7 @@
  * the client's own parser (`toFrappeError`), exactly like the HTTP transport.
  */
 import { validateDocumentFields } from "./validateDoc";
-import { RECORD_PAGE_METHOD } from "../../sayr/recordPage";
+import { RECORD_PAGE_METHOD } from "../record/lifecycleCards/recordPage";
 import { toFrappeError, type FrappeCapabilities, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
 import type { DocTypeMeta, FixtureBackend, FrappeDoc, FrappeDocField, PermType, WorkflowInfo } from "../contract";
 import type { FrappeSession } from "../services/permissions";
