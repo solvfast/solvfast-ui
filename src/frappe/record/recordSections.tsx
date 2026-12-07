@@ -123,7 +123,8 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         id: "notes", label: label("notes", t("sbComments")), render: () => (
           <RecordRailCard cardId="notes" icon={MessageSquare} title={count ? `${label("notes", t("sbComments"))} (${count})` : label("notes", t("sbComments"))}>
             <div className="max-h-96 overflow-y-auto pe-1">
-              <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={readOnly} order="newest-first" {...commentsProps} />
+              {/* D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no comment box (fail closed) */}
+              <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={readOnly || !permitted(perms, "read")} order="newest-first" {...commentsProps} />
             </div>
           </RecordRailCard>
         ),

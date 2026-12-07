@@ -68,7 +68,7 @@ const WF: WorkflowInfo = {
   transitions: [{ state: "Open", action: "Close", next_state: "Closed", allowed: "System Manager" }],
 };
 
-type MountOpts = { submitted?: boolean; submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
+type MountOpts = { submitted?: boolean; submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; noRoles?: boolean; denied?: "disable" | "hide"; lang?: "en" | "ar"; ui?: React.ReactElement };
 function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
   const raw = createFixtureTransport({ meta: { Ticket: [o.submittable || o.submitted ? { ...TICKET, is_submittable: 1, permissions: PERMS.map((p) => ({ ...p, submit: p.write, cancel: p.write })) } : TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [o.submitted ? { ...doc, docstatus: 1 } : doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
     o.reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
@@ -80,11 +80,11 @@ function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
     return r as never;
   }) : raw;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const session = o.unknown ? { user: "someone@x.test" } : o.reader ? { user: "reader@x.test", roles: ["Reader"] } : { user: "Administrator", roles: ["System Manager"] };
+  const session = o.unknown || o.noRoles ? { user: "someone@x.test" } : o.reader ? { user: "reader@x.test", roles: ["Reader"] } : { user: "Administrator", roles: ["System Manager"] };
   const r = render(
     <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
       <QueryClientProvider client={qc}>
-        <FrappeProvider client={createFrappeClient({ transport })} session={session}>
+        <FrappeProvider client={createFrappeClient({ transport })} session={session} deniedControls={o.denied}>
           {o.ui ?? <FrappeRecordPage doctype="Ticket" name="TCK-1" onBack={() => {}} backLabel="Back to Tickets" {...props} />}
         </FrappeProvider>
       </QueryClientProvider>
@@ -326,6 +326,22 @@ describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a she
     await waitFor(() => expect(sheet.querySelector("[data-rail-card='attachments']")).toBeTruthy());
   });
 
+  it("FRP.phone.hit DS-1: the phone actions row (it scrolls sideways, so it clips) is at least 44 px tall, so the Details / ⋯ 44 × 44 hit areas fit in it even with only icon buttons; desktop has no such row", async () => {
+    width = 390;
+    await mount({}, { reader: true });
+    await waitFor(() => expect(document.querySelector("[data-record-aside-open]")).toBeTruthy());
+    const row = document.querySelector("[data-record-toolbar-actions]") as HTMLElement;
+    expect(row.contains(document.querySelector("[data-record-aside-open]"))).toBe(true);
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-11", "overflow-x-auto", "items-center"]));
+    // the icon-only controls carry the touch hook (44 × 44 ::after, inline margins inside the row)
+    expect((document.querySelector("[data-record-aside-open]") as HTMLElement).classList.contains("sf-icon-button")).toBe(true);
+    cleanup();
+    width = 1440;
+    await mount();
+    await ready();
+    expect(document.querySelector("[data-record-toolbar-actions]")).toBeNull();
+  });
+
   it("FRP.phone.2 tablet: the rail stacks under the form, no Details button", async () => {
     width = 800;
     await mount();
@@ -392,6 +408,57 @@ describe("FRP.perm — fail closed (allowed / known denied / unknown)", () => {
     const note = await waitFor(() => { const el = document.querySelector("[data-permissions='unknown']") as HTMLElement; expect(el).toBeTruthy(); return el; });
     expect(note.textContent).toBeTruthy();
     expect(buttons("Save")).toHaveLength(0);
+  });
+});
+
+describe("FRP.comment — D9: the History tab's comment box follows the rights (add_comment needs read)", () => {
+  const openHistory = async () => {
+    await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")).toBeTruthy());
+  };
+  const box = () => document.querySelector("[data-page-tab-panel] [data-sf-comment-box]") as HTMLElement | null;
+
+  it("FRP.comment.1 allowed (read known): the box is enabled, no reason", async () => {
+    await mount();
+    await ready();
+    await openHistory();
+    await waitFor(() => expect(box()?.querySelector("textarea")).toBeTruthy());
+    expect((box()!.querySelector("textarea") as HTMLTextAreaElement).disabled).toBe(false);
+    expect(box()!.hasAttribute("data-comment-denied")).toBe(false);
+    // the Reader role reads, so it may comment too (the server's rule)
+    cleanup();
+    await mount({}, { reader: true });
+    await openHistory();
+    await waitFor(() => expect((box()?.querySelector("textarea") as HTMLTextAreaElement | null)?.disabled).toBe(false));
+  });
+
+  it("FRP.comment.2 known denied (no read in docinfo.permissions): disabled with the reason; deniedControls=\"hide\": no box", async () => {
+    // a getdoc answer without docinfo.permissions is normalised to "nothing granted" (known): the record's rights refuse read
+    await mount({}, { unknown: true });
+    await openHistory();
+    await waitFor(() => expect(box()).toBeTruthy());
+    const ta = box()!.querySelector("textarea") as HTMLTextAreaElement;
+    expect(ta.disabled).toBe(true);
+    expect(ta.title).toBe("You don't have permission to comment on this record");
+    expect(box()!.querySelector("[data-comment-denied-reason]")?.textContent).toBe("You don't have permission to comment on this record");
+    expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
+    cleanup();
+    await mount({}, { unknown: true, denied: "hide" });
+    await openHistory();
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(box()).toBeNull();
+  });
+
+  it("FRP.comment.3 unknown (a workflow record, no roles in the session): no box (fail closed), and none in the rail's Comments", async () => {
+    await mount({}, { workflow: true, noRoles: true });
+    await openHistory();
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(box()).toBeNull();
+    await waitFor(() => expect(document.querySelector("[data-record-rail] [data-rail-card='notes']")).toBeTruthy());
+    expect(document.querySelector("[data-record-rail] [data-rail-card='notes'] [data-sf-comment-box]")).toBeNull();
   });
 });
 

@@ -42,6 +42,9 @@ export interface FrappeTimelineProps extends Pick<TimelineProps, "order" | "show
   activity?: "all" | "communications";
   /** Comment box: needs `read` on the document (add_comment checks read). Default true. */
   canComment?: boolean;
+  /** 0.12.0-record.2 (D9): with `canComment`, the box is shown DISABLED with this reason (rights known to refuse it; the
+   *  reason is its tooltip and a line under it). Default: none (the box is enabled). */
+  commentDisabledReason?: string;
   /** Roles: System Manager lets a user delete others’ comments — only together with `canDeleteComment`. */
   isSystemManager?: boolean;
   /** `can_delete("Comment")` from the user’s permissions. */
@@ -72,7 +75,7 @@ const pageLink = (anchor: string) => (typeof window === "undefined" ? `#${anchor
 
 /** The record’s activity, built from `docinfo` (docs 14 A8) with comment add / edit / delete and “load more communications”. */
 export function FrappeTimeline({
-  doc, user, docinfo, bundle, activity = "all", canComment = true, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
+  doc, user, docinfo, bundle, activity = "all", canComment = true, commentDisabledReason, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
   copyLinks = false, communicationHref, showDocumentEmail = true, ...rest
 }: FrappeTimelineProps) {
   const qc = useQueryClient();
@@ -143,7 +146,12 @@ export function FrappeTimeline({
   return (
     <div className="space-y-3">
       {/* P36b social: `data-sf-comment-box` is where the sidebar's comment counter goes (FrappeComments variant "count") */}
-      {canComment ? <div data-sf-comment-box=""><CommentComposer onSubmit={addComment} searchMentions={mentionSearch} labels={rest.composerLabels} /></div> : null}
+      {canComment ? (
+        <div data-sf-comment-box="" data-comment-denied={commentDisabledReason ? "" : undefined}>
+          <CommentComposer onSubmit={addComment} searchMentions={mentionSearch} labels={rest.composerLabels} disabled={!!commentDisabledReason} disabledReason={commentDisabledReason} />
+          {commentDisabledReason ? <p className="mt-1 text-xs text-muted-foreground" data-comment-denied-reason="">{commentDisabledReason}</p> : null}
+        </div>
+      ) : null}
       {documentEmail ? (
         <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-document-email="">
           <span>{fmt(t("hisDocumentEmail"), "")}</span>

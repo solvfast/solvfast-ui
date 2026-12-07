@@ -421,7 +421,8 @@ export function SayrRecordPage({
       )),
     notes: card("notes", StickyNote, docinfo?.comments?.length ? `${t("rpNotes")} (${docinfo.comments.length})` : t("rpNotes"), (
       <div className="max-h-96 overflow-y-auto pe-1">
-        <FrappeComments doctype={doctype} name={name} docinfo={docinfo} order="newest-first" labels={{ empty: t("rpNoNotes") }} />
+        {/* D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no note box (fail closed) */}
+        <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={!permitted(permissions, "read")} order="newest-first" labels={{ empty: t("rpNoNotes") }} />
       </div>
     )),
     attachments: card("attachments", Paperclip, t("rpAttachments"), (

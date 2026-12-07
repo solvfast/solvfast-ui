@@ -29,9 +29,10 @@ import { interpolate } from "../../fields/FieldShell";
 import { htmlToText } from "../../record/sanitize";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks/useDoc";
-import { usePermissions } from "../hooks/usePermissions";
+import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
+import { permitted } from "../services/permissions";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
@@ -177,6 +178,13 @@ export interface FrappeRecordFrameInternals {
   formClassName?: string;
 }
 
+/** D9: the record's comment box from the user's rights (`permitted` / `known`) and the deniedControls policy. */
+function commentGate(rights: PermissionsResult, denied: DeniedControls, reason: string): { show: boolean; reason?: string } {
+  if (permitted(rights, "read")) return { show: true };
+  if (rights.known && denied === "disable") return { show: true, reason };
+  return { show: false };
+}
+
 const noTabBreaks = (df: { fieldtype: string }) => df.fieldtype !== "Tab Break";
 const isNewName = (name?: string) => !name || name.startsWith("new-");
 
@@ -210,6 +218,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const headerOpts: HeaderBuildArgs = { doctype, doc, bundle: meta.data, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor };
   useShellCrumb(doc ? buildHeader(headerOpts, t, services.translate).title : undefined);
 
+  // D9 (0.12.0-record.2): the History tab's comment box follows the user's rights — Frappe's add_comment needs `read` on the
+  // document (desk/form/utils.py: check_permission()). Known and allowed → enabled; known and refused → disabled with the
+  // reason (the provider's deniedControls "hide": not drawn); unknown / loading → not drawn (fail closed). The server
+  // still decides.
+  const deniedControls = useDeniedControls();
+  const comment = commentGate(permissions, deniedControls, t("rpNoCommentRight"));
+
   // page tabs: About (the form) · History (the timeline) · the app's
   const [ownTab, setOwnTab] = React.useState("about");
   const openTab = pageTab ?? ownTab;
@@ -230,7 +245,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       listProps={{ "data-page-tabs": "" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
   const pageTabPanel = !pageTabBar || openTab === "about" ? undefined : openTab === "history" ? (
-    doc && session?.user ? <FrappeTimeline doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} /> : <Skeleton className="h-32" />
+    doc && session?.user ? <FrappeTimeline doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
   ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
 
   // the rail
