@@ -32,7 +32,7 @@ const COLS: ColumnDef<Row>[] = [
   { key: "title", label: "Title" }, { key: "amount", label: "Amount", fieldtype: "Currency", currency: (r) => r.cur }, { key: "qty", label: "Qty", fieldtype: "Int" },
 ];
 
-describe("B-26 sort selector (Core props; off by default)", () => {
+describe("B-26 sort selector (Core props; on by default since record.3)", () => {
   it("options independent of the visible columns, a direction button named with the direction, no Clear when not clearable", async () => {
     const changes: unknown[] = [];
     wrap(<ListView<Row> rows={ROWS} columns={COLS} rowKey={(r) => r.id} storage={null} onStateChange={(st) => changes.push(st)}
@@ -50,8 +50,11 @@ describe("B-26 sort selector (Core props; off by default)", () => {
     await screen.findAllByRole("menuitem");
     expect(screen.queryByRole("menuitem", { name: en.clearSort })).toBeNull();
   });
-  it("NEGATIVE: by default the list has no Sort-by menu (header sorting only); the 0.6 menu keeps Clear", () => {
-    wrap(<ListView<Row> rows={ROWS} columns={COLS} rowKey={(r) => r.id} storage={null} />);
+  it("record.3: the Sort-by menu is on by default; controls.sortMenu=false gives header sorting only", () => {
+    const { unmount } = wrap(<ListView<Row> rows={ROWS} columns={COLS} rowKey={(r) => r.id} storage={null} />);
+    expect(screen.getByRole("button", { name: /Sort by/ })).toBeTruthy();
+    unmount();
+    wrap(<ListView<Row> rows={ROWS} columns={COLS} rowKey={(r) => r.id} storage={null} controls={{ sortMenu: false }} />);
     expect(screen.queryByRole("button", { name: /Sort by/ })).toBeNull();
   });
   it("sortOptionsFromMeta: Desk's order — Last Updated, sort field, title field, ID, Created On, Index, then bold / mandatory / in-list fields", () => {
