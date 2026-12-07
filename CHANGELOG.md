@@ -4,7 +4,63 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
-## [Unreleased]
+## 0.12.0-record.1 — the record experience: one record page on generic data, Frappe and Sayr (local RC, not published)
+
+One `RecordPage` frame for a record, with three bindings: generic data (Core parts), `FrappeRecordPage`
+(`@solvfast/ui/frappe`) and `SayrRecordPage` / `SayrNewRecordPage` (`@solvfast/ui/sayr`). `FrappeForm` /
+`FrappeFormView` + `FrappeFormSidebar` stay as the specialised Desk-style form. The guides:
+[record-page.md](docs/guides/record-page.md), [new-app.md §6](docs/guides/new-app.md),
+[sayr-record-page.md](docs/guides/sayr-record-page.md).
+
+### Default changes (read these before upgrading)
+
+- **`SayrRecordPage` surface is glass by default** (`surface="plain"` restores the flat page).
+- **Sayr cards by default**: `SayrRecordPage` draws its rail as the canonical `RecordRail` cards (`railStyle="crm"`);
+  `railStyle="sayr"` keeps the previous Sayr rail.
+- **`SayrNewRecordPage` uses the canonical (CRM-style) rail cards by default** (`railStyle="crm"`; `"sayr"` kept).
+- **New-record rail in a Details sheet on phones**: below 768 px the new-record page (Sayr and
+  `FrappeNewFamilyRecord layout="record"`) puts the rail behind the toolbar's Details button, as saved records do.
+- **Customize order of rail extras**: `composeRecordSections` keeps several extras placed after one id in the order
+  given (previously they came out in reverse order).
+- **An icon's size inside `Button` / menu items is now respected** (zero-specificity 16 px default; see P0 below).
+
+### No removals
+
+Nothing is removed or renamed in this release. Every 0.12.0-dev export, prop and default not listed above behaves as
+before; deprecated props (e.g. `lifecycleHref`) are still accepted.
+
+### Record page (P1)
+
+- **`FrappeRecordPage`** + `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`: a Frappe
+  document on the frame — header card with the docstatus / workflow state drawn once (`stateInHeader="all"`), rail
+  sections (assignment, attachments, tags, share, workflow, connections …) with Customize (`sections`, `customize`,
+  `railStorageKey`), Submit / Cancel / Amend and Frappe Workflow actions; a read-only workflow rail without
+  `get_transitions`. Fails closed: unknown rights → no change control.
+- **`SayrRecordPage`** re-hosted on the same frame (one toolbar, canonical rail); the rail's write / share controls
+  need rights known to allow them (fail closed).
+- **`FrappeFormView`** (additive): `toolbarContainer`, `sectionStyle="card"`, `phoneAside="sheet"`, header ctx `doc`
+  and `notSaved`.
+- **Record core**: `RecordRail` hidden set (unknown ids kept, late sections visible, key re-read),
+  `composeRecordSections`, `RecordPage` keeps the rail mounted across the phone breakpoint, controlled Details sheet.
+- **`FrappeNewFamilyRecord layout="record"`** is hosted on `RecordPage` (`surface` prop, plain by default).
+- **One ⋯ on phones**: the record menu lists the toolbar's overflow actions (`menuTakesOverflow`).
+
+### Showcase and documentation (P2)
+
+- One canonical **Record Page** demo (`#ref-record`) with a Binding switch Generic | Frappe | Sayr on the same frame,
+  and controls for profile, rights (known / unknown), record state, lifecycle / workflow / SLA states, rail sections +
+  Customize, data states, viewport, language and theme. `#record-page-generic`, `#record-page-frappe` and
+  `#record-page-sayr` open it with that binding.
+- The Desk-style examples moved to Component Library › **Desk-style form (specialised)** (`#desk-form`, alias
+  `#desk-style-form`), including `FrappeFormView phoneAside="sheet"`; the form sidebar page (`#frappe-form-sidebar`)
+  moved with them. Every earlier Showcase address still opens.
+- Docs: the canonical path in the README, ARCHITECTURE, FRAPPE, the component and guide pages; an "Icon sizes and touch
+  targets" section.
+- **Fixes**:
+  - `FrappeRecordPage` on phones: while a workflow record has unsaved edits, the workflow Actions (which cannot run
+    until it is saved) leave the toolbar row, so Back · Details · Save · ⋯ fit 360 / 390 px in en and ar.
+  - `RecordRailCard` shows the hover drag grip only when it has a `dragHandle`; rails that cannot be reordered no
+    longer offer "Drag to reorder".
 
 ### Icon sizing and touch-target standard (P0)
 
@@ -25,8 +81,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
     - `<Button><X className="h-3.5 w-3.5" /></Button>` → `<X className="size-4" />`;
     - also the `icon` you pass to `RecordMenu` items, header actions and `RecordQuickAction`-like pills.
   - Lucide's `size={14}` prop still renders 16 px inside these controls, as before: an attribute loses to CSS.
-  - Every package call site was converted (render-identical), except 14 in files the record-page work owns, which are
-    listed for that change.
+  - Every package call site was converted (render-identical), including the record files.
 - **Touch (coarse pointer)**: icon-only controls carry the `sf-icon-button` hook. Button `size="icon"` / `"icon-sm"` set
   it; so do LikeToggle, the LinkInput open / clear adornments and the AttachmentList remove.
   - A hooked control no longer grows to 44 px. It keeps its visible size (40 / 32 / 28 px) and gets an invisible
