@@ -296,7 +296,7 @@ describe("FRP.phone — Back · Details · actions (⋯ last); the rail in a she
     fireEvent.blur(screen.getByLabelText(/Subject/));
     // desktop: unchanged — the Actions stay in the toolbar
     await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeTruthy());
-    expect(screen.getAllByRole("button", { name: /^Actions/ }).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Actions/ }).length).toBeGreaterThan(0));
   });
   it("FRP.phone.dirty2 phone, no workflow: an edit says Not saved in the header (not the toolbar row), Save is in the toolbar", async () => {
     width = 390;
