@@ -80,7 +80,7 @@ export function railLabel(card: SayrRailCardId, t: T): string {
 }
 
 export function CustomizeSections({ hidden, onToggle, extra = [] }: {
-  hidden: Set<string>; onToggle: (card: string) => void; extra?: readonly RecordRailExtraCard[];
+  hidden: ReadonlySet<string>; onToggle: (card: string) => void; extra?: readonly RecordRailExtraCard[];
 }) {
   const { t } = useLocale();
   const label = (card: string) => extra.find((c) => c.id === card)?.label ?? railLabel(card as SayrRailCardId, t);

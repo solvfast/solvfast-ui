@@ -546,20 +546,30 @@ describe("RP.sayrLabels — the fields Sayr adds to a lifecycle DocType, on a si
   });
 });
 
-describe("RP.surface — opt-in glass surfaces (0.10.0)", () => {
-  const BEFORE = "grid grid-cols-1 items-start gap-5 lg:grid-cols-4"; // the root's classes up to 0.10.0-rc.5
-  it("RP.surface.1 default (no surface): the page root is exactly as before — no glass class, no data-surface", async () => {
+describe("RP.surface — glass surfaces (0.10.0 opt-in; 0.12.0: the default)", () => {
+  // 0.12.0 (P1 record foundation): a LISTED default change — the page is the canonical record page, glass by default.
+  // Up to 0.11 the default was "plain" and the root's classes were exactly "grid grid-cols-1 items-start gap-5 lg:grid-cols-4";
+  // `surface="plain"` (and `railStyle="sayr"`, the 0.11 rail kept for one release) still give no glass class.
+  it("RP.surface.1 default (no surface): the canonical glass page — sf-record-page, data-surface=glass, the canonical rail", async () => {
     const { container } = mount(PAGE());
     const root = await waitFor(() => { const r = container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
-    expect(root.className).toBe(BEFORE);
-    expect(root.hasAttribute("data-surface")).toBe(false);
-    expect(container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    expect(root.hasAttribute("data-record-page")).toBe(true);
+    expect(root.classList.contains("sf-record-page")).toBe(true);
+    expect(root.classList.contains("sf-sayr-record-glass")).toBe(false);
+    expect(root.getAttribute("data-surface")).toBe("glass");
+    expect(root.getAttribute("data-rail-style")).toBe("crm");
   });
-  it("RP.surface.2 surface=\"plain\" is the default; surface=\"glass\" adds the record page's glass surfaces", async () => {
+  it("RP.surface.2 surface=\"plain\" gives no glass class; railStyle=\"sayr\" keeps the 0.11 default (plain) and its glass (sf-sayr-record-glass)", async () => {
     const plain = mount(PAGE(), "en", [], undefined, { surface: "plain" });
-    await waitFor(() => expect(plain.container.querySelector("[data-sayr-record-page]")?.className).toBe(BEFORE));
+    const p = await waitFor(() => { const r = plain.container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
+    expect(plain.container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    expect(p.hasAttribute("data-surface")).toBe(false);
     cleanup();
-    const glass = mount(PAGE(), "en", [], undefined, { surface: "glass", viewFirst: true });
+    const legacy = mount(PAGE(), "en", [], undefined, { railStyle: "sayr" });
+    await waitFor(() => expect(legacy.container.querySelector("[data-sayr-record-page]")).toBeTruthy());
+    expect(legacy.container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    cleanup();
+    const glass = mount(PAGE(), "en", [], undefined, { railStyle: "sayr", surface: "glass", viewFirst: true });
     const root = await waitFor(() => { const r = glass.container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
     expect(root.classList.contains("sf-record-page")).toBe(true);
     expect(root.classList.contains("sf-sayr-record-glass")).toBe(true);
@@ -724,3 +734,64 @@ describe("RP.finder — Not sure? Find the right type", () => {
   });
 });
 
+
+describe("RP.store — 0.12.0: the hidden cards saved before carry over (canonical rail and railStyle=\"sayr\")", () => {
+  const KEY = "sf-record-rail:Ticket Bug"; // the key 0.11 wrote (railStorageKeyOf), a JSON array of hidden ids
+  const shown = (c: HTMLElement) => [...c.querySelectorAll("[data-rail-card]")].map((x) => x.getAttribute("data-rail-card"));
+  for (const railStyle of ["crm", "sayr"] as const) {
+    it(`RP.store.a (${railStyle}) a hidden set saved by 0.11 is honoured; Lifecycle stays (pinned)`, async () => {
+      window.localStorage.setItem(KEY, JSON.stringify(["sla", "tasks"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='attachments']")).toBeTruthy());
+      expect(shown(container)).toEqual(["lifecycle", "assignment", "playbook", "notes", "attachments"]);
+    });
+    it(`RP.store.b (${railStyle}) an id of a card not shown now is kept through a toggle; a card never hidden shows`, async () => {
+      window.localStorage.setItem(KEY, JSON.stringify(["contact", "sla"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='notes']") as HTMLElement));
+      await waitFor(() => expect(container.querySelector("[data-rail-card='notes']")).toBeNull());
+      expect(new Set(JSON.parse(window.localStorage.getItem(KEY)!))).toEqual(new Set(["contact", "sla", "notes"]));
+      cleanup();
+      // the app card appears later: still hidden (its choice kept); a new card (not in the set) is visible
+      const contact: RecordRailExtraCard = { id: "contact", label: "Contact", icon: User, render: () => <p>c</p> };
+      const org: RecordRailExtraCard = { id: "org", label: "Organization", icon: User, render: () => <p>Org card</p> };
+      const again = mount(PAGE(), "en", [], [contact, org], { railStyle });
+      await waitFor(() => expect(screen.getByText("Org card")).toBeTruthy());
+      expect(again.container.querySelector("[data-rail-card='contact']")).toBeNull();
+    });
+    it(`RP.store.c (${railStyle}) railStorageKey is the full key (not prefixed again); the two rail styles share the choice`, async () => {
+      window.localStorage.setItem("my-rail", JSON.stringify(["playbook"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle, railStorageKey: "my-rail" });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+      expect(container.querySelector("[data-rail-card='playbook']")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+      await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeNull());
+      expect(window.localStorage.getItem("sf-record-rail:my-rail")).toBeNull();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+      cleanup();
+      const other = mount(PAGE(), "en", [], undefined, { railStyle: railStyle === "crm" ? "sayr" : "crm", railStorageKey: "my-rail" });
+      await waitFor(() => expect(other.container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      expect(other.container.querySelector("[data-rail-card='sla']")).toBeNull();
+      expect(other.container.querySelector("[data-rail-card='playbook']")).toBeNull();
+    });
+  }
+});
+
+describe("RP.frame — 0.12.0: one page (the canonical frame), nothing drawn twice", () => {
+  it("RP.frame.1 one header card, one Back, one Save, one ⋯ menu; the form's toolbar is in the page toolbar; the rail in an aside", async () => {
+    const { container } = mount(PAGE());
+    await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-form-toolbar='frame']")).toBeTruthy());
+    expect(container.querySelectorAll("[data-record-header]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-record-page]")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Back/ })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: "Save" }).length).toBeLessThanOrEqual(1);
+    expect(container.querySelectorAll("[data-record-toolbar-target] [data-form-toolbar='frame']")).toHaveLength(1);
+    const aside = container.querySelector("[data-rail-card='sla']")!.closest("aside") as HTMLElement;
+    expect(aside.getAttribute("aria-label")).toBe("Visible sections");
+    expect(aside.querySelector("[data-rail-footer]")).toBeTruthy();
+  });
+});

@@ -7,36 +7,38 @@
  * Reads Sayr's `record_page` (header, lifecycle, SLA, the assign comment, the record's ToDos) in one call; assignment,
  * comments and attachments are Frappe's own (docinfo). A next action runs Sayr's `execute_transition`, then the form
  * is read again.
+ *
+ * 0.12.0 (P1 record foundation, D1/D3): the page is the Frappe binding of the canonical record page (`FrappeRecordFrame`,
+ * as `FrappeRecordPage`): one toolbar (Back, then the form's own controls drawn into it), the rail in a Details sheet on
+ * phones (kept mounted across the breakpoint), the sections as cards (`sectionStyle="card"`) and the canonical rail
+ * (`railStyle="crm"`). Every prop, card id, selector and saved choice of 0.11 is kept.
  */
 import { safeErrorText } from "../frappe/feedback/FrappeErrorState";
 import * as React from "react";
 import {
-  ArrowLeft, ArrowRight, BellRing, CheckSquare, Eye, FileText, GitBranch, Heart, History, ListChecks, Paperclip, Share2, ShieldCheck, Tag,
-  StickyNote, Timer, UsersRound,
+  BellRing, CheckSquare, Eye, GitBranch, Heart, ListChecks, Paperclip, Share2, ShieldCheck, Tag, StickyNote, Timer,
 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { relativeTime } from "../lib/relative-time";
 import { Badge } from "../primitives/badge";
-import { Button } from "../primitives/button";
 import { Card } from "../primitives/card";
 import { Skeleton } from "../primitives/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { LifecycleRail, type LifecycleRailNext } from "../record/LifecycleRail";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lifecycleModel";
-import { useShellCrumb } from "../primitives/shell-crumb";
-import { fmt, initials } from "../record/format";
-import { RecordHeaderCard } from "../record/RecordHeaderCard";
+import { fmt } from "../record/format";
+import { RecordHeaderCard, type RecordHeaderCardProps } from "../record/RecordHeaderCard";
+import { RecordRail, RecordRailCard, RecordRailFooter, useRecordRailHidden } from "../record/RecordRail";
 import { PlaybookChecklist, SlaCountdown, slaDue, slaTiming, useTicker } from "./presentational";
-import { RecordAsideButton, RecordAsideSheet, type RecordPageSurface } from "../record/RecordPage";
+import type { RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
-import { BackButton } from "../primitives/header-actions";
 import { visitedLifecyclePath } from "../record/lifecycle";
 import { htmlToText } from "../record/sanitize";
 import { useLocale } from "../theme/ThemeProvider";
-import type { FrappeDoc, FrappeDocField } from "../frappe/contract";
-import { FrappeForm, type FrappeFormProps } from "../frappe/form/FrappeForm";
-import { FrappeFormServices, useFormServices, type FormServices } from "../frappe/form/services";
+import type { FrappeDoc } from "../frappe/contract";
+import type { FrappeFormProps } from "../frappe/form/FrappeForm";
+import { FrappeRecordFrame } from "../frappe/record/FrappeRecordPage";
+import { useFormServices, type FormServices } from "../frappe/form/services";
 import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
 import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
 import { useFrappeMessages } from "../frappe/feedback/messages";
@@ -45,7 +47,6 @@ import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
 import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
 import { FrappeComments } from "../frappe/record/FrappeComments";
-import { FrappeTimeline } from "../frappe/record/FrappeTimeline";
 import { stateEntries } from "../frappe/record/stateHistory";
 import { parseFrappeTime } from "../frappe/record/timeline";
 import {
@@ -57,8 +58,8 @@ import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
 import {
-  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railOrder, dateTime, duration, railStorageKeyOf, useHiddenCards,
-  type RecordRailExtraCard, type T,
+  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railLabel, railOrder, dateTime, duration, railStorageKeyOf,
+  type RecordRailExtraCard, type SayrRailCardId, type T,
 } from "./rail";
 
 const TASKS_BEFORE_SCROLL = 5;
@@ -91,11 +92,15 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
    *  record's name (`data-record-edit`) opens every editable section, the toolbar has Save and one Cancel
    *  (`data-record-cancel-edit`) that puts back the saved copy, and Save goes back to reading. */
   editScope?: "section" | "record";
-  /** 0.10.0, opt-in: `"glass"` gives the page the record page's glass surfaces (`sf-record-page`, as `RecordPage`) and
-   *  makes the header card and the section cards the same pane as the rail cards — light: a white card with the rim and
-   *  cast shadow; dark: the airy glass pane over the aurora (`sf-sayr-record-glass`, glass.css). Default `"plain"`: the
-   *  page looks exactly as before (no class, no rule applies). Needs glass.css. */
+  /** The page's surfaces. `"glass"` gives the page the record page's glass surfaces (`sf-record-page`, as `RecordPage`);
+   *  `"plain"`: no glass class. 0.12.0: the default is `"glass"` (the canonical record page); with `railStyle="sayr"` the
+   *  default stays `"plain"` and `"glass"` also adds `sf-sayr-record-glass` (the 0.10 Sayr panes, glass.css), as before.
+   *  Needs glass.css. */
   surface?: RecordPageSurface;
+  /** 0.12.0 (D3): the rail's look. `"crm"` (default) — the canonical rail (`RecordRail`, the CRM record page's cards and
+   *  Customize); `"sayr"` — the 0.11 Sayr rail (its own cards and Customize button), kept for one release. Both keep the
+   *  same cards, ids (`data-rail-card`, `data-rail-toggle`), order and saved hidden cards. */
+  railStyle?: "crm" | "sayr";
   /** The record's state shows in the header card, by the title, and not in the form's toolbar (no state indicator, no
    *  workflow state badge). Default: true when the record has a Sayr lifecycle (the page's `record_page` data), else
    *  false — a Frappe Workflow's or a `status` field's state then shows in the toolbar, as in 0.9.0. */
@@ -150,8 +155,6 @@ export interface RecordPageTab {
   render: (doc: Record<string, unknown> | undefined) => React.ReactNode;
 }
 
-const noTabBreaks = (df: { fieldtype: string }) => df.fieldtype !== "Tab Break";
-
 /** One Sayr method's answer, read again when `key` changes or on `reload`. 0.11.0 (§5.5): the answer belongs to its
  *  `key` (doctype + name [+ status]) — after navigating to another record the previous record's data (its lifecycle
  *  actions, its checklist's `can_tick`) is never shown or acted on; a failed read of the NEW key shows the error, not
@@ -181,18 +184,16 @@ const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lc
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
-  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, surface = "plain", slaCountdown, railExtras, ...form
+  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", surface: surfaceProp, slaCountdown, railExtras,
+  className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
-  // R3: below 768 px the rail (lifecycle, SLA, playbook, tasks, attachments …) opens from a Details button as a bottom
-  // sheet, instead of sitting under the whole form
+  const legacy = railStyle === "sayr";
+  // 0.12.0: the canonical page's glass by default; the 0.11 rail (`railStyle="sayr"`) keeps its plain default
+  const surface: RecordPageSurface = surfaceProp ?? (legacy ? "plain" : "glass");
   const phone = useIsPhone();
-  const [railOpen, setRailOpen] = React.useState(false);
   const api = useFrappeApi();
   const refreshDoc = useRefreshDoc();
-  const ownFilter = form.fieldFilter;
-  // One form drops the tab breaks and still leaves out what the app's own `fieldFilter` leaves out.
-  const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
   const { session } = useFrappeSettings();
   const formatCtx = useFormatContext();
   const meta = useMetaBundle(doctype);
@@ -220,14 +221,6 @@ export function SayrRecordPage({
   const canWrite = !!doc && permissions.can("write");
   const [dirty, setDirty] = React.useState(false);
   const [formKey, setFormKey] = React.useState(0);
-  const [ownTab, setOwnTab] = React.useState("about");
-  const openTab = pageTab ?? ownTab;
-  const showTab = (id: string) => {
-    // A field keeps what is typed until it loses focus; a tab opens on mouse-down, before that, and would drop it.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    setOwnTab(id);
-    onPageTabChange?.(id);
-  };
 
   const page = useSayrCall<RecordPageData>(RECORD_PAGE_METHOD, { doctype, name }, `${doctype}\u0001${name}`);
   const refresh = page.reload;
@@ -275,7 +268,10 @@ export function SayrRecordPage({
     }
   };
 
-  const { hidden, toggle } = useHiddenCards(railStorageKey ?? railStorageKeyOf(doctype));
+  // The hidden cards, per DocType, in the format SayrRecordPage has always kept (`sf-record-rail:<doctype>`, a JSON array
+  // of ids): a choice made before 0.12.0 carries over, ids of cards not shown right now are kept, a new card is visible.
+  const rail = useRecordRailHidden(railStorageKey ?? railStorageKeyOf(doctype));
+  const hidden = rail.hidden;
 
   // GAP-08 (opt-in): Frappe's sidebar extras, each only where the DocType has the feature
   const bundleMeta = meta.data?.meta;
@@ -313,36 +309,34 @@ export function SayrRecordPage({
   const current = lc?.states.find((s) => s.is_current);
   const titleField = meta.data?.meta.title_field;
   const title = doc ? htmlToText(String((titleField && doc[titleField]) || "")) || doc.name : name;
-  // The last step of the shell's breadcrumb trail, once the record is read (AppShell `breadcrumbs`).
-  useShellCrumb(doc ? title : undefined);
-  // The record's photo (the DocType's image field, as Desk's form sidebar), else its initials.
-  const imageField = meta.data?.meta.image_field;
-  const photo = imageField && doc?.[imageField] ? String(doc[imageField]) : null;
 
   // The state shows once: by the title when the record has a Sayr lifecycle, else in the form's toolbar (a Frappe
   // Workflow's badge, the status indicator). The host decides when it says so.
-  // The state shows by the title only when the record has a Sayr lifecycle. While record_page loads the answer is not known:
-  // keep the toolbar state hidden until then, so on a lifecycle record it never shows and then disappears (only appears).
+  // While record_page loads the answer is not known: keep the toolbar state hidden until then, so on a lifecycle record
+  // it never shows and then disappears (only appears).
   const stateInHeader = form.stateInHeader ?? (page.pending ? true : !!lc);
 
-  const header = ({ editAction }: FrappeFormHeaderContext) => (
+  // The header card: the canonical page header (`RecordHeaderCard variant="page"`, the frame's avatar / photo tile) with
+  // the Sayr lifecycle's state and phase, the header image menu and "See on Website".
+  const renderHeader = ({ props: card, editAction }: FrappeFormHeaderContext & { props: RecordHeaderCardProps }) => (
     <RecordHeaderCard
+      {...card}
       title={title}
       name={name}
-      avatar={photo ? <img src={photo} alt="" className="h-full w-full rounded-xl object-cover" data-record-photo /> : initials(title) || <FileText className="h-6 w-6" />}
+      statusNode={undefined}
       status={current ? { label: stateLabel(current), variant: PHASE_VARIANT[current.phase as keyof typeof PHASE_VARIANT] ?? "outline", key: current.state_key } : undefined}
       // Who created it and when is the rail's footer card (with who last edited it): not repeated here.
       // The phase in words (the status badge says it only by its colour) — 0.11.0-dev.12, kept with rc.4's header image
       // and "See on Website".
       chips={typeLabel || current || webRoute || headerImage ? (
-        <>
+        <div className="flex flex-wrap items-center gap-2">
           {typeLabel ? <Badge variant="brand">{typeLabel}</Badge> : null}
           {current ? <Badge variant="outline" data-record-phase={sayrPhase(current.phase)}>{t(PHASE_LABEL[sayrPhase(current.phase)])}</Badge> : null}
           {headerImage}
           {/* R3: on phones "See on Website" is in the form toolbar's ⋯ menu (FrappeFormView); on touch tablets / desktops the
               link keeps its size and gets a 44 px hit area (data-sf-hit) so the header does not grow (A-19 stays visible) */}
           {webRoute && !phone ? <WebsiteLink route={webRoute} t={t} /> : null}
-        </>
+        </div>
       ) : undefined}
       subtitle={typeof headerLine === "function" ? (doc ? headerLine(doc) : undefined) : headerLine}
       actions={headerActions}
@@ -352,22 +346,15 @@ export function SayrRecordPage({
     </RecordHeaderCard>
   );
 
-  // DEDUP R10: the phone Back is the shared BackButton primitive (one-line headers); desktop keeps its labelled button
-  const backButton = onBack ? (phone ? (
-    <BackButton onClick={onBack} label={backLabel ?? t("rpBack")} className="text-muted-foreground" />
-  ) : (
-    <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onBack}>
-      {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}{backLabel ?? t("rpBack")}
-    </Button>
-  )) : null;
-  const back = phone ? (
-    <div className="flex items-center gap-1.5">{backButton}<RecordAsideButton onClick={() => setRailOpen(true)} /></div>
-  ) : backButton;
+  // A card of the rail: the canonical rail card (the CRM look), or the 0.11 Sayr card with `railStyle="sayr"`.
+  const card = (id: string, icon: React.ComponentType<{ className?: string }>, cardTitle: React.ReactNode, body: React.ReactNode, action?: React.ReactNode) => legacy
+    ? <RailCard id={id} icon={icon} title={cardTitle} action={action}>{body}</RailCard>
+    : <RecordRailCard cardId={id} icon={icon} title={cardTitle} action={action}>{body}</RecordRailCard>;
 
   const path = lc ? recordLifecyclePath(lc, doc, docinfo, isRTL, language) : [];
   const noLifecycle = !!data && !data.lifecycle_deployed && !data.lifecycle;
-  const lifecycleCard = (
-    <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
+  const lifecycleCard = card("lifecycle", GitBranch, lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle"), (
+    <>
       {page.pending ? <Skeleton className="h-24" /> : !lc ? (
         <Empty>{data?.lifecycle_deployed ? t("rpNotUnderLifecycle") : t("rpNoLifecycle")}</Empty>
       ) : (
@@ -400,127 +387,111 @@ export function SayrRecordPage({
           subtitle={fmt(t("rpCurrently"), title, stateLabel(current))} />
       ) : null}
       {moveNote ? <p role={moveNote.error ? "alert" : "status"} className={cn("text-xs", moveNote.error ? "text-destructive" : "text-muted-foreground")}>{moveNote.text}</p> : null}
-    </RailCard>
-  );
+    </>
+  ));
 
   const cards: Record<string, React.ReactNode> = {
-    assignment: (
-      <RailCard id="assignment" icon={ShieldCheck} title={t("rpAssignment")}>
-        {doc && session?.user ? (
-          <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
-            canWrite={canWrite} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
-        ) : <Skeleton className="h-8" />}
-      </RailCard>
-    ),
-    sla: <RailCard id="sla" icon={Timer} title={t("rpSla")}>{page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />}</RailCard>,
-    playbook: (
-      <RailCard id="playbook" icon={ListChecks} title={t("rpPlaybook")}>
-        {page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
-          <PlaybookBody doctype={doctype} name={name} status={lc.status} t={t} onSaved={() => notify?.(t("formSaved"))} />
-        ) : <Empty>{t("rpNoPlaybook")}</Empty>}
-      </RailCard>
-    ),
-    tasks: (
-      <RailCard id="tasks" icon={CheckSquare} title={data?.tasks.length ? `${t("rpTasks")} (${data.tasks.length})` : t("rpTasks")}>
-        {page.pending ? <Skeleton className="h-12" /> : !data?.tasks.length ? <Empty>{t("rpNoTasks")}</Empty> : (
-          <ul className={cn("space-y-2", data.tasks.length > TASKS_BEFORE_SCROLL && "max-h-80 overflow-y-auto pe-1")} data-tasks-scroll={data.tasks.length > TASKS_BEFORE_SCROLL || undefined}>
-            {data.tasks.map((task) => (
-              <li key={task.name} className="rounded-lg border border-border/60 bg-background/40 p-2.5" data-task={task.name}>
-                <p className="line-clamp-2 text-sm">{htmlToText(task.description || "") || task.name}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="truncate">{task.allocated_to_name || task.allocated_to}</span>
-                  <Badge variant={task.status === "Open" ? "info" : "success"} className="h-5 px-1.5 text-[10px]">
-                    {task.status === "Open" ? t("rpTaskOpen") : t("rpTaskClosed")}
-                  </Badge>
-                  {task.priority ? <Badge variant="outline" className="h-5 px-1.5 text-[10px]">{t(`recPriority${task.priority}` as Parameters<T>[0]) || task.priority}</Badge> : null}
-                  {task.date ? <span>{task.date}</span> : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </RailCard>
-    ),
-    notes: (
-      <RailCard id="notes" icon={StickyNote} title={docinfo?.comments?.length ? `${t("rpNotes")} (${docinfo.comments.length})` : t("rpNotes")}>
-        <div className="max-h-96 overflow-y-auto pe-1">
-          <FrappeComments doctype={doctype} name={name} docinfo={docinfo} order="newest-first" labels={{ empty: t("rpNoNotes") }} />
-        </div>
-      </RailCard>
-    ),
-    attachments: (
-      <RailCard id="attachments" icon={Paperclip} title={t("rpAttachments")}>
-        <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={meta.data} docinfo={docinfo} readOnly={!canWrite} />
-      </RailCard>
-    ),
+    assignment: card("assignment", ShieldCheck, t("rpAssignment"), doc && session?.user ? (
+      <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
+        canWrite={canWrite} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
+    ) : <Skeleton className="h-8" />),
+    sla: card("sla", Timer, t("rpSla"), page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />),
+    playbook: card("playbook", ListChecks, t("rpPlaybook"), page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
+      <PlaybookBody doctype={doctype} name={name} status={lc.status} t={t} onSaved={() => notify?.(t("formSaved"))} />
+    ) : <Empty>{t("rpNoPlaybook")}</Empty>),
+    tasks: card("tasks", CheckSquare, data?.tasks.length ? `${t("rpTasks")} (${data.tasks.length})` : t("rpTasks"),
+      page.pending ? <Skeleton className="h-12" /> : !data?.tasks.length ? <Empty>{t("rpNoTasks")}</Empty> : (
+        <ul className={cn("space-y-2", data.tasks.length > TASKS_BEFORE_SCROLL && "max-h-80 overflow-y-auto pe-1")} data-tasks-scroll={data.tasks.length > TASKS_BEFORE_SCROLL || undefined}>
+          {data.tasks.map((task) => (
+            <li key={task.name} className="rounded-lg border border-border/60 bg-background/40 p-2.5" data-task={task.name}>
+              <p className="line-clamp-2 text-sm">{htmlToText(task.description || "") || task.name}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="truncate">{task.allocated_to_name || task.allocated_to}</span>
+                <Badge variant={task.status === "Open" ? "info" : "success"} className="h-5 px-1.5 text-[10px]">
+                  {task.status === "Open" ? t("rpTaskOpen") : t("rpTaskClosed")}
+                </Badge>
+                {task.priority ? <Badge variant="outline" className="h-5 px-1.5 text-[10px]">{t(`recPriority${task.priority}` as Parameters<T>[0]) || task.priority}</Badge> : null}
+                {task.date ? <span>{task.date}</span> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )),
+    notes: card("notes", StickyNote, docinfo?.comments?.length ? `${t("rpNotes")} (${docinfo.comments.length})` : t("rpNotes"), (
+      <div className="max-h-96 overflow-y-auto pe-1">
+        <FrappeComments doctype={doctype} name={name} docinfo={docinfo} order="newest-first" labels={{ empty: t("rpNoNotes") }} />
+      </div>
+    )),
+    attachments: card("attachments", Paperclip, t("rpAttachments"), (
+      <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={meta.data} docinfo={docinfo} readOnly={!canWrite} />
+    )),
     // The app's own cards; one with a built-in card's id replaces it.
-    ...Object.fromEntries([...parityCards, ...(extraCards ?? [])].map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.title ?? c.label} action={c.action}>{c.render(doc)}</RailCard>])),
+    ...Object.fromEntries([...parityCards, ...(extraCards ?? [])].map((c) => [c.id, card(c.id, c.icon, c.title ?? c.label, c.render(doc), c.action)])),
   };
 
-  const railBody = (
+  const loadError = page.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(page.error, t("rpLoadFailed"), rawOk)}</p> : null;
+  const footerLines = data ? (
     <>
-        <CustomizeSections hidden={hidden} onToggle={toggle} extra={allExtra} />
-        {page.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(page.error, t("rpLoadFailed"), rawOk)}</p> : null}
-        {/* No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook to show. */}
-        {noLifecycle ? null : lifecycleCard}
-        {[...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((card) => !hidden.has(card) && !(noLifecycle && LIFECYCLE_CARDS.has(card)))
-          .map((card) => <React.Fragment key={card}>{cards[card]}</React.Fragment>)}
-        {data ? (
-          <Card className="space-y-1 p-4 text-[11px] text-muted-foreground" data-rail-footer>
-            <FooterLine label={t("rpCreatedBy")} who={data.header.owner_name || data.header.owner} at={data.header.creation} isRTL={isRTL} language={language} />
-            <FooterLine label={t("rpEditedBy")} who={data.header.modified_by_name || data.header.modified_by} at={data.header.modified} isRTL={isRTL} language={language} />
-          </Card>
-        ) : null}
+      <FooterLine label={t("rpCreatedBy")} who={data.header.owner_name || data.header.owner} at={data.header.creation} isRTL={isRTL} language={language} />
+      <FooterLine label={t("rpEditedBy")} who={data.header.modified_by_name || data.header.modified_by} at={data.header.modified} isRTL={isRTL} language={language} />
     </>
+  ) : null;
+  // The rail's order: Lifecycle (pinned), Assignment, SLA, Playbook, the app's cards, Tasks, Pinned Notes, Attachments,
+  // then the opt-in Frappe extras. No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook.
+  const order = [...railOrder(extraCards), ...parityCards.map((c) => c.id)];
+  const labelOf = (id: string) => allExtra?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
+  const railClass = "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start";
+
+  const railNode = legacy ? (
+    <aside className={railClass} aria-label={t("rpVisibleSections")}>
+      <CustomizeSections hidden={hidden} onToggle={rail.toggle} extra={allExtra} />
+      {loadError}
+      {noLifecycle ? null : lifecycleCard}
+      {order.filter((id) => !hidden.has(id) && !(noLifecycle && LIFECYCLE_CARDS.has(id))).map((id) => <React.Fragment key={id}>{cards[id]}</React.Fragment>)}
+      {footerLines ? <Card className="space-y-1 p-4 text-[11px] text-muted-foreground" data-rail-footer>{footerLines}</Card> : null}
+    </aside>
+  ) : (
+    <RecordRail
+      sections={[
+        ...(noLifecycle ? [] : [{ id: "lifecycle", label: t("rpLifecycle"), pinned: true, render: () => lifecycleCard }]),
+        ...order.map((id) => ({ id, label: labelOf(id), render: () => (noLifecycle && LIFECYCLE_CARDS.has(id) ? null : cards[id]) })),
+      ]}
+      hidden={hidden}
+      onHiddenChange={rail.setHidden}
+      customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }}
+      before={loadError}
+      footer={footerLines ? <div data-rail-footer=""><RecordRailFooter lines={[]} className="text-[11px] text-muted-foreground">{footerLines}</RecordRailFooter></div> : null}
+      ariaLabel={t("rpVisibleSections")}
+      className={railClass}
+    />
   );
 
   return (
-    <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", surface === "glass" && "sf-record-page sf-sayr-record-glass")}
-      data-sayr-record-page data-surface={surface === "glass" ? "glass" : undefined}>
-      <div className="min-w-0 lg:col-span-3">
-        <FrappeFormServices value={formServices}>
-        <FrappeForm
-          key={formKey}
-          {...form}
-          doctype={doctype}
-          name={name}
-          header={header}
-          toolbarStart={back}
-          tabBar="record"
-          sectionEdit={!!viewFirst}
-          stateInHeader={stateInHeader}
-          pageTabBar={pageTabs?.length ? (
-            <Tabs value={openTab} onValueChange={showTab}>
-              <TabsList className="flex w-full max-w-full overflow-x-auto" aria-label={t("rpPageTabs")} data-page-tabs>
-                {[{ id: "about", label: t("rpAbout"), icon: UsersRound }, { id: "history", label: t("rpHistory"), icon: History }, ...pageTabs].map((tab) => (
-                  <TabsTrigger key={tab.id} value={tab.id} className="min-w-0 flex-1 gap-1.5" data-page-tab={tab.id}>
-                    <tab.icon className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{tab.label}</span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          ) : undefined}
-          pageTabPanel={!pageTabs?.length || openTab === "about" ? undefined : openTab === "history" ? (
-            doc && session?.user ? <FrappeTimeline doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} /> : <Skeleton className="h-32" />
-          ) : (pageTabs.find((tab) => tab.id === openTab)?.render(doc) ?? null)}
-          fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
-          onDirtyChange={(d) => { setDirty(d); onDirtyChange?.(d); }}
-          onSaved={(saved, action) => { void refresh(); onSaved?.(saved, action); }}
-        />
-        </FrappeFormServices>
-      </div>
-      {phone ? (
-        <RecordAsideSheet open={railOpen} onOpenChange={setRailOpen}>
-          <div className="space-y-4" aria-label={t("rpVisibleSections")} role="region">
-            {railBody}
-          </div>
-        </RecordAsideSheet>
-      ) : (
-      <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" aria-label={t("rpVisibleSections")}>
-        {railBody}
-      </aside>
-      )}
-    </div>
+    <FrappeRecordFrame
+      {...form}
+      doctype={doctype}
+      name={name}
+      onBack={onBack}
+      backLabel={backLabel}
+      renderHeader={renderHeader}
+      pageTabs={pageTabs?.length ? pageTabs : false}
+      pageTab={pageTab}
+      onPageTabChange={onPageTabChange}
+      oneForm={oneForm}
+      viewFirst={viewFirst}
+      sectionStyle={sectionStyle ?? (legacy ? "plain" : "card")}
+      surface={surface}
+      notify={notify}
+      stateInHeader={stateInHeader}
+      onDirtyChange={(d) => { setDirty(d); onDirtyChange?.(d); }}
+      onSaved={(doc2, action) => { void refresh(); onSaved?.(doc2, action); }}
+      className={cn("p-0 md:p-0 max-w-none mx-0", legacy && surface === "glass" && "sf-sayr-record-glass")}
+      formKey={formKey}
+      formServices={formServices}
+      formClassName={className}
+      railOverride={railNode}
+      rootProps={{ "data-sayr-record-page": "", "data-surface": surface === "glass" ? "glass" : undefined, "data-rail-style": railStyle }}
+    />
   );
 }
 
