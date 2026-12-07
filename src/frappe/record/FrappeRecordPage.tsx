@@ -307,6 +307,8 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
     ...sectionOpts,
     extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
+    // a binding that draws its own rail (SayrRecordPage) reads nothing for this one
+    ...(railOverride !== undefined ? { tasks: false } : {}),
   });
   const railKey = railStorageKey ?? recordRailStorageName(doctype);
   const rail = useRecordRailHidden(railKey);

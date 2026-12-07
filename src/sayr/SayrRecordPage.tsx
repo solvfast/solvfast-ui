@@ -58,12 +58,12 @@ import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, can
 import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
+import { FrappeRecordTasks } from "../frappe/record/FrappeRecordTasks";
 import {
   CustomizeSections, Empty, PHASE_VARIANT, RailCard, railLabel, railOrder, dateTime, duration, railStorageKeyOf,
   type RecordRailExtraCard, type SayrRailCardId, type T,
 } from "./rail";
 
-const TASKS_BEFORE_SCROLL = 5;
 /** The cards a lifecycle brings: left out where none is deployed. */
 const LIFECYCLE_CARDS = new Set(["sla", "playbook"]);
 
@@ -126,19 +126,29 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
    * style, `data-sla-at-risk`) when its time left is at most `atRiskSeconds`, or when at least `atRiskRatio` (0–1) of the
    * policy's target time is used (`sla.targets`). The host provides the threshold (e.g. Sayr's policy setting; the
    * audit's recommendation is 0.8). Due times are read in the site's system time zone (`FrappeProvider formatContext
-   * .timeZone.system`), else as browser-local time. Default: off — the card shows "Due {date}" as before.
+   * .timeZone.system`), else as browser-local time. 0.12.0-record.3: default ON (the timers tick); `false` — the card
+   * shows "Due {date}" (the record.2 default).
    */
   slaCountdown?: boolean | SlaCountdownOptions;
   /**
-   * 0.11.0-rc.1 (GAP-08), opt-in: Frappe's form-sidebar extras as rail cards / header parts — `tags`, `share`,
+   * 0.12.0-record.3: ON by default (`DEFAULT_SAYR_RAIL_EXTRAS`: every extra but "See on Website"); `false` → none
+   * (the record.2 default); an object → exactly those.
+   * 0.11.0-rc.1 (GAP-08): Frappe's form-sidebar extras as rail cards / header parts — `tags`, `share`,
    * `followers`, `seenBy`, `likes` (cards after the built-in ones, hidden like them under Customize sections), `website`
    * ("See on Website" in the header) and `headerImage` (Change / Remove the image from the header). Each is off by
    * default and hides itself when the DocType lacks the feature (Single, no track_changes / track_seen / track_views, no
    * image_field, not a published website generator) or the user lacks the right (write for tags and the image). See
    * `SayrRailExtras`.
    */
-  railExtras?: SayrRailExtras;
+  railExtras?: SayrRailExtras | false;
+  /** 0.12.0-record.3 (A): a card whose capability is absent (no SLA deployed, no playbook for the status) is left out.
+   *  `true`: the record.2 placeholder cards ("No SLA deployed", "No playbook for this status"). Default false. */
+  railPlaceholders?: boolean;
 }
+
+/** 0.12.0-record.3 (A): the Frappe sidebar extras SayrRecordPage offers by default (each still hides itself without the
+ *  DocType feature or the user's right). "See on Website" stays opt-in (`railExtras={{ website: true }}`). */
+export const DEFAULT_SAYR_RAIL_EXTRAS: Readonly<SayrRailExtras> = Object.freeze({ tags: true, share: true, followers: true, seenBy: true, likes: true, headerImage: true });
 
 export interface SlaCountdownOptions {
   atRiskRatio?: number;
@@ -186,7 +196,7 @@ const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lc
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
-  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", surface: surfaceProp, slaCountdown, railExtras,
+  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", surface: surfaceProp, slaCountdown = true, railExtras: railExtrasProp, railPlaceholders = false,
   className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
@@ -276,7 +286,8 @@ export function SayrRecordPage({
   const rail = useRecordRailHidden(railStorageKey ?? railStorageKeyOf(doctype));
   const hidden = rail.hidden;
 
-  // GAP-08 (opt-in): Frappe's sidebar extras, each only where the DocType has the feature
+  // GAP-08: Frappe's sidebar extras, each only where the DocType has the feature (record.3: on by default)
+  const railExtras = railExtrasProp === false ? undefined : railExtrasProp ?? DEFAULT_SAYR_RAIL_EXTRAS;
   const bundleMeta = meta.data?.meta;
   const saved = !!doc && !doc.__islocal;
   const tagsOpt = railExtras?.tags;
@@ -393,32 +404,25 @@ export function SayrRecordPage({
     </>
   ));
 
+  const slaShown = railPlaceholders || (!!data && data.sla.deployed);
+  const playbookShown = railPlaceholders || (!!lc?.playbook && !!lc.status);
+  const openTasks = (data?.tasks ?? []).filter((x) => x.status === "Open").length;
   const cards: Record<string, React.ReactNode> = {
     assignment: card("assignment", ShieldCheck, t("rpAssignment"), doc && session?.user ? (
       <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
         canWrite={canWrite} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
     ) : <Skeleton className="h-8" />),
-    sla: card("sla", Timer, t("rpSla"), page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />),
-    playbook: card("playbook", ListChecks, t("rpPlaybook"), page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
+    // 0.12.0-record.3 (A): SLA and Playbook only where Sayr deployed them (no placeholder card; `railPlaceholders` keeps
+    // record.2's); they appear once record_page answered
+    ...(slaShown ? { sla: card("sla", Timer, t("rpSla"), page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />) } : {}),
+    ...(playbookShown ? { playbook: card("playbook", ListChecks, t("rpPlaybook"), page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
       <PlaybookBody doctype={doctype} name={name} status={lc.status} t={t} onSaved={() => notify?.(t("formSaved"))} />
-    ) : <Empty>{t("rpNoPlaybook")}</Empty>),
-    tasks: card("tasks", CheckSquare, data?.tasks.length ? `${t("rpTasks")} (${data.tasks.length})` : t("rpTasks"),
-      page.pending ? <Skeleton className="h-12" /> : !data?.tasks.length ? <Empty>{t("rpNoTasks")}</Empty> : (
-        <ul className={cn("space-y-2", data.tasks.length > TASKS_BEFORE_SCROLL && "max-h-80 overflow-y-auto pe-1")} data-tasks-scroll={data.tasks.length > TASKS_BEFORE_SCROLL || undefined}>
-          {data.tasks.map((task) => (
-            <li key={task.name} className="rounded-lg border border-border/60 bg-background/40 p-2.5" data-task={task.name}>
-              <p className="line-clamp-2 text-sm">{htmlToText(task.description || "") || task.name}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span className="truncate">{task.allocated_to_name || task.allocated_to}</span>
-                <Badge variant={task.status === "Open" ? "info" : "success"} className="h-5 px-1.5 text-[10px]">
-                  {task.status === "Open" ? t("rpTaskOpen") : t("rpTaskClosed")}
-                </Badge>
-                {task.priority ? <Badge variant="outline" className="h-5 px-1.5 text-[10px]">{t(`recPriority${task.priority}` as Parameters<T>[0]) || task.priority}</Badge> : null}
-                {task.date ? <span>{task.date}</span> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+    ) : <Empty>{t("rpNoPlaybook")}</Empty>) } : {}),
+    // Tasks: the record's ToDos (record_page), shared with FrappeRecordPage (`FrappeRecordTasks`): Add / Done / Reopen with
+    // the record's write right (0.12.0-record.3)
+    tasks: card("tasks", CheckSquare, openTasks ? `${t("rpTasks")} (${openTasks})` : t("rpTasks"),
+      page.pending ? <Skeleton className="h-12" /> : (
+        <FrappeRecordTasks doctype={doctype} name={name} tasks={data?.tasks ?? []} canWrite={canWrite} onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
       )),
     notes: card("notes", StickyNote, docinfo?.comments?.length ? `${t("rpNotes")} (${docinfo.comments.length})` : t("rpNotes"), (
       <div className="max-h-96 overflow-y-auto pe-1">
@@ -442,7 +446,7 @@ export function SayrRecordPage({
   ) : null;
   // The rail's order: Lifecycle (pinned), Assignment, SLA, Playbook, the app's cards, Tasks, Pinned Notes, Attachments,
   // then the opt-in Frappe extras. No lifecycle deployed (a contact, an organization): no lifecycle, SLA or playbook.
-  const order = [...railOrder(extraCards), ...parityCards.map((c) => c.id)];
+  const order = [...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((id) => id in cards);
   const labelOf = (id: string) => allExtra?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
   const railClass = "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start";
 

@@ -37,6 +37,20 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   the shell yields. `RecordPage` claims `ShellOwnBackContext` (new: `useShellOwnBack` / `useShellOwnBackHost`) while it
   has a Back and marks its root `data-record-back`; the shell side (AppShell hiding its phone Back while claimed) is the
   shell's.
+- **Default change (A), complete rail:** `FrappeRecordPage` offers every built-in section by default
+  (`DEFAULT_FRAPPE_RECORD_SECTIONS` = all: Lifecycle, Assignment, **Tasks** (new), Comments, Attachments, Tags, Shared With,
+  Followed By, Seen By, Likes; each still needs its DocType feature / readable data). Opt out per section with
+  `sections={{ likes: false }}` (new boolean keys) or `exclude`; `LEGACY_FRAPPE_RECORD_SECTIONS` is the record.2 set.
+  `SayrRecordPage`: `railExtras` defaults to `DEFAULT_SAYR_RAIL_EXTRAS` (tags, share, followers, seenBy, likes,
+  headerImage; See on Website stays opt-in) — `railExtras={false}` is record.2; SLA / Playbook cards are absent where Sayr
+  deployed none instead of placeholder cards (`railPlaceholders` keeps them); `slaCountdown` defaults on (the timers
+  tick; `slaCountdown={false}` = record.2).
+- Tasks (new `FrappeRecordTasks`, `useRecordTasks`): the record's ToDos with Add (a ToDo with no allocated user — a
+  task, not an assignment) and Done / Reopen, with the record's `write` right (fail closed); used by both bindings.
+- Simulator: `sayrHandlers(config)` (`@solvfast/ui/frappe/testing`) — a doctype-agnostic SIMULATED Sayr engine
+  (record_page, execute_transition, open_checklist, tick_step, type_preview) from a per-DocType config (lifecycle states /
+  transitions / playbooks, SLA policy with a computed clock). The simulator now ships a ToDo meta; `_assign` counts only
+  ToDos with an allocated user. The Showcase Sayr site runs on it.
 
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 

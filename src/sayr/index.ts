@@ -3,7 +3,7 @@ export { createSayrFieldDesignerAdapter, sayrToken } from "./fieldDesignerAdapte
 export type { SayrApi, SayrFieldDesignerOptions, SayrNewType } from "./fieldDesignerAdapter";
 export { SayrFieldDesigner } from "./SayrFieldDesigner";
 export type { SayrFieldDesignerProps } from "./SayrFieldDesigner";
-export { SayrRecordPage } from "./SayrRecordPage";
+export { SayrRecordPage, DEFAULT_SAYR_RAIL_EXTRAS } from "./SayrRecordPage";
 export type { RecordPageTab, SayrRecordPageProps, SlaCountdownOptions } from "./SayrRecordPage";
 export { FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, seenUsers, websiteRoute } from "./railExtras";
 export type { SayrRailExtras } from "./railExtras";

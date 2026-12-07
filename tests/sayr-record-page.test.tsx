@@ -80,13 +80,16 @@ function site(page: RecordPageData, calls: string[] = []) {
   return createFrappeClient({ transport: t });
 }
 
+/** The record.2 rail (placeholder cards, no default extras, no countdown): these tests pin that behaviour; the record.3
+ *  defaults are pinned by RP.r3 below. */
+const LEGACY_RAIL = { railPlaceholders: true, railExtras: false, slaCountdown: false } as const;
 function mount(page: RecordPageData, language: "en" | "ar" = "en", calls: string[] = [], extraCards?: RecordRailExtraCard[], tabs?: Partial<Omit<SayrRecordPageProps, "doctype" | "name">>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <FrappeProvider client={site(page, calls)} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
         <ThemeProvider defaultLanguage={language} storageKeys={null}>
-          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...tabs} />
+          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...LEGACY_RAIL} {...tabs} />
         </ThemeProvider>
       </FrappeProvider>
     </QueryClientProvider>,
@@ -289,7 +292,7 @@ describe("RP.state — where the state shows (C4-1): by the title only with a Sa
     return render(
       <QueryClientProvider client={qc}>
         <FrappeProvider client={createFrappeClient({ transport: t })} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
-          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...opts.props} /></ThemeProvider>
+          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...LEGACY_RAIL} {...opts.props} /></ThemeProvider>
         </FrappeProvider>
       </QueryClientProvider>,
     );
@@ -855,5 +858,13 @@ describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
       "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
       RECORD_PAGE_METHOD,
     ].sort());
+  });
+});
+
+describe("RP.r3 — 0.12.0-record.3 defaults: complete rail, no placeholder cards", () => {
+  it("RP.r3.1 no SLA deployed → no SLA card (not a placeholder); railPlaceholders keeps record.2's", async () => {
+    const { container } = mount(PAGE({ sla: { deployed: false } }), "en", [], undefined, { railPlaceholders: false });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+    expect(container.querySelector("[data-rail-card='sla']")).toBeNull();
   });
 });

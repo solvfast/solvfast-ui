@@ -212,7 +212,9 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
     await mount();
     await ready();
     const ids = () => [...document.querySelectorAll("[data-rail-card]")].map((c) => c.getAttribute("data-rail-card"));
-    expect(ids()).toEqual(["assignment", "notes", "attachments", "tags", "shared"]);
+    // 0.12.0-record.3: complete by default — Tasks (the ToDos), Followed By (track_changes) and Likes too; Seen By needs
+    // track_seen / track_views (not on this DocType)
+    await waitFor(() => expect(ids()).toEqual(["assignment", "tasks", "notes", "attachments", "tags", "shared", "followers", "likes"]));
     fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
     fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='tags']") as HTMLElement));
     await waitFor(() => expect(document.querySelector("[data-rail-card='tags']")).toBeNull());

@@ -88,5 +88,7 @@ export type { FrappeFollowersBodyProps, FrappeSeenByBodyProps } from "./followSe
 // 0.12.0 (P1 record foundation): the canonical Frappe record page and its reusable parts
 export { FrappeRecordPage, useFrappeRecordHeader } from "./FrappeRecordPage";
 export type { FrappeRecordPageProps, FrappeRecordPageTab, FrappeRecordHeaderOptions } from "./FrappeRecordPage";
-export { useFrappeRecordSections, FRAPPE_RECORD_SECTIONS, DEFAULT_FRAPPE_RECORD_SECTIONS } from "./recordSections";
+export { useFrappeRecordSections, FRAPPE_RECORD_SECTIONS, DEFAULT_FRAPPE_RECORD_SECTIONS, LEGACY_FRAPPE_RECORD_SECTIONS } from "./recordSections";
+export { FrappeRecordTasks, useRecordTasks } from "./FrappeRecordTasks";
+export type { FrappeRecordTasksProps, RecordTaskRow, RecordTaskMethods } from "./FrappeRecordTasks";
 export type { FrappeRecordSectionId, FrappeRecordSectionsOptions, UseFrappeRecordSectionsArgs, FrappeRecordSections } from "./recordSections";

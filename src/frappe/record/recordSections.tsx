@@ -13,7 +13,7 @@
  * Configurable: which built-ins (`sections`), then `RecordSectionsOptions` — include / exclude / order / replace / extra.
  */
 import * as React from "react";
-import { BellRing, Eye, GitBranch, Heart, MessageSquare, Paperclip, Share2, ShieldCheck, Tag } from "lucide-react";
+import { BellRing, CheckSquare, Eye, GitBranch, Heart, MessageSquare, Paperclip, Share2, ShieldCheck, Tag } from "lucide-react";
 import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
 import { relativeTime } from "../../lib/relative-time";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -30,15 +30,20 @@ import { FrappeSidebarLikes } from "./FrappeSidebarLikes";
 import { FrappeFollowersBody, FrappeSeenByBody, canFollow, canSeeViews } from "./followSeen";
 import { FrappeWorkflowActions } from "./FrappeWorkflowActions";
 import { parseFrappeTime } from "./timeline";
+import { FrappeRecordTasks, useRecordTasks, type FrappeRecordTasksProps } from "./FrappeRecordTasks";
 
 /** The built-in sections' ids (the same ids SayrRecordPage's cards use). */
-export type FrappeRecordSectionId = "lifecycle" | "assignment" | "attachments" | "notes" | "tags" | "shared" | "followers" | "seen" | "likes";
-/** Every built-in, in the rail's order (CRM-REC-07: pinned Lifecycle → Assignment → … → Attachments → app sections). */
-export const FRAPPE_RECORD_SECTIONS: readonly FrappeRecordSectionId[] = ["lifecycle", "assignment", "notes", "attachments", "tags", "shared", "followers", "seen", "likes"];
-/** The built-ins a record page shows unless told otherwise (Followed By, Seen By and Likes are opt-in, as in the CRM). */
-export const DEFAULT_FRAPPE_RECORD_SECTIONS: readonly FrappeRecordSectionId[] = ["lifecycle", "assignment", "notes", "attachments", "tags", "shared"];
+export type FrappeRecordSectionId = "lifecycle" | "assignment" | "tasks" | "attachments" | "notes" | "tags" | "shared" | "followers" | "seen" | "likes";
+/** Every built-in, in the rail's order (CRM-REC-07: pinned Lifecycle → Assignment → Tasks → … → Attachments → app sections). */
+export const FRAPPE_RECORD_SECTIONS: readonly FrappeRecordSectionId[] = ["lifecycle", "assignment", "tasks", "notes", "attachments", "tags", "shared", "followers", "seen", "likes"];
+/** The built-ins a record page shows unless told otherwise. 0.12.0-record.3: EVERY built-in (complete by default) — each
+ *  still needs its feature (a workflow for Lifecycle, `track_changes` for Followed By, `track_seen` / `track_views` for
+ *  Seen By, not a Single for Tags, the ToDo list readable for Tasks); opt out with `exclude` or `{ <id>: false }`. */
+export const DEFAULT_FRAPPE_RECORD_SECTIONS: readonly FrappeRecordSectionId[] = FRAPPE_RECORD_SECTIONS;
+/** The record.1 / record.2 default (no Tasks; Followed By, Seen By and Likes opt-in): `sections={{ sections: LEGACY_… }}`. */
+export const LEGACY_FRAPPE_RECORD_SECTIONS: readonly FrappeRecordSectionId[] = ["lifecycle", "assignment", "notes", "attachments", "tags", "shared"];
 
-export interface FrappeRecordSectionsOptions extends RecordSectionsOptions {
+export interface FrappeRecordSectionsOptions extends RecordSectionsOptions, Partial<Record<FrappeRecordSectionId, boolean>> {
   /** The built-ins to offer (default `DEFAULT_FRAPPE_RECORD_SECTIONS`); a built-in also needs its feature on the DocType
    *  (a workflow for Lifecycle, `track_changes` for Followed By, `track_seen` / `track_views` for Seen By, not a Single for
    *  Tags). Then `include` / `exclude` / `order` / `replace` / `extra` apply. */
@@ -57,6 +62,8 @@ export interface FrappeRecordSectionsOptions extends RecordSectionsOptions {
   shareProps?: Partial<Pick<FrappeSidebarShareProps, "methods" | "searchUsers" | "sharingDisabled" | "labels">>;
   /** Section titles (defaults: the package's words in the page language). */
   labels?: Partial<Record<FrappeRecordSectionId, string>>;
+  /** 0.12.0-record.3: the Tasks section's options (`FrappeRecordTasks`: `methods`). */
+  tasksProps?: Partial<Pick<FrappeRecordTasksProps, "methods" | "emptyLabel">>;
 }
 
 export interface UseFrappeRecordSectionsArgs extends FrappeRecordSectionsOptions {
@@ -91,8 +98,13 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const saved = !!doc && !doc.__islocal;
   const user = session?.user ?? "";
   const label = (id: FrappeRecordSectionId, fallback: string) => labels?.[id] ?? fallback;
+  // 0.12.0-record.3: `{ <id>: false }` leaves a built-in out, `{ <id>: true }` adds one `sections` did not list
   const enabled = new Set(args.sections ?? DEFAULT_FRAPPE_RECORD_SECTIONS);
+  for (const id of FRAPPE_RECORD_SECTIONS) { if (args[id] === false) enabled.delete(id); else if (args[id] === true) enabled.add(id); }
   const changed = (id: FrappeRecordSectionId) => () => onChanged?.(id);
+  // Tasks (the record's ToDos): offered once the list could be read (a site / user that cannot read ToDo has none)
+  const wantTasks = enabled.has("tasks") && !args.exclude?.includes("tasks") && !!doc && !doc.__islocal && !!name;
+  const tasks = useRecordTasks(doctype, name, { enabled: wantTasks, method: args.tasksProps?.methods?.list });
 
   const base: RecordRailSectionDef[] = [];
   if (saved && doc) {
@@ -117,6 +129,16 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         </RecordRailCard>
       ),
     });
+    if (wantTasks && tasks.data) {
+      const count = tasks.data.filter((x) => x.status === "Open").length;
+      base.push({
+        id: "tasks", label: label("tasks", t("rpTasks")), render: () => (
+          <RecordRailCard cardId="tasks" icon={CheckSquare} title={count ? `${label("tasks", t("rpTasks"))} (${count})` : label("tasks", t("rpTasks"))}>
+            <FrappeRecordTasks doctype={doctype} name={name} tasks={tasks.data} canWrite={!readOnly && permitted(perms, "write")} onChanged={changed("tasks")} {...args.tasksProps} />
+          </RecordRailCard>
+        ),
+      });
+    }
     if (enabled.has("notes")) {
       const count = docinfo?.comments?.length ?? 0;
       base.push({
