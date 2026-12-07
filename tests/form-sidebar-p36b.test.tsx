@@ -418,7 +418,7 @@ describe("P36B.sidebar — pure rules", () => {
 
 describe("P36B.sidebar — showcase (SIMULATED)", () => {
   it("P36B.sidebar.22 the Form Sidebar page is routed under Frappe and renders the simulated sidebar, labelled SIMULATED", async () => {
-    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")?.group.id).toBe("adv-record"); // canonical NAV: Frappe group split (record scenarios → Advanced · Record Page)
+    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")?.group.id).toBe("desk"); // P2: moved with the Desk-style form to Component Library › Desk-style form (specialised)
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><FormSidebarPage /></ThemeProvider>);
     expect(screen.getAllByText(/SIMULATED/).length).toBeGreaterThan(0);
     expect(await screen.findByText("itinerary.pdf")).toBeTruthy();
