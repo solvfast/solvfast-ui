@@ -11,3 +11,6 @@ export { withSimulatedSidebar } from "./handlers/sidebar";
 export { bulkUpdateHandler, bulkDemoBackend } from "./handlers/list";
 /** P36e submit: SIMULATED update-after-submit (savedocs Update / client.save / set_value / bulk update) and per-name delete_items. */
 export { withSubmitRules, updateAfterSubmitError } from "./handlers/submit";
+/** 0.12.0-record.3: a SIMULATED doctype-agnostic Sayr engine (lifecycle, SLA, playbook; tasks = ToDos) from a config. */
+export { sayrHandlers, computeSlaClock } from "./sayr";
+export type { SimSayrConfig, SimSayrDocType, SimSayrLifecycle, SimSayrSla, SimSayrState, SimSayrTransition, SimSayrPlaybook, SimSayrPhase, SimSlaClock } from "./sayr";
