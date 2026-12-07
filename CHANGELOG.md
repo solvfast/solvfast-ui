@@ -103,6 +103,46 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **Fix — AppSwitcher**: a plain click on an app row navigates again (`onNavigate`); Radix skipped the item's `onSelect`
   because the link's `onClick` had already prevented the default. Modified / middle clicks stay the browser's.
 
+## 0.12.0-record.3 — complete experience by default (local RC, not published)
+
+### List (default changes — read these before upgrading)
+
+- **⋯ menu: the complete standard menu by default.** `FrappeListView` adds **New {DocType}** (the list's create path;
+  create right; nothing without a create path), **Reload** and **Print** (the list printout) to Import / Export / the
+  setup entries. Opt out per entry: `menu={{ new: false, reload: false, print: false }}`. A read-only user now sees the
+  ⋯ menu with Reload.
+- **List Print** goes through the DS print flow: the new Core `ListPrintDialog` (`PrintDocumentsDialog` + a
+  `PrintPreviewFrame` preview of the exact document, then `printHtmlDocument` — the browser's dialog only as the last
+  step). Gated by the level-0 `print` right (known-refused: disabled with the reason). It prints the rows loaded in the
+  list (server mode: the current page) with the visible columns.
+- **Bulk Print shows a preview**: `FrappePrintDialog` (still Desk's dialog and the server's PDF) now previews the first
+  selected document in the chosen print format and letter head (`frappe.www.printview.get_html_and_style`, sandboxed
+  frame). `preview={false}` restores the dialog without it.
+- **Bulk: Desk's Actions are always on.** An app's `bulkActions` / `renderBulkActions` / `renderActionsMenu` are added
+  next to them instead of replacing them (reverses the 0.11.0-dev.18 / 2026-12-06 rule). `bulk={false}` restores "only
+  the app's"; `bulk={{ exclude }}` drops single actions. `FrappeViews` now passes Desk's Actions to the Report and Image
+  views by default as well (`bulk={false}` turns them off everywhere).
+- **Bulk Assign To / Clear Assignment need READ, not WRITE** — Frappe's own rule, as the record rail already follows
+  (docs/FRAPPE.md). Verified on Frappe v15.110: `assign_to.add_multiple` → `add` → `check_permission()` (read)
+  (`assign_to.py:67-68, 142-151`); `remove_multiple` → `set_status` → read check (`:181-192, 206-207`), skipped with
+  Desk's `ignore_permissions`. Read-only users therefore get row checkboxes and those two actions. Apply Assignment Rule
+  and Add Tags keep the WRITE gate (Frappe checks nothing there). Stricter: `bulk.rights = { assign: "write",
+  clear_assignment: "write" }`.
+- **`bulk.docstatusAware` defaults on**: Submit sends only drafts, Cancel only submitted documents, and neither is
+  offered when no checked document is eligible. `docstatusAware: false` restores Desk's send-all.
+- **Sort by on by default**: `ListView controls.sortMenu` defaults to `true` (every list wrapper); `FrappeListView`
+  fills it with Desk's sort options. `controls={{ sortMenu: false }}` hides it.
+- **One-line rows**: the desktop / tablet table draws each cell on one line — long text, links, ids (e.g. SUP-0002),
+  badges and tags end in an ellipsis with the full value as the cell's tooltip — so rows have one height. `multiline`
+  (ListView / FrappeListView) or `ColumnDef.multiline` keeps wrapping. Phone cards are unchanged.
+
+### List (added, additive)
+
+- `FrappeListView menuExtra` (Core `RecordMenuItem` shape: the app's entries after the standard ones), `menu.new`,
+  `menu.reload`, `menu.print`.
+- `FrappePrintDialog preview`. Core `ListPrintDialog`, `listCellText`; `ListView multiline`; `ColumnDef.multiline`; `useListState
+  onVisibleColumnsChange`; `FrappeViews bulk` accepts `false`.
+
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
 Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bulk Apply Assignment Rule method,

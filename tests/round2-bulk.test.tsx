@@ -33,8 +33,8 @@ const confirm = async () => { await act(async () => { fireEvent.click(await scre
 const sentNames = (c: { args: Record<string, unknown> }) => JSON.parse(String(c.args.docnames ?? c.args.docs ?? c.args.names ?? "[]"));
 
 describe("rc.3 bulk row guard / docstatus / tags method", () => {
-  it("R3B.1 default: every checked name is sent (unchanged)", async () => {
-    const s = setup({});
+  it("R3B.1 docstatusAware: false (Desk's behaviour, the default before record.3): every checked name is sent", async () => {
+    const s = setup({ docstatusAware: false });
     s.trigger("submit");
     await confirm();
     expect(sentNames(s.calls[0]!)).toEqual(["I-1", "I-2", "I-3"]);

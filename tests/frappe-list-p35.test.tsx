@@ -650,7 +650,8 @@ describe("LV.J4 / LV.J5 / LV.J6 / LV.J7 / LV.J11 list menu: Desk's System-Manage
       await waitFor(() => expect(bodyRows()).toHaveLength(4));
       // 0.11.0 unified: rights unknown → no menu trigger at all (fail closed); a known Reader gets the menu with Export
       // disabled (dev.15) — and still none of the System-Manager entries
-      if (!("menu" in props) && !("roles" in session)) { expect(screen.queryByTestId("sf-list-menu")).toBeNull(); cleanup(); continue; }
+      // record.3: Reload needs no right (the user already reads the list) — with unknown rights it is the only entry
+      if (!("menu" in props) && !("roles" in session)) { expect(await menuItems()).toEqual([t("listMenuReload")]); cleanup(); continue; }
       const items = await menuItems();
       expect(items).not.toContain(t("listMenuUserPermissions"));
       if (!("menu" in props)) expect(items).not.toContain(t("listMenuListSettings"));

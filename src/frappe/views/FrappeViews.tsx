@@ -58,8 +58,9 @@ export interface FrappeViewsProps {
   /** Calendar field map (Desk's `<doctype>_calendar.js`); default: guessed from the meta; `false`: no calendar. */
   calendar?: CalendarFieldMap | false;
   /** P36b — Desk's Actions (incl. Submit / Cancel) on the checked rows of the List, Report and (P36c) Image views;
-   *  `list.bulk` / `report.bulk` / `image.bulk` override per view. */
-  bulk?: FrappeBulkOptions;
+   *  `list.bulk` / `report.bulk` / `image.bulk` override per view. **0.12.0-record.3: on by default in every one of
+   *  them** (before, only the List view had them unless `bulk` was given); `false` turns them off in all three. */
+  bulk?: FrappeBulkOptions | false;
   /** Extra props per view. */
   list?: Partial<FrappeListViewProps<Row>>;
   report?: Partial<FrappeReportViewProps>;
@@ -126,11 +127,13 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
   // with urlState a view (re)starts once the meta is known (to read the URL's filters) and after Back / Forward
   const vkey = urlState ? `${metaQ.meta ? "m" : "-"}${urlApi.generation}` : "";
   const listUrl = urlState ? { urlState: true } : {};
+  // record.3: Desk's Actions on by default in the Report and Image views too (as in the List view)
+  const viewBulk = bulk === false ? undefined : bulk ?? {};
   switch (current) {
     case "report":
-      return <FrappeReportView key={`report${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} initialPage={start.page} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
+      return <FrappeReportView key={`report${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={viewBulk} {...shared} initialPage={start.page} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
     case "image":
-      return <FrappeImageView key={`image${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={bulk} {...shared} initialPage={start.page} {...image} toolbarLeading={<>{switcher}{image?.toolbarLeading}</>} />;
+      return <FrappeImageView key={`image${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={viewBulk} {...shared} initialPage={start.page} {...image} toolbarLeading={<>{switcher}{image?.toolbarLeading}</>} />;
     case "kanban":
       return <FrappeKanbanView key={`kanban${vkey}`} doctype={doctype} client={client} defaultSort={sort} {...shared} {...kanban} toolbarLeading={<>{switcher}{kanban?.toolbarLeading}</>} />;
     case "calendar":

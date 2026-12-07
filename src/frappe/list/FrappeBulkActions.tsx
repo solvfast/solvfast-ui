@@ -118,9 +118,10 @@ export interface FrappeBulkOptions {
    * names not in the answer are allowed. A rejection fails CLOSED: the action does not open and `onError` is told.
    */
   prepare?: (kind: ListActionKind, names: string[]) => Promise<Record<string, string | null>>;
-  /** 0.11.0-rc.3, opt-in: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
+  /** 0.11.0-rc.3: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
    *  checked rows whose docstatus is loaded; the others are skipped and named (Frappe's bulk method would pass over them
-   *  without a word, bulk_update.py). Default: off (Desk sends every checked name). */
+   *  without a word, bulk_update.py), and Submit / Cancel are not offered when no checked document is eligible.
+   *  **Default on since 0.12.0-record.3**; `false` restores Desk's behaviour (every checked name is sent). */
   docstatusAware?: boolean;
 }
 
@@ -191,7 +192,8 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
   const { session, bulkDefaults } = useFrappeSettings();
-  const options = React.useMemo(() => withBulkDefaults(bulkDefaults, ownOptions), [bulkDefaults, ownOptions]);
+  // record.3: `docstatusAware` defaults on (the selection's docstatus decides Submit / Cancel eligibility)
+  const options = React.useMemo(() => { const o = withBulkDefaults(bulkDefaults, ownOptions); return { ...o, docstatusAware: o.docstatusAware !== false }; }, [bulkDefaults, ownOptions]);
   const api = React.useMemo(() => withFrappeApi(client), [client]);
   // rc.2: the host may narrow the fields bulk Edit offers
   const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),

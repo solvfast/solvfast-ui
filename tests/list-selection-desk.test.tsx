@@ -97,11 +97,11 @@ describe("LV.F12 permissions filter the Actions menu (list_view.js:2088-2128), d
     check(1);
     expect(await menuLabels()).toEqual(["Edit", "Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags", "Print", en("listBulkSubmit"), en("listBulkCancel"), "Delete"]);
   });
-  it("LV.F12 (0.11.0 final) a Reader: nothing may be done with a selection — no checkboxes, no Actions trigger; an Editor: Edit, Export disabled with the reason (no export right; dev.15) + the assignment / tag group (no Print / Submit / Cancel / Delete)", async () => {
+  it("LV.F12 a Reader (record.3: Assign To / Clear Assignment need read, as Frappe's assign_to) — only those two; an Editor: Edit, Export disabled with the reason (no export right; dev.15) + the assignment / tag group (no Print / Submit / Cancel / Delete)", async () => {
     const r = mountList(["Reader"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    check(1);
+    expect(await menuLabels()).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment"]);
     void r; cleanup();
     mountList(["Editor"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));

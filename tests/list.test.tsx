@@ -872,9 +872,13 @@ describe("F35 localisation and C4 opt-in controls", () => {
     for (const v of ["Search", "Filter", "Columns", "Saved", "Total", "Next page", "Previous page"]) expect(chrome).not.toContain(v);
   });
 
-  it("C4 controls Sear never had appear only when asked for", () => {
+  it("C4 controls Sear never had appear only when asked for (record.3: the Sort-by menu is on by default, `sortMenu: false` hides it)", () => {
     renderList();
-    for (const name of [/Sort by/, /Group by/, "Customize filters", "Select all"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: /Sort by/ })).toBeTruthy();
+    for (const name of [/Group by/, "Customize filters", "Select all"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    cleanup();
+    renderList({ controls: { sortMenu: false } });
+    expect(screen.queryByRole("button", { name: /Sort by/ })).toBeNull();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     cleanup();
     renderList({ controls: { sortMenu: true, quickFiltersCustomizable: true }, groupByOptions: [BY_STATUS], selectable: true });

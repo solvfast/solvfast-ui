@@ -38,15 +38,35 @@ const fmtNumber = (v: unknown, lang: string, currency = false) => {
   return n.toLocaleString(lang === "ar" ? "ar-EG" : "en-US", currency ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 };
 
+/** record.3: the tooltip of a one-line cell — the full text of a text-like value (not of numbers, dates or checks, whose
+ *  cell already shows them whole); a column's own `title` wins. */
+const NO_TITLE_TYPES = new Set(["Check", "Date", "Datetime", "Currency", "Int", "Float", "Percent", "Attach Image", "Image", "Color"]);
+function cellTitle<T>(c: ColumnDef<T>, row: T): string | undefined {
+  const f = fieldOf(c);
+  // Desk's row-meta fields (`_assign`, `_user_tags`, `_comments`, `_liked_by`) hold raw JSON / ids: their cells say it
+  if (f.startsWith("_")) return undefined;
+  const v = (row as Record<string, unknown>)[f];
+  if (typeof v !== "string" && typeof v !== "number") return undefined;
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) return undefined;
+  if (v === "" || NO_TITLE_TYPES.has(c.fieldtype ?? "") || c.type === "number" || c.type === "date" || c.type === "boolean") return undefined;
+  const ft = c.fieldtype ?? "";
+  return ft === "Text Editor" || ft === "Markdown Editor" || ft === "HTML Editor" ? htmlToText(String(v)) || undefined : String(v);
+}
+
 /** Rich-text field values (Frappe "Text Editor" stores HTML) as plain text. An inert parsed document: nothing runs. */
 const htmlToText = (html: string) =>
   (typeof DOMParser === "undefined" ? html.replace(/<[^>]*>/g, " ") : new DOMParser().parseFromString(html, "text/html").body.textContent ?? "")
     .replace(/\s+/g, " ").trim();
 
+/** 0.12.0-record.3: the desktop table draws its cells on one line (the default) — `DefaultCell` then renders rich text
+ *  inline, so the cell's ellipsis applies, instead of its 2-line clamp. */
+const CellLinesContext = React.createContext<"single" | "multi">("multi");
+
 /** Type-aware default cell — Sear's `Cell` (lib/data-grid/cell-render.tsx) by Frappe fieldtype, falling back to the
  *  column `type` (PMO MetaCell). Numbers and dates are `dir="ltr"` so Arabic pages keep digits readable. */
 export function DefaultCell<T>({ value, col, row }: { value: unknown; col: ColumnDef<T>; row?: T }) {
   const { language, t } = useLocale();
+  const lines = React.useContext(CellLinesContext);
   if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>;
   // P35 (G17): status columns render a StatusBadge with the row's configured colour / tone
   if (col.status && row !== undefined) {
@@ -63,9 +83,9 @@ export function DefaultCell<T>({ value, col, row }: { value: unknown; col: Colum
     case "Currency": return <span dir="ltr" className="whitespace-nowrap font-medium tabular-nums">{fmtNumber(value, language, true)}</span>;
     case "Int": case "Float": case "Percent":
       return <span dir="ltr" className="whitespace-nowrap tabular-nums">{fmtNumber(value, language)}{ft === "Percent" ? "%" : ""}</span>;
-    case "Select": return <Badge variant="secondary" className="font-normal">{String(value)}</Badge>;
+    case "Select": return <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{String(value)}</span></Badge>;
     case "Link": case "Dynamic Link": return <span className="font-medium text-foreground">{String(value)}</span>;
-    case "Text Editor": case "Markdown Editor": case "HTML Editor": return <span className="line-clamp-2">{htmlToText(String(value))}</span>;
+    case "Text Editor": case "Markdown Editor": case "HTML Editor": return <span className={lines === "single" ? undefined : "line-clamp-2"}>{htmlToText(String(value))}</span>;
     default: return <span className="truncate">{String(value)}</span>;
   }
 }
@@ -135,6 +155,10 @@ export interface ListTableProps<T> {
   layout?: "table" | "cards" | "auto";
   /** 0.11.0-rc.4: how many label / value lines a card shows under its title (after the title and status columns). Default 4. */
   cardFields?: number;
+  /** 0.12.0-record.3: desktop / tablet table cells wrap onto several lines (the pre-record.3 look). Default false: one
+   *  line per cell — long text, badges, ids and links end in an ellipsis, the full value in the cell's tooltip — so every
+   *  row has the same height. Per column: `ColumnDef.multiline`. Phone cards are not affected. */
+  multiline?: boolean;
   /** Run 1 (E-14): a totals row (`<tfoot>`) over these rows: a "Total" row header, then the sum of each total column
    *  (`ColumnDef.total`, default numeric fieldtypes), per currency when the column has `currency`. */
   totals?: { rows: T[]; label?: React.ReactNode };
@@ -195,7 +219,7 @@ export function SelectionHeaderContent({ count, onClear, matching, allShownSelec
  */
 export function ListTable<T>({
   columns, rows, rowKey, sort, onSortToggle, onRowClick, rowHref, rowClassName, selection, loading, error, onRetry, empty, className,
-  groups, partial, like, activity, selectionHeader, layout = "table", totals, cardFields = 4,
+  groups, partial, like, activity, selectionHeader, layout = "table", totals, cardFields = 4, multiline = false,
 }: ListTableProps<T>) {
   const { language, t } = useLocale();
   const phoneNow = useIsPhone();
@@ -275,7 +299,7 @@ export function ListTable<T>({
     // the row link fills the cell (the whole cell answers the browser's link menu); the row is already the Tab stop
     return (
       <a href={href} tabIndex={own === undefined ? -1 : undefined}
-        className={cn("rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", own === undefined ? "block min-w-0" : "hover:underline")}
+        className={cn("rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", own === undefined ? "block min-w-0 [[data-cell-line=single]_&]:truncate" : "hover:underline")}
         onClick={(e) => { if (onRowClick && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) e.preventDefault(); }}>
         {content}
       </a>
@@ -306,11 +330,21 @@ export function ListTable<T>({
             <Checkbox checked={on} onCheckedChange={() => selection.toggleRow(row)} aria-label={t("selectRow")} />
           </td>
         )}
-        {columns.map((c) => (
-          <td key={c.key} className={cn("px-4 py-3", c.align === "end" && "text-end", c.className)} title={c.title?.(row)}>
-            {linked(c, row, c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />)}
-          </td>
-        ))}
+        {columns.map((c) => {
+          const content = linked(c, row, c.render ? c.render(row) : <DefaultCell value={(row as Record<string, unknown>)[fieldOf(c)]} col={c} row={row} />);
+          // record.3: one line per cell by default (consistent row height): the cell never wraps, long content ends in an
+          // ellipsis and the full value is the cell's tooltip; `multiline` (list) / `ColumnDef.multiline` keep wrapping
+          if (multiline || c.multiline || c.key === "__actions") {
+            return <td key={c.key} className={cn("px-4 py-3", c.align === "end" && "text-end", c.className)} title={c.title?.(row)}>{content}</td>;
+          }
+          return (
+            <td key={c.key} className={cn("whitespace-nowrap px-4 py-2.5", c.align === "end" && "text-end", c.className)} title={c.title?.(row) ?? cellTitle(c, row)} data-cell-line="single">
+              <CellLinesContext.Provider value="single">
+                <div className="-m-1 max-w-[20.5rem] truncate p-1 leading-6 [&_.flex-wrap]:flex-nowrap" data-cell-text="">{content}</div>
+              </CellLinesContext.Provider>
+            </td>
+          );
+        })}
         {endCell && (
           <td className={cn(likeCell, "py-2")} onClick={like ? (e) => e.stopPropagation() : undefined} data-like-cell="">
             <div className="flex items-center justify-end gap-2">

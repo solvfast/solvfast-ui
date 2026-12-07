@@ -13,6 +13,27 @@ points not traced are **UNVERIFIED**. Strings come from the `frappe:list` messag
 
 ---
 
+## 0.12.0-record.3 — complete list by default (read this first)
+
+Standard capabilities are ON by default; each has an explicit opt-out. The approved design is unchanged.
+
+| Capability | Default now | Opt-out / extend |
+|---|---|---|
+| ⋯ menu | New {DocType} (the list's create path: `create` / `onCreate`; create right, known-refused = disabled with the reason), Reload (rows + count, filters kept), Print (list printout), Import, Export, Export as report (opt-in as before), User / Role Permissions, Customize, Toggle Sidebar, List Settings — each as the user's rights allow | `menu={{ new: false, reload: false, print: false, … }}`, `menu={false}`; the app's own entries: `menuExtra` (Core `RecordMenuItem` shape, added after the standard ones) |
+| ⋯ Print | `ListPrintDialog` (Core): Print Format "List (visible columns)", Page Size (Custom = height / width), a live preview of exactly what prints, then the browser's print dialog as the last step. Prints the rows loaded in the list with its visible columns (server mode: the current page). Needs the level-0 `print` right (Desk's report view, `report_view.js:1557-1558`) | `menu={{ print: false }}` |
+| Bulk Actions | Desk's Actions (Edit, Export, Assign To, Clear Assignment, Apply Assignment Rule, Add Tags, Print, Submit, Cancel, Delete, workflow) always — an app's `bulkActions` / `renderBulkActions` / `renderActionsMenu` are ADDED next to them (before: they replaced them). `FrappeViews` turns them on in the Report and Image views too | `bulk={false}`, `bulk={{ exclude: [...] }}` / `only` |
+| Assign To / Clear Assignment | need READ (Frappe's `assign_to.add` / `set_status` check read; the record rail does the same). Apply Assignment Rule / Add Tags keep WRITE | `bulk={{ rights: { assign: "write", clear_assignment: "write" } }}` |
+| Submit / Cancel eligibility | `bulk.docstatusAware` on: Submit only drafts, Cancel only submitted documents; not offered when no checked document is eligible | `bulk={{ docstatusAware: false }}` (Desk: every name sent) |
+| Bulk Print | Desk's checks, then `FrappePrintDialog` (letter head, print format, page size, background print) — now with a preview of the first selected document rendered by the server (`get_html_and_style`) — and the server's PDF | `bulk={{ exclude: ["print"] }}`; `FrappePrintDialog preview={false}` |
+| Sort by | `controls.sortMenu` on (`ListView`, so every wrapper); `FrappeListView` fills it with Desk's sort options | `controls={{ sortMenu: false }}` |
+| Rows (desktop / tablet table) | one line per cell: long text, links, ids, badges and tags end in an ellipsis, the full value is the cell's tooltip, rows have one height. Phone cards unchanged | `multiline` (list) or `ColumnDef.multiline` (one column) |
+| Views | `FrappeViews` (the canonical wrapper) already offers List, Report, Image, Kanban (a Kanban Board or a Select field) and Calendar (a Date / Datetime field) whenever the DocType supports them (`availableViews`) | `views={["list", "report"]}`, `calendar={false}` |
+
+New, additive: `FrappeListView menuExtra`, `menu.new / reload / print`; `ListView multiline`, `ColumnDef.multiline`;
+`useListState onVisibleColumnsChange`; Core `ListPrintDialog`, `listCellText`; `FrappeViews bulk={false}`.
+Not offered in the list menu: Remind, Undo / Redo — they act on one document (`FrappeReminder`, the form's history) and
+stay on the record page.
+
 ## 1. `FrappeListView`
 
 ```tsx

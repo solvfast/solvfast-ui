@@ -287,18 +287,22 @@ describe("Menu gating in FrappeListView (model.js:434-450; list_view.js:1703-171
     expect(imp.getAttribute("aria-disabled")).toBe("true");
     expect(imp.getAttribute("data-denied")).toBe("You don't have permission to import ToDo");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    // record.3: a reader may Assign To / Clear Assignment (Frappe's assign_to needs read) — so the rows are selectable
+    expect(screen.queryAllByRole("checkbox").length).toBeGreaterThan(0);
     unmount();
+    // unknown roles: fail closed — the ⋯ menu holds only Reload (record.3, needs no right), no checkboxes
     mountList(undefined, META(), { bulk: {} });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    openMenu("More actions");
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["Reload"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
   it("menu={{ export: false, import: false }} (or an app's own canExport) still hides them; menu={false} removes the menu", async () => {
-    const { unmount } = mountList(["Guest"], META(), { menu: { import: false, export: canExport(["Guest"], rolePermissions(PERMS as never, ["Guest"]).levels[0]) } });
+    const { unmount } = mountList(["Guest"], META(), { menu: { import: false, export: canExport(["Guest"], rolePermissions(PERMS as never, ["Guest"]).levels[0]), reload: false, print: false } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull(); // record.3: Reload / Print opted out too
     unmount();
     mountList(["System Manager"], META(), { menu: false, onImport: vi.fn() });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -526,7 +530,9 @@ describe("FrappeListView wiring (Phase 27 Lead): report-view export entry and th
   it("roles unknown: no Export of either kind (rule 9, fail closed) — no menu at all", async () => {
     mountList(undefined, META(), { menu: { reportExport: true } });
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    // record.3: only Reload (it needs no right)
+    openMenu("More actions");
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["Reload"]);
   });
   it("generated columns are capped by width by default (list_view.js:432-444); columnLimit={false} keeps them all", async () => {
     const headers = () => [...document.querySelectorAll("thead th")].map((th) => th.textContent?.trim()).filter(Boolean);
