@@ -247,7 +247,7 @@ export const LinkInput = React.forwardRef<HTMLInputElement, LinkInputProps>(func
             <a
               href={href}
               onClick={onOpenHref}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="sf-icon-button relative inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={interpolate(t("formOpenRecord"), { name: shownText })}
             >
               <ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden />
@@ -256,7 +256,7 @@ export const LinkInput = React.forwardRef<HTMLInputElement, LinkInputProps>(func
           {clearable && editable && (value || draft) ? (
             <button
               type="button"
-              className="me-1 inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="sf-icon-button relative me-1 inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={t("formClear")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => { setDraft(null); sugg.close(); if (value) onChange(null); }}

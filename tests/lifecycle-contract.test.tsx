@@ -137,7 +137,8 @@ describe("LifecycleActions — the Actions menu (L1, L4–L7, L9)", () => {
     expect(b.className).toContain("h-8 gap-1.5");
     const svgs = b.querySelectorAll("svg");
     expect(svgs[0].getAttribute("class")).toContain("lucide-zap h-4 w-4");
-    expect(svgs[1].getAttribute("class")).toContain("h-3.5 w-3.5 opacity-70");
+    // 0.12 icon standard: the chevron renders 16 px as before (the Button forced 16 over h-3.5); it now says size-4
+    expect(svgs[1].getAttribute("class")).toContain("size-4 opacity-70");
     fireEvent.keyDown(b, { key: "Enter" });
     expect(container.ownerDocument.querySelector("[role=menu]")).toBeNull();
   });

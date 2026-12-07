@@ -202,11 +202,33 @@
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
     transform: translate(-50%, -50%);
   }
-  :where(.sf-theme .sf-icon-button:is(.size-6, .w-6):not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
-  :where(.sf-theme .sf-icon-button:is(.size-7, .w-7):not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
-  :where(.sf-theme .sf-icon-button:is(.size-8, .w-8):not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
-  :where(.sf-theme .sf-icon-button:is(.size-9, .w-9):not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
-  :where(.sf-theme .sf-icon-button:is(.size-10, .w-10):not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  /* size-N first, then w-N: a Button `size="icon" className="h-7 w-7"` keeps `size-10` in its class list (tailwind-merge),
+     and its rendered width is the w-7 */
+  :where(.sf-theme .sf-icon-button.size-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.size-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.size-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.size-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.size-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.size-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  :where(.sf-theme .sf-icon-button.w-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.w-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.w-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.w-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.w-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.w-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  /* in a table cell, rows are stacked tighter than 44 px: the block direction is reserved too (h-N wins over size-N) */
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-10):is(button, *) { margin-block: 0.125rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-10):is(button, *) { margin-block: 0.125rem; }
 }
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
