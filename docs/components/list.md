@@ -8,7 +8,7 @@ Two layers (`docs/CONTRACT-0.4.md` §1):
 | Frappe list | `src/frappe/{FrappeListView.tsx,useFrappeList.tsx,query.ts,meta.ts}`, `src/frappe/list/` | `@solvfast/ui/frappe` | Yes. Builds the requests, decodes the answers, plugs the generic list into a site. |
 
 **Status (CONTRACT §4):** *Implemented* and *Simulated & tested* (recorded payload shapes, the playground mock, `createFixtureTransport`).
-Nothing here is *Verified against real Frappe*. Native behaviour is traced from Frappe 15.110 source (`apps/serve_fast/docs/frappe-components/13`);
+Nothing here is *Verified against real Frappe*. Native behaviour is traced from Frappe 15.110 source (the internal Frappe trace notes, `frappe-components/13`);
 points not traced are **UNVERIFIED**. Strings come from the `frappe:list` message block (English and Arabic); logical utilities and tokens only.
 
 ---

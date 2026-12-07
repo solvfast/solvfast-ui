@@ -50,7 +50,7 @@ import { Toaster, toast } from "@solvfast/ui/toast";
 import {
   FrappeProvider, createFrappeClient, readFrappeBoot, tracebackRoleCheck, DEFAULT_TRACEBACK_ROLES,
   useFrappeSocketRealtime, createUserPrefs, bootThemePreference, createRefusalDialogs, htmlToText,
-  useFrappeNotifications, FrappeListView, FrappeForm,
+  useFrappeNotifications, FrappeListView, FrappeRecordPage,
 } from "@solvfast/ui/frappe";
 import "./index.css";
 import "@solvfast/ui/glass.css";
@@ -120,7 +120,8 @@ function TodoList() {
 
 function TodoRecord() {
   const { name } = useParams(); const navigate = useNavigate();
-  return <FrappeForm doctype="ToDo" name={name === "new" ? undefined : name}
+  return <FrappeRecordPage doctype="ToDo" name={name === "new" ? undefined : name}
+    onBack={() => navigate("/my-app/todo")} backLabel="To Do"
     onSaved={(doc) => navigate(`/my-app/todo/${encodeURIComponent(doc.name)}`)} />;
 }
 
@@ -142,15 +143,28 @@ the bell and mobile navigation, see [search-and-shell.md](./search-and-shell.md)
 `sort_field` / `sort_order`, and so on. It also
 handles filters, saved filters, bulk actions, export, import and Quick Entry. See [list-view.md](./list-view.md).
 
-## 6. A record page: plain Frappe or Sayr
-Owner decision:
+## 6. A record page: generic, plain Frappe or Sayr
+Owner-approved (0.12.0). One record page frame, three bindings:
 
-| App kind | Record page | Status changes |
+| Data | Record page | Status changes |
 |---|---|---|
-| Plain Frappe app | `FrappeForm`, or `RecordPage` with the Frappe record pieces | Frappe Submit / Cancel / Amend and Frappe Workflow (`FrappeWorkflowActions`) |
-| Sayr app | `SayrRecordPage` / `SayrNewRecordPage` from `@solvfast/ui/sayr` | Sayr Lifecycles, run by the Sayr backend. Do not model them with Frappe Workflow. |
+| Generic data (no Frappe) | `RecordPage` + `RecordRail` (`useRecordRailHidden`, `composeRecordSections`), `RecordHeaderCard variant="page"`, `RecordTabs`, `RecordEditSession` from `@solvfast/ui` | The host's own: `LifecycleRail` / `LifecycleActions` with the host's data |
+| Plain Frappe app | `FrappeRecordPage` from `@solvfast/ui/frappe` (also `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`) | Frappe Submit / Cancel / Amend and Frappe Workflow (`FrappeWorkflowActions`) |
+| Sayr app | `SayrRecordPage` / `SayrNewRecordPage` from `@solvfast/ui/sayr` (the same frame + Sayr sections) | Sayr Lifecycles, run by the Sayr backend. Do not model them with Frappe Workflow. |
 
-See [form.md](./form.md), [record-page.md](./record-page.md), [sayr-record-page.md](./sayr-record-page.md) and
+`FrappeForm`, `FrappeFormView`, `FrappeFormSidebar` and `FormSidebar` are **not** the record page. They are the
+specialised Desk-style form (Desk parity) and the form engine inside the Frappe and Sayr bindings. Use them alone only
+when you want Desk's form on purpose.
+
+All three bindings share one `RecordPage` frame (one Back, one Save, one ⋯, one header card), the canonical
+`RecordRail` cards (glass), `RecordTabs`, a Details sheet for the rail on phones (below 768px; tablets 768–1023 keep the
+rail stacked). Frappe and Sayr records fail closed (unknown rights → no change control); on generic data `RecordPage`
+is presentational, so your app passes the rights and must do the same.
+
+Showcase: Build an Application › Record Page (`#ref-record`, switch Generic | Frappe | Sayr). The Desk-style form is
+Component Library › "Desk-style form (specialised)" (`#desk-form`).
+
+See [record-page.md](./record-page.md), [sayr-record-page.md](./sayr-record-page.md), [form.md](./form.md) and
 [family-and-type-config.md](./family-and-type-config.md).
 
 ## 7. Permissions: the server decides, the DS mirrors

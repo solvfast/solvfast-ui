@@ -12,8 +12,8 @@ verified on a site** (not done until the package is integrated into a real proje
 
 | Import | What |
 |---|---|
-| `@solvfast/ui` | `ThemeProvider`, primitives (below), `PageHeader`, `AppShell` (navbar, sidebar, mobile nav, app switcher, notifications), `ListView` and its parts, `useListState` |
-| `@solvfast/ui/frappe` | Frappe DocTypes on stock Frappe 15 methods: `FrappeListView`, `FrappeForm`, `FrappeQuickEntry`, record panels (workflow, timeline, assign, ⋯ menu, print, Connections, e-mail), `FrappeViews` (Report, Image, Kanban, Calendar), `FrappeProvider`, `createFrappeClient` — needs `@tanstack/react-query` 5; the core never imports it ([docs/FRAPPE.md](docs/FRAPPE.md)) |
+| `@solvfast/ui` | `ThemeProvider`, primitives (below), `PageHeader`, `AppShell` (navbar, sidebar, mobile nav, app switcher, notifications), `ListView` and its parts, `useListState`, the record page for generic data (`RecordPage`, `RecordRail`, `RecordHeaderCard`, `RecordTabs`, `RecordEditSession`; Frappe documents: `FrappeRecordPage`, Sayr records: `SayrRecordPage` — [docs/guides/record-page.md](docs/guides/record-page.md)) |
+| `@solvfast/ui/frappe` | Frappe DocTypes on stock Frappe 15 methods: `FrappeListView`, `FrappeRecordPage` (the record page), `FrappeForm` (the form engine / Desk-style form), `FrappeQuickEntry`, record panels (workflow, timeline, assign, ⋯ menu, print, Connections, e-mail), `FrappeViews` (Report, Image, Kanban, Calendar), `FrappeProvider`, `createFrappeClient` — needs `@tanstack/react-query` 5; the core never imports it ([docs/FRAPPE.md](docs/FRAPPE.md)) |
 | `@solvfast/ui/frappe/testing` | the in-package simulated Frappe backend (`createFixtureTransport`) for tests and demos; `@solvfast/ui/frappe` never imports it |
 | `@solvfast/ui/toast` | `Toaster`, `toast` — needs `sonner` 1.7 or 2 (optional peer dependency); the core never imports it |
 | `@solvfast/ui/chart` | `ChartContainer`, `ChartTooltip(Content)`, `ChartLegend(Content)`, `ChartStyle` — needs `recharts` 2 (optional peer dependency); the core never imports it |

@@ -13,8 +13,11 @@
 <DialogContent phone="fullscreen">…</DialogContent>   // or "dialog" to keep the centred dialog
 <SheetContent side="right" phoneSide="bottom">…</SheetContent>
 
-// Record page
+// Record page: the Details sheet is the default in every binding ("sheet"); "stack" keeps the rail under the page
 <RecordPage aside={<RecordRail … />} phoneAside="sheet" asideLabel="Details" … />
+<FrappeRecordPage doctype="Ticket" name={name} phoneAside="sheet" … />      // SayrRecordPage takes the same prop
+// The Desk-style form alone: opt in to the sheet (default "stack")
+<FrappeForm doctype="Ticket" name={name} aside={<FrappeFormSidebar … />} phoneAside="sheet" />
 
 // Own layouts
 const phone = useIsPhone();             const bp = useBreakpoint();

@@ -599,8 +599,8 @@ every write ends in `applyDocInfoChange` (docinfo + list invalidated). A slot th
 
 ## 7. P36d — Record Detail history (Desk timeline parity)
 
-The CRM Lead / Deal / Contact / Organization History tab is this layer's `Timeline` (mock data) or `FrappeTimeline`
-(Frappe data); no second timeline exists. P36d closed these gaps against Desk's form timeline
+A record page's History tab is this layer's `Timeline` (host data) or `FrappeTimeline` (Frappe data); no second
+timeline exists. P36d closed these gaps against Desk's form timeline
 (`form_timeline.js`, `base_timeline.js`, `version_timeline_content_builder.js`, `desk/form/load.py` getdocinfo):
 
 **`Timeline` (Core, additive):**
@@ -662,7 +662,7 @@ pending (see `docs/audit/p36/VALIDATION-MATRIX.md`).
   the server: `get_html_and_style`, `download_pdf`, `download_multi_pdf(_async)`, Letter Head / Print Format reads.
 - Behaviour is unchanged from 0.7.0-dev.5.
 
-**Hosts without a server** (the CRM mock adapter is the reference):
+**Hosts without a server:**
 - Supply Print Formats as a meta fragment, Letter Heads and a local renderer per format, then print through
   `composePrintDocument` + `printHtmlDocument`.
 - Do not offer server-only actions: PDF download, Full Page, Background Print as a server job. The browser's "Save as
@@ -742,7 +742,7 @@ transitions, roles, logs) and the graph engine for the diagram.
 
 ### 9.4 The Lifecycle contract and the Actions menu (Core, 0.8.0-dev.5)
 
-The reference is the CRM record page's Lifecycle (`docs/audit/p08/CRM-REFERENCE.md` §3). Core is framework-free
+Provenance: the internal acceptance reference's Lifecycle (`docs/audit/p08/CRM-REFERENCE.md` §3). Core is framework-free
 (`src/record/lifecycle.ts`, no renderer, no graph library):
 
 | Export | What it gives |
@@ -819,17 +819,21 @@ import "@solvfast/ui/lifecycle-diagram.css";
   (`update_document_title`); `FrappeForm onRenamed` gets a new name. `EditableTitle` saves asynchronously (pending,
   revert with the message); `PageHeader titleInShell` makes an editable title the page's one `<h1>`.
 
-## 10. RecordRail — the CRM record page's right rail
+## 10. RecordRail — the canonical record page rail
 
-The right rail of the CRM record pages (Deal, Lead, Contact, Organization; Tickets reuse the cards), as DS components.
-It is a **port, not a redesign**: the DOM and class strings of the CRM's `SidebarCard`, `RailSection` (its DS-scope
-branch), `RelatedRecordRow`, `SidebarCustomizer` (DS-scope branch), `RailFooter` and `ReferencesPanel`, with
-`brand-violet` → `primary`. On the CRM Deal page the migrated rail is pixel-identical to the pre-migration capture
-(12 theme × language × width combinations; see `docs/audit/p0/P0-CONSOLIDATION.md`).
+The record page's right rail, as DS components: cards, Customize sections, a pinned first section, modules and a
+footer. Provenance: it was ported 1:1 from the internal acceptance reference (the CRM rail, called "the CRM look" in the
+review); its pixel acceptance is in `docs/audit/p0/P0-CONSOLIDATION.md`. Build with the DS components and this document,
+not from that application.
 
-**Two sidebar systems, both kept.** `RecordRail` is not the Desk form sidebar. `FormSidebar` / `FrappeFormSidebar` (§6:
-Assigned To, Attachments, Tags, Share, stats, Created / Modified, in Desk's order and look) are unchanged and remain the
-Frappe-native sidebar. The two can share data adapters (`FrappeAssignTo`, `FrappeAttachments`) but not their look.
+**Two sidebar systems, both kept.**
+- **`RecordRail` is the canonical record page rail** (0.12.0, owner-approved). Every record page binding uses it:
+  `RecordPage` (generic), `FrappeRecordPage` (over `useFrappeRecordSections`), `SayrRecordPage` / `SayrNewRecordPage`
+  (`railStyle="crm"`, the default).
+- **`FormSidebar` / `FrappeFormSidebar` are the Desk-style sidebar** (§6: Assigned To, Attachments, Tags, Share, stats,
+  Created / Modified, in Desk's order and look). They are unchanged and belong to the specialised Desk-style form
+  (`FrappeForm aside`), not to the record page.
+- The two share data adapters (`FrappeAssignTo`, `FrappeAttachments`, …) but not their look.
 
 ### 10.1 The rail
 
@@ -838,22 +842,31 @@ Frappe-native sidebar. The two can share data adapters (`FrappeAssignTo`, `Frapp
 
 | Prop | Meaning |
 |---|---|
-| `sections` | `RecordRailSectionDef[]` = `{ id, label, render, pinned? }`, in order. `pinned` = always shown, first, not in Customize (the CRM's Lifecycle). `render` may return `null` when the section does not apply now (the CRM's Playbook). |
+| `sections` | `RecordRailSectionDef[]` = `{ id, label, render, pinned? }`, in order. `pinned` = always shown, first, not in Customize (e.g. Lifecycle). `render` may return `null` when the section does not apply now (e.g. a Playbook with no checklist). |
 | `visible` / `onVisibleChange` | Controlled visible ids (non-pinned). |
 | `defaultVisible` | Uncontrolled initial ids (default: all). |
-| `storageKey` | **Opt-in** persistence of the hidden ids (`localStorage` `sf-record-rail:<key>`). The CRM does not persist (per page view). |
+| `storageKey` | **Opt-in** persistence of the hidden ids (`localStorage` `sf-record-rail:<key>`). Without it the choice lasts for the page view. |
+| `hidden` / `onHiddenChange` | 0.12.0: controlled hidden ids (e.g. from `useRecordRailHidden`). |
 | `customize`, `customizeLabels`, `customizeIcon` | Show the button (default true); its strings; its glyph. |
-| `footer`, `after` | E.g. `RecordRailFooter`; `RecordRailArticles` (the CRM shows Articles after the footer). |
-| `className` | The aside's classes (the CRM: `lg:col-span-1 lg:sticky lg:top-4 lg:self-start space-y-4`). |
+| `footer`, `after` | E.g. `RecordRailFooter`; `RecordRailArticles` after the footer. |
+| `className` | The aside's classes (inside `RecordPage`: `lg:col-span-1 lg:sticky lg:top-4 lg:self-start space-y-4`). |
 
-Reordering by drag is not implemented (the CRM has none: its `SortableSidebar` is not mounted); cards accept a
-`dragHandle` (HTML attributes for the grip) for a host that adds one.
+Reordering by drag is not implemented; cards accept a `dragHandle` (HTML attributes for the grip) for a host that adds
+one.
+
+**0.12.0 helpers** (`@solvfast/ui`):
+- `useRecordRailHidden(storageName?, initialHidden?)` → `{ hidden, toggle, setHidden }`: the hidden ids kept in
+  `localStorage` under the full key (`recordRailStorageName(key)` → `sf-record-rail:<key>`). Ids of sections not
+  rendered now are kept; a section never hidden is visible; a new key is read again.
+- `composeRecordSections(base, { include, exclude, order, replace, extra })` (`RecordSectionsOptions`): a binding's
+  sections plus the app's. `extra` entries go after the base sections, or after `after: <id>`; an `extra` id equal to a
+  base id replaces it in place.
 
 ### 10.2 Building blocks
 
 | Component | What it is |
 |---|---|
-| `RecordRailCard` | A card: hover grip, icon, uppercase title, end `action`, body. `accent` = border classes (default `border-primary/20 hover:border-primary/40`). `recordRailCardClass(accent, stacked)` is its surface for hosts that draw their own header (the CRM's Attachments card). |
+| `RecordRailCard` | A card: hover grip, icon, uppercase title, end `action`, body. `accent` = border classes (default `border-primary/20 hover:border-primary/40`). `recordRailCardClass(accent, stacked)` is its surface for hosts that draw their own header (e.g. an Attachments card). |
 | `RecordRailSection` | A card whose `spec.kind` decides the header controls: `process` (none), `single` (pencil Change, × Clear), `multi` (count in the title, + Link), `content` (optional + Add). `notice` renders above the body. |
 | `RecordRailRow` | A linked record: tinted icon square, `#id`, name (Arabic with `nameAr` + `isAr`), subline, `chips`, a hover `action`. Clickable rows are `div[role=button]` (Enter / Space). |
 | `RecordRailCustomize` | "Customize sections" + the "Visible sections" checklist. |
@@ -864,9 +877,9 @@ Reordering by drag is not implemented (the CRM has none: its `SortableSidebar` i
 | Module | Component | Host supplies |
 |---|---|---|
 | Assignment | `RecordRailAssignment` (inside a `single` section) | The assignee UI as children — `AssigneeGroup variant="list" withDetails` (mock / local data) or `FrappeAssignTo` (Frappe) — plus `team`, `autoAssign`, `footer` (e.g. open ToDo details). **0.8.0-dev.9 (AS-06)**: `team={{ label, value, options, onChange, changeLabel? }}` adds a focusable "Change team" button on the team row (a menu of `options`, the current one checked; `onChange(value)` — the host stores it and logs the history entry). Without `onChange` the row is the static one, unchanged. |
-| Attachments | `FrappeAttachments` (`@solvfast/ui/frappe`) with `className={recordRailCardClass(accent, false)}` | A `FrappeProvider` (a real site, or a local mock client as the CRM does). The section keeps the Desk attachments header (sentence case), as the CRM shows it today. Upload / Library / Link / remove / limits are `FrappeAttachments`' (§6). |
+| Attachments | `FrappeAttachments` (`@solvfast/ui/frappe`) with `className={recordRailCardClass(accent, false)}` | A `FrappeProvider` (a real site, or a local mock client). The section keeps the Desk attachments header (sentence case). Upload / Library / Link / remove / limits are `FrappeAttachments`' (§6). |
 | Organization (any single link) | `RecordRailLinkedRecord` | `record` (row props) or `emptyLabel`; `onChange` (toggle the host's picker), `onClear`; the `picker` element (e.g. a `LinkInput`-based record picker). |
-| Tasks | `RecordRailTasks` | `tasks: { id, title, titleAr?, subline?, status?, onOpen? }[]` (count in the title, max 5 rows, state badge, "Open in …" link only where `onOpen` is given), `emptyLabel`, `openLabel`; optional `onAdd` (the CRM has none). |
+| Tasks | `RecordRailTasks` | `tasks: { id, title, titleAr?, subline?, status?, onOpen? }[]` (count in the title, max 5 rows, state badge, "Open in …" link only where `onOpen` is given), `emptyLabel`, `openLabel`; optional `onAdd`. |
 | Articles | `RecordRailArticles` + `RecordRailArticleReader` | `articles: { id, title, meta? }[]`, `onOpen(id)`; the reader's `kicker`, `title`, body (the host renders / sanitises it), `link`. Renders nothing without articles. The reader's `side` is the logical Sheet side (default `right` = end edge). |
 
 Domain logic stays in the app: which organization / tasks / articles belong to a record, stores, undo, history logging,
@@ -874,9 +887,9 @@ permissions and routing come in through props and callbacks.
 
 ### 10.4 Glyphs and the host's icon version
 
-Every icon the package draws in the rail can be replaced (`gripIcon`, `icons`, `customizeIcon`, `openIcon`, …). The CRM
-is on `lucide-react` 0.462, the package on 1.28; some shapes differ (measured: `BookOpen`, `Settings2`, `CheckSquare`),
-so the CRM passes its own glyphs to keep its look exactly. Hosts on the package's version can omit them.
+Every icon the package draws in the rail can be replaced (`gripIcon`, `icons`, `customizeIcon`, `openIcon`, …). The
+package uses `lucide-react` 1.28; some shapes differ in older versions (measured against 0.462: `BookOpen`, `Settings2`,
+`CheckSquare`). A host on an older version can pass its own glyphs; hosts on the package's version can omit them.
 
 ### 10.5 Strings
 
@@ -886,15 +899,20 @@ Pass `labels` when rendering outside a ThemeProvider or when the host's language
 ### 10.6 FormView: `FrappeFormView aside`
 
 `FrappeFormView` / `FrappeForm` take `aside` (a node, or a function of the live form context like `menu`): the form
-takes 3 of 4 columns from `lg` up and the aside the 4th — the CRM record page's grid. Pass a `RecordRail` for the CRM
-experience or a `FrappeFormSidebar` for Desk's. Without `aside` the form's DOM is unchanged.
+takes 3 of 4 columns from `lg` up and the aside the 4th. Without `aside` the form's DOM is unchanged.
+
+- **For a record page use `FrappeRecordPage`** (0.12.0, done): it hosts `FrappeForm` inside `RecordPage` with the
+  canonical `RecordRail`. `FrappeForm aside` is the specialised Desk-style form; pass a `FrappeFormSidebar` there for
+  Desk's sidebar.
+- **Phones** (0.12.0, done, opt-in): `phoneAside="sheet"` puts the `aside` behind a Details button
+  (`data-record-aside-open`) in a bottom sheet below 768px; `asideLabel` names it. Default `"stack"` (unchanged).
 
 ## 11. RecordPage — a record's details page (0.8.0-dev.2; neutral names 0.8.0-dev.3)
 
-A record's details page as DS components. **The reference is the CRM record page** (Deal first; the same parts on Lead,
-Contact, Organization, Ticket): **ports, not a redesign**. Each reproduces the CRM's markup inside its @solvfast/ui scope, verified by
-structural signatures (every element's position, size and computed styles) and screenshots against the live page, 15
-states × 4 theme / language / width combinations (`docs/audit/p08/` record).
+A record's details page as DS components. **This is the canonical record page frame** (0.12.0): generic data uses it
+directly; `FrappeRecordPage` and `SayrRecordPage` render it too (§11.6). Provenance: the parts were ported 1:1 from the
+internal acceptance reference and accepted by structural signatures and screenshots, 15 states × 4 theme / language /
+width combinations (`docs/audit/p08/` record). Build with the DS components and this document.
 
 ### 11.1 Layout and surfaces
 
@@ -902,9 +920,9 @@ states × 4 theme / language / width combinations (`docs/audit/p08/` record).
   (the tabs), `aside` (a `RecordRail`), `between` (dialogs, bridges). The page container, toolbar and 3 + 1 grid.
 - **`surface`** (0.8.0-dev.4): `"glass"` (**default**) or `"plain"`.
   - `"glass"` (or no `surface`) sets **`sf-record-page`**, the record page's glass surfaces
-    (`styles/src/sf-record-page.css`, shipped in glass.css: import glass.css to get them). The CRM's airy glass cards
+    (`styles/src/sf-record-page.css`, shipped in glass.css: import glass.css to get them). Airy glass cards
     (`.bg-card` + `.rounded-*` → the glass pane, 20 px corners on the large ones), band strips and page roots — the
-    reference look in any app. The package's own `Card` stays as it is (solid in light).
+    record page look in any app. The package's own `Card` stays as it is (solid in light).
   - `"plain"` omits `sf-record-page`: no record page surface styling; each component keeps its own surface classes (e.g.
     a solid `bg-card`). Nothing else changes (same DOM, roles and focus order).
   - Type: `RecordPageSurface`.
@@ -922,11 +940,11 @@ states × 4 theme / language / width combinations (`docs/audit/p08/` record).
 - The toolbar's ⋯: `RecordMenu` with `contentClassName="w-60"`, `shortcutDir="inherit"`, `layout="inline"` and the host's
   trigger; Actions: `ActionBar variant="menu"`; Save: `RecordSaveButton`.
 - `RecordTabs` — {value, onValueChange, tabs: {value, label, icon, hidden?}[], overflow?, ariaLabel?} + the `TabsContent`
-  panels. `overflow="fill"` (default): equal tabs sharing the bar (the CRM's main record tabs). `overflow="scroll"`: each
-  tab keeps its content width and the bar scrolls horizontally when they don't fit — the CRM's own scrollable tab bar
-  (its Activities sub-tabs: `w-full overflow-x-auto` around a `min-w-max` list, no-wrap tabs); on a wide screen it still
-  fills. `hidden` leaves a tab out (the CRM's feature-flagged tabs); `ariaLabel` names the list. Keyboard: arrow keys
-  move between the shown tabs (reversed in RTL). Not added (no CRM evidence): per-tab disabled, count badges (a
+  panels. `overflow="fill"` (default): equal tabs sharing the bar (a record's main tabs). `overflow="scroll"`: each
+  tab keeps its content width and the bar scrolls horizontally when they don't fit (`w-full overflow-x-auto` around a
+  `min-w-max` list, no-wrap tabs; e.g. sub-tabs); on a wide screen it still fills. `hidden` leaves a tab out (e.g. a
+  feature-flagged tab); `ariaLabel` names the list. Keyboard: arrow keys
+  move between the shown tabs (reversed in RTL). Not added (no consumer evidence): per-tab disabled, count badges (a
   `label` is a node), render-on-demand content.
 
 ### 11.3 Editing — `RecordEditSession`
@@ -986,18 +1004,24 @@ A record page is **composed by the app** from Core parts; nothing in Core knows 
 | `aside` | `RecordRail` with the app's sections (Lifecycle, Assignment, Linked records, Tasks, custom ones) | Core component; each section's `render` is the app's |
 | data, permissions, stores, routing, history storage | — | the app (or a Frappe adapter: `@solvfast/ui/frappe`) |
 
-The CRM record page is the reference composition (`showcase` › Record page (CRM)); the package keeps no CRM content.
+The reference composition is the Showcase's Build an Application › Record Page (`#ref-record`, binding Generic;
+generic parts also at `#record-page-crm`); the package keeps no app content.
 `showcase` › **Record page (dental patient)** composes the same parts for a dental clinic (package components only): a patient
 journey (`LifecycleActions` in the toolbar, a read-only `LifecycleRail` from `lifecyclePath` / `lifecycleNext`, the badge
 from `lifecycleTone`), five tabs (`overflow="scroll"`), an edit session, an app card (`RecordSectionCard`), an app rail
 section and an embedded `ListView`.
 
-### 11.6 Not yet
+### 11.6 Status of the bindings
 
-- The Frappe adapter: `FrappeFormView` rendering this page (header from the doc, sections as `RecordEditableCard`s bound
-  to the form controller's dirty / save). Today `FrappeFormView aside` (§10.6) hosts the rail beside Desk's form. Run 1
-  I2: the boundary is proposed in `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md` (a headless form controller + binding
-  hooks, no page component) — **awaiting the owner's review; no hooks are implemented**.
+- **Done (0.12.0): the Frappe binding.** `FrappeRecordPage` (`@solvfast/ui/frappe`) renders a Frappe document on this
+  page: the header from meta and doc (`useFrappeRecordHeader`), the form's sections as cards
+  (`FrappeFormView sectionStyle="card"`), the form's toolbar controls drawn into the frame's toolbar
+  (`toolbarContainer`, one save pipeline), the rail from `useFrappeRecordSections`. This is design B ("wrap") of
+  `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md`.
+- **Done (0.12.0): the Sayr binding.** `SayrRecordPage` is the same frame + the Sayr sections; `SayrNewRecordPage` and
+  `FrappeNewFamilyRecord layout="record"` are hosted on `RecordPage`.
+- **Not yet (deferred by the owner): design A.** Sections as `RecordEditableCard`s bound to a headless form controller
+  (card-per-region editing with a page-level Save on Frappe data). No controller hooks are implemented.
 - Lead, Contact, Organization, Ticket, Service Request, Order: their headers / toolbars / About cards are not on these
   components yet (their rail cards and the edit session are).
 

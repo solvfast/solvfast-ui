@@ -8,11 +8,16 @@ Sayr's own methods (sear_product) are called only from the separate entry `@solv
 this layer never imports: see `docs/components/family.md` §8.
 
 ```tsx
-import { FrappeListView, FrappeForm } from "@solvfast/ui/frappe";
+import { FrappeListView, FrappeRecordPage } from "@solvfast/ui/frappe";
 
 <FrappeListView doctype="ToDo" onRowClick={(r) => navigate(`/app/todo/${r.name}`)} />
-<FrappeForm doctype="ToDo" name={name} />
+<FrappeRecordPage doctype="ToDo" name={name} onBack={() => navigate("/app/todo")} />
 ```
+
+**Record page (0.12.0, owner-approved): `FrappeRecordPage`.** It renders a Frappe document on the core `RecordPage`
+frame: header card, page tabs, the form's sections as cards, the canonical `RecordRail` (`useFrappeRecordSections`),
+the rail in a Details sheet on phones. `FrappeForm` (+ `FrappeFormSidebar`) is the specialised **Desk-style form**
+(Desk parity) and the form engine inside `FrappeRecordPage`. Guides: `docs/guides/record-page.md`, `docs/guides/form.md`.
 
 > **Validation status — read this first.** Nothing in this layer has run against an **authenticated real Frappe site**,
 > and **no write has been verified on a site**. Read paths (DocType meta, list rows, counts, link search / validation,
@@ -48,8 +53,9 @@ cross-origin) plugs in as a custom `transport` (`createFrappeClient({ transport 
 | List View | `FrappeListView`, `useFrappeList`, bulk actions (`useFrappeSelectionActions`, shared with the Report view), print, Import / Export, saved filters and user settings (`createFrappeSavedFilters`, `createFrappeUserSettings`), the group-by sidebar (`FrappeGroupBySidebar`), `FrappeListSettingsDialog` | `docs/components/list.md` |
 | Other list views | `FrappeViews` (switcher host; `bulk`), `FrappeReportView` (`bulk`: Desk's Actions incl. Submit / Cancel), `FrappeImageView`, `FrappeKanbanView`, `FrappeCalendarView`, `availableViews` | `docs/components/views.md` (repository only — not in the npm tarball) |
 | Form View | `FrappeForm`, `FrappeFormView`, `FrappeField`, `FrappeLinkField`, `FrappeChildTable`, `FrappeQuickEntry`, Attach / Attach Image (`FrappeAttachField`, `useFrappeAttach`, `FrappeAttachHost` / `useAttachHost` / `attachSaveAction`, `FrappeFormImage`; 0.7.0-dev.3), `useUnsavedChangesBlocker`, the behaviour engine (`depends_on`, defaults, mandatory, `fetch_from`, undo / redo), `formEvents` (Desk's form events instead of Client Scripts) | `docs/components/forms.md` |
+| Record page (0.12.0) | `FrappeRecordPage`, `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`, `DEFAULT_FRAPPE_RECORD_SECTIONS` | `docs/components/record.md` §11.6, `docs/guides/record-page.md` |
 | Record panels | `FrappeWorkflowActions`, `FrappeTimeline`, `FrappeAssignTo`, `FrappeStatusIndicator`, the ⋯ menu (`FrappeRecordMenu`, `formMenuItems`), `FrappeFormPrint`, `FrappeConnections`, `FrappeEmailComposer`, `FrappeReminder` | `docs/components/record.md` |
-| Form Sidebar (0.7.0-dev.3) | `FrappeFormSidebar`, `FrappeAttachments`, `FrappeDocTags`, `FrappeAssignTo layout="sidebar"`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeComments`, `useFormSidebarActions`, the `attachments` / `tags` / `share` / `like` / `comments` helpers | `docs/components/record.md` |
+| Form Sidebar (0.7.0-dev.3; the Desk-style form's sidebar) | `FrappeFormSidebar`, `FrappeAttachments`, `FrappeDocTags`, `FrappeAssignTo layout="sidebar"`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeComments`, `useFormSidebarActions`, the `attachments` / `tags` / `share` / `like` / `comments` helpers | `docs/components/record.md` |
 | Global Search (0.7.0-dev.3) | `useFrappeGlobalSearch`, `createFrappeSearchSource`, `deskSearchBootFrom`, `fuzzySearch` (the bar / dialog are Core: `GlobalSearchBar`, `GlobalSearchDialog`) | `docs/components/search.md` |
 | Simulator — separate entry `@solvfast/ui/frappe/testing` | `createFixtureTransport`, `simScenario`, `withSimulatedSidebar`, `bulkUpdateHandler`, `bulkDemoBackend` | — (`@solvfast/ui/frappe` never imports it) |
 

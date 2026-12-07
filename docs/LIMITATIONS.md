@@ -159,10 +159,12 @@ ungrouped lists (they page).
   DocTypes (Desk's image rows carry none, so its Print refuses every card for non-Administrators); no shift-click range
   select; "Add {DocType}" is the host's `primaryAction` (no built-in create / Quick Entry). Like heart, gallery and
   `get_attached_images` are still not reproduced.
-- **Form Sidebar** (`FrappeFormSidebar`, since 0.7.0-dev.3): the host places it (`FrappeFormView` does not mount it);
-  not hidden on phones; no sidebar image, Follow / Followed by, Reviews (energy points), auto-repeat, page views or
+- **Form Sidebar** (`FrappeFormSidebar`, since 0.7.0-dev.3; the Desk-style form's sidebar, not the record page rail):
+  the host places it (`FrappeFormView` does not mount it); stacked under the form on phones unless the form opts in to
+  `phoneAside="sheet"` (0.12.0); no sidebar image, Follow / Followed by, Reviews (energy points), auto-repeat, page views or
   sidebar extension (0.11.0-rc.1: Follow / Followed by, Seen by + view count, header image change and See on Website exist
-  as opt-in `SayrRecordPage railExtras`, not in `FrappeFormSidebar`; simulator only); uploads show waiting / uploading / uploaded / failed but no percentage
+  as opt-in `SayrRecordPage railExtras`; 0.12.0: Followed by / Seen by / Likes also as opt-in `FrappeRecordPage`
+  sections; not in `FrappeFormSidebar`; simulator only); uploads show waiting / uploading / uploaded / failed but no percentage
   (`fetch` has no upload progress); no Google Drive; the Library tab is a text search
   (`get_files_by_search_text`), not Desk's folder tree. Attach "+" and tag editing are offered to every reader, as Desk;
   the server refuses without write. `disable_document_sharing` is not read from the site: pass `sharingDisabled`.
@@ -343,7 +345,8 @@ Documented with screenshots in docs/VALIDATION.md and docs/FEATURES.md.
 - D-64: tint-pill text is mixed 45 % with the foreground (0.8.0-dev.7): ≥ 5.31:1 computed over white, Glass and a darker
   panel, light and dark, and measured in a browser on the CRM lab build (`p0-lab/runs/run1-d64-*`). A pill placed on a
   surface darker than the safety backdrop (236 / 236 / 240) in light mode, or a custom CSS colour, is not guaranteed.
-- I2 (Frappe RecordPage adapter): boundary document only, awaiting review.
+- I2 (Frappe RecordPage adapter): **done in 0.12.0** as `FrappeRecordPage` (design B, "wrap"); design A (a headless
+  form controller, card-per-region editing) is deferred by the owner. See "Record experience (0.12.0)" below.
 
 ## Rendering
 
@@ -418,3 +421,29 @@ Documented with screenshots in docs/VALIDATION.md and docs/FEATURES.md.
 - Views: Gantt, Dashboard, Map, Tree and Inbox are not implemented (`availableViews` says so).
 - `bulk.rowGuard` sees only loaded rows (`row` is `undefined` otherwise); bulk Edit's fields are chosen with `editFieldFilter`.
 - Tracebacks need `FrappeProvider canSeeTraceback` as well as `developerMode`.
+
+## Record experience (0.12.0)
+
+**Closed: RP F-1** (a Frappe record's rail had no phone sheet; Frappe and Sayr records used a second frame of their own).
+Closed by:
+- `FrappeRecordPage`: a Frappe document on the one `RecordPage` frame, the rail in a Details sheet on phones;
+- `SayrRecordPage` on the same frame (`railStyle="crm"` by default);
+- `FrappeFormView phoneAside="sheet"`: the opt-in phone sheet for the Desk-style form used alone;
+- `FrappeNewFamilyRecord layout="record"` (and so `SayrNewRecordPage`) hosted on `RecordPage`: the new-record rail is
+  in a Details sheet on phones.
+
+Evidence: jsdom tests with the simulated backend (`tests/frappe-record-page.test.tsx`,
+`tests/sayr-record-page.test.tsx`, …). Not verified on a real site.
+
+### Known remaining gaps
+
+- **Boundary design A deferred** (owner decision): no headless Frappe form controller, so no card-per-region editing with
+  one page-level Save on Frappe data. `FrappeRecordPage` wraps the form (design B); each section is a card, and the
+  form keeps its own Save. `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md`.
+- **Tablets (768–1023) keep stacking** (by decision): one column, the rail under the main column, no Details sheet. The
+  sheet is phone-only (below 768px).
+- <!-- GAP-TOOLBAR --> **Toolbar row on a 390px Frappe workflow record — fixed in 0.12.0-record.1.** After an edit the ⋯ menu sat about 10–13px off-screen. Now, on phones inside the record frame, the blocked workflow Actions leave the row while the edits are unsaved (they cannot run then; the header says Not saved), so Back · Details · Save · ⋯ fit 360 and 390px in English and Arabic. Desktop and the standalone `FrappeForm` are unchanged.
+- **A getdoc answer without `docinfo.permissions`** (a real Frappe always sends them) is normalised to "no rights known
+  to be granted" — on a saved record the form then shows no fields — rather than "unknown". Unknown rights (the session
+  has no roles) therefore show on new records only; the Showcase's Rights: Unknown control says so.
+- <!-- GAP-GRIP --> **Rail card grip — fixed in 0.12.0-record.1.** `RecordRailCard` drew its hover drag grip even when the rail has no reordering. It now draws the grip only when a `dragHandle` is given; without one, an empty slot of the same width keeps the header aligned. Rails with reordering pass `dragHandle` and keep the grip. Drag reordering itself is not built into `RecordRail`.

@@ -7,6 +7,11 @@ checked on a real site.
 Show and edit one Frappe document the way Desk does: layout from the DocType, field rules, permissions, Save / Submit /
 Cancel / Amend, workflow actions, and server errors. No Desk Client Scripts run; app logic goes in `events` (formEvents).
 
+For a **record page** use `FrappeRecordPage` ([record-page.md](./record-page.md)) or `SayrRecordPage`
+([sayr-record-page.md](./sayr-record-page.md)). Both host `FrappeForm` as their form engine. `FrappeForm` alone (with
+`FrappeFormSidebar` in `aside`) is the specialised Desk-style form (Desk parity; Showcase `#desk-form`). On phones its
+`aside` stacks unless you pass `phoneAside="sheet"`.
+
 | Component | Use it when | Source |
 |---|---|---|
 | `FrappeForm` | Normal case: load meta + doc by name and save through the provider's client. | `src/frappe/form/FrappeForm.tsx` |

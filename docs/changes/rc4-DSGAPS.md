@@ -69,7 +69,7 @@ All additive; no export removed, no prop removed. Defaults unchanged unless list
 ## Changed
 - `FrappeRecordMenu` "New {0}" names the DocType through the provider's translations (`translate(meta.name)`); without a
   translation the label is unchanged.
-- `lifecycleHref` (SayrRecordPage / SayrNewRecordPage): still deprecated; its removal moved from 0.11.0 to **0.12.0**
+- `lifecycleHref` (SayrRecordPage / SayrNewRecordPage): still deprecated; its removal moved from 0.11.0 to **0.12.0** (later: still accepted in 0.12.0-record.1, which removes nothing)
   (no breaking change in 0.11.x; no consumer source uses it).
 
 ## Default changes

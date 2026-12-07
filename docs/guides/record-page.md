@@ -1,14 +1,27 @@
 # Record page guide
 
-For app developers who show one Frappe document as a page. Two layers:
+For app developers who show one record as a page. **The canonical path (owner-approved, 0.12.0):**
 
-- **Core** (`@solvfast/ui`, no Frappe): `RecordPage`, `RecordHeaderCard`, `RecordRail`. Layout only. You bring data,
-  permissions, routing and the save model.
-- **Frappe** (`@solvfast/ui/frappe`): menu, sidebar, timeline, comments, assignment, attachments, tags, share, likes,
-  connections, e-mail, print, reminders and workflow actions. Each calls stock Frappe methods.
+| Data | Use | Entry |
+|---|---|---|
+| Generic data (no Frappe) | `RecordPage` + `RecordRail` (`useRecordRailHidden`, `composeRecordSections`), `RecordHeaderCard variant="page"`, `RecordTabs`, `RecordEditSession` | `@solvfast/ui` |
+| A Frappe document | `FrappeRecordPage` (also `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`) | `@solvfast/ui/frappe` |
+| A Sayr lifecycle record | `SayrRecordPage` / `SayrNewRecordPage` ([sayr-record-page.md](sayr-record-page.md)) | `@solvfast/ui/sayr` |
 
-For a Sayr record with a lifecycle, SLA and playbook rail, use `SayrRecordPage` instead
-([sayr-record-page.md](sayr-record-page.md)). For the form itself see [form.md](form.md).
+All three render the same `RecordPage` frame: one toolbar (Back, Save, ⋯), the header card, `RecordTabs`, the
+canonical `RecordRail` cards (glass), the rail in a Details sheet on phones. `FrappeRecordPage` and `SayrRecordPage`
+fail closed (unknown rights → no change control); with generic data your app supplies the rights and must do the same.
+
+`FrappeForm` / `FrappeFormView` + `FrappeFormSidebar` (or Core `FormSidebar`) is the **specialised Desk-style form**
+(Desk parity), not the record page. `FrappeForm` is also the form engine inside `FrappeRecordPage` and
+`SayrRecordPage`. See [form.md](form.md).
+
+Showcase: Build an Application › Record Page (`#ref-record`; `#record-page-generic`, `#record-page-frappe`,
+`#record-page-sayr` open it with that binding). The Desk-style form: `#desk-form`.
+
+The Frappe pieces (`@solvfast/ui/frappe`: menu, sidebar, timeline, comments, assignment, attachments, tags, share,
+likes, connections, e-mail, print, reminders, workflow actions) each call stock Frappe methods. `FrappeRecordPage`
+wires them for you; you can also compose them yourself (below).
 
 ## Purpose
 
@@ -16,14 +29,18 @@ For a Sayr record with a lifecycle, SLA and playbook rail, use `SayrRecordPage` 
   3 + 1 grid: main column (`header`, then `children`) and the right rail (`aside`).
 - `RecordHeaderCard` (`src/record/RecordHeaderCard.tsx`): title, `#name`, status, facts, chips. Use `variant="page"`
   inside `RecordPage`.
-- `RecordRail` (`src/record/RecordRail.tsx`): the CRM-style right rail with "Customize sections", a pinned first card
-  and a footer. It is not the Desk form sidebar; that is `FrappeFormSidebar`.
+- `RecordRail` (`src/record/RecordRail.tsx`): the canonical right rail with "Customize sections", a pinned first card
+  and a footer. It is not the Desk form sidebar; that is `FrappeFormSidebar` / `FormSidebar`.
+- `FrappeRecordPage` (`src/frappe/record/FrappeRecordPage.tsx`): a Frappe document on `RecordPage`. The header comes
+  from meta and doc (`useFrappeRecordHeader`), the body is `FrappeForm` with every section as a card, the form's
+  toolbar controls are drawn into the frame's toolbar, and the rail is `RecordRail` over `useFrappeRecordSections`.
 - Frappe pieces (`src/frappe/record/`): Desk behaviour over the package client. The server stays the authority.
 
 ## Import
 
 ```ts
-import { RecordPage, RecordHeaderCard, RecordRail } from "@solvfast/ui";
+import { RecordPage, RecordHeaderCard, RecordRail, RecordTabs, RecordEditSession, useRecordRailHidden, composeRecordSections } from "@solvfast/ui";
+import { FrappeRecordPage, useFrappeRecordHeader, useFrappeRecordSections, FRAPPE_RECORD_SECTIONS } from "@solvfast/ui/frappe";
 import {
   useMetaBundle, useDoc, FrappeRecordMenu, FrappeFormSidebar, FrappeTimeline, FrappeWorkflowActions,
   FrappeComments, FrappeAssignTo, FrappeAttachments, FrappeDocTags, FrappeSidebarShare, FrappeSidebarLikes,
@@ -32,6 +49,22 @@ import {
 ```
 
 ## Minimal example
+
+A Frappe document (the recommended way):
+
+```tsx
+<FrappeRecordPage
+  doctype="Ticket"
+  name={name}                                  // omit (or "new-…") for a new document
+  onBack={() => navigate("/tickets")}
+  backLabel="Tickets"
+  menu={{ onDeleted: () => navigate("/tickets", { replace: true }) }}   // FrappeForm's menu options
+  notify={(message) => toast.success(message)}                           // "Saved" after a rail change
+/>
+```
+
+Hand composition with the Frappe pieces (only when you need a layout `FrappeRecordPage` does not give). This puts the
+Desk-style `FrappeFormSidebar` in the rail slot; `FrappeRecordPage` uses the canonical `RecordRail` instead:
 
 ```tsx
 function TicketPage({ name, onBack }: { name: string; onBack: () => void }) {
@@ -56,8 +89,35 @@ function TicketPage({ name, onBack }: { name: string; onBack: () => void }) {
 }
 ```
 
-If you use `FrappeForm`, you get the menu (`menu` prop, default on) and a rail slot (`aside`) for free. See
-[form.md](form.md).
+`FrappeForm` alone (the Desk-style form) has the menu (`menu` prop, default on) and a rail slot (`aside`; on phones
+opt in to a Details sheet with `phoneAside="sheet"`). See [form.md](form.md).
+
+### FrappeRecordPage props (0.12.0)
+
+`FrappeRecordPageProps` extends `FrappeFormProps` (minus `doctype`, `name`, `header`, `toolbarStart`, `tabBar`,
+`toolbarContainer`, `phoneAside`, `asideLabel`, `pageTabBar`, `pageTabPanel`, `sectionEdit`, `className`) and
+`FrappeRecordHeaderOptions`. Other form props go to the form.
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `doctype`, `name` | required, none | `name` omitted or `new-…`: a new document (no rail until it is saved, as Desk). |
+| `onBack`, `backLabel` | none | Back at the toolbar start (an icon on phones). |
+| `typeLabel`, `headerLine`, `headerFacts`, `headerChips`, `headerActions`, `headerIcon`, `headerIconColor` | none | The header card (`useFrappeRecordHeader`). |
+| `renderHeader` | none | Your own header card (`props` = what the default would draw). |
+| `sections` | `DEFAULT_FRAPPE_RECORD_SECTIONS` | `FrappeRecordSectionsOptions`: `sections` (built-in ids from `FRAPPE_RECORD_SECTIONS`), `include` / `exclude` / `order` / `replace` / `extra`, `readOnly`, leaf props, `labels`. |
+| `extraSections` | none | Your own rail sections (shorthand for `sections.extra`). |
+| `customize`, `railStorageKey` | `true`, `sf-record-rail:<doctype>` | "Customize sections"; where hidden sections are kept. |
+| `pageTabs`, `pageTab`, `onPageTabChange` | About · History | Page tabs (`RecordTabs`); `false` = none. |
+| `viewFirst`, `oneForm` | `false` | Read first (each section reads until Edit); all fields in one form. |
+| `sectionStyle` | `"card"` | `FrappeFormView sectionStyle`. |
+| `surface` | `"glass"` | Needs `@solvfast/ui/glass.css`. |
+| `phoneAside`, `asideLabel` | `"sheet"`, "Details" | The rail on phones. |
+| `notify` | none | Called with "Saved" after a rail change. |
+
+Built-in sections (`FRAPPE_RECORD_SECTIONS`): `lifecycle` (a Frappe Workflow's read-only rail card; only with a
+workflow), `assignment`, `notes`, `attachments`, `tags`, `shared`, and the opt-in `followers`, `seen`, `likes`. The
+default set is `DEFAULT_FRAPPE_RECORD_SECTIONS` (the first six). Each section is the existing leaf component with its
+own permission check.
 
 ## Props that matter
 
@@ -116,7 +176,8 @@ From `formMenuItems` in `src/frappe/record/formMenu.ts` and the component header
 - `in_create`: when set, New is hidden.
 - Print also depends on print settings (`printAllowedForStatus`).
 - `__dashboard` (from `getdoctype`): the groups of `FrappeConnections`.
-- `track_changes` / `track_seen` / `track_views` / `image_field`: used by the Sayr rail extras, not by these pieces.
+- `track_changes` / `track_seen` / `track_views`: the opt-in `followers` / `seen` sections of `FrappeRecordPage` and
+  the Sayr rail extras. `image_field` / `title_field`: the `FrappeRecordPage` header.
 - `max_attachments`: `FrappeAttachments` hides "+" once reached.
 - Workflow: an active Frappe Workflow on the DocType for `FrappeWorkflowActions` (read via `getWorkflow`).
 
@@ -180,8 +241,9 @@ Frappe's own social parts for any form, not only Sayr pages (`src/frappe/record/
   (and never for Communication, ToDo, File, Comment, …); the Administrator gets no Follow button; a Follow the server
   did not take (the user's document-follow notifications are off) says so.
 - Seen by: the document's `_seen` (`track_seen`) and the view count (docinfo `views`, `track_views`).
-- Each hides itself when the DocType lacks the feature or the doc is new. `FrappeFormSidebar` has no slot for them yet
-  (request R-Y9); place them in your own rail / sidebar column. The bodies (`FrappeFollowersBody`, `FrappeSeenByBody`)
+- Each hides itself when the DocType lacks the feature or the doc is new. On `FrappeRecordPage` turn them on with
+  `sections={{ sections: [...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen"] }}`. `FrappeFormSidebar` has no slot
+  for them yet (request R-Y9). The bodies (`FrappeFollowersBody`, `FrappeSeenByBody`)
   render without the section chrome.
 - `websiteRoute(doc, meta)`: the "See on Website" path of a published website generator (`FrappeFormView`'s header
   already shows the link).
@@ -190,13 +252,17 @@ Frappe's own social parts for any form, not only Sayr pages (`src/frappe/record/
 
 - Strings come from the `ThemeProvider` language (en / ar). `RecordPage`'s back arrow flips in RTL.
 - Server text (DocType names, Select values) is translated only through the `FrappeProvider` `translations`.
-- `RecordPage` is one column below `lg`; from `lg` up it is 3 + 1 (`grid-cols-1 lg:grid-cols-4`). The rail follows the
-  main column on phones. `FrappeFormView aside` follows the same rule.
+- `RecordPage` is one column below `lg`; from `lg` up it is 3 + 1 (`grid-cols-1 lg:grid-cols-4`).
+- Phones (below 768px): the rail is in a **Details** bottom sheet by default in every binding (`RecordPage`,
+  `FrappeRecordPage`, `SayrRecordPage`, `SayrNewRecordPage`, `FrappeNewFamilyRecord layout="record"`). The toolbar row
+  is Back · Details · ⋯. `phoneAside="stack"` puts the rail under the main column instead.
+- Tablets (768–1023): one column, the rail stacked under the main column (no sheet, by decision).
+- `FrappeFormView aside` (the Desk-style form alone) stacks on phones unless you opt in with `phoneAside="sheet"`.
 
 ## Tests / evidence level
 
 - Unit tests in jsdom with the simulated backend (`@solvfast/ui/frappe/testing`), e.g. `tests/record-page.test.tsx`,
-  `tests/record-rail.test.tsx`, `tests/record-frappe.test.tsx`, `tests/form-sidebar-p36b.test.tsx`,
+  `tests/record-rail.test.tsx`, `tests/record-frappe.test.tsx`, `tests/frappe-record-page.test.tsx` (0.12.0), `tests/form-sidebar-p36b.test.tsx`,
   `tests/social-p36b.test.tsx`, and `tests/r4-dsgaps.test.tsx` (rc.4 `onError` and "New {0}").
 - This is simulated evidence (level 3). Nothing here has been verified on a real Frappe site. See
   [LIMITATIONS.md](../LIMITATIONS.md) "Validation status".
