@@ -4,6 +4,18 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.3
+
+### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)
+
+- **Default change (C):** `SayrRecordPage` reads first with per-section Edit, like `FrappeRecordPage`
+  (`viewFirst` defaults to `true`). `viewFirst={false}` keeps every field editable (the record.2 default).
+- Read cards (I): numbers and currency sit start-aligned under their label (tabular figures kept); Desk forms keep
+  end-aligned numbers. `FrappeField readAlign="start"` (new, additive) is what the read rows pass.
+- Read cards (F): a Select's value reads through the translation (`__()`), as its dropdown does; stored values unchanged.
+- Record IDs (G): `#name` in `RecordHeaderCard` and `RecordRailRow`'s `recordId` are isolated left-to-right
+  (`<bdi dir="ltr">`, `data-record-id` / `data-record-rail-id`), so RTL shows `#CON-0016`.
+
 ## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
 
 Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bulk Apply Assignment Rule method,

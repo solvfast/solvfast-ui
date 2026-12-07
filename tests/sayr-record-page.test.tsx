@@ -198,8 +198,8 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(screen.queryByRole("tab", { name: "Booking Change Request" })).toBeNull();
   });
 
-  it("RP.view.3 without viewFirst the page stays editable as before", async () => {
-    const { container } = mount(PAGE());
+  it("RP.view.3 viewFirst={false} keeps the page editable as before (the default is read-first since 0.12.0-record.3)", async () => {
+    const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: false });
     await waitFor(() => expect(screen.getByDisplayValue("Login does nothing")).toBeTruthy());
     expect(container.querySelector("[data-section-edit]")).toBeNull();
   });
@@ -465,7 +465,7 @@ describe("RP.cards — empty states, tasks, customize", () => {
 
   it("RP.tabs.3 an unsaved edit stays while another page tab is open, even typed just before the click", async () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: () => <p>Activities panel</p> };
-    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities] });
+    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities], viewFirst: false });
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     title.focus();
     fireEvent.change(title, { target: { value: "Edited, not saved" } });

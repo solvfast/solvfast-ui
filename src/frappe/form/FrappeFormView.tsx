@@ -1011,7 +1011,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       return (
         <ReadRow key={df.fieldname} df={e} label={s.translate(bundle, e.label || e.fieldname)} notProvided={t("formNotProvided")}
           empty={e.fieldtype !== "Check" && isEmptyValue(doc[df.fieldname])}>
-          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput {...linkProps(e, meta.name)} />
+          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput readAlign="start" {...linkProps(e, meta.name)} />
         </ReadRow>
       );
     }

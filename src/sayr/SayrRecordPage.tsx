@@ -87,7 +87,8 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
   extraCards?: readonly RecordRailExtraCard[];
   /** The fields open read-only, as section cards (FrappeForm `sectionEdit`); `editScope` says what an Edit opens. Opening
    *  is not a change: the record counts as not saved only once a value changes. Save saves every open section and
-   *  closes them. Default: always editable (where the user may write). */
+   *  closes them. Default true since 0.12.0-record.3 (read-first with per-section Edit, as FrappeRecordPage);
+   *  `viewFirst={false}`: always editable (where the user may write), the default up to 0.12.0-record.2. */
   viewFirst?: boolean;
   /** With `viewFirst`: `"section"` (default) — each section has its own Edit and Cancel; `"record"` — one Edit by the
    *  record's name (`data-record-edit`) opens every editable section, the toolbar has Save and one Cancel
@@ -481,7 +482,7 @@ export function SayrRecordPage({
       pageTab={pageTab}
       onPageTabChange={onPageTabChange}
       oneForm={oneForm}
-      viewFirst={!!viewFirst} /* SayrRecordPage keeps its own default (always editable); FrappeRecordPage's is read-first */
+      viewFirst={viewFirst ?? true} /* 0.12.0-record.3 (C): read-first like FrappeRecordPage; viewFirst={false} keeps every field editable */
       sectionStyle={sectionStyle ?? (legacy ? "plain" : "card")}
       surface={surface}
       notify={notify}
