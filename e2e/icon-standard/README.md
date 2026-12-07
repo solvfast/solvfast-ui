@@ -27,12 +27,12 @@ from a folder that links `base/`, `cur/`, `head0/` (ea643c2 rebuilt here) and `f
   - the `sf-icon-button` hook is present for `icon` / `icon-sm`, also through `asChild`, and absent for text sizes;
   - the coarse-pointer rule exempts the hook from the 44 px growth and gives it a 44 px `::after`;
   - no rule inside a media query sizes an svg.
-- Full `vitest run` (forks, at most 4): **3056 passed, 2 skipped, 11 todo** (the baseline 3048, plus 8 new). `tsc --noEmit` is clean, and `check:boundaries` and `check:icons` pass.
+- Full `vitest run` on the final HEAD (forks, at most 4): **3056 passed, 2 skipped, 11 todo** (the baseline 3048, plus 8 new; the Calendar-day hook test was added to an existing case). `tsc --noEmit` is clean, and `check:boundaries` and `check:icons` pass.
 - Two DOM-capture tests (`canon-lib-identical` RP F-8 and `workflow-actions-compact-dom`) now map the deliberate Button/menu class change back with `tests/helpers/icon-standard.ts` before they compare. The snapshots themselves are not updated.
 
 ### Desktop pixel identity (1440 × 900, fine pointer)
 
-**34 targets × {en, ar} × {light, dark} = 132 image pairs.** The targets are:
+**33 targets (34 listed; `adv-list` dropped) × {en, ar} × {light, dark} = 132 image pairs.** A pixel counts as changed only when its delta is > 2/255 (see Noise floor). The targets are:
 - sections: app shell demo and section, shell parts, navigation menu, breadcrumb, pagination, ref-list, list-view, frappe-list-view, frappe-list, p35-list, record-page-crm, ref-record, ref-sayr, record-p35, frappe-record-actions, frappe-form-sidebar, ref-form, frappe-forms, fields, core-fields, type-config, page-header, button, tabs, menubar, release-010;
 - opened overlays: the dropdown menu, the record-page ⋯ menu, the list ⋯ menu, a dialog, a sheet and an alert dialog.
 
@@ -52,7 +52,7 @@ from a folder that links `base/`, `cur/`, `head0/` (ea643c2 rebuilt here) and `f
 | `ref-sayr` ×4 | Protected file `src/sayr/rail.tsx:91` (Customize, 16 → 14). |
 | `release-010` ×4 | Protected file `src/frappe/form/FrappeFormView.tsx` (section and record Edit pencils, 16 → 14). |
 | `ref-list-ar-light`, `ref-record-en-dark` | Capture flakes. A reshoot is identical (`results/pixel-diff-1440-reshoot-flaky.txt`). |
-| `type-config-ar-dark` | 2 px of anti-aliasing (max delta 5) on a colour-swatch ring, reproducible. It is not an icon. |
+| `type-config-ar-dark` | 2–3 px of anti-aliasing (max delta 5/255) on the IconColorPicker swatch ring, reproducible in a reshoot and absent from the control run, so caused by this change; the exact cause was not identified (no icon or icon button is at that point). Imperceptible. |
 
 **The protected files are the only cause.** The `fixed/` build is this branch with the protected-file class fixes listed below applied to a *copy* of the tree; the protected files in this worktree were not edited. Comparing it with the baseline over record-page-crm, its menu, ref-sayr, release-010, ref-record, frappe-forms and ref-form gives **28 of 28 images identical** after one flake reshoot (`results/pixel-diff-1440-with-protected-fixes.txt`).
 
@@ -75,7 +75,7 @@ See `results/touch-summary.md` for the full table, and `touch-sweep-{baseline,af
   | attachment remove | 20 |
 
 - **Every hooked control has a 44 × 44 `::after` hit area**: min hit 44 on every target.
-- **Sweep result**: 98 runs, 900 icon-only controls, 388 hooked (baseline 0).
+- **Sweep result** (the script exits 1 because of the failures below): 98 runs, 900 icon-only controls, 388 hooked (baseline 0).
 
   | | baseline | after |
   |---|---|---|
@@ -84,7 +84,7 @@ See `results/touch-summary.md` for the full table, and `touch-sweep-{baseline,af
   - **type-config (the form-builder design tool): 45, both before and after.** Its column-count buttons and reorder handles are unhooked native controls that still grow to 44 px and overlap "Add section here" / the field preview. The overlap is the same in the baseline; this change did not touch it.
   - **The 5 extra are DataGrid "Row N actions" (core-fields, frappe-forms 768, LTR only).** One sample point of 49 fails: the outermost bottom-right one, clipped by the grid's `overflow-x-auto rounded-xl` container. The table is 4 px wider than its box in **both** builds (scrollWidth 640 / clientWidth 636).
     - The baseline's 44 px rounded button misses the same point *and* its own corners. Those misses are classified as CORNER, not failures, so the baseline shows 0 for these controls while having the same gap.
-    - Probe output: `.cache/probe2.mjs`, base vs cur.
+    - Probe: `probes/corner-probe.mjs`, base vs cur.
 
   **All other targets have 0 failures in LTR and RTL**: app shell, lists, record pages, forms, headers, dialog / sheet close, and the phone Details sheet.
 
@@ -117,3 +117,19 @@ the rendered glyph diff):
 
 The touch hook needs no change in these files: their icon buttons are `size="icon"` / `"icon-sm"` Buttons and get
 `sf-icon-button` from the cva (RecordRail section headers `h-7 w-7`: 28 px visible, 44 px hit, 8 px inline reserve).
+
+## Not hooked on purpose (still 44 × 44 on touch)
+
+- Dialog / sheet close (`.sf-dialog-close`): a borderless ×. Its 44 px box is invisible chrome and it passes the sweep.
+- Borderless native icon controls in the record sidebar (Add to ToDo, Attach, Add tag, Share, tag / assignee remove,
+  attachment open link: 22 of 40 controls on ref-record @390), the List View phone Filters button (`h-11`, approved List
+  View design) and the type-config form-builder handles. Their growth is invisible (no border or fill), so they don't
+  look oversized; hooking them is a possible follow-up (add `sf-icon-button relative`).
+
+## Requirement 8 (mobile chrome) and the responsive matrix
+
+- `probes/chrome-heights.mjs` → `results/chrome-heights-390.tsv`: at 390 touch, en + ar, the app top bar (72), the
+  `[data-sf-header]` rows (44 / 56 / 60), the phone bottom nav (390 × 64) and the sticky bars are **unchanged**. Only
+  the record Details-sheet openers changed, from 44 to 32 px visible (hooked icon-sm, 44 px hit area).
+- `e2e/responsive-matrix.mjs --widths 390,768 --themes light --langs en,ar --no-routes` on the after build →
+  `results/responsive-matrix-after.log`.
