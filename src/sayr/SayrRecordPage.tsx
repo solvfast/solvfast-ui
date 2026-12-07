@@ -43,6 +43,7 @@ import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
 import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
 import { useFrappeMessages } from "../frappe/feedback/messages";
 import { isBlockingRefusalError } from "../frappe/feedback/refusalModel";
+import { permitted } from "../frappe/services/permissions";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
 import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
@@ -218,7 +219,8 @@ export function SayrRecordPage({
       return done === text ? (sayrLabels.get(text) ?? done) : done;
     },
   }), [outerServices, sayrLabels]);
-  const canWrite = !!doc && permissions.can("write");
+  // D9 (0.12.0): fail closed — a change is offered only on rights KNOWN to allow it (`permitted`: known && can)
+  const canWrite = !!doc && permitted(permissions, "write");
   const [dirty, setDirty] = React.useState(false);
   const [formKey, setFormKey] = React.useState(0);
 
@@ -284,7 +286,7 @@ export function SayrRecordPage({
         addMethod={typeof tagsOpt === "object" ? tagsOpt.addMethod : undefined} removeMethod={typeof tagsOpt === "object" ? tagsOpt.removeMethod : undefined} />
     ) }] : []),
     ...(railExtras.share ? [{ id: "shared", label: t("rxShared"), icon: Share2, render: () => (
-      <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={!permissions.can("share")} heading={false}
+      <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={!permitted(permissions, "share")} heading={false}
         methods={typeof railExtras.share === "object" ? railExtras.share.methods : undefined} />
     ) }] : []),
     ...(railExtras.followers && canFollow(bundleMeta) ? [{ id: "followers", label: t("rxFollowers"), icon: BellRing, render: () => (
