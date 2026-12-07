@@ -23,16 +23,11 @@ import { relativeTime } from "../lib/relative-time";
 import { Badge } from "../primitives/badge";
 import { Card } from "../primitives/card";
 import { Skeleton } from "../primitives/skeleton";
-import { LifecycleRail, type LifecycleRailNext } from "../record/LifecycleRail";
-import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
-import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lifecycleModel";
-import { fmt } from "../record/format";
+import { sayrPhase } from "./lifecycleModel";
 import { RecordHeaderCard, type RecordHeaderCardProps } from "../record/RecordHeaderCard";
 import { RecordRail, RecordRailCard, RecordRailFooter, useRecordRailHidden } from "../record/RecordRail";
-import { PlaybookChecklist, SlaCountdown, slaDue, slaTiming, useTicker } from "./presentational";
 import type { RecordPageSurface } from "../record/RecordPage";
 import { useIsPhone } from "../theme/breakpoints";
-import { visitedLifecyclePath } from "../record/lifecycle";
 import { htmlToText } from "../record/sanitize";
 import { useLocale } from "../theme/ThemeProvider";
 import type { FrappeDoc } from "../frappe/contract";
@@ -40,28 +35,22 @@ import type { FrappeFormProps } from "../frappe/form/FrappeForm";
 import { FrappeRecordFrame } from "../frappe/record/FrappeRecordPage";
 import { useFormServices, type FormServices } from "../frappe/form/services";
 import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
-import { useFormatContext, useFrappeApi, useFrappeSettings } from "../frappe/FrappeProvider";
-import { useFrappeMessages } from "../frappe/feedback/messages";
-import { isBlockingRefusalError } from "../frappe/feedback/refusalModel";
+import { useFormatContext, useFrappeSettings } from "../frappe/FrappeProvider";
 import { permitted } from "../frappe/services/permissions";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
 import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
 import { FrappeComments } from "../frappe/record/FrappeComments";
-import { stateEntries } from "../frappe/record/stateHistory";
 import { parseFrappeTime } from "../frappe/record/timeline";
-import {
-  OPEN_CHECKLIST_METHOD, RECORD_PAGE_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD,
-  type ChecklistData, type RecordPageData, type SlaTargetClock,
-} from "./recordPage";
+import { RECORD_PAGE_METHOD, type RecordPageData } from "./recordPage";
 import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
 import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
 import { FrappeRecordTasks } from "../frappe/record/FrappeRecordTasks";
 import {
-  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railLabel, railOrder, dateTime, duration, railStorageKeyOf,
-  type RecordRailExtraCard, type SayrRailCardId, type T,
+  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railLabel, railOrder, dateTime, railStorageKeyOf,
+  type RecordRailExtraCard, type SayrRailCardId,
 } from "./rail";
 
 /** The cards a lifecycle brings: left out where none is deployed. */
@@ -150,14 +139,7 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
  *  DocType feature or the user's right). "See on Website" stays opt-in (`railExtras={{ website: true }}`). */
 export const DEFAULT_SAYR_RAIL_EXTRAS: Readonly<SayrRailExtras> = Object.freeze({ tags: true, share: true, followers: true, seenBy: true, likes: true, headerImage: true });
 
-export interface SlaCountdownOptions {
-  atRiskRatio?: number;
-  atRiskSeconds?: number;
-  /** Tick interval in ms (default 1000). */
-  tickMs?: number;
-  /** Clock for tests. */
-  now?: () => number;
-}
+export type { SlaCountdownOptions } from "./railCards";
 
 /** A page tab of the app's (e.g. Activities): rendered only while open, for the record as loaded. */
 export interface RecordPageTab {
@@ -167,30 +149,8 @@ export interface RecordPageTab {
   render: (doc: Record<string, unknown> | undefined) => React.ReactNode;
 }
 
-/** One Sayr method's answer, read again when `key` changes or on `reload`. 0.11.0 (§5.5): the answer belongs to its
- *  `key` (doctype + name [+ status]) — after navigating to another record the previous record's data (its lifecycle
- *  actions, its checklist's `can_tick`) is never shown or acted on; a failed read of the NEW key shows the error, not
- *  the old answer. A failed RE-read of the same key keeps the last good answer (the error is reported beside it). */
-export function useSayrCall<D>(method: string, args: Record<string, unknown>, key: string, enabled = true) {
-  const api = useFrappeApi();
-  const [state, setState] = React.useState<{ key: string; data?: D; error?: Error; pending: boolean }>({ key, pending: enabled });
-  const latest = React.useRef(0);
-  const reload = React.useCallback(async () => {
-    const run = ++latest.current;
-    setState((s) => (s.key === key ? { ...s, pending: s.data === undefined } : { key, pending: true }));
-    try {
-      const data = (await api.call(method, args)).message as D;
-      if (run === latest.current) setState({ key, data, pending: false });
-    } catch (error) {
-      if (run === latest.current) setState((s) => (s.key === key ? { ...s, error: error as Error, pending: false } : { key, error: error as Error, pending: false }));
-    }
-  }, [api, method, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => { if (enabled) void reload(); }, [reload, enabled]);
-  const set = React.useCallback((data: D) => setState({ key, data, pending: false }), [key]);
-  // fail closed during the render before the effect: another key's answer is not this record's
-  const own = state.key === key ? state : { key, pending: enabled };
-  return { data: own.data, error: own.error, pending: own.pending, reload, set };
-}
+export { useSayrCall } from "./railCards";
+import { useSayrCall, SayrLifecycleBody, SlaBody, PlaybookBody, type SlaCountdownOptions } from "./railCards";
 
 const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lcPhaseClosed" } as const;
 
@@ -204,7 +164,6 @@ export function SayrRecordPage({
   // 0.12.0: the canonical page's glass by default; the 0.11 rail (`railStyle="sayr"`) keeps its plain default
   const surface: RecordPageSurface = surfaceProp ?? (legacy ? "plain" : "glass");
   const phone = useIsPhone();
-  const api = useFrappeApi();
   const refreshDoc = useRefreshDoc();
   const { session } = useFrappeSettings();
   const formatCtx = useFormatContext();
@@ -245,42 +204,6 @@ export function SayrRecordPage({
     if (seenModified.current && seenModified.current !== modified) void page.reload();
     seenModified.current = modified;
   }, [doc?.modified]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [moving, setMoving] = React.useState(false);
-  const [diagram, setDiagram] = React.useState(false);
-  const [moveNote, setMoveNote] = React.useState<{ text: string; error: boolean } | null>(null);
-  const messages = useFrappeMessages();
-  const settings = useFrappeSettings();
-  // 0.11.0: a raw server failure's text only for an authorised developer (FrappeErrorState's rule)
-  const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
-  // a note about another record is not shown on this one
-  React.useEffect(() => { setMoveNote(null); setDiagram(false); }, [doctype, name]);
-
-  const runTransition = async (next: LifecycleRailNext) => {
-    setMoving(true);
-    setMoveNote(null);
-    try {
-      await api.call(TRANSITION_METHOD, { doctype, name, transition_key: next.id });
-      const lc = page.data?.lifecycle;
-      const to = lc?.states.find((s) => s.state_key === lc.actions.find((a) => a.transition_key === next.id)?.to_state);
-      await refreshDoc(doctype, name);
-      await page.reload();
-      // The form keeps the copy it last saved; a new key reads the moved record instead.
-      setFormKey((k) => k + 1);
-      setMoveNote({ text: fmt(t("rpMoved"), (isRTL && to?.name_ar) || to?.name_en || next.label), error: false });
-      notify?.(t("formSaved"));
-    } catch (e) {
-      // §5.6 D/E: a refused transition (403, Transition Refused, a condition no longer met — e.g. a stale action after
-      // the user's rights changed) opens the one refusal dialog and the page is read again, so the stale action goes;
-      // a 500 / network error stays the card's own line
-      if (isBlockingRefusalError(e)) {
-        void page.reload();
-        if (messages.showError) messages.showError(e); else setMoveNote({ text: (e as Error).message, error: true });
-      } else setMoveNote({ text: safeErrorText(e, t("feErrServer"), rawOk), error: true });
-    } finally {
-      setMoving(false);
-    }
-  };
-
   // The hidden cards, per DocType, in the format SayrRecordPage has always kept (`sf-record-rail:<doctype>`, a JSON array
   // of ids): a choice made before 0.12.0 carries over, ids of cards not shown right now are kept, a new card is visible.
   const rail = useRecordRailHidden(railStorageKey ?? railStorageKeyOf(doctype));
@@ -365,43 +288,13 @@ export function SayrRecordPage({
     ? <RailCard id={id} icon={icon} title={cardTitle} action={action}>{body}</RailCard>
     : <RecordRailCard cardId={id} icon={icon} title={cardTitle} action={action}>{body}</RecordRailCard>;
 
-  const path = lc ? recordLifecyclePath(lc, doc, docinfo, isRTL, language) : [];
   const noLifecycle = !!data && !data.lifecycle_deployed && !data.lifecycle;
+  // 0.12.0-record.3: the Lifecycle card's body is shared with FrappeRecordPage (railCards `SayrLifecycleBody`)
   const lifecycleCard = card("lifecycle", GitBranch, lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle"), (
-    <>
-      {page.pending ? <Skeleton className="h-24" /> : !lc ? (
-        <Empty>{data?.lifecycle_deployed ? t("rpNotUnderLifecycle") : t("rpNoLifecycle")}</Empty>
-      ) : (
-        <LifecycleRail
-          path={path}
-          next={lc.actions.map((a) => ({
-            id: a.transition_key,
-            label: (isRTL && a.action_ar) || a.action_en,
-            back: false,
-            disabled: dirty || moving,
-            disabledReason: dirty ? t("rpSaveFirst") : undefined,
-          }))}
-          // End of lifecycle: no transition leaves the current state FOR ANYONE (the lifecycle's graph) — not "none for this
-          // user": a read-only viewer mid-lifecycle sees the path and nothing more (0.11.0, §5.6 A). Without the graph
-          // (an older server), a closed state.
-          ended={lc.transitions ? !lc.transitions.some((tr) => tr.from_state === lc.status) : sayrPhase(current?.phase ?? "") === "closed"}
-          // The server lists only actions this user may take (`record_state`: empty without write — `may_act`); a
-          // state's edit lock does not apply to a transition. Zero actions → no way forward is drawn.
-          onSelectNext={(n) => void runTransition(n)}
-          onViewAll={() => {
-            if (!lifecycleHref) return setDiagram(true);
-            warnLifecycleHrefDeprecated("SayrRecordPage");
-            openLifecycleHref(lifecycleHref, lc.lifecycle);
-          }}
-        />
-      )}
-      {lc ? (
-        <LifecycleGraphDialog open={diagram} onOpenChange={setDiagram} lifecycle={lc} status={lc.status} path={path}
-          title={fmt(t("rpLifecycleOf"), typeLabel || doctype, lc.title || lc.lifecycle)}
-          subtitle={fmt(t("rpCurrently"), title, stateLabel(current))} />
-      ) : null}
-      {moveNote ? <p role={moveNote.error ? "alert" : "status"} className={cn("text-xs", moveNote.error ? "text-destructive" : "text-muted-foreground")}>{moveNote.text}</p> : null}
-    </>
+    <SayrLifecycleBody doctype={doctype} name={name} data={data} pending={page.pending} doc={doc} docinfo={docinfo} dirty={dirty}
+      typeLabel={typeLabel} title={title} lifecycleHref={lifecycleHref}
+      onMoved={async () => { await refreshDoc(doctype, name); await page.reload(); setFormKey((k) => k + 1); notify?.(t("formSaved")); }}
+      onRefused={() => void page.reload()} />
   ));
 
   const slaShown = railPlaceholders || (!!data && data.sla.deployed);
@@ -437,6 +330,9 @@ export function SayrRecordPage({
     ...Object.fromEntries([...parityCards, ...(extraCards ?? [])].map((c) => [c.id, card(c.id, c.icon, c.title ?? c.label, c.render(doc), c.action)])),
   };
 
+  const settings = useFrappeSettings();
+  // 0.11.0: a raw server failure's text only for an authorised developer (FrappeErrorState's rule)
+  const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   const loadError = page.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(page.error, t("rpLoadFailed"), rawOk)}</p> : null;
   const footerLines = data ? (
     <>
@@ -516,116 +412,3 @@ function FooterLine({ label, who, at, isRTL, language }: { label: string; who: s
   );
 }
 
-/** The states the record went through (Frappe's workflow log and versions), oldest first, ending at the current one. */
-function recordLifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>, doc: FrappeDoc | undefined, docinfo: Parameters<typeof stateEntries>[0]["docinfo"], isRTL: boolean, language: string) {
-  const label = (s: { name_en: string; name_ar: string | null }) => (isRTL && s.name_ar) || s.name_en;
-  const byName = new Map(lc.states.map((s) => [s.name_en, s]));
-  const entries = doc ? stateEntries({ doc, docinfo, stateField: "workflow_state", states: lc.states.map((s) => s.name_en) }) : new Map();
-  const current = lc.states.find((s) => s.state_key === lc.status);
-  const currentEntry = current ? entries.get(current.name_en) : undefined;
-  // the record's own path (shared with FrappeWorkflowActions — record/lifecycle visitedLifecyclePath), keyed by name
-  const visited = visitedLifecyclePath(entries, current?.name_en).filter((n) => n !== current?.name_en)
-    .map((n) => ({ state: byName.get(n)!, entry: entries.get(n) })).filter((x) => x.state && x.state.state_key !== lc.status);
-  const step = (s: typeof lc.states[number], e?: { by: string; at: number }) => ({
-    id: s.state_key,
-    label: label(s),
-    meta: e ? `${e.by.split(/\s+/)[0]} · ${new Intl.DateTimeFormat(language, { month: "short", day: "numeric" }).format(new Date(e.at))}` : undefined,
-    metaTitle: e ? `${e.by} · ${dateTime(e.at, language)}` : undefined,
-  });
-  return [...visited.map((v) => step(v.state, v.entry)), ...(current ? [step(current, currentEntry)] : [])];
-}
-
-
-function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: RecordPageData; t: T; language: string; countdown?: SlaCountdownOptions; systemTimeZone?: string }) {
-  const sla = data?.sla;
-  const clockNow = countdown?.now ?? Date.now;
-  const ticking = !!countdown && !!sla && sla.deployed && sla.clock?.status === "Running";
-  const nowMs = useTicker(ticking, countdown?.tickMs ?? 1000, clockNow);
-  if (!sla || !sla.deployed) return <Empty>{t("rpNoSla")}</Empty>;
-  const level = sla.level ? t(`rpLevel${sla.level}` as Parameters<T>[0]) || sla.level : null;
-  const clock = sla.clock;
-  const breached = !!clock && (clock.first_response.breached || clock.resolution.breached);
-  const status = clock ? (breached ? { text: t("rpBreached"), variant: "destructive" as const }
-    : { text: t(`rpSla${clock.status}` as Parameters<T>[0]), variant: ({ Running: "info", Paused: "warning", Fulfilled: "success" } as const)[clock.status] }) : null;
-  const target = (label: string, clockTarget: SlaTargetClock | undefined, seconds?: number) => {
-    // GAP-07 (opt-in): time left on an open target, At risk past the host's threshold
-    // only a running clock counts down: a paused one has no running time (Sayr re-plans the due time on resume)
-    // R-DS-4 (ARCH): Sayr measures WORKING minutes; when the server sends its verdict (`at_risk`) or the share used
-    // (`used_percent`, 0–100), it wins over the browser's wall-clock ratio, which stays only as the fallback.
-    // RP F-3 (Phase 2 canonical): one rule, shared with SlaCountdown (presentational slaDue / slaTiming); no private copy.
-    const due = slaDue(clockTarget, !!countdown && clock?.status === "Running", systemTimeZone);
-    const { left, overdue, atRisk } = slaTiming(clockTarget, due, nowMs, { atRiskRatio: countdown?.atRiskRatio, atRiskSeconds: countdown?.atRiskSeconds, totalSeconds: seconds });
-    return (
-      <div className="flex items-start justify-between gap-2" data-sla-target={label}>
-        <span className="text-muted-foreground">{label}</span>
-        <span className={cn("text-end font-medium", clockTarget?.breached || overdue ? "text-destructive" : atRisk ? "text-warning" : "text-foreground")}>
-          {clockTarget?.met_on ? fmt(t("rpMetAt"), dateTime(parseFrappeTime(clockTarget.met_on), language))
-            : clockTarget?.due ? fmt(t("rpDueAt"), dateTime(parseFrappeTime(clockTarget.due), language))
-            : seconds ? fmt(t("rpTarget"), duration(seconds, t)) : "—"}
-          {/* R-Y8b: the countdown is DSGAPS's SlaCountdown (same markup; server at_risk / used_percent first) */}
-          {left != null && countdown && clockTarget ? (
-            <SlaCountdown className="block text-[11px] font-normal" target={clockTarget} running={clock?.status === "Running"}
-              systemTimeZone={systemTimeZone} atRiskRatio={countdown.atRiskRatio} atRiskSeconds={countdown.atRiskSeconds}
-              totalSeconds={seconds} tickMs={countdown.tickMs} now={countdown.now} />
-          ) : null}
-        </span>
-      </div>
-    );
-  };
-  return (
-    <div className="space-y-2 text-xs" data-sla-status={clock ? (breached ? "breached" : clock.status) : "none"}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{sla.policy_name}</p>
-          {level ? <Badge variant="outline" className="mt-1 h-5 px-1.5 text-[10px]">{level}</Badge> : null}
-        </div>
-        {status ? <Badge variant={status.variant}>{status.text}</Badge> : null}
-      </div>
-      {clock ? (
-        <div className="space-y-1.5 border-t border-border/40 pt-2">
-          {target(t("rpFirstResponse"), clock.first_response, sla.targets?.first_response)}
-          {target(t("rpResolution"), clock.resolution, sla.targets?.resolution)}
-        </div>
-      ) : (
-        <div className="space-y-0.5 border-t border-border/40 pt-2">
-          <p className="text-muted-foreground">{t("rpNoClock")}</p>
-          <p className="text-[11px] text-muted-foreground/80">{t("rpNoClockHint")}</p>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-        {sla.priority ? <span>{t("rpPriority")}: {sla.priority}</span> : null}
-        {sla.calendar_name ? <span>{t("rpWorkingHours")}: {sla.calendar_name}</span> : null}
-      </div>
-    </div>
-  );
-}
-
-function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; name: string; status: string; t: T; onSaved: () => void }) {
-  const api = useFrappeApi();
-  const messages = useFrappeMessages();
-  const settings = useFrappeSettings();
-  const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
-  const checklist = useSayrCall<ChecklistData | null>(OPEN_CHECKLIST_METHOD, { doctype, name }, `${doctype}\u0001${name}\u0001${status}`);
-  const [ticking, setTicking] = React.useState(false);
-  const [tickError, setTickError] = React.useState<string | null>(null);
-  const tick = async (step: string, done: boolean) => {
-    setTicking(true);
-    setTickError(null);
-    try {
-      checklist.set((await api.call(TICK_STEP_METHOD, { checklist: checklist.data!.name, step, done: done ? 1 : 0 })).message as ChecklistData);
-      onSaved();
-    } catch (e) {
-      // a refused tick (rights changed: `tick_step` needs write) → the refusal dialog, and the checklist (its
-      // `can_tick`) is read again; anything else stays the card's line
-      if (isBlockingRefusalError(e) && messages.showError) { void checklist.reload(); messages.showError(e); }
-      else setTickError(safeErrorText(e, t("feErrServer"), rawOk));
-    } finally {
-      setTicking(false);
-    }
-  };
-  if (checklist.pending) return <Skeleton className="h-12" />;
-  if (checklist.error) return <p role="alert" className="text-xs text-destructive">{safeErrorText(checklist.error, t("rpLoadFailed"), rawOk)}</p>;
-  const c = checklist.data;
-  if (!c) return <Empty>{t("rpNoPlaybook")}</Empty>;
-  return <PlaybookChecklist checklist={c} onTick={(step, done) => void tick(step, done)} busy={ticking} error={tickError} />;
-}
