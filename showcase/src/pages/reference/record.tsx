@@ -1,73 +1,75 @@
 /**
- * Build an Application → Record Page (`#ref-record`): the recommended record experience, in two variants over SIMULATED
- * backends —
- *  - "Frappe record": FrappeForm (header, status, toolbar, tabs, ⋯ menu, Connections, Frappe Workflow actions) with
- *    FrappeFormSidebar + Followed By + Seen By + See on Website in its `aside`, and FrappeTimeline below (reference site);
- *  - "Sayr record": SayrRecordPage, the #ref-sayr composition (fake Sayr engine).
+ * Build an Application → Record Page (`#ref-record`): THE canonical record page (owner-approved, 0.12.0 P2) — one
+ * RecordPage frame (one Back / Save / ⋯ / header card, the canonical RecordRail with glass cards, RecordTabs, a Details
+ * sheet on phones) in three bindings, picked with the Binding switch:
+ *  - Generic: RecordPage + RecordRail + RecordEditSession on illustrative data (no backend; the host passes the rights);
+ *  - Frappe: FrappeRecordPage on the SIMULATED Frappe site (rights from the server, fail closed);
+ *  - Sayr: SayrRecordPage / SayrNewRecordPage on the FAKE Sayr engine.
  * The canonical controls drive real inputs only: the profile is the simulated server's session and DocPerm rows (and the
- * Sayr engine's can_act / can_tick), the data state is transport behaviour, the scenarios are server data (record,
- * lifecycle state, SLA clock, Frappe Workflow) and every toggle is a prop of the canonical component, printed in the
- * Recipe. Inner ids kept: `ref-record-page`; test ids `ref-record`, `ref-sidebar`, `ref-activity`, `see-on-website`.
+ * Sayr engine's can_act / can_tick; for Generic the rights a host would pass), Rights: Unknown removes what the server
+ * says the user may do, the data state is transport behaviour, the scenarios are server data (record, lifecycle state,
+ * SLA clock, Frappe Workflow) and every toggle is a prop of the binding's component, printed in the Recipe.
+ * The Desk-style form (FrappeForm + FrappeFormSidebar + FrappeTimeline) moved to `#desk-form` (Component Library).
+ * Inner ids kept: `ref-record-page`, `ref-record-recipe`, `ref-record-supplied`, `ref-record-advanced`; test ids
+ * `ref-record` (Frappe binding), `ref-record-sayr`, `ref-record-generic`, `record-variant` (the Binding switch).
  */
 import * as React from "react";
 import { Info } from "lucide-react";
-import type { FormSidebarSectionId } from "@ui";
+import { FRAPPE_RECORD_SECTIONS, type FrappeRecordSectionId } from "@ui/frappe";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr, type L } from "../../i18n";
 import { Readout } from "../frappe/shared";
 import {
-  AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, useCanonicalProfile, type DataState,
+  AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, PROFILES, Recipe, useCanonicalProfile, type DataState,
 } from "../../demos/canonical";
 import { Covers, RequestLog, SimulatedBackend, useLog } from "./shared";
 import { SAYR_ENGINE } from "./record/SayrRecordDemo";
 import { Choice, MultiChoice, useStoredChoice } from "./record/Choice";
-import { FrappeRecordDemo, FrappeRecordPageDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
+import { FrappeRecordPageDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
 import { SayrRecordVariant, type SayrRecordOptions } from "./record/SayrRecordVariant";
-import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, SUPPLIED, frappeCode, frappePageCode, sayrCode } from "./record/recipe";
+import { GENERIC_SECTIONS, GENERIC_STAGES, GenericRecordDemo, genericPresent, type GenericRecordOptions, type GenericRights, type GenericSectionId, type GenericStage } from "./record/GenericRecordDemo";
+import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, SUPPLIED, frappePageCode, genericCode, sayrCode } from "./record/recipe";
 import {
-  SAYR_STATES, frappeRecordSite, presentFor, sayrRecordSite, type ErrorKind, type FrappeRecordName, type SayrStateKey, type SlaScenario,
+  SAYR_STATES, WORKFLOW_STATES, frappeRecordSite, presentFor, sayrRecordSite, type ErrorKind, type FrappeRecordChoice, type SayrStateKey, type SlaScenario, type WorkflowStateKey,
 } from "./record/sites";
-
 import { VARIANTS, VARIANT_STORAGE_KEY, type RecordVariant } from "./record/sites";
-
-const SECTION_OPTIONS: { value: FormSidebarSectionId; label: L }[] = [
-  { value: "assign", label: l("Assigned To", "مُسنَد إلى") },
-  { value: "attachments", label: l("Attachments", "المرفقات") },
-  { value: "tags", label: l("Tags", "الوسوم") },
-  { value: "share", label: l("Shared With", "المشاركة") },
-  { value: "stats", label: l("Likes & comments row", "صف الإعجابات والتعليقات") },
-  { value: "meta", label: l("Created / modified", "الإنشاء والتعديل") },
-  { value: "comments", label: l("Comment count", "عدد التعليقات") },
-];
-const ALL_SECTIONS = SECTION_OPTIONS.map((o) => o.value);
 
 const SAYR_STATE_LABEL: Record<SayrStateKey, L> = {
   New: l("New (no playbook)", "جديدة (بلا كتيّب)"),
   Triage: l("Triage (playbook: 3 steps)", "الفرز (كتيّب: 3 خطوات)"),
   "In Progress": l("In Progress (playbook: 4 steps)", "قيد التنفيذ (كتيّب: 4 خطوات)"),
   "Waiting on Customer": l("Waiting on Customer (on hold)", "بانتظار العميل (معلّقة)"),
-  Resolved: l("Resolved (closed)", "تم الحل (مغلقة)"),
+  Resolved: l("Resolved (end of lifecycle)", "تم الحل (نهاية دورة الحياة)"),
 };
+const GENERIC_STAGE_LABEL: Record<GenericStage, L> = {
+  qualification: l("Qualification", "تأهيل"), negotiation: l("Negotiation", "تفاوض"), won: l("Won (end of lifecycle)", "ربح (نهاية دورة الحياة)"),
+};
+const WORKFLOW_STATE_LABEL: Record<WorkflowStateKey, L> = {
+  Draft: l("Draft", "مسودة"), "Pending Approval": l("Pending Approval", "بانتظار الموافقة"), Approved: l("Approved (end, submitted)", "معتمد (النهاية)"), Rejected: l("Rejected", "مرفوض"),
+};
+const GENERIC_SECTION_OPTIONS: { value: GenericSectionId; label: L }[] = [
+  { value: "assignment", label: l("Assignment", "التعيين") }, { value: "organization", label: l("Organization", "المؤسسة") }, { value: "tasks", label: l("Tasks", "المهام") },
+];
+const FRAPPE_SECTION_LABEL: Record<FrappeRecordSectionId, L> = {
+  lifecycle: l("Lifecycle", "دورة الحياة"), assignment: l("Assignment", "التعيين"), notes: l("Notes", "الملاحظات"), attachments: l("Attachments", "المرفقات"),
+  tags: l("Tags", "الوسوم"), shared: l("Shared With", "المشاركة"), followers: l("Followed By", "المتابعون"), seen: l("Seen By", "شوهد من"), likes: l("Likes", "الإعجابات"),
+};
+const FRAPPE_SECTION_OPTIONS = FRAPPE_RECORD_SECTIONS.map((v) => ({ value: v, label: FRAPPE_SECTION_LABEL[v] ?? l(v, v) }));
 
 const COVERS: [string, L][] = [
-  ["A-15 / A-11", l("Header: title, image (Change), status pill", "الرأس: العنوان والصورة وحبّة الحالة")],
-  ["B-01", l("Assigned To: add (with details), mark Done, remove", "مُسنَد إلى: إضافة مع التفاصيل وإنهاء وإزالة")],
-  ["B-02", l("Attachments: upload / Library / Link, remove (max_attachments 5)", "المرفقات: رفع ومكتبة ورابط وحذف")],
-  ["B-03", l("Tags: add with suggestions, remove", "الوسوم: إضافة مع اقتراحات وحذف")],
-  ["B-04", l("Shared With: Share dialog (Everyone + users, Read / Write / Submit / Share)", "المشاركة: حوار المشاركة")],
-  ["B-06", l("Created by / last edited by, relative times", "أنشأه / آخر تعديل")],
-  ["B-05 / B-10 / A-19", l("Followed By (Follow / Unfollow), Seen By, See on Website (published route) — generic ./frappe pieces", "المتابعون وشوهد من والعرض على الموقع")],
-  ["B-07", l("Like (heart) and liked-by list", "الإعجاب وقائمة المعجبين")],
-  ["B-08", l("Timeline: field changes from Version rows, assignment logs, filters", "السجل: تغييرات الحقول وسجلات الإسناد والتصفية")],
-  ["B-09", l("Comments with @mentions (edit, delete), an e-mail Communication", "التعليقات مع الإشارات ورسالة بريد")],
-  ["G-13", l("Business words only (no DocType / docfield terms) in the sidebar", "كلمات أعمال فقط في الشريط الجانبي")],
-  ["G-04", l("Sayr variant — Lifecycle card: the path, the current status, only the valid next actions; View full lifecycle → diagram", "متغيّر صاير — بطاقة دورة الحياة والإجراءات الصالحة والمخطط")],
-  ["G-05 / G-06", l("Sayr variant — Phase and Status wording; the playbook checklist of the current status (pick Triage or In Progress)", "متغيّر صاير — المرحلة والحالة؛ قائمة الكتيّب للحالة الحالية")],
-  ["G-07", l("Sayr variant — SLA before due / at risk / overdue / met", "متغيّر صاير — SLA قبل الموعد / معرّض للخطر / متأخر / مستوفى")],
+  ["RP frame", l("One frame in every binding: one Back, one header card, one Save, one ⋯; RecordTabs; glass surfaces", "إطار واحد في كل ربط: رجوع واحد وبطاقة رأس واحدة وحفظ واحد و ⋯ واحدة")],
+  ["RP rail", l("The canonical rail: Lifecycle pinned, the sections on / off, Customize sections (kept per key)", "الشريط المعتمد: دورة الحياة مثبّتة والأقسام وتخصيصها")],
+  ["RP phone", l("Phones: Back · Details · Save · ⋯ in one row, the rail in a Details sheet; tablets stack", "الهاتف: رجوع · التفاصيل · حفظ · ⋯ والشريط في لوحة تفاصيل")],
+  ["RP perms", l("Read-only / restricted / no transitions / unknown rights: no control the user may not use (unknown → none)", "قراءة فقط / مقيّد / بلا انتقالات / حقوق غير معروفة: لا عنصر غير مسموح")],
+  ["G-04", l("Lifecycle: the path, the current state, only the valid next actions; end of lifecycle; a Frappe Workflow transition", "دورة الحياة: المسار والحالة والإجراءات الصالحة ونهاية الدورة وانتقال سير عمل فرابيه")],
+  ["G-05 / G-06 / G-07", l("Sayr: Phase and Status wording; the playbook of the current status; SLA before due / at risk / overdue / met", "صاير: المرحلة والحالة والكتيّب و SLA")],
+  ["B-01 … B-10", l("Frappe: Assignment, Notes, Attachments, Tags, Shared With, Followed By, Seen By, Likes as rail cards", "فرابيه: الإسناد والملاحظات والمرفقات والوسوم والمشاركة كبطاقات")],
 ];
 
 type OnOff = "on" | "off";
 const ON_OFF: { value: OnOff; label: L }[] = [{ value: "on", label: l("On", "مفعّل") }, { value: "off", label: l("Off", "معطّل") }];
+const BINDING_LABEL: Record<RecordVariant, L> = { generic: l("Generic", "عام"), frappe: l("Frappe", "فرابيه"), sayr: l("Sayr", "صاير") };
+const COMPONENT_OF: Record<RecordVariant, string> = { generic: "RecordPage + RecordRail", frappe: "FrappeRecordPage", sayr: "SayrRecordPage" };
 
 export function RefRecordPage() {
   const tr = useTr();
@@ -75,14 +77,21 @@ export function RefRecordPage() {
   const [state, setState] = React.useState<DataState>("normal");
   const [errorKind, setErrorKind] = React.useState<ErrorKind>(500);
   const [variant, setVariant] = useStoredChoice<RecordVariant>(VARIANT_STORAGE_KEY, VARIANTS, "frappe");
+  const [rights, setRights] = React.useState<"known" | "unknown">("known");
   const [editMode, setEditMode] = React.useState<EditMode>("always");
+  // Generic: the record state, the lifecycle stage and the rail (host data and RecordRail props)
+  const [genRecord, setGenRecord] = React.useState<"new" | "saved">("saved");
+  const [stage, setStage] = React.useState<GenericStage>("negotiation");
+  const [genSections, setGenSections] = React.useState<GenericSectionId[]>(GENERIC_SECTIONS);
+  const [customize, setCustomize] = React.useState<OnOff>("on");
   // Frappe: scenario (server data) and props
-  const [record, setRecord] = React.useState<FrappeRecordName>("SR-0001");
+  const [record, setRecord] = React.useState<FrappeRecordChoice>("SR-0001");
   const [workflow, setWorkflow] = React.useState<OnOff>("off");
-  const [sections, setSections] = React.useState<FormSidebarSectionId[]>(ALL_SECTIONS);
-  const [timelineFilters, setTimelineFilters] = React.useState<OnOff>("on");
+  const [wfState, setWfState] = React.useState<WorkflowStateKey>("Draft");
   const [connections, setConnections] = React.useState<ConnectionsMode>("off");
+  const [frappeSections, setFrappeSections] = React.useState<FrappeRecordSectionId[]>([...FRAPPE_RECORD_SECTIONS]);
   // Sayr: scenario (fake engine data) and props
+  const [sayrRecord, setSayrRecord] = React.useState<"new" | "saved">("saved");
   const [lifecycle, setLifecycle] = React.useState<SayrStateKey>("In Progress");
   const [sla, setSla] = React.useState<SlaScenario>("at-risk");
   const [railExtras, setRailExtras] = React.useState<OnOff>("on");
@@ -90,28 +99,40 @@ export function RefRecordPage() {
   const [extraCards, setExtraCards] = React.useState<OnOff>("off");
   const [headerSlots, setHeaderSlots] = React.useState<OnOff>("off");
   const [oneForm, setOneForm] = React.useState<OnOff>("off");
-  const [surface, setSurface] = React.useState<"plain" | "glass">("plain");
+  const [surface, setSurface] = React.useState<"plain" | "glass">("glass");
   const { log, push } = useLog();
+  const unknown = rights === "unknown";
 
-  const frappeSite = React.useMemo(() => (variant !== "sayr" ? frappeRecordSite({ profile, state, errorKind, workflow: workflow === "on", record }) : null), [variant, profile, state, errorKind, workflow, record]);
-  const sayrSite = React.useMemo(() => (variant === "sayr" ? sayrRecordSite({ profile, state, errorKind, sla, lifecycle }) : null), [variant, profile, state, errorKind, sla, lifecycle]);
+  const frappeSite = React.useMemo(() => (variant === "frappe" ? frappeRecordSite({
+    profile, state, errorKind, workflow: workflow === "on", record: record === "new" ? "SR-0001" : record, workflowState: workflow === "on" && record === "SR-0001" ? wfState : undefined, unknownRights: unknown,
+  }) : null), [variant, profile, state, errorKind, workflow, record, wfState, unknown]);
+  const sayrSite = React.useMemo(() => (variant === "sayr" ? sayrRecordSite({ profile, state, errorKind, sla, lifecycle, unknownRights: unknown }) : null), [variant, profile, state, errorKind, sla, lifecycle, unknown]);
 
+  const p = PROFILES[profile];
+  const genericRights: GenericRights = { known: !unknown, write: p.sayr.canTick, transitions: p.sayr.canAct };
+  const genericOptions: GenericRecordOptions = { record: genRecord, stage, sections: genSections, customize: customize === "on", editMode };
   const frappeOptions: FrappeRecordOptions = {
-    record, editMode, sections: sections.length === ALL_SECTIONS.length ? undefined : sections, timelineFilters: timelineFilters === "on", connections,
+    record, editMode, timelineFilters: true, connections, customize: customize === "on",
+    railSections: frappeSections.length === FRAPPE_RECORD_SECTIONS.length ? undefined : frappeSections,
   };
   const sayrOptions: SayrRecordOptions = {
-    editMode, railExtras: railExtras === "on", pageTabs: pageTabs === "on", extraCards: extraCards === "on", headerSlots: headerSlots === "on",
+    record: sayrRecord, editMode, railExtras: railExtras === "on", pageTabs: pageTabs === "on", extraCards: extraCards === "on", headerSlots: headerSlots === "on",
     oneForm: oneForm === "on", surface,
   };
-  const code = variant === "frappe" ? frappeCode(frappeOptions, workflow === "on") : variant === "frappe-page" ? frappePageCode(frappeOptions) : sayrCode(sayrOptions);
+  const code = variant === "generic" ? genericCode(genericOptions) : variant === "frappe" ? frappePageCode(frappeOptions, workflow === "on") : sayrCode(sayrOptions);
+  const present = variant === "generic" ? genericPresent(genericRights, stage, genRecord)
+    : presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle, unknownRights: unknown });
 
   return (
     <div className="space-y-10">
-      <SimulatedBackend engine={variant === "sayr" ? SAYR_ENGINE : undefined} />
-      {/* not sticky here: the record's own toolbar, tab bar and sidebar are sticky (lg:top-24) and the bar would cover them */}
+      <SimulatedBackend engine={variant === "sayr" ? SAYR_ENGINE : undefined}
+        note={variant === "generic" ? l("Generic binding: illustrative data in the page (no backend) — the host loads the record and passes the rights; Loading / Empty / Error are a simulated fetch.", "الربط العام: بيانات توضيحية في الصفحة (بلا خادم) — المضيف يحمّل السجل ويمرّر الحقوق؛ التحميل والفراغ والخطأ جلب محاكى.") : undefined} />
+      {/* not sticky here: the record's own toolbar, tab bar and rail are sticky (lg:top-24) and the bar would cover them */}
       <CanonicalControls pageId="ref-record" profile={profile} onProfileChange={setProfile} dataState={state} onDataStateChange={setState}>
-        <Choice testId="record-variant" legend={l("Variant", "المتغيّر")} value={variant} onChange={setVariant}
-          options={[{ value: "frappe", label: l("Frappe record", "سجل فرابيه") }, { value: "frappe-page", label: l("FrappeRecordPage", "FrappeRecordPage") }, { value: "sayr", label: l("Sayr record", "سجل صاير") }]} />
+        <Choice testId="record-variant" legend={l("Binding", "الربط")} value={variant} onChange={setVariant}
+          options={VARIANTS.map((v) => ({ value: v, label: BINDING_LABEL[v] }))} />
+        <Choice testId="record-rights" legend={l("Rights", "الحقوق")} value={rights} onChange={setRights}
+          options={[{ value: "known", label: l("From the profile", "من الملف") }, { value: "unknown", label: l("Unknown (not reported)", "غير معروفة") }]} />
         <Choice testId="record-edit-mode" legend={l("Editing", "التحرير")} value={editMode} onChange={setEditMode}
           options={[{ value: "always", label: l("Always editable", "قابل للتحرير دائماً") }, { value: "section", label: l("Read first · per section", "القراءة أولاً · لكل قسم") }, { value: "record", label: l("Read first · whole record", "القراءة أولاً · السجل كله") }]} />
         {state === "error" && (
@@ -123,40 +144,65 @@ export function RefRecordPage() {
       <div role="note" data-testid="record-honest-note" className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>{tr(l(
-          "0.12.0: a plain Frappe record has a composed page — FrappeRecordPage (pick it under Variant): one toolbar, the CRM rail, card sections, the rail in a Details sheet on phones. The \"Frappe record\" variant still shows the parts composed by hand (FrappeForm + aside + FrappeTimeline), which keep working.",
-          "0.12.0: لسجل فرابيه العادي صفحة مركّبة — FrappeRecordPage (اختره من المتغيّر): شريط أدوات واحد وشريط CRM وأقسام كبطاقات ولوحة تفاصيل على الهاتف. ويبقى متغيّر «سجل فرابيه» يعرض التركيب اليدوي (FrappeForm مع aside و FrappeTimeline) الذي يظل يعمل."))}</span>
+          "The canonical record page: one RecordPage frame in three bindings — Generic (RecordPage + RecordRail), Frappe (FrappeRecordPage), Sayr (SayrRecordPage). Same toolbar, header card, rail and phone Details sheet in each. The Desk-style form (FrappeForm + FrappeFormSidebar + FrappeTimeline) is a specialised Desk-parity screen:",
+          "صفحة السجل المعتمدة: إطار RecordPage واحد في ثلاثة ارتباطات — عام (RecordPage + RecordRail) وفرابيه (FrappeRecordPage) وصاير (SayrRecordPage)؛ صفحة مركّبة بشريط الأدوات وبطاقة الرأس والشريط ولوحة التفاصيل نفسها. أما نموذج ديسك (FrappeForm + FrappeFormSidebar + FrappeTimeline) فشاشة متخصّصة لتكافؤ ديسك:"))}{" "}
+          <a href="#desk-form" className="font-medium text-primary underline-offset-2 hover:underline">{tr(l("Desk-style form (specialised)", "نموذج بنمط ديسك (متخصّص)"))}</a></span>
       </div>
+
+      {unknown && variant !== "generic" && (
+        <p role="note" data-testid="record-unknown-note" className="text-xs text-muted-foreground">{tr(l(
+          "Unknown rights: the session reports no roles. A saved Frappe document still carries the server's own rights (docinfo.permissions — Frappe always sends them), so they decide there; on a new record (Record: New) nothing is known and nothing that changes the record is offered.",
+          "حقوق غير معروفة: لا أدوار في الجلسة. يحمل مستند فرابيه المحفوظ صلاحيات الخادم (docinfo.permissions) فهي التي تقرّر؛ وفي السجل الجديد لا شيء معروف فلا يُعرض ما يغيّر السجل."))}</p>
+      )}
 
       {state === "empty" && (
         <p role="note" data-testid="record-empty-note" className="text-xs text-muted-foreground">{tr(l(
-          "Empty on a record page: the record exists, but nothing is attached to it — no comments, e-mails, attachments, assignments or tasks, versions, tags, likes or views. The timeline keeps the record's own created / edited lines; its Comments filter, the Sayr Tasks card and the sidebar show their empty states.",
-          "الفراغ في صفحة السجل: السجل موجود لكن لا شيء مرتبط به — لا تعليقات ولا رسائل ولا مرفقات ولا إسنادات أو مهام ولا نسخ ولا وسوم ولا إعجابات ولا مشاهدات. يبقى في السجل سطرا الإنشاء والتعديل؛ ويعرض مرشّح التعليقات وبطاقة المهام والشريط الجانبي حالاتها الفارغة."))}</p>
+          "Empty on a record page: the record exists, but nothing is attached to it — no comments, e-mails, attachments, assignments or tasks, versions, tags, likes or views. The rail cards show their own empty states.",
+          "الفراغ في صفحة السجل: السجل موجود لكن لا شيء مرتبط به — لا تعليقات ولا رسائل ولا مرفقات ولا إسنادات أو مهام ولا نسخ ولا وسوم ولا إعجابات ولا مشاهدات. تعرض بطاقات الشريط حالاتها الفارغة."))}</p>
       )}
 
-      <PermissionScope profile={profile} present={presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle })}>
+      <PermissionScope profile={profile} present={present}>
         <Section id="ref-record-page" title={l("A complete record page", "صفحة سجل كاملة")}
-          description={variant !== "sayr" ? l(
-            "Desk's form page from package components: the header (title_field, image, status pill, Submit, custom buttons, ⋯ menu) and the tabs from FrappeForm; the sidebar (Assigned To, Attachments, Tags, Shared With, Likes, comment count, created / modified) in its aside; the activity timeline below with comments (@mentions), an e-mail Communication, field changes and assignment logs. Switch the profile: every right comes from the simulated server.",
-            "صفحة نموذج ديسك من مكوّنات الحزمة: الرأس (العنوان والصورة وحبّة الحالة والاعتماد والأزرار المخصّصة وقائمة ⋯) والتبويبات من FrappeForm؛ الشريط الجانبي في aside؛ وسجل النشاط أسفلها مع التعليقات والإشارات ورسالة بريد وتغييرات الحقول وسجلات الإسناد. بدّل الملف: كل حق يأتي من الخادم المحاكى.")
+          description={variant === "generic" ? l(
+            "RecordPage + RecordHeaderCard + RecordTabs + RecordRail + RecordEditSession on a deal (illustrative data): Back, Save, the lifecycle Actions and the ⋯ menu in one toolbar; the rail with Lifecycle pinned and Customize sections; on a phone the rail opens in a Details sheet. The profile decides what the host passes: write (Save, editable cards, ⋯) and transitions.",
+            "RecordPage مع RecordHeaderCard و RecordTabs و RecordRail و RecordEditSession على صفقة (بيانات توضيحية): الرجوع والحفظ والإجراءات وقائمة ⋯ في شريط واحد؛ ودورة الحياة مثبّتة في الشريط؛ وعلى الهاتف لوحة تفاصيل. يحدّد الملف ما يمرّره المضيف.")
+            : variant === "frappe" ? l(
+            "FrappeRecordPage on Service Request SR-0001 (simulated Frappe site): the form's sections as cards, the form's own Save / Submit / workflow Actions / ⋯ in the page toolbar, the rail (Lifecycle, Assignment, Notes, Attachments, Tags, Shared With, Followed By, Seen By, Likes). Every right comes from the simulated server. Turn the Frappe Workflow on to run Send for Approval → Approve (Approved is the end of the lifecycle).",
+            "FrappeRecordPage على طلب الخدمة SR-0001 (موقع فرابيه محاكى): أقسام النموذج كبطاقات، والحفظ والاعتماد وإجراءات سير العمل وقائمة ⋯ في شريط الصفحة، والشريط الجانبي. كل حق من الخادم المحاكى. فعّل سير العمل لتجربة الإرسال للموافقة ثم الاعتماد.")
             : l(
-            "SayrRecordPage on Repair Ticket RT-0001: Lifecycle (valid next actions, the full diagram), SLA with a countdown on a fixed clock, the playbook of the current status, Assignment, Tasks, Pinned Notes, Attachments and the rail extras; on a phone the rail opens in a Details sheet. Pick the status and the SLA clock the fake engine reports; the profile decides which transitions the engine lists and whether steps can be ticked (No lifecycle transitions: none).",
-            "SayrRecordPage على تذكرة الإصلاح RT-0001: دورة الحياة والإجراءات الصالحة والمخطط، SLA مع عدّ تنازلي على ساعة ثابتة، كتيّب الحالة الحالية، الإسناد والمهام والملاحظات والمرفقات وإضافات الشريط؛ وعلى الهاتف لوحة تفاصيل. اختر الحالة وساعة SLA؛ ويحدّد الملف الانتقالات المتاحة وإمكانية تأشير الخطوات.")}>
+            "SayrRecordPage on Repair Ticket RT-0001: Lifecycle (valid next actions, the full diagram), SLA with a countdown on a fixed clock, the playbook of the current status, Assignment, Tasks, Pinned Notes, Attachments and the rail extras; on a phone the rail opens in a Details sheet. Record: New opens SayrNewRecordPage. The profile decides which transitions the engine lists and whether steps can be ticked.",
+            "SayrRecordPage على تذكرة الإصلاح RT-0001: دورة الحياة والإجراءات الصالحة والمخطط، SLA مع عدّ تنازلي على ساعة ثابتة، كتيّب الحالة الحالية، الإسناد والمهام والملاحظات والمرفقات؛ وعلى الهاتف لوحة تفاصيل. «جديد» يفتح SayrNewRecordPage. يحدّد الملف الانتقالات وإمكانية تأشير الخطوات.")}>
           <Covers items={COVERS} />
           <div className="space-y-3 rounded-2xl border border-border bg-card/60 p-3" data-testid="record-scenario" data-variant={variant}>
-            <p className="text-xs font-medium text-foreground">{tr(variant !== "sayr" ? l("Scenario (server data) and FrappeForm / FrappeFormSidebar / FrappeTimeline props", "السيناريو (بيانات الخادم) وخصائص FrappeForm و FrappeFormSidebar و FrappeTimeline") : l("Scenario (fake Sayr engine) and SayrRecordPage props", "السيناريو (محرّك صاير الوهمي) وخصائص SayrRecordPage"))}</p>
-            {variant !== "sayr" ? (
+            <p className="text-xs font-medium text-foreground">{tr(variant === "generic" ? l("Scenario (host data) and RecordPage / RecordRail props", "السيناريو (بيانات المضيف) وخصائص RecordPage و RecordRail") : variant === "frappe" ? l("Scenario (server data) and FrappeRecordPage props", "السيناريو (بيانات الخادم) وخصائص FrappeRecordPage") : l("Scenario (fake Sayr engine) and SayrRecordPage props", "السيناريو (محرّك صاير الوهمي) وخصائص SayrRecordPage"))}</p>
+            {variant === "generic" ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Choice testId="record-state" legend={l("Record", "السجل")} value={genRecord} onChange={setGenRecord}
+                  options={[{ value: "new", label: l("New", "جديد") }, { value: "saved", label: l("Saved", "محفوظ") }]} />
+                <Choice testId="record-lifecycle" legend={l("Lifecycle", "دورة الحياة")} value={stage} onChange={setStage}
+                  options={GENERIC_STAGES.map((s) => ({ value: s, label: GENERIC_STAGE_LABEL[s] }))} />
+                <MultiChoice testId="record-rail-sections" legend={l("Rail sections", "أقسام الشريط")} value={genSections} onChange={setGenSections} options={GENERIC_SECTION_OPTIONS} />
+                <Choice testId="record-rail-customize" legend={l("Customize sections", "تخصيص الأقسام")} value={customize} onChange={setCustomize} options={ON_OFF} />
+              </div>
+            ) : variant === "frappe" ? (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Choice testId="record-docstatus" legend={l("Record", "السجل")} value={record} onChange={setRecord}
-                  options={[{ value: "SR-0001", label: l("SR-0001 draft", "SR-0001 مسودة") }, { value: "SR-0002", label: l("SR-0002 submitted", "SR-0002 معتمد") }, { value: "SR-0003", label: l("SR-0003 cancelled", "SR-0003 ملغى") }]} />
+                  options={[{ value: "new", label: l("New", "جديد") }, { value: "SR-0001", label: l("SR-0001 draft", "SR-0001 مسودة") }, { value: "SR-0002", label: l("SR-0002 submitted", "SR-0002 معتمد") }, { value: "SR-0003", label: l("SR-0003 cancelled", "SR-0003 ملغى") }]} />
                 <Choice testId="record-workflow" legend={l("Frappe Workflow", "سير عمل فرابيه")} value={workflow} onChange={setWorkflow}
                   options={[{ value: "off", label: l("None", "بلا") }, { value: "on", label: l("Approval workflow", "سير موافقة") }]} />
+                {workflow === "on" && record === "SR-0001" && (
+                  <Choice testId="record-workflow-state" legend={l("Workflow state (server)", "حالة سير العمل (الخادم)")} value={wfState} onChange={setWfState}
+                    options={WORKFLOW_STATES.map((s) => ({ value: s, label: WORKFLOW_STATE_LABEL[s] }))} />
+                )}
                 <Choice testId="record-connections" legend={l("connections", "connections")} value={connections} onChange={setConnections}
                   options={[{ value: "off", label: l("Off", "معطّل") }, { value: "on", label: l("On (canRead)", "مفعّل (canRead)") }, { value: "hide-empty", label: l("hideWhenEmpty", "hideWhenEmpty") }]} />
-                <Choice testId="record-timeline-filters" legend={l("Timeline showFilters", "showFilters للسجل")} value={timelineFilters} onChange={setTimelineFilters} options={ON_OFF} />
-                <MultiChoice testId="record-sidebar-sections" legend={l("Sidebar sections", "أقسام الشريط الجانبي")} value={sections} onChange={setSections} options={SECTION_OPTIONS} />
+                <MultiChoice testId="record-rail-sections" legend={l("Rail sections", "أقسام الشريط")} value={frappeSections} onChange={setFrappeSections} options={FRAPPE_SECTION_OPTIONS} />
+                <Choice testId="record-rail-customize" legend={l("Customize sections", "تخصيص الأقسام")} value={customize} onChange={setCustomize} options={ON_OFF} />
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Choice testId="record-state" legend={l("Record", "السجل")} value={sayrRecord} onChange={setSayrRecord}
+                  options={[{ value: "new", label: l("New", "جديد") }, { value: "saved", label: l("Saved", "محفوظ") }]} />
                 <Choice testId="record-lifecycle" legend={l("Status", "الحالة")} value={lifecycle} onChange={setLifecycle}
                   options={SAYR_STATES.map((s) => ({ value: s, label: SAYR_STATE_LABEL[s] }))} />
                 <Choice testId="record-sla" legend={l("SLA clock", "ساعة SLA")} value={sla} onChange={setSla} options={[
@@ -170,31 +216,33 @@ export function RefRecordPage() {
                 <Choice testId="record-header-slots" legend={l("headerLine / headerActions", "headerLine / headerActions")} value={headerSlots} onChange={setHeaderSlots} options={ON_OFF} />
                 <Choice testId="record-one-form" legend={l("oneForm", "oneForm")} value={oneForm} onChange={setOneForm} options={ON_OFF} />
                 <Choice testId="record-surface" legend={l("surface", "surface")} value={surface} onChange={setSurface}
-                  options={[{ value: "plain", label: l("plain", "plain") }, { value: "glass", label: l("glass", "glass") }]} />
+                  options={[{ value: "glass", label: l("glass (default)", "glass (الافتراضي)") }, { value: "plain", label: l("plain", "plain") }]} />
               </div>
             )}
           </div>
-          <Example title={variant === "frappe" ? l("FrappeForm + FrappeFormSidebar + FrappeTimeline", "FrappeForm + FrappeFormSidebar + FrappeTimeline") : variant === "frappe-page" ? l("FrappeRecordPage", "FrappeRecordPage") : l("SayrRecordPage", "SayrRecordPage")} code={code} className="p-3 sm:p-6">
-            {variant === "frappe" && frappeSite ? (
-              <FrappeRecordDemo key={`${profile}-${state}-${errorKind}-${workflow}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
-            ) : variant === "frappe-page" && frappeSite ? (
-              <FrappeRecordPageDemo key={`${profile}-${state}-${errorKind}-${workflow}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
-            ) : sayrSite ? (
-              <SayrRecordVariant key={`${profile}-${state}-${errorKind}-${sla}-${lifecycle}`} site={sayrSite} options={sayrOptions} push={push} />
-            ) : null}
+          <Example title={l(COMPONENT_OF[variant], COMPONENT_OF[variant])} code={code} className="p-3 sm:p-6">
+            <div data-testid="record-binding" data-binding={variant} data-rights={rights}>
+              {variant === "generic" ? (
+                <GenericRecordDemo key={`${profile}-${rights}-${state}-${genRecord}`} state={state} rights={genericRights} options={genericOptions} push={push} />
+              ) : variant === "frappe" && frappeSite ? (
+                <FrappeRecordPageDemo key={`${profile}-${rights}-${state}-${errorKind}-${workflow}-${wfState}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
+              ) : sayrSite ? (
+                <SayrRecordVariant key={`${profile}-${rights}-${state}-${errorKind}-${sla}-${lifecycle}-${sayrRecord}`} site={sayrSite} options={sayrOptions} push={push} />
+              ) : null}
+            </div>
           </Example>
           <div className="grid gap-3 lg:grid-cols-2">
             <Readout label={tr(l("Host callbacks:", "استدعاءات المضيف:"))}>{log.length ? log.join("\n") : "—"}</Readout>
-            {variant !== "sayr" && frappeSite ? <RequestLog site={frappeSite} filter={(m) => !m.includes("getdoctype")} />
+            {variant === "frappe" && frappeSite ? <RequestLog site={frappeSite} filter={(m) => !m.includes("getdoctype")} />
               : sayrSite ? <RequestLog site={sayrSite as never} filter={(m) => !m.includes("getdoctype")} /> : null}
           </div>
         </Section>
       </PermissionScope>
 
       <Recipe id="ref-record-recipe"
-        description={l("A normal Frappe record does not depend on Sayr: it needs only @solvfast/ui/frappe. Use SayrRecordPage for records under a Sayr lifecycle, and the core Record* kit for data that is not a Frappe document.",
-          "سجل فرابيه العادي لا يعتمد على صاير: يكفيه ‎@solvfast/ui/frappe‎. استخدم SayrRecordPage للسجلات تحت دورة حياة صاير، وعناصر Record* الأساسية لبيانات ليست مستند فرابيه.")}
-        importLine={`${IMPORT_FRAPPE}\n${IMPORT_SAYR}\n${IMPORT_CORE}`} provider={PROVIDER} minimal={MINIMAL} complete={code} />
+        description={l("One record page, three bindings. Generic data: RecordPage + RecordRail (@solvfast/ui). A Frappe document: FrappeRecordPage (@solvfast/ui/frappe, no Sayr needed). A record under a Sayr lifecycle: SayrRecordPage / SayrNewRecordPage. FrappeForm + FrappeFormSidebar is the specialised Desk-style form (#desk-form).",
+          "صفحة سجل واحدة وثلاثة ارتباطات. بيانات عامة: RecordPage + RecordRail. مستند فرابيه: FrappeRecordPage (بلا صاير). سجل تحت دورة حياة صاير: SayrRecordPage / SayrNewRecordPage. أما FrappeForm + FrappeFormSidebar فنموذج ديسك المتخصّص (‎#desk-form‎).")}
+        importLine={`${IMPORT_CORE}\n${IMPORT_FRAPPE}\n${IMPORT_SAYR}`} provider={PROVIDER} minimal={MINIMAL} complete={code} />
       <Section id="ref-record-supplied" title={l("What is automatic, opt-in or needs the backend", "ما هو تلقائي أو اختياري أو يحتاج الخادم")}>
         <dl className="grid gap-3 md:grid-cols-2" data-testid="record-supplied">
           {SUPPLIED.map((x) => (
@@ -204,7 +252,7 @@ export function RefRecordPage() {
             </div>
           ))}
         </dl>
-        <CodeBlock label={l("The current variant's props (follow the toggles above)", "خصائص المتغيّر الحالي (تتبع المفاتيح أعلاه)")} code={code} />
+        <CodeBlock label={l("The current binding's props (follow the toggles above)", "خصائص الربط الحالي (تتبع المفاتيح أعلاه)")} code={code} />
       </Section>
       <AdvancedExamples id="ref-record-advanced" items={ADVANCED} />
     </div>

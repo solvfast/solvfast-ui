@@ -9,11 +9,11 @@ import { Skeleton, type FormSidebarSectionId } from "@ui";
 import { ExternalLink } from "lucide-react";
 import {
   FrappeComments, FrappeForm, FrappeFormSidebar, FrappeRecordPage, DEFAULT_FRAPPE_RECORD_SECTIONS, FrappeSidebarFollowers, FrappeSidebarLikes, FrappeSidebarSeenBy, FrappeSidebarShare,
-  FrappeTimeline, useDoc, useFrappeSettings, useMetaBundle, websiteRoute, type FrappeDoc,
+  FrappeTimeline, useDoc, useFrappeSettings, useMetaBundle, websiteRoute, type FrappeDoc, type FrappeRecordSectionId,
 } from "@ui/frappe";
 import { l, useTr } from "../../../i18n";
 import { RefProvider, simRights } from "../shared";
-import { seedRecordActivity, SR, type FrappeRecordName } from "./sites";
+import { seedRecordActivity, SR, type FrappeRecordChoice, type FrappeRecordName } from "./sites";
 import type { RefSite } from "../../../../../playground/src/demo/reference-site";
 import type { DataState } from "../../../demos/canonical";
 
@@ -21,13 +21,20 @@ export type ConnectionsMode = "off" | "on" | "hide-empty";
 export type EditMode = "always" | "section" | "record";
 
 export interface FrappeRecordOptions {
-  record: FrappeRecordName;
+  /** The Desk-style page: a saved record per docstatus. The canonical binding also offers "new". */
+  record: FrappeRecordChoice;
   editMode: EditMode;
   /** FrappeFormSidebar `sections` (undefined = Desk's full order). */
   sections?: readonly FormSidebarSectionId[];
   /** FrappeTimeline `showFilters`. */
   timelineFilters: boolean;
   connections: ConnectionsMode;
+  /** Desk-style page: FrappeForm / FrappeFormView `phoneAside` (default "stack"; "sheet" = the 0.12.0 opt-in Details sheet). */
+  phoneAside?: "stack" | "sheet";
+  /** Canonical binding: FrappeRecordPage `sections.sections` (undefined = DEFAULT_FRAPPE_RECORD_SECTIONS). */
+  railSections?: readonly FrappeRecordSectionId[];
+  /** Canonical binding: FrappeRecordPage `customize` (default true). */
+  customize?: boolean;
 }
 
 function useSessionUser() {
@@ -79,7 +86,8 @@ function Sidebar({ name, sections }: { name: string; sections?: readonly FormSid
 }
 
 export function FrappeRecordDemo({ site, state, options, push }: { site: RefSite; state: DataState; options: FrappeRecordOptions; push: (line: string) => void }) {
-  const { record, editMode, sections, timelineFilters, connections } = options;
+  const { editMode, sections, timelineFilters, connections } = options;
+  const record: FrappeRecordName = options.record === "new" ? "SR-0001" : options.record;
   // Normal: the record's activity is sent to the simulated server first (as the profile's user). Loading / Error: the
   // components meet the slow or failing server at once (their own skeleton / error state). Empty: nothing is seeded.
   const [ready, setReady] = React.useState(state !== "normal");
@@ -96,8 +104,8 @@ export function FrappeRecordDemo({ site, state, options, push }: { site: RefSite
   if (!ready) return <Skeleton className="h-96 w-full" />;
   return (
     <RefProvider site={site}>
-      <div className="space-y-8" data-testid="ref-record" data-record-variant="frappe" data-record-name={record}>
-        <FrappeForm key={record} doctype={SR} name={record} guardUnload={false}
+      <div className="space-y-8" data-testid="ref-record" data-record-variant="desk" data-record-name={record}>
+        <FrappeForm key={record} doctype={SR} name={record} guardUnload={false} phoneAside={options.phoneAside === "sheet" ? "sheet" : undefined}
           sectionEdit={editMode !== "always"} editScope={editMode === "record" ? "record" : undefined}
           connections={conn}
           onSaved={(d: FrappeDoc, a) => push(`onSaved: ${a} → ${d.name}`)}
@@ -109,30 +117,33 @@ export function FrappeRecordDemo({ site, state, options, push }: { site: RefSite
   );
 }
 
-/** 0.12.0: the same record as the canonical record page — `FrappeRecordPage` (one toolbar, the CRM rail, card sections,
- *  glass, the rail in a Details sheet on phones). */
+/** The canonical Frappe binding (`#ref-record`): `FrappeRecordPage` — one toolbar, the canonical rail, card sections, glass,
+ *  the rail in a Details sheet on phones — on the simulated server (a new document: no name, no rail until saved). */
 export function FrappeRecordPageDemo({ site, state, options, push }: { site: RefSite; state: DataState; options: FrappeRecordOptions; push: (line: string) => void }) {
   const { record, editMode, connections } = options;
-  const [ready, setReady] = React.useState(state !== "normal");
+  const isNew = record === "new";
+  const [ready, setReady] = React.useState(state !== "normal" || isNew);
   React.useEffect(() => {
-    if (state !== "normal") { setReady(true); return; }
+    if (state !== "normal" || isNew) { setReady(true); return; }
     let live = true;
     setReady(false);
     void seedRecordActivity(site, record).then(() => { if (live) setReady(true); });
     return () => { live = false; };
-  }, [site, state, record]);
+  }, [site, state, record, isNew]);
   const tr = useTr();
   const rights = simRights(site.transport);
   const conn = connections === "off" ? false : connections === "hide-empty" ? { hideWhenEmpty: true, ...rights } : { ...rights };
   if (!ready) return <Skeleton className="h-96 w-full" />;
   return (
     <RefProvider site={site}>
-      <div data-testid="ref-record" data-record-variant="frappe-page" data-record-name={record}>
-        <FrappeRecordPage key={record} doctype={SR} name={record} guardUnload={false}
+      <div data-testid="ref-record" data-record-variant="frappe" data-record-name={record}>
+        <FrappeRecordPage key={record} doctype={SR} name={isNew ? undefined : record} guardUnload={false}
           viewFirst={editMode !== "always"} editScope={editMode === "record" ? "record" : undefined}
           connections={conn}
           onBack={() => push("onBack → the list")} backLabel={tr(l("Service Requests", "طلبات الخدمة"))}
-          sections={{ sections: [...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen", "likes"] }}
+          sections={{ sections: options.railSections ?? [...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen", "likes"] }}
+          customize={options.customize}
+          railStorageKey="sfui-showcase-frappe-rail"
           notify={(m) => push(`notify: ${m}`)}
           onSaved={(d: FrappeDoc, a) => push(`onSaved: ${a} → ${d.name}`)}
           menu={{ onDeleted: () => push("onDeleted → route back"), onRenamed: (n) => push(`onRenamed → ${n}`) }} />

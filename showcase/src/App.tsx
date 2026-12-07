@@ -8,7 +8,7 @@ import { PAGES } from "./routes";
 import { Layout } from "./layout/Layout";
 import { DocSection } from "./doc/Doc";
 import { PROFILE_ORDER, storeProfile, type ProfileId } from "../../playground/src/demo/permission-profiles";
-import { PAGE_ALIASES } from "./doc/anchor-map";
+import { PAGE_ALIASES, RECORD_BINDING_ALIASES, RECORD_BINDING_STORAGE_KEY } from "./doc/anchor-map";
 
 const AppShellDemo = React.lazy(() => import("./demos/AppShellDemo"));
 const PermAppDemo = React.lazy(() => import("./demos/PermAppDemo"));
@@ -39,6 +39,7 @@ const PERM_PROFILES = new Set<string>(PROFILE_ORDER);
  *  - `#perm-<profile>` → the Permissions Playground (`#ref-permissions`) with that simulated profile selected;
  *  - `#demo-app-shell`, `#demo-app-shell-breadcrumbs`, `#demo-perm-app` → the full-screen demos;
  *  - `#list-view-canonical`, `#form-view`, `#record-page`, `#build-app-shell` → the canonical pages (doc/anchor-map.ts);
+ *  - `#record-page-generic` / `-frappe` / `-sayr` → the Record Page in that binding; `#desk-style-form` → `#desk-form`;
  *  - `#<inner-section-id>` (e.g. `#ref-feedback-traceback`) → opens the page whose id is its longest prefix and scrolls
  *    to the inner section once it has rendered.
  * The `#/…` forms keep working.
@@ -56,6 +57,10 @@ export function aliasOf(raw: string): string {
   const app = /^demo-perm-app-([a-z-]+)$/.exec(raw);
   if (app && PERM_PROFILES.has(app[1])) { storeProfile(app[1] as ProfileId); return "demo/perm-app"; }
   if (raw === "demo-assistant-panel") return "demo/assistant-panel";
+  // 0.12.0 (P2): #record-page-generic / -frappe / -sayr open the Record Page in that binding (stored first)
+  if (Object.prototype.hasOwnProperty.call(RECORD_BINDING_ALIASES, raw)) {
+    try { localStorage.setItem(RECORD_BINDING_STORAGE_KEY, RECORD_BINDING_ALIASES[raw]); } catch { /* storage blocked */ }
+  }
   // descriptive aliases of the canonical pages; checked before pageOf (whose prefix match would open e.g. #form for #form-view)
   if (Object.prototype.hasOwnProperty.call(PAGE_ALIASES, raw)) return PAGE_ALIASES[raw];
   return raw;

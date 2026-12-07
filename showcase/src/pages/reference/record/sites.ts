@@ -17,10 +17,17 @@ import { dataStateOptions, type DataState } from "../../../demos/canonical";
 
 export { SR, REPAIR };
 
-export type RecordVariant = "frappe" | "frappe-page" | "sayr";
-export const VARIANTS: RecordVariant[] = ["frappe", "frappe-page", "sayr"];
-/** The variant is stored, so the Tablet / Phone links (an iframe of this page) open the same variant. */
+/** The canonical page's bindings (P2): the same RecordPage frame on generic data, a Frappe document, a Sayr record. */
+export type RecordVariant = "generic" | "frappe" | "sayr";
+export const VARIANTS: RecordVariant[] = ["generic", "frappe", "sayr"];
+/** The binding is stored, so the Tablet / Phone links (an iframe of this page) open the same binding; the aliases
+ *  `#record-page-generic` / `-frappe` / `-sayr` store it before opening the page (App.tsx). */
 export const VARIANT_STORAGE_KEY = "sfui-showcase-record-variant";
+/** The Desk-style form page's records (`#desk-form`) and the canonical Frappe binding's: a new document or one per docstatus. */
+export type FrappeRecordChoice = FrappeRecordName | "new";
+/** Frappe Workflow states the simulated server can hold the record in (Approved = submitted, the end of the lifecycle). */
+export type WorkflowStateKey = "Draft" | "Pending Approval" | "Approved" | "Rejected";
+export const WORKFLOW_STATES: WorkflowStateKey[] = ["Draft", "Pending Approval", "Approved", "Rejected"];
 export type { SlaScenario };
 
 /** The Frappe variant's records: one per docstatus (the reference site's SR-0001 draft, SR-0002 submitted, SR-0003 cancelled). */
@@ -56,10 +63,14 @@ export interface FrappeSiteInput {
   /** The optional Frappe Workflow (Service Request Approval, playground roles). */
   workflow?: boolean;
   record?: FrappeRecordName;
+  /** With `workflow`: the record's workflow state on the server (Approved also submits it). */
+  workflowState?: WorkflowStateKey;
+  /** The rights are not known (no roles in the session, no docinfo.permissions): see `withUnknownRights`. */
+  unknownRights?: boolean;
 }
 
 /** The Frappe variant's reference site: the profile's session and DocPerms, the data state's transport, the workflow. */
-export function frappeRecordSite({ profile, state, errorKind = 500, workflow = false, record = "SR-0001" }: FrappeSiteInput): RefSite {
+export function frappeRecordSite({ profile, state, errorKind = 500, workflow = false, record = "SR-0001", workflowState, unknownRights = false }: FrappeSiteInput): RefSite {
   const p = PROFILES[profile];
   const o = dataStateOptions(state, { scope: "doc", errorStatus: errorKind });
   const site = createReferenceSite({
@@ -67,6 +78,23 @@ export function frappeRecordSite({ profile, state, errorKind = 500, workflow = f
     ...o, handlers: { ...o.handlers },
   });
   if (state === "empty") emptyRecordActivity(site.transport.store, SR, record);
+  if (workflow && workflowState) {
+    const doc = site.transport.store.docs.get(SR)?.get(record) as Record<string, unknown> | undefined;
+    if (doc) { doc.workflow_state = workflowState; if (workflowState === "Approved") doc.docstatus = 1; }
+  }
+  return unknownRights ? withUnknownRights(site) : site;
+}
+
+/**
+ * "Unknown rights" (a page control, not a ninth profile): the session reports no roles (`store.session.roles` removed,
+ * which the page's provider reads), so nothing the client decides from roles is known. A SAVED Frappe document still
+ * carries the server-evaluated `docinfo.permissions` (Frappe always sends them; the client trusts them), so unknown rights
+ * show on what has no docinfo: a new record (no Save, the read-only notice; the Sayr new record offers no type to
+ * create). Generic: the host passes "unknown" (no change offered at all). Nothing else changes on the site.
+ */
+export function withUnknownRights<S extends { transport: FixtureTransport }>(site: S): S {
+  const store = site.transport.store;
+  if (store.session) store.session = { ...store.session, roles: undefined as never };
   return site;
 }
 
@@ -144,19 +172,22 @@ export interface SayrSiteInput {
   errorKind?: ErrorKind;
   sla: SlaScenario;
   lifecycle: SayrStateKey;
+  unknownRights?: boolean;
 }
 
 /** The Sayr variant's site: the FAKE Sayr engine with the profile's session, DocPerms, can_act and can_tick (as the
  *  Permissions Playground's Sayr part), RT-0001 in the chosen lifecycle state, the chosen SLA clock, and the data state. */
-export function sayrRecordSite({ profile, state, errorKind = 500, sla, lifecycle }: SayrSiteInput): SayrSite {
+export function sayrRecordSite({ profile, state, errorKind = 500, sla, lifecycle, unknownRights = false }: SayrSiteInput): SayrSite {
   const p = PROFILES[profile];
-  const site = createSayrSite({ sla, permissions: p.permissions, perms: PLAYGROUND_PERMS, canAct: p.sayr.canAct, canTick: p.sayr.canTick, extraUsers: PLAYGROUND_USERS });
+  // unknown rights: the engine reports no action and no tickable step, and the server no rights (withUnknownRights)
+  const site = createSayrSite({ sla, permissions: p.permissions, perms: PLAYGROUND_PERMS, canAct: unknownRights ? false : p.sayr.canAct, canTick: unknownRights ? false : p.sayr.canTick, extraUsers: PLAYGROUND_USERS });
   const doc = site.transport.store.docs.get(REPAIR)?.get("RT-0001");
   if (doc) doc.workflow_state = lifecycle;
   withTypeTabs(site.transport.store);
   if (state === "empty") emptyRecordActivity(site.transport.store, REPAIR, "RT-0001");
-  if (state === "normal" || state === "empty") return site;
-  const transport = withDataState(site.transport, state, errorKind, [RECORD_PAGE_METHOD]);
+  const known = unknownRights ? withUnknownRights(site) : site;
+  if (state === "normal" || state === "empty") return known;
+  const transport = withDataState(known.transport, state, errorKind, [RECORD_PAGE_METHOD]);
   return { transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
 }
 
@@ -175,12 +206,14 @@ const DRAFT_ONLY = new Set(["Submit", "اعتماد", "Delete", "حذف", "Renam
  *  - Sayr variant: the lifecycle action the fake engine lists for the profile in the default status (In Progress:
  *    Resolve for can_act, Ask the customer for "limited", none for no transitions); nothing in other statuses.
  */
-export function presentFor(variant: RecordVariant, profile: ProfileId, o: { record: FrappeRecordName; workflow: boolean; lifecycle: SayrStateKey }): string[] {
+export function presentFor(variant: RecordVariant | "desk", profile: ProfileId, o: { record: FrappeRecordName | FrappeRecordChoice; workflow: boolean; lifecycle: SayrStateKey; unknownRights?: boolean }): string[] {
   const p = PROFILES[profile];
+  if (o.unknownRights) return [];
+  if (variant === "generic") return []; // the generic binding's names: GenericRecordDemo `genericPresent` (needs the stage)
   if (variant === "sayr") {
     if (o.lifecycle !== "In Progress") return [];
     return p.sayr.canAct === true ? ["Resolve", "حل"] : p.sayr.canAct === "limited" ? ["Ask the customer", "سؤال العميل"] : [];
   }
-  const draft = o.record === "SR-0001" && !o.workflow;
+  const draft = (o.record === "SR-0001" || o.record === "new") && !o.workflow;
   return p.present.filter((n) => !NOT_ON_A_RECORD.has(n) && (draft || !DRAFT_ONLY.has(n)));
 }

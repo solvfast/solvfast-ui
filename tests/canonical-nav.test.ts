@@ -38,7 +38,8 @@ describe("NAV.routes canonical navigation", () => {
     // the dental-patient example was removed on the owner's request (2026-12-05); its address opens the Record Page
     for (const id of BASELINE_IDS) if (id === "record-page-dental") expect(aliasOf(id)).toBe("ref-record"); else expect(ids, id).toContain(id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.filter((id) => !BASELINE_IDS.includes(id))).toEqual(["dashboard"]);
+    // new pages: the dashboard (canonical consolidation) and the Desk-style form (0.12.0 P2, moved out of the Record Page)
+    expect(ids.filter((id) => !BASELINE_IDS.includes(id))).toEqual(["dashboard", "desk-form"]);
     // a group id never equals a page id (final-badge-wrap.mjs would drop the page)
     for (const g of GROUPS) expect(ids, g.id).not.toContain(g.id);
   });
@@ -52,7 +53,7 @@ describe("NAV.routes canonical navigation", () => {
   });
 
   it("NAV.routes.3 the secondary groups: getting started, guides, the Component Library, the Advanced groups and the field types", () => {
-    expect(GROUPS.map((g) => g.id)).toEqual(["build", "foundations", "guides", "components", "data", "overlays", "navigation", "patterns", "adv-list", "frappe", "frappe-field-types", "adv-record", "responsive"]);
+    expect(GROUPS.map((g) => g.id)).toEqual(["build", "foundations", "guides", "components", "data", "overlays", "navigation", "patterns", "desk", "adv-list", "frappe", "frappe-field-types", "adv-record", "responsive"]);
     expect(groupOf("overview")?.id).toBe("foundations");
     expect(groupOf("theming")?.id).toBe("foundations");
     for (const id of ["ref-permissions", "ref-global", "ref-coverage", "ref-sayr-create", "ref-optional-fields", "ref-sayr"]) expect(groupOf(id)?.id, id).toBe("guides");
@@ -62,7 +63,10 @@ describe("NAV.routes canonical navigation", () => {
     for (const id of ["frappe-assign", "type-config"]) expect(groupOf(id)?.id, id).toBe("patterns");
     for (const id of ["responsive-headers", "responsive-overlays", "responsive-list", "release-010", "p36b-search", "frappe-gallery", "frappe-rtl", "frappe-themes"]) expect(groupOf(id)?.id, id).toBe("responsive");
     expect(GROUPS.find((g) => g.id === "frappe-field-types")!.pages.map((p) => p.id)).toEqual(["fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout"]);
-    for (const g of GROUPS.filter((x) => ["components", "data", "overlays", "navigation", "patterns"].includes(x.id))) expect(g.section?.en, g.id).toBe("Component Library");
+    for (const g of GROUPS.filter((x) => ["components", "data", "overlays", "navigation", "patterns", "desk"].includes(x.id))) expect(g.section?.en, g.id).toBe("Component Library");
+    // 0.12.0 (P2): the Desk-style form is a specialised Component Library group, not a competing record page
+    expect(GROUPS.find((g) => g.id === "desk")!.title.en).toBe("Desk-style form (specialised)");
+    expect(GROUPS.find((g) => g.id === "desk")!.pages.map((p) => p.id)).toEqual(["desk-form", "frappe-form-sidebar"]);
     for (const g of GROUPS.filter((x) => x.id.startsWith("adv-") || ["frappe", "frappe-field-types", "responsive"].includes(x.id))) expect(g.section?.en, g.id).toBe("Advanced");
     expect(PAGES.map((p) => p.id)).toEqual(GROUPS.flatMap((g) => g.pages.map((p) => p.id)));
   });
@@ -91,7 +95,17 @@ describe("NAV.routes canonical navigation", () => {
   });
 
   it("NAV.routes.6 the aliases open the canonical pages (before the prefix match of inner ids), old ids stay themselves", () => {
-    expect(PAGE_ALIASES).toEqual({ "list-view-canonical": "ref-list", "form-view": "ref-form", "record-page": "ref-record", "build-app-shell": "app-shell", "record-page-dental": "ref-record" });
+    expect(PAGE_ALIASES).toEqual({
+      "list-view-canonical": "ref-list", "form-view": "ref-form", "record-page": "ref-record", "build-app-shell": "app-shell", "record-page-dental": "ref-record",
+      "record-page-generic": "ref-record", "record-page-frappe": "ref-record", "record-page-sayr": "ref-record", "desk-style-form": "desk-form",
+    });
+    // the binding aliases store the binding the Record Page opens with
+    localStorage.removeItem("sfui-showcase-record-variant");
+    expect(aliasOf("record-page-sayr")).toBe("ref-record");
+    expect(localStorage.getItem("sfui-showcase-record-variant")).toBe("sayr");
+    expect(aliasOf("record-page-generic")).toBe("ref-record");
+    expect(localStorage.getItem("sfui-showcase-record-variant")).toBe("generic");
+    localStorage.removeItem("sfui-showcase-record-variant");
     for (const [alias, page] of Object.entries(PAGE_ALIASES)) {
       expect(ids, alias).not.toContain(alias);
       expect(aliasOf(alias)).toBe(page);

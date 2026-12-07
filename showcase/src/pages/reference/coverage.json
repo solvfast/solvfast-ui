@@ -278,6 +278,7 @@
    "demo": [
     "ref-form",
     "ref-record",
+    "desk-form",
     "p36b-attachimage",
     "record-page-crm",
     "responsive-headers"
@@ -346,6 +347,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "ref-sayr"
    ],
    "docs": [
@@ -363,6 +365,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "frappe-form-sidebar",
     "frappe-assign",
     "frappe-assign-user-group",
@@ -384,6 +387,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "frappe-form-sidebar",
     "ref-permissions"
    ],
@@ -401,6 +405,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "frappe-form-sidebar",
     "ref-permissions"
    ],
@@ -419,6 +424,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "p36b-social",
     "ref-permissions"
    ],
@@ -437,6 +443,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "ref-sayr"
    ],
    "docs": [
@@ -453,6 +460,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "frappe-form-sidebar"
    ],
    "docs": [
@@ -470,6 +478,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "p36b-social",
     "record-extras"
    ],
@@ -488,6 +497,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "frappe-record",
     "record-p35"
    ],
@@ -506,6 +516,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "p36b-social",
     "frappe-assign"
    ],
@@ -525,6 +536,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "ref-sayr"
    ],
    "docs": [
@@ -1460,6 +1472,7 @@
    ],
    "demo": [
     "ref-record",
+    "desk-form",
     "ref-sayr",
     "frappe-import-export"
    ],

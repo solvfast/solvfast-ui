@@ -14,6 +14,19 @@ export const PAGE_ALIASES: Record<string, string> = {
   "build-app-shell": "app-shell",
   /** The dental-patient example was removed (owner request, 2026-12-05); its old address opens the Record Page. */
   "record-page-dental": "ref-record",
+  /** 0.12.0 (P2): the canonical Record Page in one binding (App.tsx stores the binding first, RECORD_BINDING_ALIASES). */
+  "record-page-generic": "ref-record",
+  "record-page-frappe": "ref-record",
+  "record-page-sayr": "ref-record",
+  /** 0.12.0 (P2): the Desk-style form (specialised). */
+  "desk-style-form": "desk-form",
+};
+
+/** 0.12.0 (P2): aliases that open the Record Page in a binding — the binding is stored under this key (the page's stored
+ *  Binding choice, also read by the Tablet / Phone frames) before the page opens. */
+export const RECORD_BINDING_STORAGE_KEY = "sfui-showcase-record-variant";
+export const RECORD_BINDING_ALIASES: Record<string, "generic" | "frappe" | "sayr"> = {
+  "record-page-generic": "generic", "record-page-frappe": "frappe", "record-page-sayr": "sayr",
 };
 
 export interface AnchorMove {
@@ -35,6 +48,7 @@ export const GROUP_MOVES: { old: string; now: string; note: string }[] = [
   { old: "(new)", now: "guides › Guides & playgrounds", note: "New group: the playgrounds, the global UI, the coverage map and the Sayr pages." },
   { old: "(new)", now: "adv-list › Advanced · List View", note: "New group: the List View scenarios and the Core list building blocks (from data and frappe)." },
   { old: "(new)", now: "adv-record › Advanced · Record Page", note: "New group: the record scenarios (from patterns and frappe)." },
+  { old: "(new)", now: "desk › Desk-style form (specialised)", note: "New group (0.12.0, P2) in the Component Library: the Desk-parity form (FrappeForm + FrappeFormSidebar + FrappeTimeline, moved from the Record Page) and the Form sidebar — specialised, not the recommended record page." },
   { old: "components / data / overlays / navigation / patterns", now: "same ids and titles under the sidebar heading Component Library", note: "List building blocks left data; app-shell left patterns for Build an Application; the record pages and type-config left patterns for Advanced · Record Page." },
 ];
 
@@ -42,7 +56,8 @@ export const ANCHOR_MAP: AnchorMove[] = [
   { page: "app-shell", old: "Patterns › App shell", now: "Build an Application › App Shell", note: "Primary: first page of Build an Application." },
   { page: "ref-list", old: "Build an app › List View (complete)", now: "Build an Application › List View", note: "Primary: the canonical List View." },
   { page: "ref-form", old: "Build an app › Form View (complete)", now: "Build an Application › Form View", note: "Primary: the canonical Form View." },
-  { page: "ref-record", old: "Build an app › Record page (complete)", now: "Build an Application › Record Page", note: "Primary: the canonical Record Page." },
+  { page: "ref-record", old: "Build an app › Record page (complete)", now: "Build an Application › Record Page", note: "Primary: the canonical Record Page. 0.12.0 (P2): one RecordPage frame with the Binding switch Generic | Frappe | Sayr (aliases #record-page-generic / -frappe / -sayr); its former Desk-style variant (FrappeForm + FrappeFormSidebar + FrappeTimeline) moved to #desk-form." },
+  { page: "desk-form", old: "(new)", now: "Desk-style form (specialised) › Desk-style form (specialised)", note: "New page (0.12.0, P2): the Desk-parity form moved out of the Record Page, unchanged, plus phoneAside=\"sheet\". Alias #desk-style-form." },
   { page: "dashboard", old: "(new)", now: "Build an Application › Dashboard", note: "New page in Build an Application." },
   { page: "ref-feedback", old: "Build an app › Feedback & errors", now: "Build an Application › Feedback and Errors", note: "Primary: Feedback and Errors." },
   { page: "overview", old: "Foundations › Overview", now: "Getting started › Overview", note: "Moved." },
@@ -72,13 +87,13 @@ export const ANCHOR_MAP: AnchorMove[] = [
   { page: "p36b-attachimage", old: "Frappe layer › Attach Image (SIMULATED)", now: "Advanced · Form View › Attach Image (SIMULATED)", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
   { page: "frappe-ftypes-p36e", old: "Frappe layer › Signature, Icon, Barcode, Geolocation", now: "Advanced · Form View › Signature, Icon, Barcode, Geolocation", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
   { page: "frappe-record-actions", old: "Frappe layer › Record actions (P35)", now: "Advanced · Record Page › Record actions", note: "Release identifier removed from the title. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
-  { page: "frappe-form-sidebar", old: "Frappe layer › Form Sidebar (P36b)", now: "Advanced · Record Page › Form sidebar", note: "Release identifier removed from the title. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
+  { page: "frappe-form-sidebar", old: "Frappe layer › Form Sidebar (P36b)", now: "Desk-style form (specialised) › Form sidebar (FormSidebar)", note: "Release identifier removed from the title. 0.12.0 (P2): in the Component Library group Desk-style form (specialised), visible in the sidebar again (FormSidebar is the Desk-style sidebar; the canonical rail is RecordRail)." },
   { page: "p36b-social", old: "Frappe layer › Form sidebar: Share, Like, Comments (SIMULATED)", now: "Advanced · Record Page › Form sidebar: Share, Like, Comments (SIMULATED)", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
   { page: "frappe-assign", old: "Frappe layer › Assignment & comments", now: "Patterns › Assignment & comments", note: "Moved. Back in the Component Library (2026-12-05)." },
   { page: "frappe-assign-user-group", old: "Frappe layer › Assign To User Group (SIMULATED)", now: "Advanced · Record Page › Assign To User Group (SIMULATED)", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
   { page: "frappe-workflow", old: "Frappe layer › Lifecycle", now: "Advanced · Record Page › Lifecycle", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
   { page: "frappe-record", old: "Frappe layer › Record detail", now: "Advanced · Record Page › Record detail", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
-  { page: "record-page-crm", old: "Patterns › Record page (CRM)", now: "Advanced · Record Page › Record page (CRM)", note: "Moved. Link-only since 2026-12-05: not in the sidebar; opens from its #id and the canonical page's Advanced examples." },
+  { page: "record-page-crm", old: "Patterns › Record page (CRM)", now: "Advanced · Record Page › Record page parts (generic)", note: "Moved. Link-only since 2026-12-05. 0.12.0 (P2): retitled — the generic binding's parts on their own; the canonical page is Record Page (Binding: Generic)." },
   { page: "type-config", old: "Patterns › Type configuration", now: "Patterns › Type configuration", note: "Moved. Back in the Component Library (2026-12-05)." },
   { page: "p36b-search", old: "Frappe layer › Global search (SIMULATED)", now: "Advanced · Platform › Global search (SIMULATED)", note: "Moved." },
   { page: "release-010", old: "Frappe layer › 0.10 — lifecycle diagram & record editing", now: "Advanced · Platform › Lifecycle diagram & record editing", note: "Release identifier removed from the title." },

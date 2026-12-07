@@ -1,6 +1,6 @@
 /**
- * Record page (the CRM reference composition) — RecordPage + RecordHeaderCard variant="page" + quick actions + RecordRail, with no app CSS: what
- * another app gets from the package. Surface: "glass" (the default, the CRM record page's look) or "plain" (the
+ * Record page parts (generic binding) — RecordPage + RecordHeaderCard variant="page" + quick actions + RecordRail, with no
+ * app CSS: what another app gets from the package. The canonical page is `#ref-record` (Binding: Generic / Frappe / Sayr). Surface: "glass" (the default, the CRM record page's look) or "plain" (the
  * components' own surfaces) — switch above the demo, or `?surface=plain` in the URL. Data is illustrative.
  */
 import * as React from "react";
@@ -26,8 +26,9 @@ export function RecordPageDemoPage() {
   const [surface, setSurface] = React.useState<"glass" | "plain">(() =>
     (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("surface") === "plain" ? "plain" : "glass"));
   return (
-    <Section title={l("Record page (CRM)", "صفحة السجل (CRM)")}>
-      <Example title={l("A deal, as the CRM shows it", "صفقة كما يعرضها CRM")}>
+    <Section title={l("Record page parts (generic)", "أجزاء صفحة السجل (عامة)")}
+      description={l("The generic binding's parts on their own. The canonical record page — the same frame in the Generic, Frappe and Sayr bindings — is Build an Application › Record Page (#ref-record).", "أجزاء الربط العام منفردة. صفحة السجل المعتمدة — الإطار نفسه في الارتباطات العامة وفرابيه وصاير — هي بناء تطبيق › صفحة السجل (‎#ref-record‎).")}>
+      <Example title={l("A deal on the record frame", "صفقة على إطار السجل")}>
         <div className="mb-3 flex items-center gap-2" data-demo-surface-switch>
           {(["glass", "plain"] as const).map((v) => (
             <Button key={v} size="sm" variant={surface === v ? "default" : "outline"} aria-pressed={surface === v} onClick={() => setSurface(v)}>

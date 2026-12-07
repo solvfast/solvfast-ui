@@ -8,7 +8,7 @@ const BUILD: [id: string, title: { en: string; ar: string }, what: { en: string;
   ["app-shell", l("App Shell", "هيكل التطبيق"), l("Sidebar, top bar, app switcher, notifications, phone navigation.", "الشريط الجانبي والعلوي ومبدّل التطبيقات والإشعارات وتنقّل الهاتف.")],
   ["ref-list", l("List View", "عرض القائمة"), l("The complete Desk list: filters, sort, group-by, bulk actions, views, phone cards.", "قائمة ديسك الكاملة: التصفية والفرز والتجميع والإجراءات الجماعية والعروض وبطاقات الهاتف.")],
   ["ref-form", l("Form View", "عرض النموذج"), l("One complete FrappeForm: field types, layout, child tables, Save → Submit → Amend.", "نموذج FrappeForm كامل: أنواع الحقول والتخطيط والجداول الفرعية والحفظ ← الاعتماد ← التعديل.")],
-  ["ref-record", l("Record Page", "صفحة السجل"), l("Header, actions, sidebar or rail, activity timeline, lifecycle.", "الرأس والإجراءات والشريط الجانبي والخط الزمني للنشاط ودورة الحياة.")],
+  ["ref-record", l("Record Page", "صفحة السجل"), l("The canonical record page in three bindings (Generic, Frappe, Sayr): header card, one toolbar, the rail, tabs, lifecycle; a Details sheet on phones.", "صفحة السجل المعتمدة في ثلاثة ارتباطات (عام، فرابيه، صاير): بطاقة الرأس وشريط أدوات واحد والشريط الجانبي والتبويبات ودورة الحياة.")],
   ["dashboard", l("Dashboard", "لوحة المؤشرات"), l("Stat cards, a chart and empty states, on every screen size.", "بطاقات الإحصاء ورسم بياني والحالات الفارغة، على كل أحجام الشاشة.")],
   ["ref-feedback", l("Feedback and Errors", "التنبيهات والأخطاء"), l("Server refusals, error states, toasts, confirmations, progress.", "رفض الخادم وحالات الخطأ والتنبيهات والتأكيدات والتقدّم.")],
 ];
