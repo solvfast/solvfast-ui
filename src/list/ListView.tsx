@@ -332,12 +332,14 @@ export function ListView<T>(props: ListViewProps<T>) {
                 <Input className="h-11 ps-9" type="search" placeholder={t("listSearch")} aria-label={t("listSearch")} value={s.search} onChange={(e) => s.setSearch(e.target.value)} />
               </div>
             )}
-            <Button type="button" variant="outline" className="relative h-11 shrink-0 gap-1.5 px-3" onClick={() => setSheetOpen(true)}
+            {/* 0.12.0-record.3: beside the search box the Filters button is icon-only: a 32 px `sf-icon-button` (44 px hit
+                area on touch) with the active-filter count as a corner badge; without a search box it keeps its label. */}
+            <Button type="button" variant="outline" size={c.search ? "icon-sm" : "default"} className={c.search ? "relative shrink-0" : "relative h-11 shrink-0 gap-1.5 px-3"} onClick={() => setSheetOpen(true)}
               aria-haspopup="dialog" aria-expanded={sheetOpen} data-testid="sf-list-controls"
               aria-label={s.activeCount ? `${t("filters")} (${s.activeCount})` : t("filters")}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden />
               {!c.search && <span>{t("filters")}</span>}
-              {s.activeCount > 0 && <Badge variant="info" className="h-5 px-1.5" data-active-filters={s.activeCount}>{s.activeCount}</Badge>}
+              {s.activeCount > 0 && <Badge variant="info" className={c.search ? "pointer-events-none absolute -top-1.5 -end-1.5 h-4 min-w-4 justify-center px-1 text-[10px] leading-none" : "h-5 px-1.5"} data-active-filters={s.activeCount}>{s.activeCount}</Badge>}
             </Button>
             {header && selectedKeys.length > 0 && renderBulkActions?.(actionCtx)}
             {hasActions
