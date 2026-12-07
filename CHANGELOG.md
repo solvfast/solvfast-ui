@@ -54,6 +54,12 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - (E, FV-145) FrappeRecordPage's header has the image's Change / Remove (`FrappeHeaderImageMenu`, moved from
   sayr/railExtras where `HeaderImageMenu` stays as an alias): `image_field` + `write` known, disabled while dirty, saved
   through the existing attach / upload flow, then the record is read again. `headerImage={false}` (new) leaves it out.
+- (A) **`sayr` capability:** `FrappeCapabilities` (`createFrappeClient({ capabilities })`, `FrappeProvider capabilities`,
+  `useFrappeCapabilities`; `{ sayr: true | { recordPageMethod } }`). Declared, never probed. With it FrappeRecordPage adds
+  Sayr's Lifecycle (it supersedes a Frappe Workflow's card), SLA and Playbook cards by default for a DocType Sayr's
+  `record_page` knows — the same card bodies as SayrRecordPage (moved to `sayr/railCards`, unchanged). Opt out:
+  `sections={{ sla: false, playbook: false }}`. No capability → no request, no card; an error or an unknown DocType → no
+  card, no message. The simulator advertises it when its handlers answer `record_page` (e.g. `sayrHandlers(...)`).
 - (H) Undo / Redo stays field edits only: rail actions are saved on the server at once and are not on the undo stack
   (documented in docs/components/record.md §11; no fake undo). (K) ⋯ Print opens the DS print flow (pinned by a test on
   the simulator).

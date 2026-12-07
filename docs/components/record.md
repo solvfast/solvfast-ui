@@ -1047,8 +1047,11 @@ Customize sections and the Created / Last edited footer. A section appears only 
 app sections: `extraSections`. `SayrRecordPage` adds SLA (timers tick by default; `slaCountdown={false}`), Playbook (only
 for a status with a checklist), Tasks and the Sayr lifecycle; its Frappe extras are on (`DEFAULT_SAYR_RAIL_EXTRAS`;
 `railExtras={false}`); `railPlaceholders` restores the "No SLA deployed" / "No playbook" cards.
-SLA and Playbook come from Sayr's `record_page` / `open_checklist`: on a Sayr site use `SayrRecordPage`;
-`FrappeRecordPage` does not probe Sayr's methods (a missing method on a plain Frappe site would surface as an error).
+SLA and Playbook come from Sayr's `record_page` / `open_checklist`. `FrappeRecordPage` shows them (and Sayr's Lifecycle,
+which replaces a Frappe Workflow's card) when the site DECLARES the capability — `<FrappeProvider capabilities={{ sayr:
+true }}>` or `createFrappeClient({ capabilities: { sayr: true } })` — and Sayr knows the DocType. Without it nothing is
+requested; an error or an unknown DocType shows no card. Opt out: `sections={{ sla: false, playbook: false }}`. The
+simulator declares it by itself when `sayrHandlers(...)` is given.
 
 **Tasks vs Assignment.** Tasks are the record's ToDos (`FrappeRecordTasks`): Add creates a ToDo with no allocated user
 (a task); Done / Reopen set its status. Assignment is a ToDo allocated to a user (`assign_to.add`), counted in `_assign`.

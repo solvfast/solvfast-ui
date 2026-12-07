@@ -148,7 +148,7 @@ export function withDataState(base: FixtureTransport, state: DataState, errorKin
     }
     return base(method, args);
   }) as FixtureTransport;
-  return Object.assign(wrapped, { store: base.store, files: base.files, permissions: base.permissions });
+  return Object.assign(wrapped, { store: base.store, files: base.files, permissions: base.permissions, capabilities: base.capabilities });
 }
 
 /** The demo Repair Ticket gets two tabs (a family type with wizard steps), so SayrRecordPage's record tab bar — and

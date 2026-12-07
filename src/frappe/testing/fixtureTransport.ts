@@ -17,7 +17,8 @@
  * the client's own parser (`toFrappeError`), exactly like the HTTP transport.
  */
 import { validateDocumentFields } from "./validateDoc";
-import { toFrappeError, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
+import { RECORD_PAGE_METHOD } from "../../sayr/recordPage";
+import { toFrappeError, type FrappeCapabilities, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
 import type { DocTypeMeta, FixtureBackend, FrappeDoc, FrappeDocField, PermType, WorkflowInfo } from "../contract";
 import type { FrappeSession } from "../services/permissions";
 import { createPermissionEngine, permissionError, type PermissionEngine, type SimulatedPermissions } from "./permissions";
@@ -127,6 +128,9 @@ export type FixtureTransport = FrappeTransport & {
   files: FrappeFilesTransport;
   /** The permission evaluator when `options.permissions` is given (tests / tooling), else null. */
   permissions: PermissionEngine | null;
+  /** 0.12.0-record.3: what the simulated site advertises (`createFrappeClient` picks it up): `sayr` when its handlers
+   *  answer Sayr's `record_page` (e.g. `sayrHandlers(...)`). */
+  capabilities?: FrappeCapabilities;
 };
 
 const DOWNLOAD_TEMPLATE = "frappe.core.doctype.data_import.data_import.download_template";
@@ -1686,6 +1690,7 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   transport.store = store;
   transport.files = files;
   transport.permissions = P;
+  if (handlers[RECORD_PAGE_METHOD]) transport.capabilities = { sayr: true };
   return transport;
 }
 

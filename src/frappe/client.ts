@@ -193,6 +193,18 @@ export interface FrappeClientOptions {
    * `_error_message`, session expiry) instead of injecting a `transport` of its own.
    */
   searchParams?: Record<string, string> | (() => Record<string, string> | undefined);
+  /** 0.12.0-record.3: what the site offers beyond Frappe (e.g. `{ sayr: true }`). Default: the transport's own
+   *  `capabilities` (the simulator advertises what its handlers answer), else none. */
+  capabilities?: FrappeCapabilities;
+}
+
+/**
+ * 0.12.0-record.3: optional server features a site DECLARES (never probed without it): `sayr` — Sayr's record methods
+ * (`record_page`, `execute_transition`, `open_checklist`, `tick_step`); with it FrappeRecordPage adds Sayr's Lifecycle, SLA
+ * and Playbook cards for a DocType Sayr knows. `{ recordPageMethod }`: the site's own wrapper of `record_page`.
+ */
+export interface FrappeCapabilities {
+  sayr?: boolean | { recordPageMethod?: string };
 }
 
 /** `/api/method/<method>` with the client's `searchParams` (0.11.0-rc.1). */
@@ -292,6 +304,8 @@ export interface FrappeApi extends FrappeClient, DocumentApi, RecordApi {
   subscribeMessages(listener: ServerMessagesListener): () => void;
   /** Failed calls made through this client. */
   subscribeErrors(listener: ServerErrorListener): () => void;
+  /** 0.12.0-record.3: the site's declared optional features (`createFrappeClient({ capabilities })` or the transport's). */
+  capabilities?: FrappeCapabilities;
   /** A whitelisted method that answers with a file (Data Export template, print PDF …): Desk's `open_url_post`, without
    *  leaving the page. The server authorises; a refusal arrives as a FrappeError like any call. */
   download(method: string, args: Record<string, unknown>): Promise<DownloadedFile>;
@@ -611,6 +625,7 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
       errorListeners.add(listener);
       return () => { errorListeners.delete(listener); };
     },
+    capabilities: opts.capabilities ?? (transport as FrappeTransport & { capabilities?: FrappeCapabilities }).capabilities,
     download: (method, args) => files.download(method, args),
     uploadFile: (file, filename, o = {}) => files.upload(file, filename, o),
   };

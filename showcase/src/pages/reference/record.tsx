@@ -51,7 +51,7 @@ const GENERIC_SECTION_OPTIONS: { value: GenericSectionId; label: L }[] = [
   { value: "assignment", label: l("Assignment", "التعيين") }, { value: "organization", label: l("Organization", "المؤسسة") }, { value: "tasks", label: l("Tasks", "المهام") },
 ];
 const FRAPPE_SECTION_LABEL: Record<FrappeRecordSectionId, L> = {
-  lifecycle: l("Lifecycle", "دورة الحياة"), assignment: l("Assignment", "التعيين"), tasks: l("Tasks", "المهام"), notes: l("Notes", "الملاحظات"), attachments: l("Attachments", "المرفقات"),
+  lifecycle: l("Lifecycle", "دورة الحياة"), assignment: l("Assignment", "التعيين"), sla: l("SLA", "اتفاقية الخدمة"), playbook: l("Playbook", "دليل الإجراءات"), tasks: l("Tasks", "المهام"), notes: l("Notes", "الملاحظات"), attachments: l("Attachments", "المرفقات"),
   tags: l("Tags", "الوسوم"), shared: l("Shared With", "المشاركة"), followers: l("Followed By", "المتابعون"), seen: l("Seen By", "شوهد من"), likes: l("Likes", "الإعجابات"),
 };
 const FRAPPE_SECTION_OPTIONS = FRAPPE_RECORD_SECTIONS.map((v) => ({ value: v, label: FRAPPE_SECTION_LABEL[v] ?? l(v, v) }));

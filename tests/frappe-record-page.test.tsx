@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createFixtureTransport } from "../src/frappe/testing";
+import { createFixtureTransport, sayrHandlers, type FixtureHandler } from "../src/frappe/testing";
 import { createFrappeClient } from "../src/frappe/client";
 import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
@@ -684,5 +684,59 @@ describe("FRP.r3.print — the record's Print opens the DS print flow on the sim
       expect(document.querySelector("[role='dialog']")).toBeTruthy();
       expect(printed).toHaveLength(0);
     } finally { window.print = prev; }
+  });
+});
+
+describe("FRP.r3.sayr — Sayr's Lifecycle / SLA / Playbook on FrappeRecordPage by the declared `sayr` capability", () => {
+  const SC = { ...TICKET, fields: [...TICKET.fields] } as DocTypeMeta;
+  const handlersFor = (known: boolean) => sayrHandlers({ doctypes: known ? { Ticket: {
+    lifecycle: { states: [{ key: "open", en: "Open", phase: "open" }, { key: "closed", en: "Closed", phase: "closed" }], transitions: [{ key: "close", from: "open", to: "closed", en: "Close it" }], playbooks: { open: { title: "Intake", steps: ["Call back"] } } },
+    sla: { policyName: "Gold", targets: { first_response: 3600, resolution: 7200 } },
+  } } : {} });
+  const mountSayr = (o: { handlers?: Record<string, FixtureHandler>; props?: Partial<FrappeRecordPageProps> } = {}) => {
+    const raw = createFixtureTransport({ meta: { Ticket: [SC], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] } }, { handlers: o.handlers });
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <FrappeProvider client={createFrappeClient({ transport: raw })} session={{ user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Ticket" name="TCK-1" {...o.props} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    return raw;
+  };
+  const card = (id: string) => document.querySelector(`[data-rail-card='${id}']`);
+  it("the simulator advertises it: Lifecycle (Sayr's), SLA and Playbook appear; a transition moves the record", async () => {
+    const raw = mountSayr({ handlers: handlersFor(true) });
+    await waitFor(() => expect(card("sla")).toBeTruthy());
+    expect(card("playbook")).toBeTruthy();
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Close it"));
+    fireEvent.click(within(card("lifecycle") as HTMLElement).getByRole("button", { name: /Close it/ }));
+    await waitFor(() => expect(raw.store.docs.get("Ticket")?.get("TCK-1")?.workflow_state).toBe("Closed"));
+  });
+  it("opt out: sections={{ sla: false, playbook: false }}", async () => {
+    mountSayr({ handlers: handlersFor(true), props: { sections: { sla: false, playbook: false } } });
+    await waitFor(() => expect(card("lifecycle")).toBeTruthy());
+    expect(card("sla")).toBeNull();
+    expect(card("playbook")).toBeNull();
+  });
+  it("no capability: no probe, no cards; a DocType Sayr does not know / an error: no cards, no alert", async () => {
+    const plain = mountSayr();
+    await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(plain.store.calls.filter((c) => c.method.includes("record_page"))).toHaveLength(0);
+    expect(card("sla")).toBeNull();
+    cleanup();
+    mountSayr({ handlers: handlersFor(false) });
+    await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(card("sla")).toBeNull(); expect(card("lifecycle")).toBeNull();
+    cleanup();
+    mountSayr({ handlers: { "sear_product.apis.tickets.tickets.record_page": () => { throw new Error("boom"); } } });
+    await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(card("sla")).toBeNull();
+    expect(document.querySelector("[role='alert']")).toBeNull();
   });
 });

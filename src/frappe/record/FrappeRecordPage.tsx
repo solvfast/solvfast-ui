@@ -312,7 +312,8 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     ...sectionOpts,
     extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
     // a binding that draws its own rail (SayrRecordPage) reads nothing for this one
-    ...(railOverride !== undefined ? { tasks: false } : {}),
+    ...(railOverride !== undefined ? { tasks: false, sla: false, playbook: false, lifecycle: false } : {}),
+    dirty,
   });
   const railKey = railStorageKey ?? recordRailStorageName(doctype);
   const rail = useRecordRailHidden(railKey);

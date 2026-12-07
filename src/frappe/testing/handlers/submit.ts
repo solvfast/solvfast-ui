@@ -129,5 +129,6 @@ export function withSubmitRules(base: FixtureTransport): FixtureTransport {
   t.store = base.store;
   t.files = base.files;
   t.permissions = base.permissions;
+  t.capabilities = base.capabilities;
   return t;
 }
