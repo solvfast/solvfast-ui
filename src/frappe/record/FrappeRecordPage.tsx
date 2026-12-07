@@ -18,7 +18,7 @@
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
 import * as React from "react";
-import { FileText, History, UsersRound } from "lucide-react";
+import { ExternalLink, FileText, History, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
 import { RecordRail, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
@@ -39,6 +39,8 @@ import { FrappeFormServices, useFormServices, type FormServices } from "../form/
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
 import { FrappeTimeline } from "./FrappeTimeline";
+import { websiteRoute } from "./followSeen";
+import { useIsPhone } from "../../theme/breakpoints";
 import { useFrappeRecordSections, type FrappeRecordSectionsOptions } from "./recordSections";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -267,13 +269,26 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const ownFilter = form.fieldFilter;
   const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
 
+  const phone = useIsPhone();
+  const webRoute = phone ? null : websiteRoute(doc, meta.data?.meta);
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
     const cardProps: RecordHeaderCardProps = {
       ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), nameAction: ctx.editAction,
-      // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status
-      titleExtra: ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : undefined,
+      // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status;
+      // 0.12.0-record.2: Desk's "See on Website" (the form's title block is not drawn in a record frame; on phones the
+      // form's ⋯ menu has it)
+      titleExtra: ctx.notSaved || webRoute ? (
+        <>
+          {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
+          {webRoute ? (
+            <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
+              {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
+            </a>
+          ) : null}
+        </>
+      ) : undefined,
     };
     return renderHeader ? renderHeader({ ...ctx, doc: live, props: cardProps }) : <RecordHeaderCard {...cardProps} />;
   };

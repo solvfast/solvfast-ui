@@ -68,9 +68,11 @@ const WF: WorkflowInfo = {
   transitions: [{ state: "Open", action: "Close", next_state: "Closed", allowed: "System Manager" }],
 };
 
-type MountOpts = { submitted?: boolean; submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; noRoles?: boolean; denied?: "disable" | "hide"; lang?: "en" | "ar"; ui?: React.ReactElement };
+type MountOpts = { submitted?: boolean; submittable?: boolean; workflow?: boolean; reader?: boolean; unknown?: boolean; noRoles?: boolean; denied?: "disable" | "hide"; web?: boolean; lang?: "en" | "ar"; ui?: React.ReactElement };
 function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
-  const raw = createFixtureTransport({ meta: { Ticket: [o.submittable || o.submitted ? { ...TICKET, is_submittable: 1, permissions: PERMS.map((p) => ({ ...p, submit: p.write, cancel: p.write })) } : TICKET], "Ticket Item": [ITEM] }, docs: { Ticket: [o.submitted ? { ...doc, docstatus: 1 } : doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
+  const baseMeta = o.web ? { ...TICKET, has_web_view: 1, is_published_field: "published", fields: [...TICKET.fields, { fieldname: "published", fieldtype: "Check", label: "Published" }, { fieldname: "route", fieldtype: "Data", label: "Route" }] } as DocTypeMeta : TICKET;
+  const baseDoc = o.web ? { ...doc, published: 1, route: "tickets/tck-1" } as FrappeDoc : doc;
+  const raw = createFixtureTransport({ meta: { Ticket: [o.submittable || o.submitted ? { ...baseMeta, is_submittable: 1, permissions: PERMS.map((p) => ({ ...p, submit: p.write, cancel: p.write })) } : baseMeta], "Ticket Item": [ITEM] }, docs: { Ticket: [o.submitted ? { ...baseDoc, docstatus: 1 } : baseDoc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) },
     o.reader ? { permissions: { user: "reader@x.test", roles: ["Reader"] } } : {});
   // unknown rights: no roles in the session and no server-evaluated docinfo.permissions (rule 9)
   const transport = o.unknown ? (async (m: string, a: Record<string, unknown>) => {
@@ -414,6 +416,20 @@ describe("FRP.perm — fail closed (allowed / known denied / unknown)", () => {
     const note = await waitFor(() => { const el = document.querySelector("[data-permissions='unknown']") as HTMLElement; expect(el).toBeTruthy(); return el; });
     expect(note.textContent).toBeTruthy();
     expect(buttons("Save")).toHaveLength(0);
+  });
+});
+
+describe("FRP.web — Desk's See on Website in the frame (0.12.0-record.2)", () => {
+  it("FRP.web.1 a published web-view record: the link is in the header on desktop; none without a web view", async () => {
+    await mount({}, { web: true });
+    await ready();
+    const link = await waitFor(() => { const a = document.querySelector("[data-record-header] a[data-web-link]") as HTMLAnchorElement; expect(a).toBeTruthy(); return a; });
+    expect(link.getAttribute("href")).toBe("/tickets/tck-1");
+    expect(link.textContent).toContain("See on Website");
+    cleanup();
+    await mount();
+    await ready();
+    expect(document.querySelector("a[data-web-link]")).toBeNull();
   });
 });
 
