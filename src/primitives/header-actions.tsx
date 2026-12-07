@@ -10,7 +10,7 @@ import { useBackAction, useNavigation } from "../navigation";
 import { useLocale } from "../theme/ThemeProvider";
 import { cn } from "../lib/cn";
 import { isActionAllowed, visibleActions } from "../lib/actions";
-import { Button } from "./button";
+import { Button, type ButtonProps } from "./button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
 
 type IconType = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
@@ -71,6 +71,20 @@ export function BackButton({ onClick, label, className }: { onClick: () => void;
     </Button>
   );
 }
+
+/** 0.12.0-record.3: the standard icon button for an app's own top-bar / header controls (AppShell / Navbar `actions`,
+ *  PageHeader slots): a ghost 32 px button (`size="icon-sm"`) with the icon-button hook, so on a touch screen it keeps a
+ *  44 × 44 hit area without drawing a 44 px circle. `label` names it (aria-label and tooltip). */
+export const HeaderIconButton = React.forwardRef<HTMLButtonElement, Omit<ButtonProps, "size" | "variant"> & { label: string }>(
+  function HeaderIconButton({ label, className, children, type = "button", ...props }, ref) {
+    return (
+      <Button ref={ref} type={type} variant="ghost" size="icon-sm" className={cn("shrink-0 !rounded-lg text-muted-foreground hover:bg-muted", className)}
+        aria-label={label} title={label} data-sf-header-icon="" {...props}>
+        {children}
+      </Button>
+    );
+  },
+);
 
 /** The ⋯ overflow menu of a header: its visible actions as menu items (`visibleActions`: hidden / unpermitted ones
  *  dropped) — nothing at all, not even the trigger, when none is visible. */

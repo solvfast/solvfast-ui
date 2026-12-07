@@ -139,6 +139,36 @@
   :where(.sf-theme) .sf-bottom-sheet[data-state] { animation-duration: 1ms !important; }
 }
 
+/* 0.12.0-record.3 — the compact phone density standard (tokens). Phones (below 768 px) and coarse pointers read these;
+ * fine-pointer desktop never does. The VISIBLE control is compact; the 44 × 44 touch target is kept by an invisible
+ * ::after hit area (the P0 `sf-icon-button` mechanism, extended to compact text controls in sf-mobile.css), never by a
+ * 44 px visible height. A compact control opts out of the 0.11 min-size growth below by setting
+ * --sf-touch-min-h / --sf-touch-min-w on ITSELF (never on a container: custom properties inherit). */
+.sf-theme {
+  --sf-m-hit: 2.75rem;            /* 44: the touch target (invisible ::after), WCAG 2.5.5 / HIG */
+  --sf-m-control-h: 2.25rem;      /* 36: a page-level text button (toolbar Save / Submit / Actions) */
+  --sf-m-control-h-sm: 1.75rem;   /* 28: a card-level text button (section Edit, Customize sections, header quick actions) */
+  --sf-m-icon-button: 2rem;       /* 32: an icon-only button (Back, Details, ⋯, top-bar icons, Filters, sheet Close) */
+  --sf-m-control-px: 0.5rem;      /* page-level text button inline padding (Back · Details · Actions · Save · ⋯ fit 360 px) */
+  --sf-m-row-gap: 0.125rem;       /* between toolbar controls: icon buttons already reserve their 44 px with margins */
+  --sf-m-control-px-sm: 0.625rem; /* small text button inline padding */
+  --sf-m-control-text: 0.8125rem; /* 13 px page-level button text */
+  --sf-m-control-text-sm: 0.75rem;/* 12 px (text-xs) small button text */
+  --sf-m-gap: 0.75rem;            /* between cards / page blocks */
+  --sf-m-gap-sm: 0.5rem;          /* inside rows */
+  --sf-m-card-pad: 0.875rem;      /* card body padding */
+  --sf-m-card-head-py: 0.375rem;  /* card header block padding (the 28 px Edit + its 44 hit area fit) */
+  --sf-m-radius: 1rem;            /* large cards (header card) */
+  --sf-m-radius-sm: 0.75rem;      /* section / rail cards */
+  --sf-m-tab-h: 2.25rem;          /* 36: the VISIBLE tab bar (About / History, section tabs) */
+  --sf-m-header-icon: 2.75rem;    /* 44: the record header's avatar / icon tile (68 / 56 on desktop) */
+  --sf-m-top-bar-h: 3.5rem;       /* the shell's phone top bar (AppShell sets --sf-app-top from it) */
+  --sf-m-bottom-nav-h: 4rem;      /* the shell's phone bottom nav, without the safe-area inset */
+  --sf-m-focus-width: 2px;        /* focus: a thin outline with an offset, no glow ring */
+  --sf-m-focus-offset: 2px;
+  --sf-m-focus-color: hsl(var(--ring));
+}
+
 /* 0.11.0-rc.4 (R3) — touch targets: on a coarse primary pointer (a finger) every control is at least 44 × 44 CSS px
  * (WCAG 2.5.5 / Apple HIG / Material). Visual size is kept where growing it would break the look (checkbox, radio, switch:
  * an invisible 44 px hit area around them). Mouse / trackpad (pointer: fine): unchanged — desktop is pixel-identical. */
@@ -150,7 +180,7 @@
   :where(.sf-theme) [role="tab"]:not(.sf-icon-button),
   :where(.sf-theme) [role="combobox"]:not(.sf-icon-button),
   :where(.sf-theme) .sf-dialog-close,
-  :where(.sf-theme) [data-sf-touch]:not(.sf-icon-button) { min-height: 2.75rem; min-width: 2.75rem; }
+  :where(.sf-theme) [data-sf-touch]:not(.sf-icon-button) { min-height: var(--sf-touch-min-h, 2.75rem); min-width: var(--sf-touch-min-w, 2.75rem); }
   :where(.sf-theme) [role="menuitem"],
   :where(.sf-theme) [role="menuitemcheckbox"],
   :where(.sf-theme) [role="menuitemradio"],
@@ -264,3 +294,24 @@
 /* Print dialogs: their dropdowns open over the white print preview, and the popper glass (~36% tint) let it show
  * through, so dark-mode option text sat on a near-white blur. (0,4,0) beats the popper rule and its fallbacks. */
 .sf-popper.sf-glass-elevated.sf-glass-flush.sf-popper-solid { background-color: hsl(var(--popover) / 0.96); }
+
+/* 0.12.0-record.3 — the app shell's geometry as variables: --sf-app-top is the top bar's height (the bar overlays <main>,
+ * which pads its top by it, so a sticky element INSIDE <main> needs no offset — sticky offsets count from inside the
+ * scroller's padding; something fixed to the viewport uses this), --sf-app-bottom what the phone bottom nav covers (<main>
+ * pads its end by it, the safe-area inset included). --sf-shell-header-h is the same bar height under the name the record
+ * page's code uses. Outside an AppShell none is set: readers fall back to 0. */
+[data-sf-app-shell] { --sf-app-top: var(--sf-m-top-bar-h, 3.5rem); --sf-shell-header-h: var(--sf-app-top); --sf-app-bottom: 0px; }
+@media not all and (min-width: 768px) {
+  [data-sf-app-shell] { --sf-app-bottom: calc(var(--sf-m-bottom-nav-h, 4rem) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 0.12.0-record.3 — ONE Back on phones. Decision: while a record page is mounted and its own toolbar shows a Back
+ * (RecordPage's phone toolbar: [data-sf-header="record-toolbar"] … [data-header-back]), the record toolbar's Back wins
+ * and the shell's top bar hides its own: the record knows its parent (its list, a linked record), the shell only the
+ * history. Only when the record toolbar really has a Back (a record without `back` keeps the shell's). The hidden Back
+ * leaves its slot empty (the bar shows the title from its start; the logo is not brought back — the bar is the app's
+ * chrome, not a second way out). Tablet / desktop have no Back in the bar: nothing changes there. */
+/* Two signals, either suffices (no merge-order dependency): the record root's `data-record-back` (record.3: set while the
+ * page draws its own Back; it also reports through ShellOwnBackContext, which a shell can read instead) or a Back in the
+ * record toolbar itself (earlier builds). */
+.sf-app:has([data-record-page][data-record-back], [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }

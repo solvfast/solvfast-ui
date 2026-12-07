@@ -57,7 +57,9 @@ export function UserMenu({ user, className }: UserMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={t("account")} title={user.fullName}
-          className="ms-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          // 0.12.0-record.3: an icon button (32 px avatar, a 44 px hit area on touch; size-8 reserves the P0 spacing
+          // when the avatar keeps its default size). `ms-1` only from md: below it the P0 spacing is the margin.
+          className={cn("sf-icon-button relative md:ms-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !className && "size-8")}>
           <Avatar className={cn("h-8 w-8", className)}>
             {user.image && <AvatarImage src={user.image} alt="" className="object-cover" />}
             <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">{userInitials(user.fullName)}</AvatarFallback>

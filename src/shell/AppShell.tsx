@@ -150,7 +150,7 @@ export function AppShell({
   }, [documentTitle, titleFn, pageTitle, brandName]);
 
   return (
-    <div className={`sf-app flex h-dvh w-full overflow-hidden bg-background text-foreground${background ? " relative isolate" : ""}`} dir={isRTL ? "rtl" : "ltr"}>
+    <div className={`sf-app flex h-dvh w-full overflow-hidden bg-background text-foreground${background ? " relative isolate" : ""}`} dir={isRTL ? "rtl" : "ltr"} data-sf-app-shell="">
       {/* Behind everything in the shell's own stacking context: above its background (and the dark aurora), below the
           sidebar and pages. In dark the colours sit on the aurora instead of their own base, as on Sayr's home page. */}
       {background && <WorkspaceBackdrop bg={background} isDark={isDark} base={isDark ? "transparent" : undefined} className="-z-10" />}
@@ -166,7 +166,8 @@ export function AppShell({
       />
 
       {/* The glass header OVERLAYS the content column and <main> is the one scroller, so content passes under the
-          blur. `pt-14` on the scroller keeps the first row below the 56px bar. */}
+          blur. `pt-14` on the scroller keeps the first row below the 56px bar. 0.12.0-record.3: the root sets --sf-app-top
+          (the bar) and --sf-app-bottom (the phone bottom nav, safe-area inset included, which `pb-16` alone missed). */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="absolute inset-x-0 top-0 z-50">
           <Navbar
@@ -179,7 +180,7 @@ export function AppShell({
             logo={brand.logoSrc ? { src: brand.logoSrc, alt: brandName, onClick: brand.href ? () => onNavigate(brand.href!) : undefined } : undefined}
           />
         </div>
-        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-16 md:pb-0">
+        <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-[var(--sf-app-bottom,4rem)] md:pb-0">
           <ShellTitleContext.Provider value={titleApi}>
             <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>{children}</ShellCrumbContext.Provider>
           </ShellTitleContext.Provider>
