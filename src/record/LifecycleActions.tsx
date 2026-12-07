@@ -45,7 +45,7 @@ export function LifecycleActions({ actions, onAction, blockedReason, blockedIcon
     return (
       <Button size="sm" disabled title={blockedReason} className="h-8 gap-1.5">
         {Icon ? <Icon className="h-4 w-4" /> : null}{labels?.actions ?? t("recActions")}
-        <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+        <ChevronDown className="size-4 opacity-70" />
       </Button>
     );
   }

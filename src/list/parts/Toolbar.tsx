@@ -81,7 +81,7 @@ export function SavedFilters({ saved, activeCount, onApply, onSave, onDelete, ca
                 {s.global && <span title={t("listSavedGlobal")} className="text-muted-foreground" data-global=""><Globe className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">{t("listSavedGlobal")}</span></span>}
                 {deletable(s) && (
                   <Button variant="ghost" size="icon" className={cn("text-muted-foreground hover:text-destructive", inline ? "h-11 w-11" : "h-6 w-6")} onClick={() => setRemoving(s)} aria-label={`${t("remove")} ${s.label}`}>
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-4" />
                   </Button>
                 )}
               </div>
@@ -404,7 +404,7 @@ export function SortMenu<T>({ columns, sort, onChange, directionToggle, clearabl
         <Button variant="outline" size="sm" className="gap-1.5">
           <ArrowDownUp className="h-4 w-4" />
           {active ? <span className="max-w-[10rem] truncate">{loc(active.label, language)}</span> : t("sortBy")}
-          {active && <Dir className="h-3.5 w-3.5" />}
+          {active && <Dir className="size-4" />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -413,7 +413,7 @@ export function SortMenu<T>({ columns, sort, onChange, directionToggle, clearabl
         {sortable.map((c) => (
           <DropdownMenuItem key={c.key} className="justify-between" onSelect={(e) => { e.preventDefault(); onChange(sort.key === c.key ? { key: c.key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: "asc" }); }}>
             <span className="truncate">{loc(c.label, language)}</span>
-            {sort.key === c.key && <Dir className="h-3.5 w-3.5" />}
+            {sort.key === c.key && <Dir className="size-4" />}
           </DropdownMenuItem>
         ))}
         {sort.key && clearable && (

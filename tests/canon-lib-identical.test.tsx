@@ -20,6 +20,7 @@ import * as sayrEntry from "../src/sayr";
 import * as recordPageModule from "../src/sayr/recordPage";
 import { polyfills } from "./helpers/form-harness";
 import { PAGE, mountPage } from "./sayr-parity.test";
+import { undoIconStandard } from "./helpers/icon-standard";
 
 beforeAll(polyfills);
 afterEach(() => { cleanup(); window.localStorage.clear(); });
@@ -179,7 +180,8 @@ describe("RP F-8: RecordHeaderCard existing output is unchanged", () => {
   for (const [name, ui, lang] of HEADERS) {
     it(name, () => {
       const { container } = wrap(ui(), lang);
-      expect(container.innerHTML).toMatchSnapshot();
+      // 0.12 icon standard: the Button's deliberate class changes are mapped back (tests/helpers/icon-standard.ts)
+      expect(undoIconStandard(container.innerHTML)).toMatchSnapshot();
     });
   }
 });

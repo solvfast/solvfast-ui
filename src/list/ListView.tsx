@@ -206,7 +206,7 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
           <Button key={a.key} aria-label={loc(a.label, language)} variant="outline" size="icon-sm"
             className={cn("!rounded-lg", a.tone === "destructive" && "!border-destructive/25 text-destructive")}
             onClick={() => (a.confirm ? setAsking(a) : a.onSelect(row))}>
-            <Icon className="h-3.5 w-3.5" />
+            <Icon className="size-4" />
           </Button>
         );
       })}

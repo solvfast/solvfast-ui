@@ -187,7 +187,7 @@ export function ShareDialog({ open, onOpenChange, docName, entries, loading, err
                   ))}
                 </div>
                 <Button type="button" size="sm" className="mt-2" disabled={!user || pending.has(ADD)} onClick={() => void add()}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden />{L.add}
+                  <Plus className="size-4" aria-hidden />{L.add}
                 </Button>
               </div>
             ) : null}

@@ -154,7 +154,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
                     className="min-w-0 flex-1 [&>button]:h-8 [&>button]:text-xs" />
                   {details.date ? (
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} title={L.clearDate}
-                      onClick={() => setDetails((d) => ({ ...d, date: undefined }))}><X className="h-3.5 w-3.5" aria-hidden /></Button>
+                      onClick={() => setDetails((d) => ({ ...d, date: undefined }))}><X className="size-4" aria-hidden /></Button>
                   ) : null}
                 </div>
                 <p id={`${fieldId}-due-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.dueHint}</p>

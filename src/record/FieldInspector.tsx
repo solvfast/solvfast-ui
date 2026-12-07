@@ -164,12 +164,12 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                 onChange={(e) => set({ choices: choices.map((x, n) => (n === i ? { ...x, en: e.target.value } : x)) })} />
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive"
                 aria-label={`${L("fdRemove")}: ${c.en || i + 1}`} onClick={() => set({ choices: choices.filter((_, n) => n !== i) })}>
-                <X className="h-3.5 w-3.5" />
+                <X className="size-4" />
               </Button>
             </div>
           ))}
           <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-primary" onClick={() => set({ choices: [...choices, { en: "" }] })}>
-            <Plus className="me-1 h-3 w-3" />{L("fiOption")}
+            <Plus className="me-1 size-4" />{L("fiOption")}
           </Button>
         </Section>
       )}
@@ -197,7 +197,7 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                     </Select>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`${L("fdRemove")}: ${f.field || i + 1}`}
                       onClick={() => set({ linkFilters: filters.filter((_, n) => n !== i) })}>
-                      <X className="h-3.5 w-3.5" />
+                      <X className="size-4" />
                     </Button>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -223,7 +223,7 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
               ))}
               <Button type="button" variant="outline" size="sm" className="h-8 w-full justify-start gap-1.5 text-xs"
                 onClick={() => set({ linkFilters: [...filters, { field: "", operator: "=", value: "" }] })}>
-                <Plus className="h-3.5 w-3.5" />{L("fiAddFilter")}
+                <Plus className="size-4" />{L("fiAddFilter")}
               </Button>
             </div>
           )}

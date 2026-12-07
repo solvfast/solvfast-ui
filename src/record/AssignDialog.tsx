@@ -251,7 +251,7 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
                   <Label htmlFor={`${id}-due`}>{L.due}</Label>
                   <div className="flex items-center gap-1">
                     <DateField id={`${id}-due`} value={d.date ?? ""} onChange={(v) => setD((x) => ({ ...x, date: v || undefined }))} className="min-w-0 flex-1" />
-                    {d.date ? <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} onClick={() => setD((x) => ({ ...x, date: undefined }))}><X className="h-3.5 w-3.5" aria-hidden /></Button> : null}
+                    {d.date ? <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} onClick={() => setD((x) => ({ ...x, date: undefined }))}><X className="size-4" aria-hidden /></Button> : null}
                   </div>
                 </div>
               ) : null}

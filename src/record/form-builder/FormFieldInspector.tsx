@@ -213,12 +213,12 @@ function OptionsEditor({ options, onChange, arabic, labels }: { options: FormFie
           {arabic ? <Input value={o.labelAr ?? ""} onChange={(e) => set(o.id, { labelAr: e.target.value })} placeholder={L("fbArabic")} aria-label={`${L("fbOption")} ${i + 1} — ${L("fbArabic")}`} dir="rtl" className="h-8 text-sm" /> : null}
           <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0" aria-label={`${L("fbRemoveOption")} ${i + 1}`}
             onClick={() => onChange(options.filter((x) => x.id !== o.id))}>
-            <X className="h-3.5 w-3.5" />
+            <X className="size-4" />
           </Button>
         </div>
       ))}
       <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-primary" onClick={() => onChange([...options, newOption(`Option ${options.length + 1}`)])}>
-        <Plus className="h-3 w-3 me-1" aria-hidden />{L("fbOption")}
+        <Plus className="size-4 me-1" aria-hidden />{L("fbOption")}
       </Button>
     </div>
   );
@@ -247,7 +247,7 @@ function TableColumnsEditor({ columns, sourced, depth, onChange, types, sources,
                 placeholder={L("fbColumnName")} aria-label={`${L("fbColumnName")} ${i + 1}`} className="h-8 text-sm" dir={ar ? "rtl" : "ltr"} />
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0" aria-label={L("fbRemoveColumn")}
                 onClick={() => onChange(columns.filter((x) => x.id !== c.id))}>
-                <X className="h-3.5 w-3.5" />
+                <X className="size-4" />
               </Button>
             </div>
             <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ function TableColumnsEditor({ columns, sourced, depth, onChange, types, sources,
         );
       })}
       <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-primary" onClick={() => onChange([...columns, newTableColumn("text")])}>
-        <Plus className="h-3 w-3 me-1" aria-hidden />{L("fbAddColumn")}
+        <Plus className="size-4 me-1" aria-hidden />{L("fbAddColumn")}
       </Button>
     </div>
   );
@@ -317,7 +317,7 @@ function LinkFilterRules({ target, rules, onChange, onClose, labels }: {
     <div role="region" aria-label={L("fbLimitRecords")} className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[11px] text-muted-foreground">{L("fbOnlyShow", { object: loc(target?.label, language) })}</p>
-        <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0 -me-1 -mt-0.5" onClick={onClose} aria-label={L("fbCollapse")}><X className="h-3.5 w-3.5" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0 -me-1 -mt-0.5" onClick={onClose} aria-label={L("fbCollapse")}><X className="size-4" /></Button>
       </div>
       {rules.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/70 bg-background px-4 py-6 text-center"><p className="text-xs text-muted-foreground">{L("fbNoLimits")}</p></div>
@@ -330,7 +330,7 @@ function LinkFilterRules({ target, rules, onChange, onClose, labels }: {
               <SelectContent>{fields.map((f) => <SelectItem key={f.value} value={f.value}>{loc(f.label, language)}</SelectItem>)}</SelectContent>
             </Select>
             <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0" aria-label={L("fbRemoveFilter")} onClick={() => onChange(rules.filter((x) => x.id !== r.id))}>
-              <X className="h-3.5 w-3.5" />
+              <X className="size-4" />
             </Button>
           </div>
           <div className="flex items-center gap-2">
@@ -345,7 +345,7 @@ function LinkFilterRules({ target, rules, onChange, onClose, labels }: {
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1.5 flex-1" disabled={fields.length === 0}
           onClick={() => onChange([...rules, { id: formBuilderId("flt"), field: fields[0]?.value ?? "", operator: "equals", value: "" }])}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />{L("fbAddFilter")}
+          <Plus className="size-4" aria-hidden />{L("fbAddFilter")}
         </Button>
         {rules.length > 0 ? (
           <button type="button" onClick={() => onChange([])} className="text-[11px] text-muted-foreground hover:text-destructive px-1 shrink-0">{L("fbClearAll")}</button>
@@ -495,7 +495,7 @@ export function FormFieldInspector({
             <div className="space-y-1.5">
               <Label className="text-[11px] text-muted-foreground">{L("fbLimitRecords")}</Label>
               <Button type="button" variant="outline" size="sm" className="h-9 text-xs gap-1.5 w-full justify-start" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen}>
-                <Filter className="h-3.5 w-3.5" aria-hidden />
+                <Filter className="size-4" aria-hidden />
                 {filters > 0 ? (filters === 1 ? L("fbFilterOne") : L("fbFiltersN", { n: filters })) : L("fbAddFilters")}
                 <ChevronDown className={cn("h-3.5 w-3.5 ms-auto transition-transform", filterOpen && "rotate-180")} aria-hidden />
               </Button>

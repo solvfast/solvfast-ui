@@ -26,6 +26,8 @@ export { cn } from "./lib/cn";
 
 // Primitives (vendored from DS v0.3.0 with Sear's effective look — VENDORED.md)
 export { Button, buttonVariants } from "./primitives/button";
+export { ICON_SIZE, ICON_CLASS, ICON_BUTTON_CLASS } from "./primitives/icon";
+export type { IconSize } from "./primitives/icon";
 export type { ButtonProps } from "./primitives/button";
 export { Denied } from "./primitives/denied";
 export { Input } from "./primitives/input";

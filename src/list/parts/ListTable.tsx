@@ -182,7 +182,7 @@ export function SelectionHeaderContent({ count, onClear, matching, allShownSelec
         </Button>
       )}
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onClear}>
-        <X className="h-3.5 w-3.5" aria-hidden /> {t("clearSelection")}
+        <X className="size-4" aria-hidden /> {t("clearSelection")}
       </Button>
     </span>
   );

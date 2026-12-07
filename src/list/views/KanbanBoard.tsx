@@ -241,7 +241,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                             {movable && targetsOf(row).length > 0 && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="h-3.5 w-3.5" /></Button>
+                                  <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="size-4" /></Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuLabel>{t("kanbanMoveTo")}</DropdownMenuLabel>
