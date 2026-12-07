@@ -11,7 +11,7 @@ import {
   Alert, AlertDescription, AlertTitle, Button, Input, LifecycleActions, LifecycleRail, RecordEditSession, RecordEditableCard, RecordField, RecordFieldGrid,
   RecordHeaderCard, RecordHeaderIcon, RecordInfoRow, RecordMenu, RecordNotSavedPill, RecordPage, RecordQuickAction, RecordRail, RecordRailAssignment,
   RecordRailFooter, RecordRailLinkedRecord, RecordRailSection, RecordRailTasks, RecordSaveButton, RecordSectionCard, RecordTabs, Skeleton, StatusBadge,
-  TabsContent, composeRecordSections, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom, useRecordEditSession,
+  TabsContent, composeRecordSections, useIsPhone, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom, useRecordEditSession,
   type LifecycleDefinition, type RecordRailSectionDef,
 } from "@ui";
 import { l, useTr, type L } from "../../../i18n";
@@ -79,6 +79,7 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
   const tr = useTr();
   const L = (en: string, ar: string) => tr({ en, ar });
   const def = useDef(tr);
+  const phone = useIsPhone();
   const [deal, setDeal] = React.useState<Deal | null>(null);
   const [failed, setFailed] = React.useState<string>("");
   const [attempt, setAttempt] = React.useState(0);
@@ -179,9 +180,11 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
       <Dirty>{(dirty) => (
         <RecordPage
           back={back}
+          // phones: one row — Back · Details · Actions · ⋯ while clean, Back · Details · Save · ⋯ with unsaved edits (the
+          // Actions cannot run then), as FrappeRecordPage does; desktop keeps Save (disabled until a change) and Actions
           actions={<>
-            {write ? <RecordSaveButton /> : null}
-            {transitions.length > 0 && (
+            {write && (!phone || dirty) ? <RecordSaveButton /> : null}
+            {transitions.length > 0 && !(phone && dirty) && (
               <LifecycleActions actions={transitions.map((t) => ({ id: t.id, label: t.label ?? t.id }))}
                 onAction={(id) => { const t = def.transitions.find((x) => x.id === id); if (t) { setStage(t.to as GenericStage); push(`transition ${id} → ${t.to}`); } }}
                 blockedReason={dirty ? L("Save your changes first", "احفظ تغييراتك أولاً") : undefined}
@@ -206,8 +209,7 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
               </> : undefined} />
           }
           aside={
-            <RecordRail sections={sections} customize={options.customize} storageKey={GENERIC_RAIL_KEY}
-              customizeLabels={undefined}
+            <RecordRail className="space-y-4" sections={sections} customize={options.customize} storageKey={GENERIC_RAIL_KEY}
               footer={isNew ? undefined : <RecordRailFooter lines={[{ label: L("Created by", "أنشئ بواسطة"), who: "Sara Al-Otaibi", when: "212d" }]} />} />
           }>
           {!rights.known && (
