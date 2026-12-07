@@ -8,7 +8,8 @@
  *  - the body is the Frappe form engine (`FrappeForm`): its toolbar controls (state indicator, Save / Submit / Update /
  *    Cancel / Amend, Edit, workflow Actions, custom buttons, the ⋯ menu) are drawn INTO the frame's toolbar
  *    (`FrappeFormView toolbarContainer`) — the same controls, the same save pipeline, never a second copy; every section
- *    is a CRM card (`sectionStyle="card"`, D5); read-first (`viewFirst`) stays opt-in;
+ *    is a CRM card (`sectionStyle="card"`, D5) that reads first with its own Edit (`viewFirst`, default on since
+ *    0.12.0-record.2 — the CRM record's view-first cards; `viewFirst={false}` keeps every field editable);
  *  - the rail is the core `RecordRail` (the CRM look) over `useFrappeRecordSections` (Lifecycle, Assignment, Comments,
  *    Attachments, Tags, Shared With …), hidden sections kept per DocType (`sf-record-rail:<doctype>`);
  *  - the page tabs About · History (+ the app's) are a `RecordTabs` bar above the form; another tab's panel replaces the
@@ -147,8 +148,9 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   onPageTabChange?: (id: string) => void;
   /** All fields as one form, no DocType tabs. */
   oneForm?: boolean;
-  /** Read first (FrappeForm `sectionEdit`): each section reads until its Edit (`editScope="record"`: one Edit). Default
-   *  false — the form is editable as `FrappeForm` is, so moving a screen to this page never changes how it edits. */
+  /** Read first (FrappeForm `sectionEdit`): each section card shows its values and opens with its own Edit (`editScope=
+   *  "record"`: one Edit by the name) — the CRM record page (D5). A new record is always editable. Default true since
+   *  0.12.0-record.2 (was false in record.1); `false`: every field editable as `FrappeForm` (the Desk-like body). */
   viewFirst?: boolean;
   /** The sections' look (FrappeFormView `sectionStyle`). Default "card" (the CRM record page's cards). */
   sectionStyle?: "plain" | "card";
@@ -197,7 +199,7 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
-    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst,
+    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className,
     formKey, formServices, railOverride, rootProps, formClassName, ...form
   } = props;
@@ -286,7 +288,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       name={name}
       header={headerFn}
       tabBar="record"
-      sectionEdit={!!viewFirst}
+      sectionEdit={viewFirst}
       sectionStyle={sectionStyle}
       toolbarContainer={toolbarEl}
       pageTabBar={pageTabBar}

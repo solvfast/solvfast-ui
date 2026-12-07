@@ -78,7 +78,8 @@ export function RefRecordPage() {
   const [errorKind, setErrorKind] = React.useState<ErrorKind>(500);
   const [variant, setVariant] = useStoredChoice<RecordVariant>(VARIANT_STORAGE_KEY, VARIANTS, "frappe");
   const [rights, setRights] = React.useState<"known" | "unknown">("known");
-  const [editMode, setEditMode] = React.useState<EditMode>("always");
+  // 0.12.0-record.2: read first per section by default — the canonical record (D5; FrappeRecordPage's default)
+  const [editMode, setEditMode] = React.useState<EditMode>("section");
   // Generic: the record state, the lifecycle stage and the rail (host data and RecordRail props)
   const [genRecord, setGenRecord] = React.useState<"new" | "saved">("saved");
   const [stage, setStage] = React.useState<GenericStage>("negotiation");

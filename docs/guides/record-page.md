@@ -108,7 +108,8 @@ opt in to a Details sheet with `phoneAside="sheet"`). See [form.md](form.md).
 | `extraSections` | none | Your own rail sections (shorthand for `sections.extra`). |
 | `customize`, `railStorageKey` | `true`, `sf-record-rail:<doctype>` | "Customize sections"; where hidden sections are kept. |
 | `pageTabs`, `pageTab`, `onPageTabChange` | About · History | Page tabs (`RecordTabs`); `false` = none. |
-| `viewFirst`, `oneForm` | `false` | Read first (each section reads until Edit); all fields in one form. |
+| `viewFirst` | `true` (0.12.0-record.2; was `false`) | Read first, as the CRM record: each section card shows its values and opens with its own Edit (`editScope="record"`: one Edit by the name). A new record is always editable. `viewFirst={false}`: every field editable (the Desk-like body). |
+| `oneForm` | `false` | All fields in one form (no form tab bar). |
 | `sectionStyle` | `"card"` | `FrappeFormView sectionStyle`. |
 | `surface` | `"glass"` | Needs `@solvfast/ui/glass.css`. |
 | `phoneAside`, `asideLabel` | `"sheet"`, "Details" | The rail on phones. |

@@ -7,8 +7,8 @@
 //   CHROME=~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome node e2e/record-experience/canonical-bindings.mjs http://127.0.0.1:5193/ [shotsDir]
 //
 // Per binding × width × language × theme:
-//  B1  one frame: exactly one [data-record-page], one header card, one Back, at most one Save (exactly one in Generic /
-//      Sayr), exactly one ⋯ (record menu); the theme and direction applied
+//  B1  one frame: exactly one [data-record-page], one header card, one Back, at most one Save (exactly one in Generic on
+//      desktop), exactly one ⋯ (record menu); the theme and direction applied
 //  B2  rail sections render: inline on 1440 (≥ 2 cards, Lifecycle among them); on 390 NOT inline — the Details button
 //      opens a sheet (dialog) with the cards
 //  B3  no horizontal overflow: the page, and the phone toolbar row (its actions never scroll sideways; ⋯ on screen)
@@ -20,7 +20,9 @@
 //      B4 lattice on the then icon-only toolbar);
 //      restricted-actions → only the restricted transition; unknown rights → nothing that changes the record
 //      (Generic saved; Frappe new record; Sayr new record: no Create)
-//  F1  (Frappe, 390 / 360, en + ar) workflow record after an edit: Back · Details · Save · ⋯ fit the row (no sideways
+//  V1  (Frappe, Sayr) read first by default (D5; FrappeRecordPage's default since 0.12.0-record.2, the Showcase's Editing
+//      default): every section card shows values with its Edit, no editable field at rest
+//  F1  (Frappe, 390 / 360, en + ar; Editing "Always editable" = viewFirst={false}) workflow record after an edit: Back · Details · Save · ⋯ fit the row (no sideways
 //      scroll) and their hit areas pass the B4 lattice
 //  G1  (Generic, 390 / 360, en + ar) the same after an edit of a card
 //  W1  (Frappe, 1440, en) Frappe Workflow: the Lifecycle card, Send for Approval → Pending Approval; Approved (end of the
@@ -171,9 +173,10 @@ async function run({ binding, width, lang, theme }) {
     if (c.frames !== 1) throw new Error(`${c.frames} record frames`);
     if (c.headers !== 1) throw new Error(`${c.headers} header cards`);
     if (c.back !== 1 || c.backAll !== 1) throw new Error(`Back: first toolbar control ${c.back ? "is" : "is not"} Back; ${c.backAll} Back controls`);
-    // Save: at most one; Generic / Sayr show it at rest on desktop (Generic on phones only with unsaved edits, Frappe
-    // when the form has something to save)
-    if (c.save > 1 || (binding !== "frappe" && !touch && c.save !== 1)) throw new Error(`${c.save} Save buttons`);
+    // Save: at most one; Generic shows it at rest on desktop (on phones only with unsaved edits). Frappe / Sayr read first
+    // (the Showcase's Editing default, FrappeRecordPage's default since 0.12.0-record.2): each card saves itself, the
+    // toolbar has a Save only when the record has something to save
+    if (c.save > 1 || (binding === "generic" && !touch && c.save !== 1)) throw new Error(`${c.save} Save buttons`);
     if (c.menu !== 1) throw new Error(`${c.menu} ⋯ menus (toolbar: ${c.toolbarNames.join(" | ")})`);
     if ((await page.evaluate(() => document.documentElement.classList.contains("dark"))) !== (theme === "dark")) throw new Error("theme not applied");
     if ((await page.evaluate(() => document.documentElement.dir)) !== (lang === "ar" ? "rtl" : "ltr")) throw new Error("direction");
@@ -209,6 +212,16 @@ async function run({ binding, width, lang, theme }) {
     if (o.row > 0) throw new Error(`toolbar row scrolls sideways by ${o.row}px`);
     if (o.offscreen) throw new Error(`${o.offscreen} toolbar controls off screen`);
   });
+
+  if (binding !== "generic") {
+    await check("V1 read first by default (D5): cards show values with an Edit each, no editable field at rest", async () => {
+      const root = await ready(page, sec, binding);
+      await root.locator("[data-section-edit]").first().waitFor({ timeout: 15_000 });
+      const open = await root.locator("[data-form-fields] input:not([readonly]):not([type=checkbox]):not([type=hidden]), [data-form-fields] textarea:not([readonly])").filter({ visible: true }).count();
+      if (open) throw new Error(`${open} editable fields at rest`);
+      if (!(await root.locator("[data-read-row]").count())) throw new Error("no read rows");
+    });
+  }
 
   if (touch) {
     await check("B4 touch: icon-only controls drawn < 44, hit areas ≥ 44", async () => {
@@ -310,6 +323,8 @@ async function run({ binding, width, lang, theme }) {
 
   if (binding === "frappe" && touch && theme === "light") {
     await check("F1 workflow record after an edit: Back · Details · Save · ⋯ fit the row", async () => {
+      // the opt-out (viewFirst={false}): every edit goes to the toolbar's Save — the most crowded phone row
+      await radio(sec, "record-edit-mode", "always");
       await radio(sec, "record-workflow", "on");
       const root = await ready(page, sec, binding);
       await root.getByRole("button", { name: ACTIONS }).first().waitFor({ timeout: 15_000 });

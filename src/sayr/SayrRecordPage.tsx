@@ -481,7 +481,7 @@ export function SayrRecordPage({
       pageTab={pageTab}
       onPageTabChange={onPageTabChange}
       oneForm={oneForm}
-      viewFirst={viewFirst}
+      viewFirst={!!viewFirst} /* SayrRecordPage keeps its own default (always editable); FrappeRecordPage's is read-first */
       sectionStyle={sectionStyle ?? (legacy ? "plain" : "card")}
       surface={surface}
       notify={notify}

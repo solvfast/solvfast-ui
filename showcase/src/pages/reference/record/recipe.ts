@@ -144,7 +144,8 @@ export const ADVANCED: AdvancedExample[] = [
 
 /** The canonical Frappe binding (`FrappeRecordPage`). */
 export function frappePageCode(o: FrappeRecordOptions, workflow = false): string {
-  const edit = o.editMode === "always" ? "" : `\n  viewFirst${o.editMode === "record" ? ` editScope="record"` : ""}`;
+  // 0.12.0-record.2: FrappeRecordPage reads first by default (viewFirst defaults to true)
+  const edit = o.editMode === "always" ? `\n  viewFirst={false}                    // every field editable (default: read first)` : o.editMode === "record" ? `\n  editScope="record"                   // read first, one Edit` : "";
   const conn = o.connections === "off" ? `\n  connections={false}` : `\n  connections={{ ${o.connections === "hide-empty" ? "hideWhenEmpty: true, " : ""}canRead }}`;
   const sections = o.railSections ? JSON.stringify(o.railSections) : `[...DEFAULT_FRAPPE_RECORD_SECTIONS, "followers", "seen", "likes"]`;
   return `import { FrappeRecordPage, DEFAULT_FRAPPE_RECORD_SECTIONS } from "@solvfast/ui/frappe";

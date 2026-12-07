@@ -85,7 +85,9 @@ function mount(props: Partial<FrappeRecordPageProps> = {}, o: MountOpts = {}) {
     <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
       <QueryClientProvider client={qc}>
         <FrappeProvider client={createFrappeClient({ transport })} session={session} deniedControls={o.denied}>
-          {o.ui ?? <FrappeRecordPage doctype="Ticket" name="TCK-1" onBack={() => {}} backLabel="Back to Tickets" {...props} />}
+          {/* 0.12.0-record.2: the page reads first by default; the frame tests that edit fields run on the opt-out
+              (viewFirst={false}, every field editable) — the default is pinned by FRP.body.0 / FRP.body.3 */}
+          {o.ui ?? <FrappeRecordPage doctype="Ticket" name="TCK-1" onBack={() => {}} backLabel="Back to Tickets" viewFirst={false} {...props} />}
         </FrappeProvider>
       </QueryClientProvider>
     </ThemeProvider>,
@@ -177,6 +179,10 @@ describe("FRP.calls — no duplicate requests (compared with FrappeForm alone)",
     await new Promise((r) => setTimeout(r, 50));
     const pageCounts = count(h.calls().map((c) => c.method));
     for (const m of ["frappe.desk.form.load.getdoctype", "frappe.desk.form.load.getdoc"]) expect(pageCounts[m], m).toBe(formCounts[m]);
+    // 0.12.0-record.2: a fresh mount reads the meta ONCE (the workflow definition comes from the cached bundle; it was
+    // a second getdoctype before, in FrappeForm alone too)
+    expect(formCounts["frappe.desk.form.load.getdoctype"]).toBe(1);
+    expect(pageCounts["frappe.desk.form.load.getdoctype"]).toBe(1);
     for (const [m, n] of Object.entries(pageCounts)) expect(n, m).toBeLessThanOrEqual(Math.max(1, formCounts[m] ?? 0));
   });
   it("FRP.calls.2 with a workflow: no request more than FrappeForm alone makes; one Actions control, the rail read-only", async () => {
@@ -486,6 +492,24 @@ describe("FRP.body — D5: the CRM card body (editing too), new records, child t
     expect(priority).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByText("Missing Fields")).toBeTruthy());
+  });
+
+  it("FRP.body.0 the default reads first (D5, 0.12.0-record.2): read rows in every card, an Edit per card, no editable input until Edit; a reader's Edit is disabled with the reason; a new record is editable", async () => {
+    await mount({ viewFirst: undefined });
+    await ready();
+    expect(document.querySelector("[data-read-row='subject']")).toBeTruthy();
+    expect(document.querySelectorAll("[data-section-edit]").length).toBeGreaterThan(0);
+    expect(document.querySelector("[data-form-fields] input:not([readonly]):not([type=checkbox]), [data-form-fields] textarea:not([readonly])")).toBeNull();
+    fireEvent.click(document.querySelector("[data-section-edit]") as HTMLElement);
+    await waitFor(() => expect((screen.getByLabelText(/Subject/) as HTMLInputElement).readOnly).toBe(false));
+    cleanup();
+    await mount({ viewFirst: undefined }, { reader: true });
+    await ready();
+    await waitFor(() => expect(document.querySelector("[data-denied] [data-section-edit]")).toBeTruthy());
+    cleanup();
+    await mount({ viewFirst: undefined, name: undefined });
+    await waitFor(() => expect(screen.getByLabelText(/Subject/)).toBeTruthy());
+    expect(document.querySelector("[data-section-edit]")).toBeNull();
   });
 
   it("FRP.body.3 viewFirst: read rows; Edit opens the section", async () => {

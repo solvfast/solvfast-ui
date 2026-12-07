@@ -1015,7 +1015,8 @@ section and an embedded `ListView`.
 
 - **Done (0.12.0): the Frappe binding.** `FrappeRecordPage` (`@solvfast/ui/frappe`) renders a Frappe document on this
   page: the header from meta and doc (`useFrappeRecordHeader`), the form's sections as cards
-  (`FrappeFormView sectionStyle="card"`), the form's toolbar controls drawn into the frame's toolbar
+  (`FrappeFormView sectionStyle="card"`) that read first with an Edit per card (`viewFirst`, default on since
+  0.12.0-record.2; `viewFirst={false}` keeps every field editable), the form's toolbar controls drawn into the frame's toolbar
   (`toolbarContainer`, one save pipeline), the rail from `useFrappeRecordSections`. This is design B ("wrap") of
   `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md`.
 - **Done (0.12.0): the Sayr binding.** `SayrRecordPage` is the same frame + the Sayr sections; `SayrNewRecordPage` and
