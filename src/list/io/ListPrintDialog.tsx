@@ -46,7 +46,7 @@ export interface ListPrintDialogProps<T> {
   /** The printout's heading (e.g. the DocType or page title). */
   title: string;
   subtitle?: string;
-  /** The columns to print, in order. Columns whose key starts with "__" (row actions, indicators) are left out. */
+  /** The columns to print, in order. The row-actions column (`__actions`) is left out. */
   columns: ColumnDef<T>[];
   rows: T[];
   /** A column's print text; default `listCellText` of `row[field ?? key]`. */
@@ -60,7 +60,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
   const pageDir: "ltr" | "rtl" = isRTL ? "rtl" : "ltr";
   const [value, setValue] = React.useState<PrintDocumentsValue>({ letterhead: NO_LETTERHEAD, format: "list", pageSize: "A4", pageHeight: "", pageWidth: "" });
   const [error, setError] = React.useState("");
-  const cols = React.useMemo(() => columns.filter((c) => !c.key.startsWith("__")), [columns]);
+  const cols = React.useMemo(() => columns.filter((c) => c.key !== "__actions"), [columns]);
   const printCols: PrintListColumn[] = cols.map((c) => ({ key: c.key, label: loc(c.label, language), align: c.align ?? (NUMERIC.has(c.fieldtype ?? "") ? "end" : "start") }));
   const yesNo: [string, string] = [t("yes"), t("no")];
   const textRows = React.useMemo(() => rows.map((r) => Object.fromEntries(cols.map((c) => [c.key, cellText ? cellText(r, c) : listCellText((r as Record<string, unknown>)[fieldOf(c)], c, language, yesNo)]))),

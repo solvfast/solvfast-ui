@@ -19,7 +19,7 @@ import { useFrappeSelectionActions } from "./list/useFrappeSelectionActions";
 import type { RealtimePort } from "./contract";
 import { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
 import { Download, FileSpreadsheet, Lock, MoreHorizontal, PanelLeft, Plus, Printer, RefreshCw, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
-import { ListPrintDialog } from "../list/io/ListPrintDialog";
+import { ListPrintDialog, listCellText } from "../list/io/ListPrintDialog";
 import type { RecordMenuItem } from "../record/RecordMenu";
 import type { ColumnDef } from "../list/model/columns";
 import { FrappeListSettingsDialog } from "./list/FrappeListSettingsDialog";
@@ -543,7 +543,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     )}
     {printingList && (
       <ListPrintDialog<T> open onOpenChange={setPrintingList} title={doctypeLabel} rows={(data.rows ?? []) as T[]}
-        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} />
+        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} cellText={(row, col) => frappeCellText(row as Record<string, unknown>, col, language, f.userName, f.indicatorLabel, t("yes"), t("no"))} />
     )}
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (
@@ -565,6 +565,20 @@ function printColumns<T>(columns: ColumnDef<T>[], visible: string[] | null): Col
   if (!visible) return columns.filter((c) => !c.hidden);
   const locked = columns.filter((c) => c.alwaysVisible && !visible.includes(c.key));
   return [...locked, ...visible.map((k) => columns.find((c) => c.key === k)).filter((c): c is ColumnDef<T> => !!c)];
+}
+
+/** record.3: Desk's row-meta columns as print text (status indicator, tags, assignees, likes, comment count); other
+ *  columns through Core `listCellText` (with user ids as full names). */
+function frappeCellText<T>(row: Record<string, unknown>, col: ColumnDef<T>, language: "en" | "ar", userName: (id: string) => string, indicatorLabel: (row: Record<string, unknown>) => string, yes: string, no: string): string {
+  const field = col.field ?? col.key;
+  const v = row[field];
+  const list = (x: unknown): unknown[] => { if (Array.isArray(x)) return x; if (typeof x !== "string" || !x) return []; try { const a = JSON.parse(x); return Array.isArray(a) ? a : []; } catch { return []; } };
+  if (col.key === "__indicator") return indicatorLabel(row);
+  if (field === "_user_tags") return String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean).join(", ");
+  if (field === "_assign" || field === "_liked_by") return list(v).map((u) => userName(String(u))).join(", ");
+  if (field === "_comments") { const n = list(v).length; return n ? String(n) : ""; }
+  if ((field === "owner" || field === "modified_by") && typeof v === "string") return userName(v);
+  return listCellText(v, col, language, [yes, no]);
 }
 
 /** `_liked_by` is a JSON list of user ids (desk/like.py); anything else counts as nobody. */

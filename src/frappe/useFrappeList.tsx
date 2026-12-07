@@ -27,7 +27,7 @@ import { useFormatContext } from "./FrappeProvider";
 import type { DocPerm, MetaBundle, RealtimePort } from "./contract";
 import { useListRealtime } from "./list/realtime";
 import { rolePermissions } from "./services/permissions";
-import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
+import { getIndicator as indicatorOf, hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
 import { commentCount, COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
 import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields, type ListViewSettings } from "./list/settings";
 import { parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
@@ -627,6 +627,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     refetch: () => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } },
     /** A user's display name as far as the list knows it (assignee profiles, User lookups), else the user id. */
     userName: (id: string) => userInfo[id]?.fullname || userNames[id] || id,
+    /** 0.12.0-record.3: the row's status indicator as text (the list printout); "" without an indicator. */
+    indicatorLabel: (row: Record<string, unknown>) => (indicatorCfg ? indicatorOf(row, indicatorCfg)?.label ?? "" : ""),
     /** Props for `FrappeReportExportDialog` (fields, filters, or_filters, order_by, shownCount, totalCount); null until loaded. */
     reportExport,
     /** Run 1 (B-61): Desk's `__(text, null, context)` over the provider's translations and the meta's `__messages`. */
