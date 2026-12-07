@@ -184,6 +184,8 @@ export interface FrappeRecordFrameInternals {
   rootProps?: RecordPageProps["rootProps"];
   /** The form's own className (FrappeForm `className`). */
   formClassName?: string;
+  /** Desk's "See on Website" in the header on desktop (default true; SayrRecordPage draws its own, opt-in via railExtras). */
+  headerWebLink?: boolean;
 }
 
 /** D9: the record's comment box from the user's rights (`permitted` / `known`) and the deniedControls policy. */
@@ -207,7 +209,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps,
-    formKey, formServices, railOverride, rootProps, formClassName, ...form
+    formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -274,7 +276,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
 
   const phone = useIsPhone();
-  const webRoute = phone ? null : websiteRoute(doc, meta.data?.meta);
+  const webRoute = phone || !headerWebLink ? null : websiteRoute(doc, meta.data?.meta);
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;

@@ -31,7 +31,8 @@ Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bu
 - `FrappeRecordPage historyProps` — the History timeline's options (`showFilters`, `hiddenKinds`, `activity`,
   `allowPublish`, `copyLinks`, …; the comment box stays rights-gated).
 - `FrappeRecordPage` draws Desk's **See on Website** in the header on desktop for a published web-view record (the
-  form's title block is not drawn in a record frame; phones keep it in the ⋯ menu).
+  form's title block is not drawn in a record frame; phones keep it in the ⋯ menu). `SayrRecordPage` is unchanged: its
+  web link stays the opt-in `railExtras` one.
 
 ### Fixed
 

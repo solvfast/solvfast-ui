@@ -138,6 +138,7 @@ describe("GAP-08 rail extras (railExtras)", () => {
     expect([...seen.querySelectorAll("[data-seen-user]")].map((e) => e.getAttribute("data-seen-user"))).toEqual(["omar@x.test", "Administrator"]);
     expect(seen.querySelector("[data-view-count]")).toBeTruthy();
     expect(container.querySelector("[data-web-link]")!.getAttribute("href")).toBe("/tickets/tkt-00008");
+    expect(container.querySelectorAll("[data-web-link]")).toHaveLength(1); // 0.12.0-record.2: the frame's own link is not drawn for Sayr (no duplicate)
     expect(container.querySelector("[data-header-image-menu]")).toBeTruthy();
     const card = container.querySelector("[data-rail-card='followers']") as HTMLElement;
     await waitFor(() => expect(within(card).getByText("No one follows this record")).toBeTruthy());
