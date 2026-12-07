@@ -47,7 +47,7 @@ export function CodeLikeExtras({ fieldtype, value, children }: { fieldtype: stri
           </div>
         ) : null}
         <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void copy()} data-field-copy="">
-          <Copy className="h-3.5 w-3.5" aria-hidden />{copied ? t("feCopied") : t("feCopy")}
+          <Copy className="size-4" aria-hidden />{copied ? t("feCopied") : t("feCopy")}
         </Button>
       </div>
       {mode === "preview" ? (

@@ -43,7 +43,7 @@ function CustomActions({ onLog }: { onLog: (s: string) => void }) {
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" className="gap-1.5"><Plus className="size-4" aria-hidden />{tr(l("Create", "إنشاء"))}<ChevronDown className="size-3.5" aria-hidden /></Button>
+          <Button size="sm" variant="outline" className="gap-1.5"><Plus className="size-4" aria-hidden />{tr(l("Create", "إنشاء"))}<ChevronDown className="size-4" aria-hidden /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{tr(l("Create from this request", "إنشاء من هذا الطلب"))}</DropdownMenuLabel>

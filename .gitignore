@@ -12,3 +12,5 @@ e2e/frappe-site/dist/
 # agent working notes (untracked)
 .agent/
 node_modules
+.cache/
+e2e/icon-standard/shots/

@@ -1,0 +1,777 @@
+{
+  "width": 390,
+  "touch": true,
+  "sections": 28,
+  "glyphs": 732,
+  "diffs": 30,
+  "rows": [
+    {
+      "id": "app-shell-demo",
+      "lang": "ar",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "app-shell-demo",
+      "lang": "en",
+      "theme": "light",
+      "a": 9,
+      "b": 9,
+      "diffs": []
+    },
+    {
+      "id": "ref-list",
+      "lang": "en",
+      "theme": "light",
+      "a": 53,
+      "b": 53,
+      "diffs": []
+    },
+    {
+      "id": "ref-list",
+      "lang": "ar",
+      "theme": "light",
+      "a": 53,
+      "b": 53,
+      "diffs": []
+    },
+    {
+      "id": "ref-form",
+      "lang": "en",
+      "theme": "light",
+      "a": 74,
+      "b": 74,
+      "diffs": []
+    },
+    {
+      "id": "ref-form",
+      "lang": "ar",
+      "theme": "light",
+      "a": 74,
+      "b": 74,
+      "diffs": []
+    },
+    {
+      "id": "ref-record",
+      "lang": "ar",
+      "theme": "light",
+      "a": 71,
+      "b": 71,
+      "diffs": []
+    },
+    {
+      "id": "ref-sayr",
+      "lang": "en",
+      "theme": "light",
+      "a": 14,
+      "b": 14,
+      "diffs": []
+    },
+    {
+      "id": "ref-record",
+      "lang": "en",
+      "theme": "light",
+      "a": 71,
+      "b": 71,
+      "diffs": []
+    },
+    {
+      "id": "ref-sayr",
+      "lang": "ar",
+      "theme": "light",
+      "a": 14,
+      "b": 14,
+      "diffs": []
+    },
+    {
+      "id": "core-fields",
+      "lang": "ar",
+      "theme": "light",
+      "a": 19,
+      "b": 19,
+      "diffs": []
+    },
+    {
+      "id": "core-fields",
+      "lang": "en",
+      "theme": "light",
+      "a": 19,
+      "b": 19,
+      "diffs": []
+    },
+    {
+      "id": "list-view",
+      "lang": "en",
+      "theme": "light",
+      "a": 15,
+      "b": 15,
+      "diffs": []
+    },
+    {
+      "id": "list-view",
+      "lang": "ar",
+      "theme": "light",
+      "a": 15,
+      "b": 15,
+      "diffs": []
+    },
+    {
+      "id": "dialog",
+      "lang": "en",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "dialog",
+      "lang": "ar",
+      "theme": "light",
+      "a": 2,
+      "b": 2,
+      "diffs": []
+    },
+    {
+      "id": "sheet",
+      "lang": "en",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "sheet",
+      "lang": "ar",
+      "theme": "light",
+      "a": 1,
+      "b": 1,
+      "diffs": []
+    },
+    {
+      "id": "page-header",
+      "lang": "en",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "page-header",
+      "lang": "ar",
+      "theme": "light",
+      "a": 5,
+      "b": 5,
+      "diffs": []
+    },
+    {
+      "id": "frappe-list-view",
+      "lang": "en",
+      "theme": "light",
+      "a": 27,
+      "b": 27,
+      "diffs": []
+    },
+    {
+      "id": "frappe-list-view",
+      "lang": "ar",
+      "theme": "light",
+      "a": 27,
+      "b": 27,
+      "diffs": []
+    },
+    {
+      "id": "frappe-forms",
+      "lang": "en",
+      "theme": "light",
+      "a": 12,
+      "b": 12,
+      "diffs": []
+    },
+    {
+      "id": "frappe-forms",
+      "lang": "ar",
+      "theme": "light",
+      "a": 12,
+      "b": 12,
+      "diffs": []
+    },
+    {
+      "id": "record-page-crm",
+      "lang": "en",
+      "theme": "light",
+      "a": 39,
+      "b": 39,
+      "diffs": [
+        {
+          "i": 7,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 8,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 9,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 10,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 11,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "record-page-crm",
+      "lang": "ar",
+      "theme": "light",
+      "a": 39,
+      "b": 39,
+      "diffs": [
+        {
+          "i": 7,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 8,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 9,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 10,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 11,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "responsive-headers",
+      "lang": "en",
+      "theme": "light",
+      "a": 25,
+      "b": 25,
+      "diffs": [
+        {
+          "i": 10,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 11,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 12,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 13,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 14,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        },
+        {
+          "i": 16,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "Log Call"
+          },
+          "why": "size"
+        },
+        {
+          "i": 17,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 18,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "Meeting"
+          },
+          "why": "size"
+        },
+        {
+          "i": 19,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "Note"
+          },
+          "why": "size"
+        },
+        {
+          "i": 20,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "More"
+          },
+          "why": "size"
+        }
+      ]
+    },
+    {
+      "id": "responsive-headers",
+      "lang": "ar",
+      "theme": "light",
+      "a": 25,
+      "b": 25,
+      "diffs": [
+        {
+          "i": 10,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 11,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 12,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 13,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 14,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "why": "size"
+        },
+        {
+          "i": 16,
+          "a": {
+            "k": "lucide-phone-call",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "b": {
+            "k": "lucide-phone-call",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-phone-call h-3.5 w-3.5",
+            "ctrl": "تسجيل مكالمة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 17,
+          "a": {
+            "k": "lucide-calendar-plus",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-calendar-plus",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-calendar-plus h-3.5 w-3.5",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 18,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 12,
+            "h": 12,
+            "cls": "lucide lucide-chevron-down h-3 w-3 opacity-60",
+            "ctrl": "اجتماع"
+          },
+          "why": "size"
+        },
+        {
+          "i": 19,
+          "a": {
+            "k": "lucide-sticky-note",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "b": {
+            "k": "lucide-sticky-note",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-sticky-note h-3.5 w-3.5",
+            "ctrl": "ملاحظة"
+          },
+          "why": "size"
+        },
+        {
+          "i": 20,
+          "a": {
+            "k": "lucide-chevron-down",
+            "w": 16,
+            "h": 16,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "b": {
+            "k": "lucide-chevron-down",
+            "w": 14,
+            "h": 14,
+            "cls": "lucide lucide-chevron-down h-3.5 w-3.5",
+            "ctrl": "المزيد"
+          },
+          "why": "size"
+        }
+      ]
+    }
+  ]
+}

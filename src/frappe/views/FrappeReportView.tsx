@@ -130,7 +130,7 @@ function EditableCell({ row, valueKey, df, label, onSave }: { row: Row; valueKey
     return (
       <div className="group flex items-center gap-1" onClick={stop}>
         <span className="min-w-0 flex-1 truncate"><DefaultCell value={value} col={col} /></span>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 opacity-60 group-hover:opacity-100" aria-label={t("reportEdit").replace("{field}", label)} onClick={start}><Pencil className="h-3 w-3" /></Button>
+        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 opacity-60 group-hover:opacity-100" aria-label={t("reportEdit").replace("{field}", label)} onClick={start}><Pencil className="size-4" /></Button>
       </div>
     );
   }
@@ -151,8 +151,8 @@ function EditableCell({ row, valueKey, df, label, onSave }: { row: Row; valueKey
           <Input className="h-7 min-w-0 flex-1 px-1.5 text-sm" type={inputType} aria-label={label} value={draft} autoFocus disabled={busy} dir={inputType === "text" ? undefined : "ltr"}
             onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void commit(draft); if (e.key === "Escape") setEditing(false); }} />
         )}
-        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("reportSave")} disabled={busy} onClick={() => void commit(draft)}><Check className="h-3.5 w-3.5" /></Button>
-        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("reportCancelEdit")} disabled={busy} onClick={() => setEditing(false)}><X className="h-3.5 w-3.5" /></Button>
+        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("reportSave")} disabled={busy} onClick={() => void commit(draft)}><Check className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("reportCancelEdit")} disabled={busy} onClick={() => setEditing(false)}><X className="size-4" /></Button>
       </div>
       {error && <span className="text-xs text-destructive" role="alert">{error}</span>}
     </div>

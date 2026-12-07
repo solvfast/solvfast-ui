@@ -1,0 +1,124 @@
+✔ app-shell-demo en light glyphs 21/21
+✔ app-shell en light glyphs 3/3
+✔ ref-list en light glyphs 94/94
+✔ ref-form en light glyphs 75/75
+✔ dashboard en light glyphs 21/21
+✔ ref-record en light glyphs 72/72
+✔ ref-feedback en light glyphs 31/31
+✔ overview en light glyphs 1/1
+✔ theming en light glyphs 1/1
+✖ ref-permissions en light glyphs 128/128
+    #98 size lucide-settings2 16×16 → lucide-settings2 14×14 [lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5] in "Customize sections"
+✔ frappe-permissions en light glyphs 20/20
+✔ ref-global en light glyphs 10/10
+✔ ref-coverage en light glyphs 0/0
+✖ ref-sayr en light glyphs 41/41
+    #9 size lucide-settings2 16×16 → lucide-settings2 14×14 [lucide lucide-settings2 lucide-settings-2 h-3.5 w-3.5] in "Customize sections"
+✔ ref-sayr-create en light glyphs 14/14
+✔ ref-optional-fields en light glyphs 4/4
+✔ button en light glyphs 8/8
+✔ badge en light glyphs 2/2
+✔ card en light glyphs 1/1
+✔ fields en light glyphs 2/2
+✔ choices en light glyphs 4/4
+✔ radio-group en light glyphs 4/4
+✔ select en light glyphs 4/4
+✔ tabs en light glyphs 8/8
+✔ avatar en light glyphs 1/1
+✔ feedback en light glyphs 2/2
+✔ scroll-area en light glyphs 1/1
+✔ calendar en light glyphs 11/11
+✔ date-time-fields en light glyphs 9/9
+✔ search-combobox en light glyphs 2/2
+✔ rich-text en light glyphs 8/8
+✔ form en light glyphs 1/1
+✔ toggle en light glyphs 5/5
+✔ slider en light glyphs 1/1
+✔ accordion en light glyphs 4/4
+✔ aspect-ratio en light glyphs 1/1
+✔ core-fields en light glyphs 19/19
+✔ file-dropzone en light glyphs 4/4
+✔ combobox-p35 en light glyphs 4/4
+✔ p36b-linkinput en light glyphs 8/8
+✔ print-p36e en light glyphs 5/5
+✔ stat-cards en light glyphs 18/18
+✔ status-pill en light glyphs 1/1
+✔ progress en light glyphs 1/1
+✔ chart en light glyphs 3/3
+✔ table en light glyphs 1/1
+✔ empty-trend en light glyphs 9/9
+✔ list-view en light glyphs 17/17
+✔ list-states en light glyphs 22/22
+✔ filters en light glyphs 3/3
+✔ export-import en light glyphs 9/9
+✔ tooltip en light glyphs 2/2
+✔ alert en light glyphs 3/3
+✔ toast en light glyphs 1/1
+✔ dialog en light glyphs 2/2
+✔ alert-dialog en light glyphs 2/2
+✔ sheet en light glyphs 1/1
+✔ popover en light glyphs 1/1
+✔ dropdown-menu en light glyphs 3/3
+✔ command en light glyphs 7/7
+✔ hover-card en light glyphs 1/1
+✔ context-menu en light glyphs 1/1
+✔ menubar en light glyphs 1/1
+✔ breadcrumb en light glyphs 5/5
+✔ pagination en light glyphs 4/4
+✔ navigation-menu en light glyphs 2/2
+✔ page-header en light glyphs 5/5
+✔ stepper en light glyphs 5/5
+✔ shell-parts en light glyphs 4/4
+✔ record-p35 en light glyphs 32/32
+✔ frappe-assign en light glyphs 8/8
+✔ record-extras en light glyphs 3/3
+✔ editor-stepper-p35 en light glyphs 16/16
+✔ type-config en light glyphs 128/128
+✔ frappe-list-view en light glyphs 56/56
+✔ frappe-views en light glyphs 40/40
+✔ p35-list en light glyphs 44/44
+✔ p36c-views en light glyphs 8/8
+✔ p36b-bulk en light glyphs 29/29
+✔ frappe-import-export en light glyphs 16/16
+✔ list-features en light glyphs 20/20
+✔ frappe-list en light glyphs 62/62
+✔ frappe-form-p35 en light glyphs 14/14
+✔ frappe-forms en light glyphs 12/12
+✔ p36b-attachimage en light glyphs 6/6
+✔ frappe-ftypes-p36e en light glyphs 14/14
+✔ fieldtypes-inventory en light glyphs 0/0
+✔ fieldtypes-links en light glyphs 10/10
+✔ fieldtypes-inspector en light glyphs 3/3
+✔ fieldtypes-layout en light glyphs 3/3
+✔ frappe-record-actions en light glyphs 9/9
+✔ frappe-form-sidebar en light glyphs 21/21
+✔ p36b-social en light glyphs 4/4
+✔ frappe-assign-user-group en light glyphs 4/4
+✔ frappe-workflow en light glyphs 23/23
+✔ frappe-record en light glyphs 12/12
+✖ record-page-crm en light glyphs 62/62
+    #6 size lucide-phone-call 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "Log Call"
+    #7 size lucide-calendar-plus 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "Meeting"
+    #8 size lucide-chevron-down 16×16 → lucide-chevron-down 12×12 [lucide lucide-chevron-down h-3 w-3 opacity-60] in "Meeting"
+    #9 size lucide-sticky-note 16×16 → lucide-sticky-note 14×14 [lucide lucide-sticky-note h-3.5 w-3.5] in "Note"
+    #10 size lucide-chevron-down 16×16 → lucide-chevron-down 14×14 [lucide lucide-chevron-down h-3.5 w-3.5] in "More"
+✔ p36b-search en light glyphs 2/2
+✔ frappe-gallery en light glyphs 20/20
+✖ release-010 en light glyphs 57/57
+    #23 size lucide-pencil 16×16 → lucide-pencil 14×14 [lucide lucide-pencil h-3.5 w-3.5] in "Edit · Visit"
+    #30 size lucide-pencil 16×16 → lucide-pencil 14×14 [lucide lucide-pencil h-3.5 w-3.5] in "Edit · Outcome"
+    #34 size lucide-pencil 16×16 → lucide-pencil 14×14 [lucide lucide-pencil h-3.5 w-3.5] in "Edit · Internal"
+    #38 size lucide-pencil 16×16 → lucide-pencil 14×14 [lucide lucide-pencil h-3.5 w-3.5] in "Edit"
+✔ frappe-rtl en light glyphs 51/51
+✔ frappe-themes en light glyphs 75/75
+✖ responsive-headers en light glyphs 27/27
+    #12 size lucide-phone-call 16×16 → lucide-phone-call 14×14 [lucide lucide-phone-call h-3.5 w-3.5] in "Log Call"
+    #13 size lucide-calendar-plus 16×16 → lucide-calendar-plus 14×14 [lucide lucide-calendar-plus h-3.5 w-3.5] in "Meeting"
+    #14 size lucide-chevron-down 16×16 → lucide-chevron-down 12×12 [lucide lucide-chevron-down h-3 w-3 opacity-60] in "Meeting"
+    #15 size lucide-sticky-note 16×16 → lucide-sticky-note 14×14 [lucide lucide-sticky-note h-3.5 w-3.5] in "Note"
+    #16 size lucide-chevron-down 16×16 → lucide-chevron-down 14×14 [lucide lucide-chevron-down h-3.5 w-3.5] in "More"
+✔ responsive-overlays en light glyphs 8/8
+✔ responsive-list en light glyphs 78/78
+✔ responsive-dashboard en light glyphs 6/6
+
+106 section runs, 24 glyph size difference(s)

@@ -287,7 +287,7 @@ export function RecordSaveButton({ icon: Icon = SaveIcon, label, savingLabel }: 
   if (!s?.pageSave) return null;
   return (
     <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={!s.dirty || s.saving} onClick={() => void s.saveAll()}>
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className="size-4" />
       {s.saving ? (savingLabel ?? s.labels.saving) : (label ?? s.labels.save)}
     </Button>
   );
@@ -360,7 +360,7 @@ export function RecordEditableCard({ cardId, label, editableWhenClosed, children
         {headerExtra}
         {!editing && !lockedByClosed && (
           <Button type="button" size="sm" variant="ghost" onClick={begin} className="h-7 gap-1 px-2 text-xs">
-            <EditIcon className="h-3.5 w-3.5" />{L?.edit}
+            <EditIcon className="size-4" />{L?.edit}
           </Button>
         )}
       </header>

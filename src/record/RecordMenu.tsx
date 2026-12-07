@@ -205,7 +205,7 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
                   className={it.destructive ? "text-destructive focus:text-destructive" : undefined} onSelect={() => choose(it)}>
                   {it.icon}
                   <span>{it.label}</span>
-                  {it.disabled && it.denied ? <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden />{it.disabledReason ? <span className="sr-only">{it.disabledReason}</span> : null}</> : null}
+                  {it.disabled && it.denied ? <><Lock className="ms-auto size-4" aria-hidden />{it.disabledReason ? <span className="sr-only">{it.disabledReason}</span> : null}</> : null}
                   {it.shortcut ? <DropdownMenuShortcut dir={shortcutDir === "ltr" ? "ltr" : undefined}>{it.shortcut}</DropdownMenuShortcut> : null}
                 </DropdownMenuItem>
               ))}

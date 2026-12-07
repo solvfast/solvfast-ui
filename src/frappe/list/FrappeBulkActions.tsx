@@ -501,7 +501,7 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
           return (
             <DropdownMenu key={k} onOpenChange={(o) => { if (o) void loadWorkflowActions(); }}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="size-4" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {wf.actions.map((a) => (

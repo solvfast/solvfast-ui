@@ -1,0 +1,36 @@
+app-shell-demo	en	headers	390×56	→ 390×56
+app-shell-demo	en	bottomNav	390×64	→ 390×64
+app-shell-demo	ar	headers	390×56	→ 390×56
+app-shell-demo	ar	bottomNav	390×64	→ 390×64
+record-page-crm	en	headers	284×44 284×44	→ 284×44 284×44
+record-page-crm	en	topbar	390×72 282×65	→ 390×72 282×65
+record-page-crm	en	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+record-page-crm	en	details	44×44 44×44	→ 32×32 32×32  (changed)
+record-page-crm	ar	headers	284×44 284×44	→ 284×44 284×44
+record-page-crm	ar	topbar	390×72 282×65	→ 390×72 282×65
+record-page-crm	ar	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+record-page-crm	ar	details	44×44 44×44	→ 32×32 32×32  (changed)
+ref-sayr	en	headers	340×44	→ 340×44
+ref-sayr	en	topbar	390×72	→ 390×72
+ref-sayr	en	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+ref-sayr	en	details	44×44	→ 32×32  (changed)
+ref-sayr	ar	headers	340×44	→ 340×44
+ref-sayr	ar	topbar	390×72	→ 390×72
+ref-sayr	ar	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+ref-sayr	ar	details	44×44	→ 32×32  (changed)
+ref-list	en	topbar	390×72	→ 390×72
+ref-list	en	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+ref-list	ar	topbar	390×72	→ 390×72
+ref-list	ar	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+responsive-headers	en	headers	332×44 332×44 332×44	→ 332×44 332×44 332×44
+responsive-headers	en	topbar	390×72	→ 390×72
+responsive-headers	en	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+responsive-headers	ar	headers	332×44 332×44 332×44	→ 332×44 332×44 332×44
+responsive-headers	ar	topbar	390×72	→ 390×72
+responsive-headers	ar	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+page-header	en	headers	332×60	→ 332×60
+page-header	en	topbar	390×72	→ 390×72
+page-header	en	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62
+page-header	ar	headers	332×60	→ 332×60
+page-header	ar	topbar	390×72	→ 390×72
+page-header	ar	sticky	div:390×844 header:390×72 div:390×62	→ div:390×844 header:390×72 div:390×62

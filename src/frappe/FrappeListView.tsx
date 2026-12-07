@@ -348,8 +348,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
         <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="h-4 w-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{importDenied && <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden /><span className="sr-only">{importDenied}</span></>}</DropdownMenuItem>}
-        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{exportDenied && <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden /><span className="sr-only">{exportDenied}</span></>}</DropdownMenuItem>}
+        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{importDenied && <><Lock className="ms-auto size-4" aria-hidden /><span className="sr-only">{importDenied}</span></>}</DropdownMenuItem>}
+        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{exportDenied && <><Lock className="ms-auto size-4" aria-hidden /><span className="sr-only">{exportDenied}</span></>}</DropdownMenuItem>}
         {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
         {(navEntries.length > 0 || sidebarCfg || showListSettings) && (showImport || showExport || showReportExport) && <DropdownMenuSeparator />}
         {navEntries.map(([key, , label, target]) => (

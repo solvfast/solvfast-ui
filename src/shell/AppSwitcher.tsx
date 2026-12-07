@@ -80,14 +80,14 @@ export function AppSwitcher({ sections: givenSections, currentAppId, home, exit,
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={t("openMenu")} className="!rounded-lg text-muted-foreground hover:bg-muted">
-          <ChevronDown className="h-3.5 w-3.5" />
+          <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-56">
         {(sections.length > 0 || home) && <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2">
-            <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
+            <LayoutGrid className="size-4 text-muted-foreground" />
             {t("myWorkspace")}
           </DropdownMenuSubTrigger>
           {/* Portaled: DropdownMenuContent scrolls, and SubContent is not portaled by default. */}
@@ -96,7 +96,7 @@ export function AppSwitcher({ sections: givenSections, currentAppId, home, exit,
               {home && (
                 <>
                   <DropdownMenuItem className="gap-2.5" onSelect={() => onNavigate(home.href)}>
-                    <LayoutGrid className="h-3.5 w-3.5 text-primary" />
+                    <LayoutGrid className="size-4 text-primary" />
                     <span className="font-semibold">{home.label ? loc(home.label, language) : t("myWorkspace")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />

@@ -121,7 +121,7 @@
   /* the × : a 44 × 44 target, the icon keeps its size */
   :where(.sf-theme) .sf-dialog-close { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; top: 0.375rem; inset-inline-end: 0.375rem; }
   /* footers: full-width buttons, primary nearest the thumb (DialogFooter is flex-col-reverse below `sm`) */
-  :where(.sf-theme) .sf-glass-dialog .sf-button { min-height: 2.75rem; }
+  :where(.sf-theme) .sf-glass-dialog .sf-button:not(.sf-icon-button) { min-height: 2.75rem; }
 }
 :where(.sf-theme) .sf-bottom-sheet.sf-bottom-sheet {
   transform: translateY(var(--sf-drag, 0px));
@@ -143,14 +143,14 @@
  * (WCAG 2.5.5 / Apple HIG / Material). Visual size is kept where growing it would break the look (checkbox, radio, switch:
  * an invisible 44 px hit area around them). Mouse / trackpad (pointer: fine): unchanged — desktop is pixel-identical. */
 @media (pointer: coarse) {
-  :where(.sf-theme) button:not([role="checkbox"].h-4):not([role="radio"].aspect-square):not([role="switch"]),
+  :where(.sf-theme) button:not([role="checkbox"].h-4):not([role="radio"].aspect-square):not([role="switch"]):not(.sf-icon-button),
   :where(.sf-theme) summary,
-  :where(.sf-theme) a[aria-label],
-  :where(.sf-theme) [role="button"],
-  :where(.sf-theme) [role="tab"],
-  :where(.sf-theme) [role="combobox"],
+  :where(.sf-theme) a[aria-label]:not(.sf-icon-button),
+  :where(.sf-theme) [role="button"]:not(.sf-icon-button),
+  :where(.sf-theme) [role="tab"]:not(.sf-icon-button),
+  :where(.sf-theme) [role="combobox"]:not(.sf-icon-button),
   :where(.sf-theme) .sf-dialog-close,
-  :where(.sf-theme) [data-sf-touch] { min-height: 2.75rem; min-width: 2.75rem; }
+  :where(.sf-theme) [data-sf-touch]:not(.sf-icon-button) { min-height: 2.75rem; min-width: 2.75rem; }
   :where(.sf-theme) [role="menuitem"],
   :where(.sf-theme) [role="menuitemcheckbox"],
   :where(.sf-theme) [role="menuitemradio"],
@@ -173,6 +173,62 @@
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
     transform: translate(-50%, -50%);
   }
+}
+
+/* 0.12 icon standard (P0) — icon sizes and icon-only touch targets.
+ * Scale: xs 12 (inline meta, sort carets) · sm 14 (rail / section headings, field status adornments, header facts) ·
+ * md 16 (the default: buttons, menus, toolbars, nav, field adornments, dialog close) · lg 20 (phone bottom nav,
+ * empty-state inline) · xl 24 (record header icon / avatar glyph). TS: ICON_SIZE / ICON_CLASS (src/primitives/icon.ts).
+ * A glyph's size never depends on the pointer or the viewport. Button / DropdownMenuItem / SubTrigger give a 16 px default
+ * with zero specificity, so any of these classes (or a Tailwind size-*) on the icon wins. The classes are not scoped to
+ * .sf-theme (an icon keeps its size in a portal or a host page; outside the theme the fallback values apply). */
+:where(.sf-theme) { --sf-icon-xs: 0.75rem; --sf-icon-sm: 0.875rem; --sf-icon-md: 1rem; --sf-icon-lg: 1.25rem; --sf-icon-xl: 1.5rem; }
+.sf-icon-xs { width: var(--sf-icon-xs, 0.75rem); height: var(--sf-icon-xs, 0.75rem); }
+.sf-icon-sm { width: var(--sf-icon-sm, 0.875rem); height: var(--sf-icon-sm, 0.875rem); }
+.sf-icon-md { width: var(--sf-icon-md, 1rem); height: var(--sf-icon-md, 1rem); }
+.sf-icon-lg { width: var(--sf-icon-lg, 1.25rem); height: var(--sf-icon-lg, 1.25rem); }
+.sf-icon-xl { width: var(--sf-icon-xl, 1.5rem); height: var(--sf-icon-xl, 1.5rem); }
+
+/* Icon-only controls on a coarse pointer (a finger): `.sf-icon-button` (Button size icon / icon-sm sets it; other
+ * icon-only controls add it) keeps its VISIBLE size — the 0.11 rule above grew it to 44 px — and gets an invisible
+ * 44 × 44 hit area (::after, centred; the control is positioned: Button is `relative`, an absolute one stays absolute).
+ * Neighbouring hit areas never overlap: an in-flow icon button reserves (44 − its width) / 2 of inline margin on each
+ * side, so its footprint is the same 44 px wide as in 0.11 while the chrome stays compact (and rows no longer grow to
+ * 44 px tall). Absolutely placed ones (in-field adornments, corner buttons) are not moved. The margin weighs (0,0,1)
+ * (`:where(…):is(button, *)`): it beats the preflight's `button { margin: 0 }`, and any margin utility on the button
+ * (`ms-auto`, `-me-2` …) still wins. Fine pointer: unchanged. */
+@media (pointer: coarse) {
+  :where(.sf-theme) .sf-icon-button::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  /* size-N first, then w-N: a Button `size="icon" className="h-7 w-7"` keeps `size-10` in its class list (tailwind-merge),
+     and its rendered width is the w-7 */
+  :where(.sf-theme .sf-icon-button.size-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.size-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.size-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.size-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.size-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.size-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  :where(.sf-theme .sf-icon-button.w-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.w-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.w-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.w-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.w-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.w-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  /* in a table cell, rows are stacked tighter than 44 px: the block direction is reserved too (h-N wins over size-N) */
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-10):is(button, *) { margin-block: 0.125rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-10):is(button, *) { margin-block: 0.125rem; }
 }
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */

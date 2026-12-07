@@ -373,7 +373,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
             {!item.native && where && (
               <Button type="button" size="sm" variant="outline" className="w-full gap-1.5 text-destructive"
                 onClick={() => { edit(removeSection(items, where)); setSelection({ kind: "none" }); }}>
-                <Trash2 className="h-3.5 w-3.5" />{L("fdRemoveSection")}
+                <Trash2 className="size-4" />{L("fdRemoveSection")}
               </Button>
             )}
             {!item.native && <p className="text-[11px] text-muted-foreground">{L("fdRemoveSectionHint")}</p>}
@@ -401,18 +401,18 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               <div className="grid grid-cols-2 gap-2">
                 <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={selection.index <= 1}
                   onClick={() => moveStep(selection.index, selection.index - 1)}>
-                  {isRTL ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}{L("fdMoveStepEarlier")}
+                  {isRTL ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}{L("fdMoveStepEarlier")}
                 </Button>
                 <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={selection.index >= tabs.length - 1}
                   onClick={() => moveStep(selection.index, selection.index + 1)}>
-                  {L("fdMoveStepLater")}{isRTL ? <ArrowLeft className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5" />}
+                  {L("fdMoveStepLater")}{isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
                 </Button>
               </div>
             )}
             {brk && !brk.native && (
               <Button type="button" size="sm" variant="outline" className="w-full gap-1.5 text-destructive"
                 onClick={() => { edit(removeTab(items, selection.index)); setActiveTab(Math.max(0, selection.index - 1)); setSelection({ kind: "none" }); }}>
-                <Trash2 className="h-3.5 w-3.5" />{wizard?.on ? L("fdRemoveStep") : L("fdRemoveTab")}
+                <Trash2 className="size-4" />{wizard?.on ? L("fdRemoveStep") : L("fdRemoveTab")}
               </Button>
             )}
           </div>
@@ -633,8 +633,8 @@ function FieldCard({ field, L, typeLabel, selected, onSelect, onDragStart, onDra
         {field.source && <Badge variant="brand" className="shrink-0">{field.source}</Badge>}
         {movable && (
           <span className="flex flex-col opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveUp")}: ${label}`} onClick={() => onStep(-1)}><ArrowUp className="h-3 w-3" /></Button>
-            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveDown")}: ${label}`} onClick={() => onStep(1)}><ArrowDown className="h-3 w-3" /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveUp")}: ${label}`} onClick={() => onStep(-1)}><ArrowUp className="size-4" /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveDown")}: ${label}`} onClick={() => onStep(1)}><ArrowDown className="size-4" /></Button>
           </span>
         )}
       </div>

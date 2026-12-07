@@ -74,7 +74,7 @@ export function LikeToggle({ liked, defaultLiked = false, onToggle, onError, tit
       onClick={toggle}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
       className={cn(
-        "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors",
+        "sf-icon-button relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors",
         "hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         pending && "opacity-60",
         on ? "text-destructive" : "text-muted-foreground hover:text-foreground",

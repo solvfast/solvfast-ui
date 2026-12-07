@@ -61,7 +61,7 @@ export function Example({ title, code, children, className, center = false }: {
           <span className="text-xs font-medium text-muted-foreground">{title ? tr(title) : ""}</span>
           {code && (
             <Button variant="ghost" size="xs" className="gap-1.5" aria-expanded={show} onClick={() => setShow((s) => !s)}>
-              <Code2 className="h-3.5 w-3.5" /> {show ? tr({ en: "Hide code", ar: "إخفاء الشيفرة" }) : tr({ en: "Show code", ar: "عرض الشيفرة" })}
+              <Code2 className="size-4" /> {show ? tr({ en: "Hide code", ar: "إخفاء الشيفرة" }) : tr({ en: "Show code", ar: "عرض الشيفرة" })}
             </Button>
           )}
         </div>

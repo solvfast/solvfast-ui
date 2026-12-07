@@ -112,10 +112,10 @@ export function FrappeListSettingsDialog({ client, doctype, meta, settings, hasI
                   <span className="flex-1 truncate">{f.label}</span>
                   {i > 0 && (
                     <>
-                      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={i < 2} onClick={() => move(i, -1)} aria-label={`↑ ${f.label}`}><ArrowUp className="h-3.5 w-3.5" /></Button>
-                      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={i === shown.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${f.label}`}><ArrowDown className="h-3.5 w-3.5" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={i < 2} onClick={() => move(i, -1)} aria-label={`↑ ${f.label}`}><ArrowUp className="size-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={i === shown.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${f.label}`}><ArrowDown className="size-4" /></Button>
                       {f.fieldname !== "status_field" && (
-                        <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => setFields((l) => l.filter((x) => x.fieldname !== f.fieldname))} aria-label={t("listSettingsRemoveField").replace("{field}", f.label)}><X className="h-3.5 w-3.5" /></Button>
+                        <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => setFields((l) => l.filter((x) => x.fieldname !== f.fieldname))} aria-label={t("listSettingsRemoveField").replace("{field}", f.label)}><X className="size-4" /></Button>
                       )}
                     </>
                   )}
