@@ -1,6 +1,8 @@
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { frappeKeys, type FrappeDoc, type WorkflowTransition } from "../contract";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { frappeKeys, type FrappeDoc, type MetaBundle, type WorkflowTransition } from "../contract";
+import { isMetaDerivedWorkflow, workflowFromMeta as clientWorkflowFromMeta } from "../client";
+import { META_STALE_MS } from "../hooks/useDoc";
 import { useDocAction } from "../hooks";
 import { useRecordApi, useRecordMeta } from "./data";
 import {
@@ -25,11 +27,17 @@ export interface UseWorkflowOptions {
 /** The workflow definition of a DocType: `client.getWorkflow` when the foundation provides it, else `meta.__workflow_docs`. */
 export function useWorkflowDefinition(doctype: string | undefined, enabled = true) {
   const c = useRecordApi();
+  const qc = useQueryClient();
   const hasGet = typeof c.getWorkflow === "function";
   const metaQ = useRecordMeta(hasGet ? undefined : doctype);
   const direct = useQuery<RecordWorkflow | null, Error>({
     queryKey: doctype ? frappeKeys.workflow(doctype) : ["sf-frappe", "workflow", "none"],
-    queryFn: async () => (await c.getWorkflow(doctype!)) as RecordWorkflow | null,
+    // 0.12.0-record.2: the stock client derives the workflow from the getdoctype meta bundle — read that bundle through
+    // the query cache (the form has just loaded it under the same key) instead of a second getdoctype on a fresh mount.
+    // The answer is the same function over the same bundle; a host's own getWorkflow is still called as before.
+    queryFn: async () => (isMetaDerivedWorkflow(c.getWorkflow)
+      ? clientWorkflowFromMeta((await qc.fetchQuery<MetaBundle>({ queryKey: frappeKeys.metaBundle(doctype!), queryFn: () => c.getMetaBundle(doctype!), staleTime: META_STALE_MS })).meta)
+      : await c.getWorkflow(doctype!)) as RecordWorkflow | null,
     enabled: enabled && !!doctype && hasGet,
     staleTime: 5 * 60_000,
   });

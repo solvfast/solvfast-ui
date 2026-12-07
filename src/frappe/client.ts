@@ -452,9 +452,19 @@ function savedDoc(res: FrappeResponse, fallback: FrappeDoc, method: string): Fra
   return { ...fallback, __queued: 1 };
 }
 
+/** @internal The stock `getWorkflow`s: `workflowFromMeta(getMetaBundle(doctype).meta)` — a caller holding that DocType's
+ *  meta bundle (the query cache) may derive the same answer from it instead of reading getdoctype again. */
+const metaDerivedWorkflow = new WeakSet<object>();
+/** @internal True when `fn` is a stock client's `getWorkflow` (derived from the getdoctype meta bundle). */
+export function isMetaDerivedWorkflow(fn: unknown): boolean {
+  return typeof fn === "function" && metaDerivedWorkflow.has(fn);
+}
+
 /** The 0.4.0 DocumentApi + RecordApi over any transport. */
 export function createDocumentApis(call: FrappeTransport, session: FrappeClientOptions["session"] = defaultSession): DocumentApi & RecordApi & Pick<FrappeApi, "cancelDoc"> {
   const getMetaBundle = async (doctype: string) => toMetaBundle(doctype, await call("frappe.desk.form.load.getdoctype", { doctype }));
+  const getWorkflow = async (doctype: string) => workflowFromMeta((await getMetaBundle(doctype)).meta);
+  metaDerivedWorkflow.add(getWorkflow);
   return {
     getMetaBundle,
     async getDoc(doctype, name) {
@@ -500,9 +510,7 @@ export function createDocumentApis(call: FrappeTransport, session: FrappeClientO
       return { doc: arr<FrappeDoc>(res.docs)[0], message: res.message };
     },
 
-    async getWorkflow(doctype) {
-      return workflowFromMeta((await getMetaBundle(doctype)).meta);
-    },
+    getWorkflow,
     async getWorkflowTransitions(doc) {
       const res = await call("frappe.model.workflow.get_transitions", { doc: json(doc) });
       return arr<WorkflowTransition>(res.message);
