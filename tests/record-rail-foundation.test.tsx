@@ -2,7 +2,6 @@
  * 0.12.0 (P1 record foundation) — the core rail's hidden set (`useRecordRailHidden`, RecordRail `hidden`) and the
  * section composition (`composeRecordSections`), Frappe-free.
  */
-import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
