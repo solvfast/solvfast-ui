@@ -705,11 +705,16 @@ export function composeRecordSections(base: readonly RecordRailSectionDef[], opt
     const { after: _after, ...own } = e;
     return own;
   });
+  const placed = new Map<string, number>(); // sections already put after an anchor: the next goes after them (given order)
   for (const e of extra) {
     if (base.some((s) => s.id === e.id)) continue;
     const { after, ...own } = e;
     const at = after ? list.findIndex((s) => s.id === after) : -1;
-    if (at >= 0) list.splice(at + 1, 0, own); else list.push(own);
+    if (at >= 0) {
+      const n = placed.get(after!) ?? 0;
+      list.splice(at + 1 + n, 0, own);
+      placed.set(after!, n + 1);
+    } else list.push(own);
   }
   if (opts.include) { const keep = new Set(opts.include); list = list.filter((s) => keep.has(s.id)); }
   if (opts.exclude) { const drop = new Set(opts.exclude); list = list.filter((s) => !drop.has(s.id)); }
