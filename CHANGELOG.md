@@ -6,6 +6,22 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## [Unreleased]
 
+## 0.12.0-dev.3 — Apply Assignment Rule on the host's method; Sayr's "Apply Assignment Profile"
+
+- `FrappeBulkOptions.assignmentRuleMethod`: the whitelisted method the selection's Apply Assignment Rule calls instead of
+  Frappe's `assignment_rule.bulk_apply`, with the same `{ doctype, docnames }`. The outcome line stays "N requested" (a
+  record the method left alone is neither a success nor a failure; the method says what it did in its own message);
+  `failed` (names) in its answer reach `onDone`, and `queued: true` says it runs in the background.
+  `bulkApplyAssignmentRule(client, doctype, names, method?)` takes the method too. Default unchanged (Frappe's).
+- `FrappeProvider bulkDefaults`: options every list's selection Actions below start from (`FrappeListView`,
+  `FrappeReportView`, `FrappeBulkActions`); the list's own `bulk` wins key by key, `labels` and `rights` entry by entry.
+  It never turns the Actions on for a list that has them off. Inherited from an outer provider.
+- `@solvfast/ui/sayr`: `SAYR_BULK_DEFAULTS` (pass as `bulkDefaults` on a Sayr site) — Apply Assignment Rule becomes
+  "Apply Assignment Profile" / «تطبيق ملف الإسناد» on `SAYR_ASSIGNMENT_METHOD`
+  (`sear_product.apis.assignment_profile.assignment_profile.apply_assignment_profiles`), offered with `write`. Sayr runs
+  each record through the assignment profile deployed on its own type, oldest first, and leaves a type without one alone;
+  Frappe's own rules never run.
+
 ## 0.12.0-dev.2 — print dropdowns readable over the preview
 
 - `PrintView`, `PrintViewDialog` and `PrintDocumentsDialog`: their dropdowns (Print Format, Letter Head, Page Size,

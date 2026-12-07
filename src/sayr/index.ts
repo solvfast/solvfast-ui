@@ -26,3 +26,5 @@ export type { TreeStep } from "./recordPage";
 export { SlaStateBadge, SlaCountdown, PlaybookChecklist, slaRemainingText } from "./presentational";
 export type { SlaStateBadgeProps, SlaCountdownProps, PlaybookChecklistProps, SlaClockStatus } from "./presentational";
 export type { SlaTargetClock } from "./recordPage";
+// 0.12.0-dev.3 — Apply Assignment Profile: Sayr's bulk assignment for every list below a FrappeProvider
+export { SAYR_ASSIGNMENT_METHOD, SAYR_BULK_DEFAULTS } from "./bulk";
