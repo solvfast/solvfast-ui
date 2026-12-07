@@ -840,17 +840,17 @@ describe("RP.store.sla — a hidden SLA card stays hidden after visiting a recor
 });
 
 describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
-  it("RP.calls.1 on mount: exactly the requests of 0.12.0-dev.2's page (measured at ea643c2) — no workflow / transition call added", async () => {
+  it("RP.calls.1 on mount: the requests of 0.12.0-dev.2's page (measured at ea643c2) minus its duplicate getdoctype — no workflow / transition call added", async () => {
     const calls: string[] = [];
     const { container } = mount(PAGE(), "en", calls);
     await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
     await waitFor(() => expect(container.querySelector("[data-rail-footer]")).toBeTruthy());
     await new Promise((r) => setTimeout(r, 300));
     const methods = lastTransport!.store.calls.map((c) => c.method).sort();
-    // ea643c2 made the same five: getdoctype twice (the meta's second read is the form's own, unchanged), getdoc,
-    // get_docinfo and record_page once each
+    // ea643c2 made five: getdoctype twice (the second was the workflow definition's own meta read), getdoc, get_docinfo
+    // and record_page once each. 0.12.0-record.2: the definition reads the cached meta — one getdoctype, four requests.
     expect(methods).toEqual([
-      "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype", "frappe.desk.form.load.getdoctype",
+      "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
       RECORD_PAGE_METHOD,
     ].sort());
   });
