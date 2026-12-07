@@ -670,3 +670,19 @@ describe("FRP.r3.image — header image Change / Remove (FV-145)", () => {
     expect(document.querySelector("[data-header-image-menu]")).toBeNull();
   });
 });
+
+describe("FRP.r3.print — the record's Print opens the DS print flow on the simulator (K)", () => {
+  it("Ctrl+P / ⋯ Print: the print dialog (format, letterhead, server preview), not the browser's print", async () => {
+    const r = mount();
+    await ready();
+    const printed: unknown[] = [];
+    const prev = window.print;
+    window.print = () => { printed.push(1); };
+    try {
+      fireEvent.keyDown(document, { key: "p", ctrlKey: true });
+      await waitFor(() => expect(r.calls("frappe.www.printview.get_html_and_style").length).toBeGreaterThan(0), { timeout: 5000 });
+      expect(document.querySelector("[role='dialog']")).toBeTruthy();
+      expect(printed).toHaveLength(0);
+    } finally { window.print = prev; }
+  });
+});
