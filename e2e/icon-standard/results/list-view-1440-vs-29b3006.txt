@@ -1,0 +1,61 @@
+# List View at 1440 (fine pointer): 29b3006 (0.12.0-dev.3) vs this branch — 0.12.0-record.2
+# targets: ref-list, list-view, frappe-list-view, frappe-list, p35-list, the ref-list ⋯ menu × en / ar × light / dark
+
+## control: 29b3006 vs 29b3006 (two captures)
+24 images: 24 identical, 0 differ only inside masks, 0 differ; missing pairs: []
+
+## pixels: 29b3006 vs this branch (delta > 2/255 counts)
+DIFF frappe-list-ar-dark.png 232 px outside masks (total 232) bbox (902, 0, 1087, 266)
+SAME frappe-list-ar-light.png
+DIFF frappe-list-en-dark.png 865 px outside masks (total 865) bbox (747, 0, 1086, 265)
+SAME frappe-list-en-light.png
+SAME frappe-list-view-ar-dark.png
+SAME frappe-list-view-ar-light.png
+DIFF frappe-list-view-en-dark.png 698 px outside masks (total 698) bbox (747, 0, 1086, 714)
+SAME frappe-list-view-en-light.png
+DIFF list-view-ar-dark.png 16219 px outside masks (total 16219) bbox (30, 49, 1088, 1300)
+SAME list-view-ar-light.png
+DIFF list-view-en-dark.png 130640 px outside masks (total 130640) bbox (0, 0, 1088, 1319)
+SAME list-view-en-light.png
+DIFF p35-list-ar-dark.png 105 px outside masks (total 105) bbox (1009, 3, 1088, 238)
+SAME p35-list-ar-light.png
+DIFF p35-list-en-dark.png 716 px outside masks (total 716) bbox (52, 0, 1085, 1595)
+SAME p35-list-en-light.png
+DIFF ref-list-ar-dark.png 673 px outside masks (total 673) bbox (235, 3537, 516, 4876)
+DIFF ref-list-ar-light.png 1 px outside masks (total 1) bbox (1085, 3337, 1086, 3338)
+DIFF ref-list-en-dark.png 2228 px outside masks (total 2228) bbox (0, 3251, 1069, 5814)
+DIFF ref-list-en-light.png 8 px outside masks (total 8) bbox (514, 5804, 1069, 5814)
+DIFF ref-list-menu-ar-dark.png 535 px outside masks (total 535) bbox (906, 25, 1014, 47)
+DIFF ref-list-menu-ar-light.png 548 px outside masks (total 548) bbox (906, 25, 1014, 47)
+DIFF ref-list-menu-en-dark.png 877 px outside masks (total 877) bbox (353, 25, 534, 47)
+DIFF ref-list-menu-en-light.png 886 px outside masks (total 886) bbox (353, 25, 534, 47)
+
+24 images: 9 identical, 0 differ only inside masks, 15 differ; missing pairs: []
+
+max delta outside the ref-list-menu shots: 5/255, no pixel above 8/255 (ref-list-menu: the Showcase's version badge, 0.12.0-dev.3 vs 0.12.0-record.x)
+with --flat-bg (no body gradients): the same counts
+
+## elements: box relative to the section + 18 computed style properties, DOM order (probes/style-diff.mjs --ignore-class)
+ref-list en dark: 1192 / 1192 elements, 0 differ
+list-view en dark: 272 / 272 elements, 0 differ
+frappe-list-view en dark: 669 / 669 elements, 0 differ
+frappe-list en dark: 804 / 804 elements, 0 differ
+p35-list en dark: 924 / 924 elements, 0 differ
+ref-list ar dark: 1192 / 1192 elements, 0 differ
+list-view ar dark: 272 / 272 elements, 0 differ
+frappe-list-view ar dark: 669 / 669 elements, 0 differ
+frappe-list ar dark: 804 / 804 elements, 0 differ
+p35-list ar dark: 924 / 924 elements, 0 differ
+ref-list en light: 1192 / 1192 elements, 0 differ
+list-view en light: 272 / 272 elements, 0 differ
+frappe-list-view en light: 669 / 669 elements, 0 differ
+frappe-list en light: 804 / 804 elements, 0 differ
+p35-list en light: 924 / 924 elements, 0 differ
+ref-list ar light: 1192 / 1192 elements, 0 differ
+list-view ar light: 272 / 272 elements, 0 differ
+frappe-list-view ar light: 669 / 669 elements, 0 differ
+frappe-list ar light: 804 / 804 elements, 0 differ
+p35-list ar light: 924 / 924 elements, 0 differ
+
+With class names compared too, the only differences are P0's render-identical respellings (h-3.5 w-3.5 → size-4 inside Buttons, the same 16 × 16 box).
+Conclusion: no List View component renders differently; the sub-perceptible deltas come from the page around the sections (the Showcase content above them changed height: #list-view at 6108 → 6144 px, page 10811 → 11131 px).

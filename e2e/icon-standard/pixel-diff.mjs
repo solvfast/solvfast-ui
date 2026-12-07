@@ -1,7 +1,7 @@
 // Desktop pixel identity (fine pointer, 1440 × 900, no touch): screenshots of Showcase sections in two builds, compared
 // pixel by pixel (e2e/compare.py semantics: any channel delta counts; > 2/255 is "visible").
 //   node e2e/icon-standard/pixel-diff.mjs --a http://127.0.0.1:5190/base/ --b http://127.0.0.1:5190/cur/ \
-//        --out e2e/icon-standard/shots [--combos en-light,en-dark,ar-light] [--only id,id] [--jobs 3]
+//        --out e2e/icon-standard/shots [--combos en-light,en-dark,ar-light] [--only id,id] [--jobs 3] [--flat-bg]
 // Then: python3 e2e/icon-standard/compare-shots.py <out>/a <out>/b <out>/diff > results/pixel-diff.txt
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +10,7 @@ import { arg, launch, openTarget, pool } from "./common.mjs";
 const A = arg("a"), B = arg("b"), OUT = arg("out");
 const COMBOS = arg("combos", "en-light,en-dark,ar-light,ar-dark").split(",").map((c) => c.split("-"));
 const ONLY = arg("only", "") ? new Set(arg("only").split(",")) : null;
+const FLAT = process.argv.includes("--flat-bg");
 export const SECTIONS = [
   { id: "app-shell-demo", route: "#/demo/app-shell" },
   { id: "app-shell" }, { id: "shell-parts" }, { id: "navigation-menu" }, { id: "breadcrumb" }, { id: "pagination" },
@@ -36,6 +37,9 @@ for (const t of SECTIONS) {
     try {
       const { ctx, page } = await openTarget(browser, base, t, { width: 1440, height: 900, touch: false, lang, theme });
       try {
+        // --flat-bg: without the body's page-relative gradients, so a section that moved on the page (content above it
+        // changed) is compared on its own pixels (0.12.0-record.2 List View check)
+        if (FLAT) await page.addStyleTag({ content: "html,body{background-image:none!important}" });
         await page.mouse.move(0, 899); // no hover state
         await page.waitForTimeout(300);
         if (t.route || t.viewport) await page.screenshot({ path: file });
