@@ -210,9 +210,18 @@ export async function bulkClearAssignment(client: FrappeClient, doctype: string,
  * names are enqueued one job per document (`assignment_rule.py:231-245`, `background = len(docnames) > 5`); the answer is
  * empty either way, and a DocType without an enabled rule is a silent no-op (`apply :283-296`). No permission check.
  */
-export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: string, names: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply", { doctype, docnames: json(names) });
-  return { failed: [], queued: names.length > 5, silent: true };
+export const ASSIGNMENT_RULE_METHOD = "frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply";
+/**
+ * `method`: 0.12.0-dev.3 — an app's whitelisted method with the same arguments (`doctype`, `docnames`), e.g. Sayr's
+ * `SAYR_ASSIGNMENT_METHOD`. The outcome stays `silent` ("N requested"): a record the method left alone is neither a
+ * success nor a failure, and the method says what it did in its own message. `failed` (names) in its answer reach
+ * `onDone`; `queued: true` says it runs in the background.
+ */
+export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: string, names: string[], method: string = ASSIGNMENT_RULE_METHOD): Promise<BulkOutcome> {
+  const res = await client.call(method, { doctype, docnames: json(names) });
+  const answer = (res as { message?: unknown } | undefined)?.message as { failed?: unknown; queued?: unknown } | null | undefined;
+  if (method === ASSIGNMENT_RULE_METHOD) return { failed: [], queued: names.length > 5, silent: true };
+  return { failed: Array.isArray(answer?.failed) ? answer.failed.map(String) : [], queued: answer?.queued === true, silent: true };
 }
 
 /**

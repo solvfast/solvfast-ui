@@ -8,6 +8,7 @@
  * endpoint): the session user and roles (permissions), a translation dictionary (labels), the formatting settings
  * (dates, numbers, currency, time zones) — and the host that shows server messages (msgprint semantics).
  */
+import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import * as React from "react";
 import { useLocale } from "../theme/ThemeProvider";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
@@ -57,6 +58,8 @@ export interface FrappeSettings {
   /** 0.11.0 (unified with dev.15/16): how controls the user is KNOWN not to be allowed to use are shown — see
    *  `FrappeProvider deniedControls`. Resolved: this provider's, else an outer provider's, else "disable". */
   deniedControls?: DeniedControls;
+  /** 0.12.0-dev.3: `FrappeProvider bulkDefaults` (this provider's, else an outer provider's). */
+  bulkDefaults?: FrappeBulkOptions;
 }
 /** `"disable"`: shown disabled with the reason (dev.15/16, the default). `"hide"`: not rendered (0.11.0 final acceptance). */
 export type DeniedControls = "disable" | "hide";
@@ -156,6 +159,13 @@ export interface FrappeProviderProps {
    * provider's, else "disable".
    */
   deniedControls?: DeniedControls;
+  /**
+   * 0.12.0-dev.3: options every list's selection Actions below start from (`FrappeListView` / `FrappeReportView` `bulk`,
+   * `FrappeBulkActions`) — the list's own `bulk` wins key by key (`labels` and `rights` entry by entry). It never turns
+   * the Actions on for a list that has them off. E.g. `SAYR_BULK_DEFAULTS` (`@solvfast/ui/sayr`): Apply Assignment Rule
+   * becomes Sayr's "Apply Assignment Profile". Default: an outer provider's.
+   */
+  bulkDefaults?: FrappeBulkOptions;
   /** 0.11.0-rc.4 (DSGAPS R-L3): business names of DocTypes for error states below (`FrappeDoctypeNames`) — explicit
    *  `doctypeLabels` (internal → shown) and/or `doctypeNames` shown by their translation. Set once per app. */
   doctypeLabels?: Readonly<Record<string, string>>;
@@ -203,7 +213,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -234,8 +244,9 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
       ...((developerMode ?? outer.developerMode) ? { developerMode: true } : {}),
       ...((realtime ?? outer.realtime) ? { realtime: realtime ?? outer.realtime } : {}),
       ...((deniedControls ?? outer.deniedControls) ? { deniedControls: deniedControls ?? outer.deniedControls } : {}),
+      ...((bulkDefaults ?? outer.bulkDefaults) ? { bulkDefaults: bulkDefaults ?? outer.bulkDefaults } : {}),
     }),
-    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls],
+    [session, translations, translatedDoctypes, formatContext, boot, outer, userDefaults, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults],
   );
   // Run 1 A-61: a global session-expiry handler over the active query client (queries and mutations), once per burst
   const activeQc = own ?? existing;

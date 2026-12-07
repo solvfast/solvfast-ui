@@ -97,6 +97,10 @@ export interface FrappeBulkOptions {
   /** 0.11.0-rc.3 (D-B1): the whitelisted method bulk Add Tags calls instead of `frappe.desk.doctype.tag.tag.add_tags`
    *  (same `{ tags, dt, docs }` arguments) — e.g. the app's permission-checked wrapper. */
   tagsMethod?: string;
+  /** 0.12.0-dev.3: the whitelisted method Apply Assignment Rule calls instead of Frappe's `assignment_rule.bulk_apply`
+   *  (same `{ doctype, docnames }` arguments) — e.g. Sayr's assignment profiles (`SAYR_BULK_DEFAULTS` in
+   *  `@solvfast/ui/sayr`). Rename the entry with `labels.assignment_rule`. */
+  assignmentRuleMethod?: string;
   /**
    * 0.11.0-rc.3 (host veto per row, e.g. Sayr lifecycle restrictions): asked for every checked document before an action
    * runs (every kind but Export). Return a reason (string) or `true` to leave that document out; `false` / `null` /
@@ -171,12 +175,23 @@ export interface FrappeBulkActionsProps<T> {
  * `selectionMode="header"` renders `actions` in its Actions menu; `FrappeBulkActions` renders the same as bar buttons.
  * `keys` are Frappe DOCUMENT NAMES (sent to the server), not the list's UI row keys.
  */
-export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
+/** 0.12.0-dev.3: a list's `bulk` over the provider's `bulkDefaults`: key by key, `labels` and `rights` entry by entry. */
+export function withBulkDefaults(defaults: FrappeBulkOptions | undefined, own: FrappeBulkOptions): FrappeBulkOptions {
+  if (!defaults) return own;
+  return {
+    ...defaults, ...own,
+    ...((defaults.labels || own.labels) ? { labels: { ...defaults.labels, ...own.labels } } : {}),
+    ...((defaults.rights || own.rights) ? { rights: { ...defaults.rights, ...own.rights } } : {}),
+  };
+}
+
+export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options: ownOptions, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
   const { t, language } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
-  const { session } = useFrappeSettings();
+  const { session, bulkDefaults } = useFrappeSettings();
+  const options = React.useMemo(() => withBulkDefaults(bulkDefaults, ownOptions), [bulkDefaults, ownOptions]);
   const api = React.useMemo(() => withFrappeApi(client), [client]);
   // rc.2: the host may narrow the fields bulk Edit offers
   const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),
@@ -363,7 +378,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     else if (k === "export") onExport?.();
     else if (k === "print") startPrint();
     // Apply Assignment Rule runs without a confirmation in Desk (list_view.js:1929-1942)
-    else if (k === "assignment_rule") void run(k, (ns) => bulkApplyAssignmentRule(client, doctype, ns));
+    else if (k === "assignment_rule") void run(k, (ns) => bulkApplyAssignmentRule(client, doctype, ns, options.assignmentRuleMethod));
     else if (k === "assign") setAssigning(true);
     else if (k !== "workflow") { fulfilled.current = false; setAsking(k); }
   };
