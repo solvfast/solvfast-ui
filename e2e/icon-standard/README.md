@@ -131,9 +131,9 @@ The touch hook needs no change in these files: their icon buttons are `size="ico
 - `probes/chrome-heights.mjs` → `results/chrome-heights-390.tsv`: at 390 touch, en + ar, the app top bar (72), the
   `[data-sf-header]` rows (44 / 56 / 60), the phone bottom nav (390 × 64) and the sticky bars are **unchanged**. Only
   the record Details-sheet openers changed, from 44 to 32 px visible (hooked icon-sm, 44 px hit area).
-- `e2e/responsive-matrix.mjs --widths 390,768 --themes light --langs en,ar --no-routes`: **288 rows, 0 failing** on the
-  after build (`results/responsive-matrix-after.log`; 14 warning-only small-text rows). The baseline run was not
-  completed (nothing to compare against 0 failures). It checks overflow,
+- `e2e/responsive-matrix.mjs --widths 390,768 --themes light --langs en,ar --no-routes`: **288 rows, 0 failing, in both
+  the baseline and the after build** (`results/responsive-matrix-390-768-{baseline,after}.log`; 14 warning-only
+  small-text rows in each). It checks overflow,
   clipping, one-line headers, ≥ 44 targets (`::after` counted), overlays, and the calendar and date-time fields.
   Calendar day cells (`variant="text" size="icon"`) get no hook: the hook comes from a compound variant that excludes
   `text`.
