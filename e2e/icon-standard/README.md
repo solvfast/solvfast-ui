@@ -131,5 +131,10 @@ The touch hook needs no change in these files: their icon buttons are `size="ico
 - `probes/chrome-heights.mjs` → `results/chrome-heights-390.tsv`: at 390 touch, en + ar, the app top bar (72), the
   `[data-sf-header]` rows (44 / 56 / 60), the phone bottom nav (390 × 64) and the sticky bars are **unchanged**. Only
   the record Details-sheet openers changed, from 44 to 32 px visible (hooked icon-sm, 44 px hit area).
-- `e2e/responsive-matrix.mjs --widths 390,768 --themes light --langs en,ar --no-routes` on the after build →
-  `results/responsive-matrix-after.log`.
+- `e2e/responsive-matrix.mjs --widths 390,768 --themes light --langs en,ar --no-routes`: **288 rows, 0 failing, in both
+  the baseline and the after build** (`results/responsive-matrix-390-768-{baseline,after}.log`). It checks overflow,
+  clipping, one-line headers, ≥ 44 targets (`::after` counted), overlays, and the calendar and date-time fields.
+  Calendar day cells (`variant="text" size="icon"`) get no hook: the hook comes from a compound variant that excludes
+  `text`.
+- `touch-sweep.mjs` still exits 1, on the 50 controls above: 45 type-config controls that also fail in the baseline,
+  and 5 DataGrid corners whose same point is also clipped in the baseline.
