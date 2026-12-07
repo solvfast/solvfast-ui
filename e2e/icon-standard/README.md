@@ -62,7 +62,9 @@ from a folder that links `base/`, `cur/`, `head0/` (ea643c2 rebuilt here) and `f
 
 See `results/touch-summary.md` for the full table, and `touch-sweep-{baseline,after}.{json,log}` for every control.
 
-- **Glyphs are unchanged** (`results/glyphs-390-touch.log`, `results/glyphs-768-touch.log`), except in the protected files.
+- **Glyphs are unchanged**: `results/glyphs-{390,768}-touch.log` (base vs after) differ only at protected-file icons (and, at
+  768, header-fact glyphs that reflow beside the protected quick-action pills). Against the `fixed/` build,
+  `glyphs-{390,768}-touch-with-protected-fixes.log` report **0 differences**.
 - **Visible icon-only buttons** were 44 × 44 everywhere in the baseline. Now they are:
 
   | control | visible size |
@@ -96,3 +98,22 @@ The sweep makes these exceptions:
 - **Not counted as "another target"**: an ancestor of the control (a clickable row) and a box that wholly contains it (a field holding its adornment).
 - **CORNER (reported, not failed)**: a rounded control whose own box is its hit area. Chromium honours `border-radius` in hit testing, so its corners miss.
 - **Viewport-edge clamps**: allowed.
+
+## Icon fixes the protected files need (not applied here)
+
+Each is `old → new`; the glyph rendered 16 px before 0.12 and renders 16 px again after the change. The list is
+`results/protected-icon-fixes.json` (static scan) plus RecordRail 130–131 (a class passed as a string argument, found by
+the rendered glyph diff):
+
+- src/frappe/form/FrappeFormView.tsx:1047, :1053, :1144 — `<Pencil className="h-3.5 w-3.5">` → `size-4`
+- src/record/RecordPage.tsx:163 (RecordQuickAction), :209 (RecordQuickActionMenu split) — `<Icon className="h-3.5 w-3.5">` → `size-4`
+- src/record/RecordPage.tsx:200 — `<Chevron className="h-3.5 w-3.5">` → `size-4`; :211 — `<Chevron className="h-3 w-3 opacity-60">` → `size-4 opacity-60`
+- src/record/RecordRail.tsx:130, :131 — `iconButton(…, "h-3.5 w-3.5")` → `"size-4"` (Change / Clear)
+- src/record/RecordRail.tsx:235 — `<Icon className="h-3.5 w-3.5">` → `size-4` (Customize sections)
+- src/record/RecordRail.tsx:356 — `<Pencil className="h-3 w-3">` → `size-4` (TeamChange)
+- src/sayr/SayrTypeFinder.tsx:89 `<Undo2>`, :91 `<RotateCcw>` — `h-3.5 w-3.5` → `size-4`
+- src/sayr/rail.tsx:91 — `<Settings2 className="h-3.5 w-3.5">` → `size-4`
+- src/frappe/record/FrappeFormSidebar.tsx — none.
+
+The touch hook needs no change in these files: their icon buttons are `size="icon"` / `"icon-sm"` Buttons and get
+`sf-icon-button` from the cva (RecordRail section headers `h-7 w-7`: 28 px visible, 44 px hit, 8 px inline reserve).
