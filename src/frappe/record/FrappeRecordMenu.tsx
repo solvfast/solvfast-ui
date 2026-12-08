@@ -78,6 +78,9 @@ export interface FrappeRecordMenuProps {
   printProps?: Partial<Pick<FrappeFormPrintProps, "pdf" | "dir" | "baseUrl">>;
   /** Passed to the built-in e-mail composer. */
   emailProps?: Partial<Pick<FrappeEmailComposerProps, "templates" | "searchRecipients" | "initial" | "onSent" | "preview">>;
+  /** 0.12.0-record.4: the user's rights are not known (a record page's fail-closed rights): entries that need a right
+   *  the menu cannot confirm — also Remind Me (a reminder of one's own, which Frappe allows with read) — are left out. */
+  rightsUnknown?: boolean;
   /** After a reminder was created. */
   onReminderCreated?: (r: { remindAt: string; name?: string }) => void;
   /** Run 1 (C-81…C-84, Desk form.js:166-171, 1286-1295, toolbar.js:412-471): bind the menu's shortcuts — Ctrl/⌘+P Print,
@@ -136,7 +139,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   const entries = formMenuItems({
     meta, doc, can, dirty, printSettings, roles, exclude, known,
     undo: props.undo ? { canUndo: props.undo.canUndo, canRedo: props.undo.canRedo } : undefined,
-    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew, customize: !props.menuTargets || !!customizeTarget },
+    has: { links: !!props.onShowConnections, duplicate: !!props.onDuplicate, reload: !!props.onReload, new: !!props.onNew, customize: !props.menuTargets || !!customizeTarget, ...(props.rightsUnknown ? { remind: false } : {}) },
   });
 
   const titleValue = meta.title_field ? doc[meta.title_field] : undefined;

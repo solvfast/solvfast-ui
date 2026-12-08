@@ -190,7 +190,8 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         <RecordRailCard cardId="assignment" icon={ShieldCheck} title={label("assignment", t("rpAssignment"))}>
           {user ? (
             <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={docinfo} user={user} userFullName={session?.fullName}
-              canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={changed("assignment")} {...assignProps} />
+              canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={changed("assignment")} {...assignProps}
+              readOnly={locked || !!assignProps?.readOnly} />
           ) : null}
         </RecordRailCard>
       ),

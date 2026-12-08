@@ -220,7 +220,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   const menuSlot = menuOpts ? (ctx: FrappeFormMenuContext) => {
     const { onOpened: _o, ...opts } = menuOpts;
     return (
-      <FrappeRecordMenu shortcuts={rest.hotkeys !== false} {...(requireKnownRoles && !rolesKnown ? { permissions } : {})} {...opts} onRenamed={opts.onRenamed ?? onRenamed} bundle={bundle} doc={ctx.doc} docinfo={docinfo} dirty={ctx.dirty}
+      <FrappeRecordMenu shortcuts={rest.hotkeys !== false} {...(requireKnownRoles && !rolesKnown ? { permissions, rightsUnknown: true } : {})} {...opts} onRenamed={opts.onRenamed ?? onRenamed} bundle={bundle} doc={ctx.doc} docinfo={docinfo} dirty={ctx.dirty}
         onDuplicate={opts.onDuplicate ?? ((copy) => openLocal(copy, "duplicate"))}
         onNew={opts.onNew ?? (() => openLocal(newDoc(bundle, { user: session?.user, userFullname: session?.fullName, userDefaults, ...newDocDefaults }), "new"))}
         onReload={ctx.reload}

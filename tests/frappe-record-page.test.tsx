@@ -906,4 +906,34 @@ describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, 
     await waitFor(() => expect(card("assignment")).toBeTruthy());
     expect(screen.getByRole("button", { name: "Customize sections" })).toBeTruthy();
   });
+
+  const seedOwnTodo = (user: string) => (raw: ReturnType<typeof createFixtureTransport>) => {
+    raw.store.todos.set("TD-own", { doctype: "ToDo", name: "TD-own", allocated_to: user, reference_type: "Ticket", reference_name: "TCK-1", status: "Open", description: "Mine", owner: "Administrator", creation: T, modified: T });
+  };
+  const assignCard = () => card("assignment") as HTMLElement | null;
+  it("FRP.r4.12 (E10) own assignment: Done / Remove with known rights; read-only (no Add / Done / Remove) while rights are unknown or sections.readOnly", async () => {
+    mountSayr({ seed: seedOwnTodo("omar@x.test"), session: { user: "omar@x.test", roles: ["System Manager"] } });
+    await waitFor(() => expect(assignCard()?.querySelector("[aria-label^='Remove']")).toBeTruthy());
+    cleanup();
+    mountSayr({ seed: seedOwnTodo("omar@x.test"), session: { user: "omar@x.test" } });
+    await waitFor(() => expect(assignCard()?.textContent).toContain("omar"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(assignCard()!.querySelectorAll("button").length).toBe(0);
+    cleanup();
+    mountSayr({ seed: seedOwnTodo("omar@x.test"), session: { user: "omar@x.test", roles: ["System Manager"] }, props: { sections: { readOnly: true } } });
+    await waitFor(() => expect(assignCard()?.textContent).toContain("omar"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(assignCard()!.querySelectorAll("button").length).toBe(0);
+  });
+
+  it("FRP.r4.13 ⋯ Remind Me: offered with known rights, left out while rights are unknown", async () => {
+    mountSayr();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).some((m) => (m.textContent ?? "").includes("Remind Me"))).toBe(true);
+    cleanup();
+    mountSayr({ session: { user: "someone@x.test" } });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    const items = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+    expect(items.some((x) => x.includes("Remind Me"))).toBe(false);
+  });
 });

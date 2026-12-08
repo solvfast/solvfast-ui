@@ -94,6 +94,15 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Showcase: the record demos let the phone toolbar stick while the page scrolls (`Example sticky`) and no longer pad
   around the record frame.
 
+### Record: assignment and Remind Me under unknown rights (post-merge fix)
+
+- `FrappeAssignTo readOnly` (new, additive): the list only — no Add, no Done, no Remove (E10). FrappeRecordPage sets it
+  while the rights are unknown (`requireKnownRoles`) or with `sections.readOnly`; SayrRecordPage while the rights are
+  unknown. Known rights keep Frappe's rules (assign needs read; Done / Remove on your own assignment, Remove also with
+  write).
+- The record ⋯ leaves out Remind Me while the rights are unknown (`FrappeRecordMenu rightsUnknown`, new; FrappeForm sets
+  it with `requireKnownRoles`): Frappe allows it with read, which is not known either.
+
 ## 0.12.0-record.3 — complete experience by default (local RC, not published)
 
 ### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)

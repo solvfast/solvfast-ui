@@ -342,7 +342,7 @@ export function SayrRecordPage({
   const cards: Record<string, React.ReactNode> = {
     assignment: card("assignment", ShieldCheck, t("rpAssignment"), doc && session?.user ? (
       <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
-        canWrite={canWrite} canAssign={permissions.known ? undefined : false} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
+        canWrite={canWrite} canAssign={permissions.known ? undefined : false} readOnly={!permissions.known} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
     ) : <Skeleton className="h-8" />),
     // 0.12.0-record.3 (A): SLA and Playbook only where Sayr deployed them (no placeholder card; `railPlaceholders` keeps
     // record.2's); they appear once record_page answered

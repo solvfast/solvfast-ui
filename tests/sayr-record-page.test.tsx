@@ -879,11 +879,13 @@ describe("RP.r3 — 0.12.0-record.3 defaults: complete rail, no placeholder card
 });
 
 describe("RP.r4 — 0.12.0-record.4: toolbar Actions and unknown rights on SayrRecordPage", () => {
-  const mountAs = (session: { user: string; roles?: string[] }) => {
+  const mountAs = (session: { user: string; roles?: string[] }, seedTodo = false) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = site(PAGE(), []);
+    if (seedTodo) lastTransport!.store.todos.set("TD-own", { doctype: "ToDo", name: "TD-own", allocated_to: session.user, reference_type: "Ticket Bug", reference_name: "TKT-00008", status: "Open", description: "Mine", owner: "Administrator", creation: "2026-11-10 09:00:00.000000", modified: "2026-11-10 09:00:00.000000" });
     return render(
       <QueryClientProvider client={qc}>
-        <FrappeProvider client={site(PAGE(), [])} queryClient={qc} session={session}>
+        <FrappeProvider client={client} queryClient={qc} session={session}>
           <ThemeProvider defaultLanguage="en" storageKeys={null}>
             <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} />
           </ThemeProvider>
@@ -907,5 +909,17 @@ describe("RP.r4 — 0.12.0-record.4: toolbar Actions and unknown rights on SayrR
     await new Promise((r) => setTimeout(r, 50));
     expect(within(container.querySelector("[data-record-toolbar]") as HTMLElement).queryByRole("button", { name: /Actions/ })).toBeNull();
     expect(container.querySelector("[data-rail-card='lifecycle']")?.textContent).not.toContain("Start Work");
+  });
+  it("RP.r4.3 (E10) the assignee's own assignment: Done / Remove with known rights; none while rights are unknown", async () => {
+    const known = mountAs({ user: "omar@x.test", roles: ["System Manager"] }, true);
+    const card = () => known.container.querySelector("[data-rail-card='assignment']") as HTMLElement | null;
+    await waitFor(() => expect(card()?.querySelector("[aria-label^='Remove']")).toBeTruthy());
+    cleanup();
+    const unknown = mountAs({ user: "omar@x.test" }, true);
+    const card2 = () => unknown.container.querySelector("[data-rail-card='assignment']") as HTMLElement | null;
+    await waitFor(() => expect(card2()?.textContent).toContain("omar"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(card2()!.querySelectorAll("li button").length).toBe(0);
+    expect(card2()!.querySelector("[aria-label^='Remove'], [aria-label*='Done']")).toBeNull();
   });
 });
