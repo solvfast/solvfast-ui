@@ -8,6 +8,7 @@ import { QueryClientContext, useQueryClient, type InfiniteData } from "@tanstack
 import { ListView, type ListViewProps } from "../list/ListView";
 import type { ListLikeConfig } from "../list/parts/ListTable";
 import type { FrappeFilter } from "./query";
+import { reportviewGet } from "./list/reportview";
 import { FrappeProvider } from "./FrappeProvider";
 import { useFrappeClient } from "./FrappeProvider";
 import { useLocale } from "../theme/ThemeProvider";
@@ -338,6 +339,18 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const [reportExporting, setReportExporting] = React.useState(false);
   // record.3: the ⋯ Print (the list printout) and the visible columns it prints (the user's column choice)
   const [printingList, setPrintingList] = React.useState(false);
+  // record.4 list print scope: rows read beyond the page, and the full names of their users (reportview's user_info)
+  const printUsers = React.useRef<Record<string, string>>({});
+  const loadPrintRows = (names?: string[]) => async (limit: number): Promise<T[]> => {
+    const req = f.request;
+    if (!req) return [];
+    const res = await reportviewGet<T>(c, doctype, {
+      fields: req.fields, order_by: req.order_by, limit_start: 0, limit_page_length: limit, withCommentCount: false, group_by: req.group_by,
+      ...(names ? { filters: [[doctype, "name", "in", names]] as FrappeFilter[] } : { filters: req.filters, or_filters: req.or_filters }),
+    });
+    for (const [id, u] of Object.entries(res.userInfo ?? {})) if (u?.fullname) printUsers.current[id] = String(u.fullname);
+    return res.rows;
+  };
   const [visibleColumnKeys, setVisibleColumnKeys] = React.useState<string[] | null>(null);
   const L = { importEntry: t("listMenuImport"), exportEntry: t("listBulkExport"), moreActions: t("listMenuMore"), reportExportEntry: t("listMenuReportExport"), ...ioLabels };
   // Desk's Actions on the checked rows (shared with FrappeReportView, P36b bulk): selection → document names, the
@@ -543,7 +556,13 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     )}
     {printingList && (
       <ListPrintDialog<T> open onOpenChange={setPrintingList} title={doctypeLabel} rows={(data.rows ?? []) as T[]}
-        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} cellText={(row, col) => frappeCellText(row as Record<string, unknown>, col, language, f.userName, f.indicatorLabel, t("yes"), t("no"))} />
+        // record.4: Current page / Selected records / All matching records — the last two read through the list's own
+        // request (reportview.get: same fields, filters, sort; the server applies the permissions), capped (LIST_PRINT_CAP)
+        scope={{
+          selected: sa.selectedNames.length ? { count: sa.selectedNames.length, load: loadPrintRows(sa.selectedNames) } : undefined,
+          all: f.request ? { count: data.totalLabel === undefined && !data.totalPending && typeof data.total === "number" ? data.total : null, load: loadPrintRows() } : undefined,
+        }}
+        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} cellText={(row, col) => frappeCellText(row as Record<string, unknown>, col, language, (id) => printUsers.current[id] || f.userName(id), f.indicatorLabel, t("yes"), t("no"))} />
     )}
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (

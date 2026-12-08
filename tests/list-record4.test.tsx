@@ -2,12 +2,21 @@
  * 0.12.0-record.4 list items: bulk Submit / Cancel (menu rule + simulator docstatus moves), semantic Select colours,
  * list print scope.
  */
-import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import * as React from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
+import { ListPrintDialog } from "../src/list/io/ListPrintDialog";
+import { createFrappeClient } from "../src/frappe/client";
+import { FrappeProvider } from "../src/frappe/FrappeProvider";
+import { FrappeListView } from "../src/frappe/FrappeListView";
 import { listActionsMenu } from "../src/frappe/list/bulk";
 import { SelectCell, selectColour } from "../src/frappe/list/cells";
 import { createFixtureTransport } from "../src/frappe/testing";
 import type { FixtureBackend } from "../src/frappe/contract";
+
+afterEach(cleanup);
 
 const PERM = (role: string, extra: Record<string, number> = {}) => ({ role, permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, ...extra });
 
@@ -92,5 +101,59 @@ describe("record.4 — Select / status / priority cells keep Desk's semantic col
     expect(pill.querySelector(".truncate")!.textContent).toBe("معلّق");
     expect(render(<SelectCell value="Low" />).container.querySelector("[data-select-tone]")!.getAttribute("data-select-tone")).toBe("muted");
     expect(render(<SelectCell value="" />).container.textContent).toBe("—");
+  });
+});
+
+const theme = (node: React.ReactNode) => <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>{node}</ThemeProvider>;
+const frameDoc = () => document.querySelector("iframe")?.getAttribute("srcdoc") ?? "";
+
+describe("record.4 — list print scope (Current page / Selected / All matching, capped and said)", () => {
+  const cols = [{ key: "name", label: "ID" }];
+  it("without `scope` the dialog prints the given rows as before (no choice shown)", () => {
+    render(theme(<ListPrintDialog open onOpenChange={() => {}} title="T" columns={cols} rows={[{ name: "A" }]} />));
+    expect(screen.queryByTestId("sf-list-print-scope")).toBeNull();
+    expect(frameDoc()).toContain("A");
+  });
+  it("All matching loads cap + 1, prints the first `cap`, and says so in the dialog and on the printout", async () => {
+    const asked: number[] = [];
+    const load = async (limit: number) => { asked.push(limit); return [{ name: "R1" }, { name: "R2" }, { name: "R3" }]; };
+    render(theme(<ListPrintDialog open onOpenChange={() => {}} title="T" columns={cols} rows={[{ name: "R1" }]} scope={{ all: { count: 3, load }, cap: 2, initial: "all" }} />));
+    await waitFor(() => expect(screen.getByTestId("sf-list-print-capped").textContent).toContain("3 records match: only the first 2 will print"));
+    expect(asked).toEqual([3]);
+    await waitFor(() => expect(frameDoc()).toContain("R2"));
+    expect(frameDoc()).not.toContain("R3");
+    expect(frameDoc()).toContain("First 2 of 3 matching records");
+  });
+  it("a refused load shows its error and offers no Print", async () => {
+    render(theme(<ListPrintDialog open onOpenChange={() => {}} title="T" columns={cols} rows={[]} scope={{ all: { load: async () => { throw new Error("Not permitted"); } }, initial: "all" }} />));
+    await screen.findByText("Not permitted");
+    expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
+  });
+});
+
+describe("record.4 — FrappeListView ⋯ Print reads all matching records through reportview with the list's filters and sort", () => {
+  it("page of 2 out of 3: 'All matching records' fetches the third with the same request, limit cap + 1", async () => {
+    const meta = { Note2: [{ name: "Note2", autoname: "hash", fields: [{ fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 }, { fieldname: "status", fieldtype: "Select", label: "Status", options: "Open\nClosed", in_list_view: 1 }],
+      permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, export: 1, report: 1 }] }] } as unknown as FixtureBackend["meta"];
+    const docs = { Note2: ["N-1", "N-2", "N-3"].map((name, i) => ({ doctype: "Note2", name, title: `Title ${i + 1}`, status: i ? "Closed" : "Open", modified: `2026-11-0${i + 1} 10:00:00.000000` })) } as unknown as FixtureBackend["docs"];
+    const transport = createFixtureTransport({ meta, docs });
+    const client = createFrappeClient({ transport });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(theme(<QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }}>
+      <FrappeListView doctype="Note2" storage={null} like={false} columnLimit={false} pageSize={2} />
+    </FrappeProvider></QueryClientProvider>));
+    await waitFor(() => expect(document.querySelectorAll("tbody tr").length).toBe(2));
+    // semantic colour on the Select cell (Open → red, Closed → green)
+    expect([...document.querySelectorAll("[data-select-colour]")].map((e) => e.getAttribute("data-select-colour")).sort()).toEqual(expect.arrayContaining(["green"]));
+    fireEvent.keyDown(screen.getByTestId("sf-list-menu"), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Print/ }));
+    await screen.findByTestId("sf-list-print-scope");
+    const before = transport.store.calls.filter((c) => c.method === "frappe.desk.reportview.get").length;
+    fireEvent.click(document.querySelector('[data-scope="all"]')!);
+    await waitFor(() => expect(frameDoc()).toContain("Title 1"));
+    expect(frameDoc()).toContain("Title 3");
+    const gets = transport.store.calls.filter((c) => c.method === "frappe.desk.reportview.get").slice(before);
+    expect(gets.some((c) => Number((c.args as Record<string, unknown>).page_length ?? (c.args as Record<string, unknown>).limit_page_length) === 501)).toBe(true);
+    expect(frameDoc()).toContain("All matching records: 3");
   });
 });
