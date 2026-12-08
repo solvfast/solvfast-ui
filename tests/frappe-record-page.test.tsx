@@ -760,8 +760,9 @@ describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, 
       transitions: [{ key: "hold", from: "open", to: "hold", en: "Put on hold" }, { key: "close", from: "open", to: "closed", en: "Complete" }], playbooks: { open: { title: "Intake", steps: ["Call back"] } } },
     sla: { policyName: "Gold", targets: { first_response: 3600, resolution: 7200 }, ...sla },
   } } });
-  const mountSayr = (o: { session?: { user: string; roles?: string[] }; sla?: Record<string, unknown>; props?: Partial<FrappeRecordPageProps>; workflow?: boolean; lang?: "en" | "ar" } = {}) => {
-    const raw = createFixtureTransport({ meta: { Ticket: [SC], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) }, { handlers: handlers(o.sla) });
+  const mountSayr = (o: { session?: { user: string; roles?: string[] }; sla?: Record<string, unknown>; props?: Partial<FrappeRecordPageProps>; workflow?: boolean | WorkflowInfo; lang?: "en" | "ar"; seed?: (raw: ReturnType<typeof createFixtureTransport>) => void } = {}) => {
+    const raw = createFixtureTransport({ meta: { Ticket: [SC], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: o.workflow === true ? WF : o.workflow } } : {}) }, { handlers: handlers(o.sla) });
+    o.seed?.(raw);
     render(
       <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -852,5 +853,57 @@ describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, 
     await ready();
     fireEvent.mouseDown(document.querySelector("[data-page-tab='activity']") as HTMLElement);
     await waitFor(() => expect(document.querySelector("[data-record-activity] [data-sf-comment-box]")).toBeTruthy());
+  });
+
+  const seedComments = (raw: ReturnType<typeof createFixtureTransport>) => {
+    for (const [name, owner] of [["C-own", "sm@x.test"], ["C-other", "omar@x.test"]]) {
+      raw.store.comments.set(name, { doctype: "Comment", name, comment_type: "Comment", reference_doctype: "Ticket", reference_name: "TCK-1", content: `<p>${name} body</p>`, owner, creation: T, modified: T });
+    }
+  };
+  const commentButtons = (id: string) => {
+    const li = document.getElementById(`comment-${id}`) as HTMLElement | null;
+    return li ? [...li.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label")) : null;
+  };
+
+  it("FRP.r4.8 History comments: Edit on your own comment only; Delete for a System Manager (delete on Comment); none while rights are unknown", async () => {
+    mountSayr({ seed: seedComments, session: { user: "sm@x.test", roles: ["System Manager"] } });
+    await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(commentButtons("C-own")).toBeTruthy());
+    expect(commentButtons("C-own")).toEqual(expect.arrayContaining(["Edit", "Delete"]));
+    expect(commentButtons("C-other")).not.toContain("Edit");
+    expect(commentButtons("C-other")).toContain("Delete");
+    cleanup();
+    mountSayr({ seed: (raw) => { seedComments(raw); raw.store.comments.get("C-other")!.owner = "someone@x.test"; }, session: { user: "someone@x.test" } });
+    await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(document.getElementById("comment-C-other")).toBeTruthy());
+    expect(commentButtons("C-other")).not.toContain("Edit");
+    expect(commentButtons("C-other")).not.toContain("Delete");
+    expect(document.querySelector("[data-page-tab-panel] [data-sf-comment-box]")).toBeNull();
+  });
+
+  it("FRP.r4.9 a workflow state's edit lock does not hide the lifecycle transitions (the server's list decides)", async () => {
+    const locked: WorkflowInfo = { ...WF, states: WF.states.map((st) => ({ ...st, allow_edit: "Supervisor" })) };
+    mountSayr({ workflow: locked });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: /Actions/ })).toBeTruthy());
+  });
+
+  it("FRP.r4.10 phone: the Actions sit in the toolbar row while clean; with unsaved edits they step aside for Save", async () => {
+    setWidth(390);
+    mountSayr({ props: { viewFirst: false } });
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: /Actions/ })).toBeTruthy());
+    const subject = await waitFor(() => screen.getByLabelText(/Subject/) as HTMLInputElement);
+    fireEvent.change(subject, { target: { value: "Printer jams twice" } });
+    fireEvent.blur(subject);
+    await waitFor(() => expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull());
+    expect(within(toolbar()).getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("FRP.r4.11 menu={false}: no ⋯ entry, so the standalone Customize button stays", async () => {
+    mountSayr({ props: { menu: false } });
+    await waitFor(() => expect(card("assignment")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Customize sections" })).toBeTruthy();
   });
 });

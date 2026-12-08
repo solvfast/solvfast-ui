@@ -193,7 +193,10 @@ export function SayrRecordPage({
   const permissions = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(serverPermissions) : serverPermissions),
     [requireKnownRoles, rolesKnown, serverPermissions]);
   const deniedControls = useDeniedControls();
-  const writeRight: boolean | undefined = permitted(permissions, "write") ? true : permissions.known ? false : undefined;
+  // the right a transition / a tick needs (what execute_transition / tick_step check): unknown → undefined (none offered);
+  // a workflow state's edit lock (workflowReadOnly strips write) does NOT apply to a transition — the server's own list
+  // (and its can_tick) decide then; otherwise `write`
+  const writeRight: boolean | undefined = !permissions.known ? undefined : permissions.workflowReadOnly ? true : permitted(permissions, "write");
   // The fields Sayr's deployment adds to every lifecycle DocType carry fixed English labels; a site without their
   // translation showed them (and a section titled from them) in English on an Arabic page. Only those labels, only while
   // the site has no translation of its own: the package's words for them.
@@ -376,6 +379,8 @@ export function SayrRecordPage({
   const order = [...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((id) => id in cards);
   const labelOf = (id: string) => allExtra?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
   const railClass = "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start";
+  // the built-in ⋯ menu hosts "Customize sections"; with `menu={false}` / the app's own node the button stays
+  const menuHostsCustomize = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
   const railOptions = order.filter((id) => !(noLifecycle && LIFECYCLE_CARDS.has(id))).map((id) => ({ id, label: labelOf(id) }));
 
   const railNode = legacy ? (
@@ -394,7 +399,7 @@ export function SayrRecordPage({
       ]}
       hidden={hidden}
       onHiddenChange={rail.setHidden}
-      customize={customize && customizeButton}
+      customize={customize && (customizeButton || !menuHostsCustomize)}
       customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }}
       before={loadError}
       footer={footerLines ? <div data-rail-footer=""><RecordRailFooter lines={[]} className="text-[11px] text-muted-foreground">{footerLines}</RecordRailFooter></div> : null}
@@ -417,7 +422,7 @@ export function SayrRecordPage({
       requireKnownRoles={requireKnownRoles}
       controllerRef={ctrlRef}
       toolbarActions={<SayrLifecycleToolbarActions controller={lifecycleCtl} />}
-      lifecycleSupersedes={!!lc}
+      lifecycleSupersedes={page.pending || !!lc}
       railCustomize={legacy ? null : { options: railOptions, hidden, setHidden: rail.setHidden }}
       pageTab={pageTab}
       onPageTabChange={onPageTabChange}

@@ -349,7 +349,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   };
 
   // the rail
-  const { sections, footer, lifecycle } = useFrappeRecordSections({
+  const { sections, footer, lifecycle, lifecyclePending } = useFrappeRecordSections({
     doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
     // a lifecycle move checks the form's mandatory fields first (as a Frappe Workflow action does)
     beforeLifecycleMove: () => (ctrlRef.current ? ctrlRef.current.checkMandatory() : true),
@@ -359,10 +359,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     ...(railOverride !== undefined ? { tasks: false, sla: false, playbook: false, lifecycle: false } : {}),
     dirty,
   });
+  // 0.12.0-record.4: the ⋯ menu can host "Customize sections" only when it is the built-in one (omitted / true / options);
+  // with `menu={false}` or the app's own node the standalone button stays (customization never becomes unreachable)
+  const menuIsOptions = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
   const railKey = railStorageKey ?? recordRailStorageName(doctype);
   const rail = useRecordRailHidden(railKey);
   const railNode = railOverride !== undefined ? railOverride : sections.length ? (
-    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize && customizeButton}
+    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize && (customizeButton || !menuIsOptions)}
       customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} footer={footer} ariaLabel={t("rpVisibleSections")}
       className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" />
   ) : null;
@@ -382,13 +385,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       labels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} />
   ) : null;
   const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };
-  const menuIsOptions = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
   const menuOpts = (form.menu === undefined || form.menu === true ? {} : form.menu) as FrappeFormMenuOptions;
   const menuProp: FrappeFormProps["menu"] = customizeOffered && menuIsOptions ? { ...menuOpts, extra: [...(menuOpts.extra ?? []), customizeItem] } : form.menu;
   // 0.12.0-record.4: the Sayr lifecycle's Actions in the toolbar (the same controller as the rail card); with them the
   // Frappe Workflow's own Actions step aside (one Actions button)
   const lifecycleActions = toolbarActions ?? (lifecycle ? <SayrLifecycleToolbarActions controller={lifecycle} /> : null);
-  const supersedes = !!lifecycleSupersedes || !!lifecycle;
+  // while Sayr's answer is pending the Frappe Workflow's Actions wait too (they would show, then vanish)
+  const supersedes = !!lifecycleSupersedes || !!lifecycle || lifecyclePending;
   const toolbarExtra = lifecycleActions || form.toolbarExtra ? <>{lifecycleActions}{form.toolbarExtra}</> : undefined;
 
   const ownFilter = form.fieldFilter;

@@ -230,7 +230,7 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
           lifecycle: lc.name ?? `LC-${String(a.doctype)}`, title: lc.title ?? String(a.doctype), states_count: lc.states.length,
           initial: first ? { state_key: first.key, name_en: first.en, name_ar: first.ar ?? null, phase: first.phase } : null, ...graph(lc),
         } : null,
-        sla: cfg?.sla ? { deployed: true, policy: cfg.sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: cfg.sla.policyName, level: cfg.sla.level ?? null, calendar_name: cfg.sla.calendar ?? null,
+        sla: cfg?.sla ? { deployed: true, policy: cfg.sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: cfg.sla.policyName, level: cfg.sla.level ?? null, ...(cfg.sla.levelLabel ? { level_label: cfg.sla.levelLabel } : {}), calendar_name: cfg.sla.calendar ?? null,
           targets: (["urgent", "high", "medium", "low"] as const).map((p) => ({ priority: p, first_response: cfg.sla!.targets.first_response, resolution: cfg.sla!.targets.resolution })) } : { deployed: false },
         assignment: [],
       };

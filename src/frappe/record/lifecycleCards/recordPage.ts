@@ -75,6 +75,8 @@ export interface TypePreviewData {
   } & Partial<LifecycleGraphData>;
   sla: { deployed: false } | {
     deployed: true; policy: string; policy_name: string; level: string | null; calendar_name: string | null;
+    /** 0.12.0-record.4 (optional): the level's display name (see RecordPageData `sla.level_label`). */
+    level_label?: string | null; level_title?: string | null;
     targets: { priority: "urgent" | "high" | "medium" | "low"; first_response: number; resolution: number }[];
   };
   assignment: { profile: string; profile_name: string; strategy: string }[];

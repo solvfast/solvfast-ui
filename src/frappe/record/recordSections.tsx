@@ -99,6 +99,9 @@ export interface FrappeRecordSections {
   /** 0.12.0-record.4: the Sayr lifecycle's transition controller (the Lifecycle card's), for the toolbar's Actions
    *  (`SayrLifecycleToolbarActions`) — null without a Sayr lifecycle on this record. */
   lifecycle: SayrLifecycleController | null;
+  /** 0.12.0-record.4: Sayr's `record_page` is being read (whether a Sayr lifecycle supersedes a Frappe Workflow is not
+   *  known yet). */
+  lifecyclePending: boolean;
 }
 
 /**
@@ -146,7 +149,10 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   // 0.12.0-record.4: unknown rights (or a read-only rail) → no change offered by any leaf (fail closed)
   const locked = !!readOnly || !perms.known;
   const deniedControls = useDeniedControls();
-  const writeRight: boolean | undefined = permitted(perms, "write") ? true : perms.known ? false : undefined;
+  // the right a transition / a tick needs (what execute_transition / tick_step check): unknown → undefined (none offered);
+  // a workflow state's edit lock (workflowReadOnly strips write) does NOT apply to a transition — the server's own list
+  // (and its can_tick) decide then; otherwise `write`
+  const writeRight: boolean | undefined = !perms.known ? undefined : perms.workflowReadOnly ? true : permitted(perms, "write");
   // ONE transition controller: the Lifecycle card and the toolbar's Actions (FrappeRecordPage) share it
   const lifecycleCtl = useSayrLifecycle({
     doctype, name, data: sayrData, pending: wantSayr && sayr.pending, dirty: !!args.dirty,
@@ -294,5 +300,5 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
       </div>
     );
   }
-  return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null };
+  return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null, lifecyclePending: wantSayr && sayr.pending };
 }
