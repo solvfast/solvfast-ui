@@ -144,10 +144,10 @@ describe("FRP.frame — one frame: one Back, one header, one toolbar, one Save, 
     expect(document.querySelector("aside[data-record-rail]")).toBeTruthy();
   });
 
-  it("FRP.frame.2 page tabs About · History; History shows the timeline and keeps the form (and its edits)", async () => {
+  it("FRP.frame.2 page tabs About · History · Activity (record.4); History shows the timeline and keeps the form (and its edits)", async () => {
     await mount();
     await ready();
-    expect([...document.querySelectorAll("[data-page-tab]")].map((t) => t.getAttribute("data-page-tab"))).toEqual(["about", "history"]);
+    expect([...document.querySelectorAll("[data-page-tab]")].map((t) => t.getAttribute("data-page-tab"))).toEqual(["about", "history", "activity"]);
     const subject = screen.getByLabelText(/Subject/) as HTMLInputElement;
     fireEvent.change(subject, { target: { value: "Printer jams twice" } });
     fireEvent.blur(subject);
@@ -215,8 +215,12 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
     // 0.12.0-record.3: complete by default — Tasks (the ToDos), Followed By (track_changes) and Likes too; Seen By needs
     // track_seen / track_views (not on this DocType)
     await waitFor(() => expect(ids()).toEqual(["assignment", "tasks", "notes", "attachments", "tags", "shared", "followers", "likes"]));
-    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
-    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='tags']") as HTMLElement));
+    // 0.12.0-record.4: no standalone button by default — "Customize sections" is in the record ⋯ menu (a dialog, same storage)
+    expect(screen.queryByRole("button", { name: "Customize sections" })).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Customize sections" }));
+    await waitFor(() => expect(document.querySelector("[data-rail-customize-dialog]")).toBeTruthy());
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='tags']") as HTMLElement));
     await waitFor(() => expect(document.querySelector("[data-rail-card='tags']")).toBeNull());
     expect(JSON.parse(window.localStorage.getItem("sf-record-rail:Ticket") ?? "[]")).toEqual(["tags"]);
     cleanup();
@@ -233,7 +237,7 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
       React.useEffect(() => { const id = setTimeout(() => setOn(true), 20); return () => clearTimeout(id); }, []);
       return on ? <p>late body</p> : null;
     };
-    await mount({ extraSections: [{ id: "contact", label: "Contact", render: () => <div data-rail-card="contact"><Late /></div> }] });
+    await mount({ customizeButton: true, extraSections: [{ id: "contact", label: "Contact", render: () => <div data-rail-card="contact"><Late /></div> }] });
     await ready();
     expect(document.querySelector("[data-rail-card='shared']")).toBeNull();
     expect(document.querySelector("[data-rail-card='contact']")).toBeTruthy();
@@ -249,7 +253,7 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
   });
 
   it("FRP.rail.4 with a workflow the Lifecycle section is pinned first and not in Customize", async () => {
-    await mountWf();
+    await mountWf({ customizeButton: true });
     await ready();
     await waitFor(() => expect(document.querySelector("[data-rail-card]")?.getAttribute("data-rail-card")).toBe("lifecycle"));
     fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
@@ -472,8 +476,16 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
   });
 
   it("FRP.comment.2 known denied (no read in docinfo.permissions): disabled with the reason; deniedControls=\"hide\": no box", async () => {
-    // a getdoc answer without docinfo.permissions is normalised to "nothing granted" (known): the record's rights refuse read
+    // 0.12.0-record.4: no session roles → unknown by default (fail closed: no box at all)
     await mount({}, { unknown: true });
+    await openHistory();
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(box()).toBeNull();
+    cleanup();
+    // record.3 (`requireKnownRoles={false}`): a getdoc answer without docinfo.permissions is normalised to "nothing granted"
+    // (known): the record's rights refuse read
+    await mount({ requireKnownRoles: false }, { unknown: true });
     await openHistory();
     await waitFor(() => expect(box()).toBeTruthy());
     const ta = box()!.querySelector("textarea") as HTMLTextAreaElement;
@@ -482,7 +494,7 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
     expect(box()!.querySelector("[data-comment-denied-reason]")?.textContent).toBe("You don't have permission to comment on this record");
     expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
     cleanup();
-    await mount({}, { unknown: true, denied: "hide" });
+    await mount({ requireKnownRoles: false }, { unknown: true, denied: "hide" });
     await openHistory();
     await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
     await new Promise((r) => setTimeout(r, 50));
@@ -560,7 +572,7 @@ describe("FRP.body — D5: the CRM card body (editing too), new records, child t
   });
 
   it("FRP.body.5 Arabic: the page tabs and Customize in Arabic", async () => {
-    await mount({}, { lang: "ar" });
+    await mount({ customizeButton: true }, { lang: "ar" });
     await ready();
     expect(screen.getByRole("button", { name: "تخصيص الأقسام" })).toBeTruthy();
   });

@@ -142,11 +142,17 @@ export interface PlaybookChecklistProps {
   busy?: boolean;
   /** The last tick's failure. */
   error?: string | null;
+  /** 0.12.0-record.4: the record's rights for a tick (`write`, what `tick_step` checks), on top of the server's `can_tick`:
+   *  `true` (default) known and allowed; `false` known and refused — the boxes show disabled with `tickDeniedReason`;
+   *  `undefined`… pass `"unknown"`: rights not known yet — no box is drawn (the step numbers stay), fail closed. */
+  canTick?: boolean | "unknown";
+  /** With `canTick={false}` (or the server's `can_tick` false): the disabled boxes' reason (tooltip). */
+  tickDeniedReason?: string;
   className?: string;
 }
 
 /** A playbook's steps with their done state; tickable only when the server says so (`can_tick`) and `onTick` is given. */
-export function PlaybookChecklist({ checklist: c, onTick, busy, error, className }: PlaybookChecklistProps) {
+export function PlaybookChecklist({ checklist: c, onTick, busy, error, canTick = true, tickDeniedReason, className }: PlaybookChecklistProps) {
   const { t } = useLocale();
   return (
     <div className={cn("space-y-2", className)} data-checklist={c.name}>
@@ -159,12 +165,15 @@ export function PlaybookChecklist({ checklist: c, onTick, busy, error, className
           // a step's box sits in a 44 × 44 cell on a coarse pointer (data-sf-touch), so its 44 px hit area stays inside
           // the cell — adjacent steps never overlap (§6.11); mouse geometry unchanged
           <li key={s.name} className="flex items-start gap-2 text-xs" data-step-row="">
-            {s.done_check ? (
-              <span data-sf-touch="" className="inline-flex shrink-0 items-center justify-center">
-                <Checkbox checked={s.done} disabled={!c.can_tick || !onTick || busy} aria-label={s.step_title ?? ""}
+            {s.done_check && canTick !== "unknown" ? (
+              <span data-sf-touch="" className="inline-flex shrink-0 items-center justify-center"
+                title={(!c.can_tick || canTick === false) && tickDeniedReason ? tickDeniedReason : undefined}>
+                <Checkbox checked={s.done} disabled={!c.can_tick || canTick === false || !onTick || busy} aria-label={s.step_title ?? ""}
+                  data-tick-denied={!c.can_tick || canTick === false ? "" : undefined}
                   onCheckedChange={(v) => onTick?.(s.name, v === true)} className="mt-0.5" />
               </span>
-            ) : <span className="w-4 shrink-0 text-center text-muted-foreground">{i + 1}</span>}
+            ) : s.done_check && s.done ? <span className="w-4 shrink-0 text-center text-success" aria-label={t("rpStepDone")}>✓</span>
+              : <span className="w-4 shrink-0 text-center text-muted-foreground">{i + 1}</span>}
             <span className={cn("min-w-0", s.done && "text-muted-foreground line-through")}>
               {s.step_title}
               {s.instruction ? <span className="block text-[11px] text-muted-foreground">{htmlToText(s.instruction)}</span> : null}

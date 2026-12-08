@@ -214,9 +214,11 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     const wrap = await screen.findByTestId("ref-record-sayr", undefined, { timeout: 10_000 });
     await waitFor(() => expect(wrap.querySelector('[data-rail-card="lifecycle"]')).toBeTruthy(), { timeout: 10_000 });
     await waitFor(() => expect(wrap.querySelector('[data-rail-card="tags"]')).toBeTruthy(), { timeout: 10_000 });
-    expect(wrap.querySelector("[data-page-tabs]")).toBeNull();
+    // record.4: the standard tabs (About · History · Activity) by default; the toggle adds the app's tab
+    await waitFor(() => expect(wrap.querySelector("[data-page-tab='activity']")).toBeTruthy());
+    expect(wrap.querySelector("[data-page-tab='notes']")).toBeNull();
     pick("record-page-tabs", "on");
-    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-page-tabs]")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-page-tab='notes']")).toBeTruthy());
     pick("record-extra-cards", "on");
     await screen.findByTestId("sayr-extra-card", undefined, { timeout: 10_000 });
     pick("record-header-slots", "on");

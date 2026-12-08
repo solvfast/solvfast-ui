@@ -9,6 +9,7 @@ import { Badge } from "../primitives/badge";
 import { Checkbox } from "../primitives/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover";
 import { Sheet, SheetContent } from "../primitives/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../primitives/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { loc, type Localized } from "../lib/localized";
 
@@ -231,6 +232,21 @@ export interface RecordRailCustomizeProps {
   className?: string;
 }
 
+/** 0.12.0-record.4: the "Visible sections" checklist on its own — the one customization UI, drawn by the button's popover
+ *  (`RecordRailCustomize`) and by the dialog a record page's ⋯ "Customize sections" opens (`RecordRailCustomizeDialog`). */
+export function RecordRailCustomizeList({ options, visible, onToggle, heading }: Pick<RecordRailCustomizeProps, "options" | "visible" | "onToggle"> & { heading: string }) {
+  return (
+    <div className="space-y-0.5 max-h-80 overflow-y-auto" role="group" aria-label={heading} data-rail-customize-list="">
+      {options.map((opt) => (
+        <label key={opt.id} className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted text-start cursor-pointer">
+          <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" data-rail-toggle={opt.id} />
+          <span className="flex-1 truncate">{opt.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /** The "Customize sections" button and its "Visible sections" checklist. */
 export function RecordRailCustomize({ options, visible, onToggle, labels, icon: Icon = Settings2, className }: RecordRailCustomizeProps) {
   const { t } = useLocale();
@@ -240,7 +256,7 @@ export function RecordRailCustomize({ options, visible, onToggle, labels, icon: 
     <div className={cn("mb-3 flex justify-end", className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" size="sm"
+          <Button type="button" variant="outline" size="sm" data-rail-customize-button=""
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-xs font-medium transition-colors border-border bg-card hover:border-primary/40 hover:text-primary">
             <Icon className="size-4" />
             <span>{labels?.trigger ?? t("rrCustomize")}</span>
@@ -248,17 +264,33 @@ export function RecordRailCustomize({ options, visible, onToggle, labels, icon: 
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 p-2">
           <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{heading}</p>
-          <div className="space-y-0.5 max-h-80 overflow-y-auto" role="group" aria-label={heading}>
-            {options.map((opt) => (
-              <label key={opt.id} className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted text-start cursor-pointer">
-                <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" data-rail-toggle={opt.id} />
-                <span className="flex-1 truncate">{opt.label}</span>
-              </label>
-            ))}
-          </div>
+          <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} />
         </PopoverContent>
       </Popover>
     </div>
+  );
+}
+
+export interface RecordRailCustomizeDialogProps extends Omit<RecordRailCustomizeProps, "icon" | "className"> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** 0.12.0-record.4: the same "Visible sections" checklist in a dialog — what a record page's ⋯ "Customize sections" opens
+ *  (the rail may sit in the phone Details sheet, closed, so the page draws this, not the rail). Same ids, same storage. */
+export function RecordRailCustomizeDialog({ open, onOpenChange, options, visible, onToggle, labels }: RecordRailCustomizeDialogProps) {
+  const { t } = useLocale();
+  const heading = labels?.heading ?? t("rrVisibleSections");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm" data-rail-customize-dialog="">
+        <DialogHeader>
+          <DialogTitle>{labels?.trigger ?? t("rrCustomize")}</DialogTitle>
+          <DialogDescription>{heading}</DialogDescription>
+        </DialogHeader>
+        <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} />
+      </DialogContent>
+    </Dialog>
   );
 }
 

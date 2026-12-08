@@ -18,7 +18,7 @@ import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRai
 import { relativeTime } from "../../lib/relative-time";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useDeniedControls, useFrappeSettings } from "../FrappeProvider";
 import { permitted } from "../services/permissions";
 import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
 import { FrappeAssignTo, type FrappeAssignToProps } from "./FrappeAssignTo";
@@ -33,7 +33,7 @@ import { parseFrappeTime } from "./timeline";
 import { FrappeRecordTasks, useRecordTasks, type FrappeRecordTasksProps } from "./FrappeRecordTasks";
 import { useFormatContext, useFrappeCapabilities } from "../FrappeProvider";
 import { useRefreshDoc } from "../hooks/useDoc";
-import { PlaybookBody, SayrLifecycleBody, SlaBody, useSayrCall, type SlaCountdownOptions } from "./lifecycleCards/railCards";
+import { PlaybookBody, SayrLifecycleBody, SlaBody, useSayrCall, useSayrLifecycle, type SayrLifecycleController, type SlaCountdownOptions } from "./lifecycleCards/railCards";
 import { RECORD_PAGE_METHOD, type RecordPageData } from "./lifecycleCards/recordPage";
 import { htmlToText } from "../../record/sanitize";
 
@@ -76,6 +76,8 @@ export interface FrappeRecordSectionsOptions extends RecordSectionsOptions, Part
   onLifecycleMoved?: () => void;
   /** 0.12.0-record.3: the Tasks section's options (`FrappeRecordTasks`: `methods`). */
   tasksProps?: Partial<Pick<FrappeRecordTasksProps, "methods" | "emptyLabel">>;
+  /** 0.12.0-record.4: before a Sayr lifecycle move (e.g. the form's `checkMandatory()`): false stops it. */
+  beforeLifecycleMove?: () => boolean | Promise<boolean>;
 }
 
 export interface UseFrappeRecordSectionsArgs extends FrappeRecordSectionsOptions {
@@ -94,6 +96,9 @@ export interface FrappeRecordSections {
   sections: RecordRailSectionDef[];
   /** The rail's footer (Created by / Last edited by), or null before the document is read. */
   footer: React.ReactNode;
+  /** 0.12.0-record.4: the Sayr lifecycle's transition controller (the Lifecycle card's), for the toolbar's Actions
+   *  (`SayrLifecycleToolbarActions`) — null without a Sayr lifecycle on this record. */
+  lifecycle: SayrLifecycleController | null;
 }
 
 /**
@@ -138,6 +143,18 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const sayrLc = sayrData?.lifecycle ?? null;
   const titleField = meta?.title_field;
   const docTitle = doc ? htmlToText(String((titleField && doc[titleField]) || "")) || doc.name : name;
+  // 0.12.0-record.4: unknown rights (or a read-only rail) → no change offered by any leaf (fail closed)
+  const locked = !!readOnly || !perms.known;
+  const deniedControls = useDeniedControls();
+  const writeRight: boolean | undefined = permitted(perms, "write") ? true : perms.known ? false : undefined;
+  // ONE transition controller: the Lifecycle card and the toolbar's Actions (FrappeRecordPage) share it
+  const lifecycleCtl = useSayrLifecycle({
+    doctype, name, data: sayrData, pending: wantSayr && sayr.pending, dirty: !!args.dirty,
+    canAct: readOnly ? undefined : writeRight, deniedReason: deniedControls === "disable" ? t("rpNoWriteRight") : undefined,
+    beforeMove: args.beforeLifecycleMove,
+    onMoved: async () => { await refreshDoc(doctype, name); await sayr.reload(); args.onLifecycleMoved?.(); onChanged?.("lifecycle"); },
+    onRefused: () => void sayr.reload(),
+  });
 
   const base: RecordRailSectionDef[] = [];
   if (saved && doc) {
@@ -148,8 +165,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         id: "lifecycle", label: label("lifecycle", t("rpLifecycle")), pinned: true, render: () => (
           <RecordRailCard cardId="lifecycle" icon={GitBranch} title={sayrLc.title ? `${label("lifecycle", t("rpLifecycle"))} · ${sayrLc.title}` : label("lifecycle", t("rpLifecycle"))}>
             <SayrLifecycleBody doctype={doctype} name={name} data={sayrData} pending={false} doc={doc} docinfo={docinfo} dirty={!!args.dirty || !!readOnly}
-              title={docTitle} onMoved={async () => { await refreshDoc(doctype, name); await sayr.reload(); args.onLifecycleMoved?.(); onChanged?.("lifecycle"); }}
-              onRefused={() => void sayr.reload()} />
+              title={docTitle} controller={lifecycleCtl} />
           </RecordRailCard>
         ),
       });
@@ -168,7 +184,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         <RecordRailCard cardId="assignment" icon={ShieldCheck} title={label("assignment", t("rpAssignment"))}>
           {user ? (
             <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={docinfo} user={user} userFullName={session?.fullName}
-              canAssign={readOnly ? false : undefined} canWrite={!readOnly && permitted(perms, "write")} onChanged={changed("assignment")} {...assignProps} />
+              canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={changed("assignment")} {...assignProps} />
           ) : null}
         </RecordRailCard>
       ),
@@ -188,7 +204,8 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
       base.push({
         id: "playbook", label: label("playbook", t("rpPlaybook")), render: () => (
           <RecordRailCard cardId="playbook" icon={ListChecks} title={label("playbook", t("rpPlaybook"))}>
-            <PlaybookBody doctype={doctype} name={name} status={status} t={t} onSaved={() => onChanged?.("playbook")} />
+            <PlaybookBody doctype={doctype} name={name} status={status} t={t} onSaved={() => onChanged?.("playbook")}
+              canTick={readOnly || writeRight === undefined ? "unknown" : writeRight} />
           </RecordRailCard>
         ),
       });
@@ -210,7 +227,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
           <RecordRailCard cardId="notes" icon={MessageSquare} title={count ? `${label("notes", t("sbComments"))} (${count})` : label("notes", t("sbComments"))}>
             <div className="max-h-96 overflow-y-auto pe-1">
               {/* D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no comment box (fail closed) */}
-              <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={readOnly || !permitted(perms, "read")} order="newest-first" {...commentsProps} />
+              <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={locked || !permitted(perms, "read")} order="newest-first" {...commentsProps} />
             </div>
           </RecordRailCard>
         ),
@@ -219,28 +236,28 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
     if (enabled.has("attachments")) base.push({
       id: "attachments", label: label("attachments", t("rpAttachments")), render: () => (
         <RecordRailCard cardId="attachments" icon={Paperclip} title={label("attachments", t("rpAttachments"))}>
-          <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={readOnly} {...attachmentsProps} />
+          <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={locked} {...attachmentsProps} />
         </RecordRailCard>
       ),
     });
     if (enabled.has("tags") && !Number(meta?.issingle ?? 0)) base.push({
       id: "tags", label: label("tags", t("rxTags")), render: () => (
         <RecordRailCard cardId="tags" icon={Tag} title={label("tags", t("rxTags"))}>
-          <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={readOnly} {...tagsProps} />
+          <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={locked} {...tagsProps} />
         </RecordRailCard>
       ),
     });
     if (enabled.has("shared")) base.push({
       id: "shared", label: label("shared", t("rxShared")), render: () => (
         <RecordRailCard cardId="shared" icon={Share2} title={label("shared", t("rxShared"))}>
-          <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={readOnly} heading={false} {...shareProps} />
+          <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} heading={false} {...shareProps} />
         </RecordRailCard>
       ),
     });
     if (enabled.has("followers") && canFollow(meta)) base.push({
       id: "followers", label: label("followers", t("rxFollowers")), render: () => (
         <RecordRailCard cardId="followers" icon={BellRing} title={label("followers", t("rxFollowers"))}>
-          <FrappeFollowersBody doctype={doctype} name={name} user={user || undefined} docinfo={docinfo} readOnly={readOnly} />
+          <FrappeFollowersBody doctype={doctype} name={name} user={user || undefined} docinfo={docinfo} readOnly={locked} />
         </RecordRailCard>
       ),
     });
@@ -254,7 +271,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
     if (enabled.has("likes")) base.push({
       id: "likes", label: label("likes", t("rxLikes")), render: () => (
         <RecordRailCard cardId="likes" icon={Heart} title={label("likes", t("rxLikes"))}>
-          <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={readOnly} />
+          <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} />
         </RecordRailCard>
       ),
     });
@@ -277,5 +294,5 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
       </div>
     );
   }
-  return { sections, footer };
+  return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null };
 }

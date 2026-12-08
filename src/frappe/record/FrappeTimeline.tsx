@@ -45,6 +45,9 @@ export interface FrappeTimelineProps extends Pick<TimelineProps, "order" | "show
   /** 0.12.0-record.2 (D9): with `canComment`, the box is shown DISABLED with this reason (rights known to refuse it; the
    *  reason is its tooltip and a line under it). Default: none (the box is enabled). */
   commentDisabledReason?: string;
+  /** 0.12.0-record.4: offer a comment's Edit / Delete at all (default true). A record page passes false while the
+   *  user's rights are unknown or refuse commenting: the rules below then never offer them. */
+  commentActions?: boolean;
   /** Roles: System Manager lets a user delete others’ comments — only together with `canDeleteComment`. */
   isSystemManager?: boolean;
   /** `can_delete("Comment")` from the user’s permissions. */
@@ -75,7 +78,7 @@ const pageLink = (anchor: string) => (typeof window === "undefined" ? `#${anchor
 
 /** The record’s activity, built from `docinfo` (docs 14 A8) with comment add / edit / delete and “load more communications”. */
 export function FrappeTimeline({
-  doc, user, docinfo, bundle, activity = "all", canComment = true, commentDisabledReason, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
+  doc, user, docinfo, bundle, activity = "all", canComment = true, commentDisabledReason, commentActions = true, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
   copyLinks = false, communicationHref, showDocumentEmail = true, ...rest
 }: FrappeTimelineProps) {
   const qc = useQueryClient();
@@ -118,10 +121,11 @@ export function FrappeTimeline({
     return buildTimelineItems(doc, { ...info, communications: comms, automated_messages: comm.automatedMessages } as DocInfo, ctx).map((it) => {
       const medium = it.kind === "communication" ? mediumOf.get(it.id) : undefined;
       const Icon = medium ? MEDIUM_ICON[medium] : undefined;
-      return Icon ? { ...it, icon: <Icon {...{ "data-medium": medium }} /> } : it;
+      const own = it.kind === "comment" && !commentActions ? { ...it, canEdit: false, canDelete: false } : it;
+      return Icon ? { ...own, icon: <Icon {...{ "data-medium": medium }} /> } : own;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info, comms, comm.automatedMessages, doc.modified, user, isSystemManager, canDeleteComment, fieldLabel, activity, t, isRTL, communicationHref, translate]);
+  }, [info, comms, comm.automatedMessages, doc.modified, user, isSystemManager, canDeleteComment, fieldLabel, activity, t, isRTL, communicationHref, translate, commentActions]);
 
   const mentionSearch = React.useMemo<(q: string) => Promise<MentionOption[]>>(() => searchMentions ?? mentionSearchWith(c), [c, searchMentions]);
 

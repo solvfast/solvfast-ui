@@ -82,7 +82,8 @@ function site(page: RecordPageData, calls: string[] = []) {
 
 /** The record.2 rail (placeholder cards, no default extras, no countdown): these tests pin that behaviour; the record.3
  *  defaults are pinned by RP.r3 below. */
-const LEGACY_RAIL = { railPlaceholders: true, railExtras: false, slaCountdown: false } as const;
+// record.3's rail defaults; record.4: the standalone "Customize sections" button and no page tabs, as these tests were written
+const LEGACY_RAIL = { railPlaceholders: true, railExtras: false, slaCountdown: false, customizeButton: true, pageTabs: false } as const;
 function mount(page: RecordPageData, language: "en" | "ar" = "en", calls: string[] = [], extraCards?: RecordRailExtraCard[], tabs?: Partial<Omit<SayrRecordPageProps, "doctype" | "name">>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -413,11 +414,14 @@ describe("RP.cards — empty states, tasks, customize", () => {
     await waitFor(() => expect(many.container.querySelector("[data-tasks-scroll]")).toBeTruthy());
   });
 
-  it("RP.cards.3 Customize sections hides a card, and the choice is kept for the DocType", async () => {
-    const { container, unmount } = mount(PAGE());
+  it("RP.cards.3 Customize sections (record.4: the ⋯ menu entry, a dialog) hides a card, and the choice is kept for the DocType", async () => {
+    const { container, unmount } = mount(PAGE(), "en", [], undefined, { customizeButton: false });
     await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
-    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+    expect(screen.queryByRole("button", { name: "Customize sections" })).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Customize sections" }));
+    expect(document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='lifecycle']")).toBeNull();
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='sla']") as HTMLElement));
     await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeNull());
     expect(container.querySelector("[data-rail-card='lifecycle']")).toBeTruthy();
     unmount();
@@ -457,7 +461,9 @@ describe("RP.cards — empty states, tasks, customize", () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: (d) => <p>Activities of {String(d?.name ?? "")}</p> };
     const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities] });
     await waitFor(() => expect(container.querySelector("[data-page-tabs]")).toBeTruthy());
-    expect([...container.querySelectorAll("[data-page-tab]")].map((tab) => tab.getAttribute("data-page-tab"))).toEqual(["about", "history", "activities"]);
+    // record.4: one bar — About · the DocType's own tabs · History · Activity · the app's
+    const ids = [...container.querySelectorAll("[data-page-tab]")].map((tab) => tab.getAttribute("data-page-tab"));
+    expect(ids.filter((id) => !id!.startsWith("form:"))).toEqual(["about", "history", "activity", "activities"]);
     expect(container.querySelector("[data-page-tab-panel]")).toBeNull();
     fireEvent.mouseDown(container.querySelector("[data-page-tab='activities']") as HTMLElement);
     await waitFor(() => expect(screen.getByText("Activities of TKT-00008")).toBeTruthy());
@@ -484,9 +490,12 @@ describe("RP.cards — empty states, tasks, customize", () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: () => <p>Opened from the rail</p> };
     mount(PAGE(), "en", [], undefined, { pageTabs: [activities], pageTab: "activities" });
     await waitFor(() => expect(screen.getByText("Opened from the rail")).toBeTruthy());
-    const plain = mount(PAGE());
+    const plain = mount(PAGE(), "en", [], undefined, { pageTabs: false });
     await waitFor(() => expect(plain.container.querySelector("[data-record-header]")).toBeTruthy());
     expect(plain.container.querySelector("[data-page-tabs]")).toBeNull();
+    // record.4: by default the standard tabs show
+    const std = mount(PAGE(), "en", [], undefined, { pageTabs: undefined });
+    await waitFor(() => expect(std.container.querySelector("[data-page-tab='activity']")).toBeTruthy());
   });
 
   it("RP.cards.4 Arabic labels", async () => {

@@ -40,6 +40,31 @@ export interface PermissionsResult {
   permitted?(ptype: PermType, permlevel?: number): boolean;
 }
 
+/**
+ * 0.12.0-record.4: the same rights with every right but `read` taken away and `known: false` — what a record page uses
+ * while the session's roles are not known (`useCan(doctype).known` false), even when getdoc sent `docinfo.permissions`:
+ * the fields still read (read is kept, level by level), nothing is offered that changes the record (`can` answers
+ * false for write / create / submit / cancel / share …, `permitted` answers false for everything). The server stays the
+ * authority; this only decides what the page OFFERS.
+ */
+export function failClosedPermissions(p: PermissionsResult): PermissionsResult {
+  const levels: DocPermissions = p.levels.map((rights) => (rights?.read ? { read: true } : {}));
+  const fieldStatus = (df: FrappeDocField, d: FrappeDoc, parent?: FrappeDoc) =>
+    fieldDisplayStatus(df, parent && d !== parent && d.docstatus === undefined ? { ...d, docstatus: parent.docstatus } : d, levels);
+  return {
+    ...p,
+    levels,
+    can: (ptype, permlevel = 0) => !!levels[permlevel]?.[ptype],
+    permitted: () => false,
+    known: false,
+    fieldStatus,
+    displayStatus: (df, d, parent, opts = {}) => {
+      const st = fieldStatus(df, d, parent);
+      return controlDisplayStatus(st === "Write" ? "Read" : st, df, d[df.fieldname], opts);
+    },
+  };
+}
+
 export function usePermissions(bundle?: MetaBundle, doc?: FrappeDoc, docinfo?: DocInfo): PermissionsResult {
   const { session } = useFrappeSettings();
   return React.useMemo(() => {

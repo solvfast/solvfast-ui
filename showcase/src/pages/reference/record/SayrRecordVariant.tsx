@@ -17,7 +17,7 @@ export interface SayrRecordOptions {
   editMode: EditMode;
   /** `railExtras` all on (Tags, Shared With, Followed By, Seen By, Likes, See on Website, header image) or none. */
   railExtras: boolean;
-  /** `pageTabs`: About · History · an app tab. */
+  /** `pageTabs`: the standard About · History · Activity, plus an app tab when on. */
   pageTabs: boolean;
   /** `extraCards`: one app card after Playbook. */
   extraCards: boolean;
