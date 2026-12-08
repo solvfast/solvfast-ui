@@ -3,7 +3,9 @@
  * list print scope.
  */
 import { describe, expect, it } from "vitest";
+import { render } from "@testing-library/react";
 import { listActionsMenu } from "../src/frappe/list/bulk";
+import { SelectCell, selectColour } from "../src/frappe/list/cells";
 import { createFixtureTransport } from "../src/frappe/testing";
 import type { FixtureBackend } from "../src/frappe/contract";
 
@@ -70,5 +72,25 @@ describe("record.4 — the simulator moves docstatus 0 → 1 → 2 with server-s
     expect((await t(BULK, { doctype: "Demo Order", docnames: JSON.stringify(["O-3"]), action: "cancel" })).message).toEqual(["O-3"]);
     expect(await ds(t, "O-1")).toBe(0);
     expect(await ds(t, "O-3")).toBe(1);
+  });
+});
+
+describe("record.4 — Select / status / priority cells keep Desk's semantic colour (list_view.js:866-872)", () => {
+  it("guess_colour drives the pill; a DocType State row wins for `status`", () => {
+    expect(selectColour("Open")).toBe("red");
+    expect(selectColour("Medium")).toBe("orange");
+    expect(selectColour("High")).toBe("red");
+    expect(selectColour("Completed")).toBe("green");
+    expect(selectColour("Low")).toBe("gray");
+    expect(selectColour("Open", "status", [{ title: "Open", color: "Blue" }])).toBe("blue");
+    expect(selectColour("Open", "kind", [{ title: "Open", color: "Blue" }])).toBe("red");
+  });
+  it("renders a coloured, one-line truncated pill with the translated label", () => {
+    const { container } = render(<SelectCell value="Pending" label="معلّق" fieldname="status" />);
+    const pill = container.querySelector("[data-select-tone]")!;
+    expect(pill.getAttribute("data-select-tone")).toBe("warning");
+    expect(pill.querySelector(".truncate")!.textContent).toBe("معلّق");
+    expect(render(<SelectCell value="Low" />).container.querySelector("[data-select-tone]")!.getAttribute("data-select-tone")).toBe("muted");
+    expect(render(<SelectCell value="" />).container.textContent).toBe("—");
   });
 });

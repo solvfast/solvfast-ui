@@ -30,6 +30,7 @@ import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet } from "../list/repor
 import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
 import type { RealtimePort } from "../contract";
 import { useListRealtime } from "../list/realtime";
+import { SelectCell } from "../list/cells";
 
 type Row = Record<string, unknown>;
 
@@ -61,6 +62,9 @@ export interface FrappeViewListOptions {
   treeDoctypes?: string[];
   /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`: off. */
   realtime?: RealtimePort | false;
+  /** 0.12.0-record.4: Select columns (and `status` / `priority`) in Desk's coloured pill (`SelectCell`), as the List view.
+   *  Default true; `false` = the neutral badge of record.3. */
+  selectColours?: boolean;
 }
 
 const strip = (k: string) => k.replace(/^['"`](.*)['"`]$/, "$1");
@@ -101,7 +105,20 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
       return { key: `${ref.doctype}:${ref.fieldname}`, label: f.label, type: f.type, fieldtype: f.fieldtype, options: f.options, hidden: true, sortable: false, filterable: false };
     });
   }, [o.childColumns, meta]);
-  const columns = React.useMemo<ColumnDef<Row>[]>(() => (meta ? [...meta.columns, ...childCols] : []), [meta, childCols]);
+  // record.4: Select values (and a `status` / `priority` field) as the List view draws them — Desk's coloured pill
+  const columns = React.useMemo<ColumnDef<Row>[]>(() => {
+    if (!meta) return [];
+    const all = [...meta.columns, ...childCols];
+    if (o.selectColours === false) return all;
+    return all.map((c) => {
+      const key = c.field ?? c.key;
+      const child = key.includes(":");
+      const fieldname = child ? key.slice(key.indexOf(":") + 1) : key;
+      const colour = c.fieldtype === "Select" || ((fieldname === "status" || fieldname === "priority") && (c.fieldtype === "Data" || c.fieldtype === "Small Text"));
+      if (c.render || c.status || !colour) return c;
+      return { ...c, render: (row: Row) => { const v = row[key]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta.doctype)} fieldname={child ? undefined : fieldname} states={child ? undefined : meta.states} />; } };
+    });
+  }, [meta, childCols, o.selectColours, m.translate]);
 
   const [state, setState] = React.useState<ListQueryState | null>(null);
   const metaRef = React.useRef(meta);

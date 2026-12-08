@@ -18,7 +18,7 @@ import { FrappeError, type DocMeta, type FrappeClient } from "./client";
 import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
-import { ListCount, parseTags, RowActivity, rowMetaColumns } from "./list/cells";
+import { ListCount, parseTags, RowActivity, rowMetaColumns, SelectCell } from "./list/cells";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
 import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
@@ -211,6 +211,12 @@ export interface FrappeListOptions<T> {
    * filters and sorting use). Default: the provider's `linkTitleDoctypes` (FrappeProvider), else none — names, as before.
    */
   linkTitleDoctypes?: readonly string[];
+  /**
+   * 0.12.0-record.4: Select values (and a `status` / `priority` field) are drawn as Desk's coloured pill —
+   * `frappe.utils.guess_colour` (list_view.js:866-872), a DocType State row for `status` — filterable on click. Default
+   * true; `false` restores the neutral badge of record.3.
+   */
+  selectColours?: boolean;
   /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`:
    *  off. List View Settings "Disable Auto Refresh" turns it off too (Desk list_view.js:1479). */
   realtime?: RealtimePort | false;
@@ -358,6 +364,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     const all = [...withStatusRole, ...(extra.trailing as unknown as ColumnDef<T>[])];
     // cell display = Desk's formatter (docs 12 §9): numbers, currency, dates by the site's formats
     const FORMATTED = new Set(["Int", "Float", "Percent", "Currency", "Date", "Datetime", "Time"]);
+    const TEXTLIKE = new Set(["Data", "Select", "Small Text"]);
     const formatted = all.map((c) => {
       const df = meta?.fieldDefs[fieldOf(c)];
       const f = fieldOf(c);
@@ -383,8 +390,11 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       }
       // Run 1 B-61: a Select value is shown in the session language (Desk formatters.js Select → __(value)); filtering
       // and sorting keep the stored value
-      if (!c.render && df?.fieldtype === "Select") {
-        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
+      // record.4: in Desk's colour (`SelectCell`: guess_colour / DocType State), one line, truncated with the colour kept; a
+      // curated column's own `status` colouring (ColumnDef.status) is kept as given
+      if (!c.render && !c.status && (df?.fieldtype === "Select" || (o.selectColours !== false && (f === "status" || f === "priority") && df && TEXTLIKE.has(df.fieldtype)))) {
+        if (o.selectColours === false) return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta?.doctype)} fieldname={f} states={meta?.states} />; } };
       }
       if (c.render || !df || !FORMATTED.has(df.fieldtype)) return c;
       return { ...c, render: (row: T) => { const v = (row as Row)[fieldOf(c)]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <span dir="ltr" className="whitespace-nowrap tabular-nums">{formatValue(v, df, row as never, formatCtx)}</span>; } };
@@ -398,7 +408,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       settingsFields: listedFields(settings), uncounted: ["_assign", "_comments", "_liked_by", "_user_tags"],
       nameColumn: !o.hideNameColumn && !!rawTitle && rawTitle !== "name" && meta.hasField(rawTitle),
     });
-  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField, linkTitles]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField, linkTitles, o.selectColours]); // eslint-disable-line react-hooks/exhaustive-deps
   const filterFields = React.useMemo(() => (meta?.filterFields ?? []).map((f) => ({ ...f, label: label(f.name, f.label) })), [meta, label]);
 
   const [state, setState] = React.useState<ListQueryState | null>(null);

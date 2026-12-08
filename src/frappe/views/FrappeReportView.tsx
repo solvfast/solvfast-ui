@@ -219,7 +219,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
       };
       return { ...c, render: (row: Row) => (can(row)
         ? <EditableCell row={row} valueKey={key} df={df} label={label} onSave={(val) => save(row, df, key, label, val, childDoctype)} />
-        : <DefaultCell value={row[key]} col={c} />) };
+        : c.render ? c.render(row) : <DefaultCell value={row[key]} col={c} />) };
     });
   }, [v.listProps.columns, v.bundle, v.doc, children, dfs, inlineEdit, editable, perms.levels, language, save, doctype]);
 

@@ -36,6 +36,7 @@ import { useFrappeMeta } from "../useFrappeList";
 import { kanbanGroupFields } from "./availableViews";
 import { boardLayout, getKanbanBoard, getKanbanBoards, moveKanbanCard, type KanbanBoardDoc } from "./kanban";
 import { patchCachedRows, useFrappeViewList } from "./useFrappeViewList";
+import { SelectCell } from "../list/cells";
 
 type Row = Record<string, unknown>;
 
@@ -128,6 +129,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   React.useEffect(() => setBoard(p.boardDoc), [p.boardDoc]);
   const order = React.useMemo(() => (board ? boardLayout(board).order : undefined), [board]);
   const labelOf = (f: string) => v.meta?.filterFields.find((x) => x.name === f)?.label ?? f;
+  const colourOf = (f: string) => { const ft = v.meta?.fieldDefs[f]?.fieldtype; return ft === "Select" || ((f === "status" || f === "priority") && (ft === "Data" || ft === "Small Text")); };
 
   const columns = React.useMemo<KanbanColumn[]>(() => {
     if (layout) return (board ? boardLayout(board).columns : layout.columns).map((c) => ({ key: c.column_name, label: c.column_name, indicator: c.indicator }));
@@ -151,7 +153,9 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   const movable = (row: Row) => canWrite && (Number(row.docstatus ?? 0) === 0 || (Number(row.docstatus) === 1 && !!df?.allow_on_submit));
   const renderCard = p.renderCard ?? (cardFields.length ? (row: Row) => (
     <dl className="space-y-0.5">{cardFields.filter((f) => row[f] !== null && row[f] !== undefined && row[f] !== "").map((f) => (
-      <div key={f} className="flex gap-1"><dt className="text-muted-foreground">{labelOf(f)}:</dt><dd className="truncate">{String(row[f])}</dd></div>
+      <div key={f} className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-muted-foreground">{labelOf(f)}:</dt><dd className="min-w-0 truncate">{colourOf(f)
+        // record.4: a Select card field (and `status` / `priority`) in Desk's coloured pill, as the List view; not a filter here
+        ? <SelectCell value={row[f]} label={String(row[f])} fieldname={f} states={v.meta?.states} filterable={false} /> : String(row[f])}</dd></div>
     ))}</dl>
   ) : undefined);
 

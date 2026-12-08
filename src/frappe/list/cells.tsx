@@ -6,7 +6,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "../../primitives/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../primitives/tooltip";
 import { useListActions } from "../../list/ListActionsContext";
 import type { ColumnDef } from "../../list/model/columns";
-import { getIndicator, type IndicatorConfig } from "./indicator";
+import { getIndicator, toneOf, type IndicatorConfig } from "./indicator";
+import { guessColour } from "../services/indicator";
 import { commentCount, type ReportviewUser } from "./reportview";
 import { useLocale } from "../../theme/ThemeProvider";
 import { DOCSTATUS_DESCRIPTION_KEY, toDocStatus } from "../../record/docstatus";
@@ -32,6 +33,35 @@ export function IndicatorCell({ row, config }: { row: Record<string, unknown>; c
   const [field, value] = ind.filter;
   // filter-on-click, as Desk's pill (it must not open the row)
   return <button type="button" className="max-w-full rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(field, "equals", String(value)); }}>{badge}</button>;
+}
+
+/**
+ * 0.12.0-record.4: the colour of a Select value in a list cell — Desk's list column (list_view.js:866-872) draws a Select
+ * value as an `indicator-pill` coloured by `frappe.utils.guess_colour(value)` (Open / Urgent / High → red, Pending /
+ * Medium → orange, Closed / Completed / Approved → green, Submitted → blue, anything else gray). For the `status` field a
+ * DocType State row (`meta.states`, the indicator's own rule) wins. The STORED value decides the colour (guess_colour is
+ * English, case-sensitive); the label is translated by the caller. Gray → `null` tone (the neutral pill).
+ */
+export function selectColour(value: unknown, fieldname?: string, states?: readonly { title: string; color?: string }[]): string {
+  const v = value == null ? "" : String(value);
+  const state = fieldname === "status" && v ? states?.find((s) => s.title === v) : undefined;
+  if (state) return (state.color ?? "gray").toLowerCase().replace(/\s+/g, "-");
+  return guessColour(v);
+}
+
+/** 0.12.0-record.4: a Select value as Desk's coloured pill (one line, truncated, the colour kept), filterable on click in a
+ *  list (Desk's `filterable` pill: `field = value`) without opening the row. */
+export function SelectCell({ value, label, fieldname, states, filterable = true }: { value: unknown; label?: string; fieldname?: string; states?: readonly { title: string; color?: string }[]; filterable?: boolean }) {
+  const actions = useListActions();
+  if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>;
+  const colour = selectColour(value, fieldname, states);
+  const tone = toneOf(colour);
+  const variant = tone === "muted" ? "secondary" : tone === "destructive" ? "destructive" : tone;
+  const painted = colour && DESK_INDICATOR_COLOURS.includes(colour) && tone !== "muted" ? statusColorStyles(colour)?.pill : undefined;
+  const text = label ?? String(value);
+  const badge = <Badge variant={variant} className="max-w-full font-normal" style={painted} data-select-colour={colour} data-select-tone={tone}><span className="truncate">{text}</span></Badge>;
+  if (!filterable || !actions || !fieldname) return badge;
+  return <button type="button" className="max-w-full rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(fieldname, "equals", String(value)); }}>{badge}</button>;
 }
 
 /** Desk's assignee avatars (list_view.js get_assign_html): each one names its user on hover and, in a list, filters it by
