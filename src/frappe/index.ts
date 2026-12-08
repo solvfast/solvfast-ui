@@ -124,7 +124,7 @@ export { userDefaultsFromBoot } from "./services/boot";
 
 // P35 list
 export { indicatorWorkflowFromMeta } from "./list/indicator";
-export { TagsCell, parseTags } from "./list/cells";
+export { TagsCell, parseTags, SelectCell, selectColour } from "./list/cells";
 export { DESK_PAGE_SIZES, userPermissionsUrl, rolePermissionsUrl, customizeUrl } from "./FrappeListView";
 export type { FrappeListCreate } from "./FrappeListView";
 export { FrappeGroupBySidebar, useGroupByCounts, useTagStats, sortGroupByCounts, filtersWithout, sidebarFilterField, DEFAULT_SIDEBAR_GROUP_BY } from "./list/FrappeGroupBySidebar";

@@ -8,6 +8,7 @@ import { QueryClientContext, useQueryClient, type InfiniteData } from "@tanstack
 import { ListView, type ListViewProps } from "../list/ListView";
 import type { ListLikeConfig } from "../list/parts/ListTable";
 import type { FrappeFilter } from "./query";
+import { reportviewGet } from "./list/reportview";
 import { FrappeProvider } from "./FrappeProvider";
 import { useFrappeClient } from "./FrappeProvider";
 import { useLocale } from "../theme/ThemeProvider";
@@ -220,7 +221,7 @@ export function FrappeListView<T = Record<string, unknown>>(props: FrappeListVie
 /** `frappe.model.std_fields_list` + child-table fields (model.js:6-20): never prefilled from a filter. */
 const STD_FIELDS = new Set(["name", "owner", "creation", "modified", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "docstatus", "idx", "parent", "parentfield", "parenttype"]);
 
-function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, menuExtra, ...rest }: FrappeListViewProps<T>) {
+function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, serverStorage, bulk, onCreate, create, sidebar, onNavigate, realtime, realtimeDebounceMs, rowKey, onImport, menu, menuTargets, exportShowFieldnames, ioLabels, treeDoctypes, columnLimit, hideNameColumn, urlFilters, urlState, metaCache, onQueryStateChange, formHref, linkTitleDoctypes, menuExtra, selectColours, ...rest }: FrappeListViewProps<T>) {
   // `columnLimit` defaults ON here: Desk always caps the generated columns by window width (list_view.js:432-444);
   // app-curated `columns` are never capped. `columnLimit={false}` keeps every `in_list_view` column.
   // Like: the session user decides; "Liked by me" narrows the list server-side like Desk's filter (always ANDed)
@@ -239,7 +240,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const rowHrefRef = React.useRef(rest.rowHref);
   rowHrefRef.current = rest.rowHref;
   const rowFormHref = React.useCallback((_name: string, row: Record<string, unknown>) => rowHrefRef.current?.(row as T) ?? "", []);
-  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, metaCache, formHref: formHref ?? (rest.rowHref ? rowFormHref : undefined), linkTitleDoctypes });
+  const f = useFrappeList<T>({ realtime, realtimePaused, realtimeDebounceMs, doctype, columns, baseFilters: effectiveBaseFilters, searchFields, groupByFields, chunkSize, pageSize, fieldLabels, client, fiscalYears, rowMeta, workflow, getIndicator, listSettings, formatContext, treeDoctypes, columnLimit: columnLimit ?? true, hideNameColumn, urlFilters, urlState, metaCache, formHref: formHref ?? (rest.rowHref ? rowFormHref : undefined), linkTitleDoctypes, selectColours });
   const { quickFilterFields, loadOptions, ...data } = f.listProps;
   const fallbackClient = useFrappeClient();
   const c = client ?? fallbackClient;
@@ -338,6 +339,28 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const [reportExporting, setReportExporting] = React.useState(false);
   // record.3: the ⋯ Print (the list printout) and the visible columns it prints (the user's column choice)
   const [printingList, setPrintingList] = React.useState(false);
+  // record.4 list print scope: rows read beyond the page, and the full names of their users (reportview's user_info)
+  const printUsers = React.useRef<Record<string, string>>({});
+  const loadPrintRows = (names?: string[]) => async (limit: number): Promise<T[]> => {
+    const req = f.request;
+    if (!req) return [];
+    const res = await reportviewGet<T>(c, doctype, {
+      fields: req.fields, order_by: req.order_by, limit_start: 0, limit_page_length: limit, withCommentCount: false, group_by: req.group_by,
+      ...(names ? { filters: [[doctype, "name", "in", names]] as FrappeFilter[] } : { filters: req.filters, or_filters: req.or_filters }),
+    });
+    for (const [id, u] of Object.entries(res.userInfo ?? {})) if (u?.fullname) printUsers.current[id] = String(u.fullname);
+    // `user_info` covers assignees only (reportview.py:282-284): the owner / modified_by of rows beyond the page are looked
+    // up as the list does (best effort: a site that hides the User list leaves ids), so a record prints the same either way
+    const ids = new Set<string>();
+    for (const r of res.rows as Record<string, unknown>[]) for (const k of ["owner", "modified_by"]) { const v = r[k]; if (typeof v === "string" && v && v !== "Administrator" && !printUsers.current[v] && f.userName(v) === v) ids.add(v); }
+    if (ids.size) {
+      try {
+        const us = await c.getList<{ name: string; full_name?: string }>("User", { fields: ["name", "full_name"], filters: [["name", "in", [...ids]]], limit_page_length: ids.size });
+        for (const u of us) if (u.full_name) printUsers.current[u.name] = u.full_name;
+      } catch { /* ids stay */ }
+    }
+    return res.rows;
+  };
   const [visibleColumnKeys, setVisibleColumnKeys] = React.useState<string[] | null>(null);
   const L = { importEntry: t("listMenuImport"), exportEntry: t("listBulkExport"), moreActions: t("listMenuMore"), reportExportEntry: t("listMenuReportExport"), ...ioLabels };
   // Desk's Actions on the checked rows (shared with FrappeReportView, P36b bulk): selection → document names, the
@@ -543,7 +566,13 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
     )}
     {printingList && (
       <ListPrintDialog<T> open onOpenChange={setPrintingList} title={doctypeLabel} rows={(data.rows ?? []) as T[]}
-        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} cellText={(row, col) => frappeCellText(row as Record<string, unknown>, col, language, f.userName, f.indicatorLabel, t("yes"), t("no"))} />
+        // record.4: Current page / Selected records / All matching records — the last two read through the list's own
+        // request (reportview.get: same fields, filters, sort; the server applies the permissions), capped (LIST_PRINT_CAP)
+        scope={{
+          selected: sa.selectedNames.length ? { count: sa.selectedNames.length, load: loadPrintRows(sa.selectedNames) } : undefined,
+          all: f.request ? { count: data.totalLabel === undefined && !data.totalPending && typeof data.total === "number" ? data.total : null, load: loadPrintRows() } : undefined,
+        }}
+        columns={printColumns(data.columns as ColumnDef<T>[], visibleColumnKeys)} cellText={(row, col) => frappeCellText(row as Record<string, unknown>, col, language, (id) => printUsers.current[id] || f.userName(id), f.indicatorLabel, t("yes"), t("no"))} />
     )}
     {bulkMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{bulkMessage}</p>}
     {f.bundle && exporting && (

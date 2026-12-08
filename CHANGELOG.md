@@ -49,6 +49,26 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Unchanged and re-checked: Undo / Redo covers field edits only — no rail operation has a reversal wired to an undo API,
   so none is offered; the ⋯ Print flow (format, preview, settings).
 
+### List layer
+
+- **Bulk Submit / Cancel** — verified against Desk (`list_view.js:2108-2120`) and unchanged in rule: offered whenever the
+  DocType is submittable, the user has the right, there is no active Frappe Workflow and the selection holds an eligible
+  document. A list without them (the reported demo; cause inferred, the app was not available) has a non-submittable
+  (simulated) meta or a role without the right. New tests prove the
+  menu rule and the simulator's draft → submitted → cancelled moves with permission refusals.
+- **⋯ menu** — Remind / Undo / Redo confirmed record-only (never in a DS list menu; Desk has them only on the form
+  toolbar). No list entry was dropped.
+- **Default change:** Select cells (and `status` / `priority` Data fields) use Desk's semantic pill colour
+  (`guess_colour`; a DocType State row for `status`) in the List, Report and Kanban card fields, one line with the colour
+  kept. Before: one neutral badge. Old look: `selectColours={false}` on `FrappeViews` / `FrappeListView` /
+  `FrappeReportView` / `FrappeKanbanView`, `useFrappeViewList({ selectColours: false })`. A curated Select column with
+  `ColumnDef.status` now keeps its colouring, with the translated value (it was
+  replaced by the neutral badge).
+- **⋯ Print scope:** `ListPrintDialog` offers Current page / Selected records / All matching records; the last two are
+  read through the backend with the list's fields, filters and sort (`reportview.get`), capped at 500
+  (`LIST_PRINT_CAP`) and the cap is stated in the dialog and on the printout. Additive: `ListPrintDialog scope`,
+  `ListPrintSource`, `ListPrintScope`, `LIST_PRINT_CAP`; `SelectCell`, `selectColour` (frappe list cells).
+
 ## 0.12.0-record.3 — complete experience by default (local RC, not published)
 
 ### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)
