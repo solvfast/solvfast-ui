@@ -92,6 +92,11 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
    *  Customize); `"sayr"` — the 0.11 Sayr rail (its own cards and Customize button), kept for one release. Both keep the
    *  same cards, ids (`data-rail-card`, `data-rail-toggle`), order and saved hidden cards. */
   railStyle?: "crm" | "sayr";
+  /** 0.12.0-record.4: the page frame's own padding (RecordPage's: 12 px on phones, 16 px, 24 px from 768 px; centred, at
+   *  most 1600 px wide), so the page never touches the app's sidebar or the viewport edge inside AppShell (whose <main>
+   *  does not pad). Default true with the canonical rail; false (the record.3 flush frame, for a host that pads its
+   *  content itself) is the default with `railStyle="sayr"`. */
+  pagePadding?: boolean;
   /** The record's state shows in the header card, by the title, and not in the form's toolbar (no state indicator, no
    *  workflow state badge). Default: true when the record has a Sayr lifecycle (the page's `record_page` data), else
    *  false — a Frappe Workflow's or a `status` field's state then shows in the toolbar, as in 0.9.0. */
@@ -156,7 +161,7 @@ const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lc
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
-  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", surface: surfaceProp, slaCountdown = true, railExtras: railExtrasProp, railPlaceholders = false,
+  onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", pagePadding, surface: surfaceProp, slaCountdown = true, railExtras: railExtrasProp, railPlaceholders = false,
   className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
@@ -389,7 +394,7 @@ export function SayrRecordPage({
       stateInHeader={stateInHeader}
       onDirtyChange={(d) => { setDirty(d); onDirtyChange?.(d); }}
       onSaved={(doc2, action) => { void refresh(); onSaved?.(doc2, action); }}
-      className={cn("p-0 md:p-0 max-w-none mx-0", legacy && surface === "glass" && "sf-sayr-record-glass")}
+      className={cn(!(pagePadding ?? !legacy) && "p-0 md:p-0 max-w-none mx-0", legacy && surface === "glass" && "sf-sayr-record-glass")}
       formKey={formKey}
       formServices={formServices}
       formClassName={className}
