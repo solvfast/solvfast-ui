@@ -71,3 +71,10 @@
 .sf-theme {
   --c-focus: hsl(var(--ring));
 }
+
+/* 0.12.0-record.4 — light mode: quieter shadows. On a light page the glass engine's dark reflexes (bevel shading, the
+ * lift under buttons / tab bars, the pane cast under cards) read as heavy. In light only, the engine's own scale for them
+ * (`--glass-reflex-dark`, upstream glass-ds/tokens.css) drops from 1 to 0.5: every `--gd-*` shadow token — and so every
+ * bevel, lift and pane cast built from them — is half as dark; the highlights, radii and blur are unchanged. Dark mode
+ * keeps its 2. An element that sets its own value (a disabled glass control: 0.4) keeps it. */
+.sf-theme:not(.dark):not([data-theme="dark"]) { --glass-reflex-dark: 0.5; }

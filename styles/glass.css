@@ -431,6 +431,8 @@
   --c-focus: hsl(var(--ring));
 }
 
+.sf-theme:not(.dark):not([data-theme="dark"]) { --glass-reflex-dark: 0.5; }
+
 .sf-record-page :where(div, section, article, aside, header, li, form, a, button):where(.bg-card, .bg-card\/50, .bg-card\/60, .bg-card\/70, .bg-card\/80, .bg-card\/90, .bg-card\/95, .bg-background):where(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):where(:not(.absolute, .fixed, .sticky)),
 .sf-type-config :where(div, section, article, aside, header, li, form, a, button):where(.bg-card, .bg-card\/50, .bg-card\/60, .bg-card\/70, .bg-card\/80, .bg-card\/90, .bg-card\/95, .bg-background):where(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):where(:not(.absolute, .fixed, .sticky)),
 .sf-form-builder :where(div, section, article, aside, header, li, form, a, button):where(.bg-card, .bg-card\/50, .bg-card\/60, .bg-card\/70, .bg-card\/80, .bg-card\/90, .bg-card\/95, .bg-background):where(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):where(:not(.absolute, .fixed, .sticky)),

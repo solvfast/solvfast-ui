@@ -87,7 +87,7 @@ export function Breadcrumbs({ items, onNavigate, maxItems = 4, className, "aria-
   const row = (list: readonly BreadcrumbsItem[], offset: number) => list.map((it, i) => (
     <React.Fragment key={keyOf(it, offset + i)}>
       {offset + i > 0 ? <BreadcrumbSeparator /> : null}
-      <BreadcrumbItem className="min-w-0 max-w-[16rem]">{crumb(it)}</BreadcrumbItem>
+      <BreadcrumbItem className="min-w-0">{crumb(it)}</BreadcrumbItem>
     </React.Fragment>
   ));
 
