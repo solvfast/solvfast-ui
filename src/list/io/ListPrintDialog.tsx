@@ -102,7 +102,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
   const [loading, setLoading] = React.useState(false);
   const seq = React.useRef(0);
   React.useEffect(() => {
-    if (!open || kind === "page") { setLoaded(null); setLoading(false); return; }
+    if (!open || kind === "page") { seq.current++; setLoaded(null); setLoading(false); setError(""); return; }
     const src = kind === "selected" ? scope?.selected : scope?.all;
     if (!src) return;
     const my = ++seq.current;
@@ -163,6 +163,8 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
       preview={scopeNode ? <div>{scopeNode}<PrintPreviewFrame title={t("listPrintListTitle")} srcDoc={preview} dir={pageDir} height="55vh" /></div> : <PrintPreviewFrame title={t("listPrintListTitle")} srcDoc={preview} dir={pageDir} height="60vh" />}
       error={error || undefined}
       // while the chosen records load (or failed to): the scope choice and its state only — no Print, Cancel → Close
+      // the same width while records load as with the preview (no jump between the two layouts)
+      className={scope ? "sm:max-w-5xl" : undefined}
       status={scopeNode && !ready ? <div className="space-y-2">{scopeNode}</div> : undefined}
       onPrint={(v) => {
         if (!ready) return;

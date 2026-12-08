@@ -49,9 +49,9 @@ export function selectColour(value: unknown, fieldname?: string, states?: readon
   return guessColour(v);
 }
 
-/** 0.12.0-record.4: a Select value as Desk's coloured pill (one line, truncated, the colour kept), filterable on click in a
- *  list (Desk's `filterable` pill: `field = value`) without opening the row. */
-export function SelectCell({ value, label, fieldname, states, filterable = true }: { value: unknown; label?: string; fieldname?: string; states?: readonly { title: string; color?: string }[]; filterable?: boolean }) {
+/** 0.12.0-record.4: a Select value as Desk's coloured pill (one line, truncated, the colour kept). `filterable` (opt-in):
+ *  a click filters the list by `field = value` (Desk's `filterable` pill) instead of opening the row. */
+export function SelectCell({ value, label, fieldname, states, filterable = false }: { value: unknown; label?: string; fieldname?: string; states?: readonly { title: string; color?: string }[]; filterable?: boolean }) {
   const actions = useListActions();
   if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>;
   const colour = selectColour(value, fieldname, states);

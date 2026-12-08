@@ -349,6 +349,16 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       ...(names ? { filters: [[doctype, "name", "in", names]] as FrappeFilter[] } : { filters: req.filters, or_filters: req.or_filters }),
     });
     for (const [id, u] of Object.entries(res.userInfo ?? {})) if (u?.fullname) printUsers.current[id] = String(u.fullname);
+    // `user_info` covers assignees only (reportview.py:282-284): the owner / modified_by of rows beyond the page are looked
+    // up as the list does (best effort: a site that hides the User list leaves ids), so a record prints the same either way
+    const ids = new Set<string>();
+    for (const r of res.rows as Record<string, unknown>[]) for (const k of ["owner", "modified_by"]) { const v = r[k]; if (typeof v === "string" && v && v !== "Administrator" && !printUsers.current[v] && f.userName(v) === v) ids.add(v); }
+    if (ids.size) {
+      try {
+        const us = await c.getList<{ name: string; full_name?: string }>("User", { fields: ["name", "full_name"], filters: [["name", "in", [...ids]]], limit_page_length: ids.size });
+        for (const u of us) if (u.full_name) printUsers.current[u.name] = u.full_name;
+      } catch { /* ids stay */ }
+    }
     return res.rows;
   };
   const [visibleColumnKeys, setVisibleColumnKeys] = React.useState<string[] | null>(null);

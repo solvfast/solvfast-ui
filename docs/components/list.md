@@ -20,7 +20,8 @@ points not traced are **UNVERIFIED**. Strings come from the `frappe:list` messag
 Workflow's own transitions replace them, Desk's rule; a Sayr lifecycle is NOT a Frappe Workflow and hides nothing), and
 — `docstatusAware`, the default — at least one checked document is a draft (Submit) / submitted (Cancel). They run
 through `frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs`, Desk's bulk route. A list that shows
-Edit / Assign / Print / Delete but no Submit is a DocType whose meta is not submittable or a role without the right:
+Edit / Assign / Print / Delete but no Submit (the reported demo; its app was not available here, so the cause is inferred
+from the rule) is a DocType whose meta is not submittable or a role without the right:
 check `is_submittable` and the DocPerm `submit` / `cancel` columns in the app's (simulated) meta — that is Frappe's own
 rule, not something to work around. The simulator (`createFixtureTransport`) performs them with the server's checks:
 draft → submitted → cancelled only, write + submit / cancel rights per document (`permissions` option on), mandatory
@@ -34,9 +35,10 @@ FV-019, RP-042, RP-120 are form / record features) and Desk offers them only on 
 **Semantic colours.** A Select value (and a `status` / `priority` Data field) is drawn as Desk's coloured pill
 (`list_view.js:866-872`: `frappe.utils.guess_colour` — Open / Urgent / High red, Pending / Medium orange, Closed /
 Completed / Approved green, Submitted blue, anything else gray); for `status` a DocType State row (`meta.states`) wins.
-The pill keeps its colour when it is truncated to one line, filters `field = value` on click (as Desk), and is used in the
+The pill keeps its colour when it is truncated to one line (clicking it still opens the row; `SelectCell filterable` opts into
+Desk's click-to-filter), and is used in the
 List, Report (also beside inline editing) and Kanban card fields. A curated column's own `ColumnDef.status` colouring
-is kept. Opt-out: `FrappeListView selectColours={false}` / `useFrappeViewList({ selectColours: false })`. The status
+is kept. Opt-out: `selectColours={false}` on `FrappeViews` / `FrappeListView` / `FrappeReportView` / `FrappeKanbanView`, or `useFrappeViewList({ selectColours: false })`. The status
 indicator column is unchanged (`get_indicator`). `SelectCell` / `selectColour` are exported from `@solvfast/ui/frappe`.
 
 **⋯ Print scope.** `ListPrintDialog` asks what to print: **Current page** (the loaded rows), **Selected records** (when

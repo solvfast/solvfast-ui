@@ -73,6 +73,8 @@ type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange
 
 export interface FrappeReportViewProps extends Omit<ListViewProps<Row>, Managed> {
   doctype: string;
+  /** 0.12.0-record.4: Select / `status` / `priority` cells in Desk's coloured pill (default true); `false` = neutral badge. */
+  selectColours?: boolean;
   client?: FrappeClient;
   baseFilters?: FrappeFilter[];
   /** Default 20. */
@@ -159,9 +161,9 @@ function EditableCell({ row, valueKey, df, label, onSave }: { row: Row; valueKey
   );
 }
 
-function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEdit = true, editable = "desk", totals: totalsInitial = false, onQueryStateChange, onCellSaved, bulk, ...rest }: FrappeReportViewProps) {
+function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEdit = true, editable = "desk", totals: totalsInitial = false, onQueryStateChange, onCellSaved, bulk, selectColours, ...rest }: FrappeReportViewProps) {
   const { t, language } = useLocale();
-  const v = useFrappeViewList({ doctype, client, baseFilters, pageSize, groupByFields, childColumns: true, scope: "report" });
+  const v = useFrappeViewList({ doctype, client, baseFilters, pageSize, groupByFields, childColumns: true, scope: "report", selectColours });
   const perms = usePermissions(v.bundle);
   const { session } = useFrappeSettings();
   // P36b bulk — Desk's report view loads List View Settings too (report_view.js:53 → base_list.js:72-78): `allow_edit`

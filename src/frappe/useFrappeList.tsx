@@ -19,6 +19,7 @@ import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
 import { ListCount, parseTags, RowActivity, rowMetaColumns, SelectCell } from "./list/cells";
+import { StatusBadge } from "../record/StatusBadge";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
 import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
@@ -392,6 +393,11 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       // and sorting keep the stored value
       // record.4: in Desk's colour (`SelectCell`: guess_colour / DocType State), one line, truncated with the colour kept; a
       // curated column's own `status` colouring (ColumnDef.status) is kept as given
+      // a curated `status` colouring on a Select column: its own colour / tone, the value still in the session language
+      if (!c.render && c.status && df?.fieldtype === "Select") {
+        const st = c.status;
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <StatusBadge label={m.translate(String(v), meta?.doctype)} color={st.color?.(v, row)} tone={st.tone?.(v, row)} variant={st.variant} />; } };
+      }
       if (!c.render && !c.status && (df?.fieldtype === "Select" || (o.selectColours !== false && (f === "status" || f === "priority") && df && TEXTLIKE.has(df.fieldtype)))) {
         if (o.selectColours === false) return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
         return { ...c, render: (row: T) => { const v = (row as Row)[f]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta?.doctype)} fieldname={f} states={meta?.states} />; } };

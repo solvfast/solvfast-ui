@@ -42,6 +42,8 @@ type Row = Record<string, unknown>;
 
 export interface FrappeKanbanViewProps {
   doctype: string;
+  /** 0.12.0-record.4: Select / `status` / `priority` card fields in Desk's coloured pill (default true); `false` = text. */
+  selectColours?: boolean;
   client?: FrappeClient;
   baseFilters?: FrappeFilter[];
   /** The Kanban Board to show. Default: the DocType's first board (`get_kanban_boards`). */
@@ -129,7 +131,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   React.useEffect(() => setBoard(p.boardDoc), [p.boardDoc]);
   const order = React.useMemo(() => (board ? boardLayout(board).order : undefined), [board]);
   const labelOf = (f: string) => v.meta?.filterFields.find((x) => x.name === f)?.label ?? f;
-  const colourOf = (f: string) => { const ft = v.meta?.fieldDefs[f]?.fieldtype; return ft === "Select" || ((f === "status" || f === "priority") && (ft === "Data" || ft === "Small Text")); };
+  const colourOf = (f: string) => { if (p.selectColours === false) return false; const ft = v.meta?.fieldDefs[f]?.fieldtype; return ft === "Select" || ((f === "status" || f === "priority") && (ft === "Data" || ft === "Small Text")); };
 
   const columns = React.useMemo<KanbanColumn[]>(() => {
     if (layout) return (board ? boardLayout(board).columns : layout.columns).map((c) => ({ key: c.column_name, label: c.column_name, indicator: c.indicator }));
