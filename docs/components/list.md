@@ -13,6 +13,41 @@ points not traced are **UNVERIFIED**. Strings come from the `frappe:list` messag
 
 ---
 
+## 0.12.0-record.4 — list notes (read with the record.3 table below)
+
+**Bulk Submit / Cancel.** Offered automatically, exactly as Desk (`list_view.js:2108-2120`): the DocType is
+`is_submittable`, the user has the `submit` (resp. `cancel`) right on the DocType, no active Frappe **Workflow** (a
+Workflow's own transitions replace them, Desk's rule; a Sayr lifecycle is NOT a Frappe Workflow and hides nothing), and
+— `docstatusAware`, the default — at least one checked document is a draft (Submit) / submitted (Cancel). They run
+through `frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs`, Desk's bulk route. A list that shows
+Edit / Assign / Print / Delete but no Submit is a DocType whose meta is not submittable or a role without the right:
+check `is_submittable` and the DocPerm `submit` / `cancel` columns in the app's (simulated) meta — that is Frappe's own
+rule, not something to work around. The simulator (`createFixtureTransport`) performs them with the server's checks:
+draft → submitted → cancelled only, write + submit / cancel rights per document (`permissions` option on), mandatory
+fields on Submit, back-links on Cancel; any other move is reported as failed and nothing changes. Sayr lifecycle
+transitions stay on the record page / the host's actions, side by side.
+
+**⋯ menu.** Remind, Undo and Redo were never offered by a DS list menu (history of `FrappeListView.tsx`; inventory rows
+FV-019, RP-042, RP-120 are form / record features) and Desk offers them only on the form toolbar
+(`form/toolbar.js:474-500`), not in `list/`. Nothing was dropped from the list menu; nothing added.
+
+**Semantic colours.** A Select value (and a `status` / `priority` Data field) is drawn as Desk's coloured pill
+(`list_view.js:866-872`: `frappe.utils.guess_colour` — Open / Urgent / High red, Pending / Medium orange, Closed /
+Completed / Approved green, Submitted blue, anything else gray); for `status` a DocType State row (`meta.states`) wins.
+The pill keeps its colour when it is truncated to one line, filters `field = value` on click (as Desk), and is used in the
+List, Report (also beside inline editing) and Kanban card fields. A curated column's own `ColumnDef.status` colouring
+is kept. Opt-out: `FrappeListView selectColours={false}` / `useFrappeViewList({ selectColours: false })`. The status
+indicator column is unchanged (`get_indicator`). `SelectCell` / `selectColour` are exported from `@solvfast/ui/frappe`.
+
+**⋯ Print scope.** `ListPrintDialog` asks what to print: **Current page** (the loaded rows), **Selected records** (when
+rows are checked; read by name, in the list's sort) or **All matching records** (the list's own `reportview.get` request:
+same fields, filters, sort, server-side permissions). At most 500 records print (`LIST_PRINT_CAP`, the same practical limit
+as Desk's bulk print); when more match, the dialog and the printout's heading say "First 500 of N" — never a silent subset.
+Print is unavailable while the records load; a refused load shows the server's error and prints nothing. The browser's
+print dialog is still only the last step after the DS preview. Bulk Print (per-document print format) is unchanged.
+Core: `ListPrintDialog scope={{ selected?, all?, cap?, initial? }}` (`ListPrintSource = { count?, load(limit) }`);
+without `scope` the dialog is as in record.3.
+
 ## 0.12.0-record.3 — complete list by default (read this first)
 
 Standard capabilities are ON by default; each has an explicit opt-out. The approved design is unchanged.
