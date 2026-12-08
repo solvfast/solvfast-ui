@@ -19,7 +19,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   a scroll-driven fade at the edge with more tabs), a light raised pill for the active tab; 44 px touch boxes kept.
 - Phone density: section bodies, rail cards (page and Details sheet), read rows (28 px icon tile) and the gaps between
   page blocks use the `--sf-m-*` tokens; the lifecycle card's next-step rows are 44 px on touch (their hit areas
-  overlapped); the phone top bar pads 12 px (as documented).
+  overlapped); a section header's Cancel / Save while editing and the header image menu's "Change" keep their compact
+  visual size on touch with a 44 px ::after hit area; the phone top bar pads 12 px (as documented).
 - The phone Details trigger shows a details-panel icon (`PanelRightOpen`, `PanelLeftOpen` in RTL) instead of
   `PanelBottomOpen`.
 - Light mode: quieter shadows — the glass engine's dark-reflex scale (`--glass-reflex-dark`) is 0.5 in light, so

@@ -539,6 +539,7 @@
 @media (max-width: 767.98px), (pointer: coarse) {
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button)
@@ -561,6 +562,7 @@
 @media (pointer: coarse) {
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
@@ -573,6 +575,7 @@
   }
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
@@ -750,4 +753,11 @@
 
 @media (pointer: coarse) {
   :where(.sf-theme) [data-next="box"] li { height: var(--sf-m-hit); }
+}
+
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-header-image-menu] > button { --sf-touch-min-h: 0px; --sf-touch-min-w: 0px; position: relative; min-height: 1.5rem; }
+  :where(.sf-theme) [data-header-image-menu] > button::after {
+    content: ""; position: absolute; inset-inline: 0; top: 50%; height: var(--sf-m-hit); transform: translateY(-50%);
+  }
 }

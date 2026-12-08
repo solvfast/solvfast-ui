@@ -34,6 +34,7 @@
   /* card-level: a section's Edit (Frappe / Sayr forms, the generic record cards), Customize sections, header quick actions */
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
     [data-record-actions] .sf-button:not(.sf-icon-button)
@@ -58,6 +59,7 @@
 @media (pointer: coarse) {
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
@@ -70,6 +72,7 @@
   }
   :where(.sf-theme) :is(
     [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
     section[data-record-card] > header .sf-button:not(.sf-icon-button),
     section[data-section] > header > button[aria-expanded],
     [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
@@ -282,4 +285,12 @@
  * option's 44 px hit area reached into its neighbour — on touch the rows are 44 px tall */
 @media (pointer: coarse) {
   :where(.sf-theme) [data-next="box"] li { height: var(--sf-m-hit); }
+}
+/* the header card's image menu trigger ("Change": FrappeHeaderImageMenu, a text link) grew to a 44 px box and made the
+ * header's chip row 44 px tall; on touch it keeps its text size with the 44 px hit area as an invisible ::after */
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-header-image-menu] > button { --sf-touch-min-h: 0px; --sf-touch-min-w: 0px; position: relative; min-height: 1.5rem; }
+  :where(.sf-theme) [data-header-image-menu] > button::after {
+    content: ""; position: absolute; inset-inline: 0; top: 50%; height: var(--sf-m-hit); transform: translateY(-50%);
+  }
 }
