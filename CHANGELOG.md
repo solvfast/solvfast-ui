@@ -4,7 +4,7 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
-## 0.12.0-record.4 (local RC, not published)
+## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)
 
@@ -68,6 +68,31 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   read through the backend with the list's fields, filters and sort (`reportview.get`), capped at 500
   (`LIST_PRINT_CAP`) and the cap is stated in the dialog and on the printout. Additive: `ListPrintDialog scope`,
   `ListPrintSource`, `ListPrintScope`, `LIST_PRINT_CAP`; `SelectCell`, `selectColour` (frappe list cells).
+
+
+### Visual layer (record.4-visual)
+
+- **Default change, record page spacing:** `SayrRecordPage` keeps the record frame's own page padding inside AppShell
+  (12 px on phones, 16 px, 24 px from 768 px; at most 1600 px, centred), so the toolbar, header card, tabs, sections and
+  rail sit on one grid clear of the app sidebar and the viewport edge (1440: content at x 280 with a 256 px sidebar,
+  rail gap 20, as the CRM and FrappeRecordPage already did). New `pagePadding?: boolean` (default `true`;
+  `railStyle="sayr"` defaults to `false`); `pagePadding={false}` keeps the record.3 flush frame for a host that pads.
+  AppShell's `<main>` still does not pad (the page owns its padding: no double padding).
+- Phone record tabs (every tab bar in a record page): compact (13 px text, 14 px icons, 12 px side padding), one row
+  that scrolls inside itself (content-width tabs share spare width, never truncated or wrapped, no visible scrollbar,
+  a scroll-driven fade at the edge with more tabs), a light raised pill for the active tab; 44 px touch boxes kept.
+- Phone density: section bodies, rail cards (page and Details sheet), read rows (28 px icon tile) and the gaps between
+  page blocks use the `--sf-m-*` tokens; the lifecycle card's next-step rows are 44 px on touch (their hit areas
+  overlapped); a section header's Cancel / Save while editing and the header image menu's "Change" keep their compact
+  visual size on touch with a 44 px ::after hit area; the phone top bar pads 12 px (as documented).
+- The phone Details trigger shows a details-panel icon (`PanelRightOpen`, `PanelLeftOpen` in RTL) instead of
+  `PanelBottomOpen`.
+- Light mode: quieter shadows — the glass engine's dark-reflex scale (`--glass-reflex-dark`) is 0.5 in light, so
+  bevels, lifts and card casts are half as dark. Dark mode unchanged.
+- Breadcrumbs: the AppShell trail no longer has a 50 % cap (of a content-sized row) and items no longer a 16 rem cap; the
+  trail and the title truncate only when they don't fit (the trail first).
+- Showcase: the record demos let the phone toolbar stick while the page scrolls (`Example sticky`) and no longer pad
+  around the record frame.
 
 ## 0.12.0-record.3 — complete experience by default (local RC, not published)
 

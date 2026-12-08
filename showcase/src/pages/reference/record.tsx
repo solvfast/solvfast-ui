@@ -223,8 +223,10 @@ export function RefRecordPage() {
               </div>
             )}
           </div>
-          <Example title={l(COMPONENT_OF[variant], COMPONENT_OF[variant])} code={code} className="p-3 sm:p-6">
-            <div data-testid="record-binding" data-binding={variant} data-rights={rights}>
+          {/* record.4: the frame doesn't clip as a scroller (Example `sticky`), so on a phone the record page's toolbar sticks
+              under the Showcase's own sticky bars (its offset: --sf-record-toolbar-top) while the page scrolls */}
+          <Example title={l(COMPONENT_OF[variant], COMPONENT_OF[variant])} code={code} className="p-0" sticky>
+            <div data-testid="record-binding" data-binding={variant} data-rights={rights} className="[--sf-record-toolbar-top:6.75rem]">
               {variant === "generic" ? (
                 <GenericRecordDemo key={`${profile}-${rights}-${state}-${genRecord}`} state={state} rights={genericRights} options={genericOptions} push={push} />
               ) : variant === "frappe" && frappeSite ? (

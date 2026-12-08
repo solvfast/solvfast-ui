@@ -46,7 +46,7 @@ export function RefSayrPage() {
           { value: "running", label: l("Running", "جارية") }, { value: "at-risk", label: l("At Risk (88 %)", "معرّضة للخطر (88٪)") }, { value: "breached", label: l("Breached", "متجاوزة") },
           { value: "paused", label: l("Paused", "متوقفة") }, { value: "fulfilled", label: l("Fulfilled", "مستوفاة") }, { value: "none", label: l("No SLA", "بلا SLA") },
         ]} />
-        <Example className="p-2 sm:p-4" code={`import { SayrRecordPage } from "@solvfast/ui/sayr";
+        <Example className="p-0" sticky code={`import { SayrRecordPage } from "@solvfast/ui/sayr";
 
 <SayrRecordPage doctype="Repair Ticket" name="RT-0001" typeLabel="Repair"
   onBack={() => navigate("/tickets")} backLabel="Tickets"
@@ -54,7 +54,7 @@ export function RefSayrPage() {
   railExtras={{ followers: true, seenBy: true, website: true, tags: true, share: true, likes: true, headerImage: true }}
   surface="glass" />`}>
           <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager", "All"] }} key={sla}>
-            <div data-testid="ref-sayr-record">
+            <div data-testid="ref-sayr-record" className="[--sf-record-toolbar-top:6.75rem]">
               <SayrRecordDemo push={push} />
             </div>
           </FrappeProvider>

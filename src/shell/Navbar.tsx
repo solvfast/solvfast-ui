@@ -154,7 +154,7 @@ function PhoneNavbar({
   }
 
   return (
-    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-2" data-sf-header="shell">
+    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-3" data-sf-header="shell">
       {back ? <BackButton onClick={back.onClick} label={back.label} /> : logo && (
         <button type="button" onClick={logo.onClick} aria-label={logo.alt} className="shrink-0 rounded-lg p-1.5 hover:opacity-80 transition-opacity" data-sf-touch="">
           <img src={logo.src} alt={logo.alt} className="h-8 w-8 object-contain" />
@@ -234,10 +234,12 @@ function DesktopNavbar({
         ))}
         {/* 0.11.0-dev.13 AppShell breadcrumbs, desktop / tablet only (phones: one line — the trail is the Back target) */}
         {breadcrumbs?.length ? (
-          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
+          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block min-w-0 shrink-[2] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
             items={breadcrumbs.map((c) => ({ id: c.id, label: c.label, onSelect: c.onClick }))} />
         ) : null}
-        <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
+        {/* 0.12.0-record.4: the trail and the title share the row and truncate only when they don't fit (the trail first,
+            twice as fast); the trail's old `max-w-[50%]` of a content-sized row clipped it with room to spare */}
+        <h1 className="min-w-0 text-lg font-medium text-foreground truncate">{title}</h1>
         {help}
       </div>
       <div className="flex items-center gap-0.5 md:gap-1">
