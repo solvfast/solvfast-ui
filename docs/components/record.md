@@ -1101,3 +1101,44 @@ const transport = createFixtureTransport(backend, { handlers: sayrHandlers({ doc
 Then `<SayrRecordPage doctype="Support Case" name="…" />`: the lifecycle moves, playbook steps tick, the SLA clock runs
 (paused on hold, fulfilled when closed; `sla.clock` for a fixed scenario), tasks add / complete (ToDo). `canAct` /
 `canTick` narrow what the simulated server allows. SIMULATED — not Sayr's engine.
+
+## 12. 0.12.0-record.4 — record behaviour
+
+**Lifecycle Actions in the toolbar.** On a record with a Sayr lifecycle (SayrRecordPage; FrappeRecordPage with the
+`sayr` capability) the toolbar draws `LifecycleActions` whenever `record_page` lists transitions for the user. The rail's
+Lifecycle card and the toolbar share ONE controller (`useSayrLifecycle` from `@solvfast/ui/sayr`; FrappeRecordPage gets
+it from `useFrappeRecordSections(...).lifecycle`; `SayrLifecycleToolbarActions` draws it): the same server list (Sayr
+applies roles and conditions), the same `execute_transition`, one reload of the record and `record_page` after a move.
+Before a move the form's mandatory check runs; unsaved edits block the menu ("Save your changes first"; on phones it
+steps aside for Save); a refusal opens the refusal dialog. With a Sayr lifecycle the Frappe Workflow's Actions are not
+drawn (`FrappeForm workflowActions={false}`), so there is one Actions button. `record_page` sends no confirmation or
+required-field data per transition; none is invented.
+
+**Submit / Cancel / Amend.** A submittable DocType's record toolbar has Submit (a saved draft), Cancel (submitted; in
+the ⋯ menu on phones) and Amend (cancelled) — FrappeForm's own actions through the one save pipeline, by the `submit` /
+`cancel` / `amend` rights; they sit beside the Sayr Actions. The simulator enforces the docstatus moves and the rights.
+
+**Unknown rights fail closed.** Both bindings count the rights as known only once the session's roles are
+(`useCan(doctype).known`), even when getdoc sent `docinfo.permissions` (`failClosedPermissions`): the page reads, and
+offers no section Edit, Save / Submit, ⋯ write, assign / attach / tag / share / follow / like / comment / tick /
+transition. `requireKnownRoles={false}` restores record.3. Known refusals follow the provider's `deniedControls`.
+
+**Tabs.** About · History · Activity by default (plus the DocType's tabs and Connections in the same bar). History is the
+full `FrappeTimeline`; Activity the conversation (`activity="communications"`: comments, e-mails). Both comment boxes
+follow the rights (add: read); comment Edit / Delete as Frappe (edit: the author; delete: author or System Manager with
+delete on Comment), none while rights are unknown. `activityTab={false}`, `activityProps`, `pageTabs` (the app's tabs
+after the standard ones; `false`: no tab bar).
+
+**Customize sections** is a ⋯ menu entry (desktop, tablet, phone) opening `RecordRailCustomizeDialog` — the same
+checklist (`RecordRailCustomizeList`) and storage (`sf-record-rail:<doctype>`) as the rail's button. `customizeButton`
+brings the standalone button back; `customize={false}` offers neither. Show / hide only: the rail has no ordering UI.
+
+**Playbook.** Ticks need the record's write right as well as the server's `can_tick`: refused → disabled with the
+reason; unknown → no boxes (`PlaybookChecklist canTick` / `tickDeniedReason`).
+
+**SLA levels.** Any level key: the server's `level_label` / `level_title` (site translations), else the package's words
+for Service / Customer / Corporate, else the key humanised. Simulator: `sla: { level: "Platinum", levelLabel: "Platinum
+Care" }`; it also lists no transition and sends `can_tick: false` without write (`options.permissions`).
+
+**Undo.** Unchanged: field edits only. No rail operation has a reversal wired to an undo API (tags, assignment, shares
+and tasks have their own remove / reopen controls, not an undo), so the ⋯ Undo never covers them.
