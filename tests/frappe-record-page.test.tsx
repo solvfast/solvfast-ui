@@ -752,3 +752,105 @@ describe("FRP.r3.sayr — Sayr's Lifecycle / SLA / Playbook on FrappeRecordPage 
     expect(document.querySelector("[role='alert']")).toBeNull();
   });
 });
+
+describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, Submit / Cancel / Amend, SLA labels, comments", () => {
+  const SC = { ...TICKET, fields: [...TICKET.fields] } as DocTypeMeta;
+  const handlers = (sla: Record<string, unknown> = {}) => sayrHandlers({ doctypes: { Ticket: {
+    lifecycle: { states: [{ key: "open", en: "Open", phase: "open" }, { key: "hold", en: "On Hold", phase: "on_hold" }, { key: "closed", en: "Closed", phase: "closed" }],
+      transitions: [{ key: "hold", from: "open", to: "hold", en: "Put on hold" }, { key: "close", from: "open", to: "closed", en: "Complete" }], playbooks: { open: { title: "Intake", steps: ["Call back"] } } },
+    sla: { policyName: "Gold", targets: { first_response: 3600, resolution: 7200 }, ...sla },
+  } } });
+  const mountSayr = (o: { session?: { user: string; roles?: string[] }; sla?: Record<string, unknown>; props?: Partial<FrappeRecordPageProps>; workflow?: boolean; lang?: "en" | "ar" } = {}) => {
+    const raw = createFixtureTransport({ meta: { Ticket: [SC], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: WF } } : {}) }, { handlers: handlers(o.sla) });
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <FrappeProvider client={createFrappeClient({ transport: raw })} session={o.session ?? { user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Ticket" name="TCK-1" {...o.props} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    return raw;
+  };
+  const card = (id: string) => document.querySelector(`[data-rail-card='${id}']`);
+  const toolbar = () => document.querySelector("[data-record-toolbar]") as HTMLElement;
+
+  it("FRP.r4.1 the toolbar's Actions list the rail card's transitions (one controller); a move from the toolbar refreshes both", async () => {
+    const raw = mountSayr();
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    const trigger = await waitFor(() => within(toolbar()).getByRole("button", { name: /Actions/ }));
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Put on hold", "Complete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Put on hold" }));
+    await waitFor(() => expect(raw.store.docs.get("Ticket")?.get("TCK-1")?.workflow_state).toBe("On Hold"));
+    // the rail and the toolbar follow the same answer: from On Hold there is no way forward
+    await waitFor(() => expect(card("lifecycle")?.textContent).not.toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull());
+    // one record_page read per refresh (no second fetch for the toolbar)
+    expect(raw.store.calls.filter((c) => c.method.endsWith("record_page")).length).toBeLessThanOrEqual(3);
+  });
+
+  it("FRP.r4.2 a Frappe Workflow on the same DocType: one Actions button (Sayr's)", async () => {
+    mountSayr({ workflow: true });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).getAllByRole("button", { name: /Actions/ })).toHaveLength(1));
+    expect(within(toolbar()).queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("FRP.r4.3 unknown roles (getdoc sends docinfo.permissions): no Actions, no transition, no tick, no Save / Edit, no ⋯ write, no assign / comment box", async () => {
+    mountSayr({ session: { user: "someone@x.test" } });
+    await waitFor(() => expect(card("playbook")?.textContent).toContain("Call back"));
+    await waitFor(() => expect(card("lifecycle")).toBeTruthy());
+    expect(card("lifecycle")?.textContent).not.toContain("Complete");
+    expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull();
+    expect(card("playbook")?.querySelector("[role='checkbox']")).toBeNull();
+    expect(document.querySelector("[data-section-edit]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(card("notes")?.querySelector("textarea")).toBeNull();
+    expect(card("assignment")?.querySelector("[data-assign-add], button[aria-label*='Assign']")).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    const items = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+    for (const w of ["Rename", "Delete", "Duplicate"]) expect(items.some((x) => x.includes(w))).toBe(false);
+  });
+
+  it("FRP.r4.4 requireKnownRoles={false}: record.3 (docinfo.permissions is trusted)", async () => {
+    mountSayr({ session: { user: "someone@x.test" }, props: { requireKnownRoles: false } });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+  });
+
+  it("FRP.r4.5 SLA: a custom level shows the server's label, else humanised — never a message key", async () => {
+    mountSayr({ sla: { level: "Platinum", levelLabel: "Platinum Care" } });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("Platinum Care"));
+    expect(card("sla")?.textContent).not.toContain("rpLevel");
+    cleanup();
+    mountSayr({ sla: { level: "gold_plus" } });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("Gold Plus"));
+    cleanup();
+    mountSayr({ sla: { level: "Corporate" }, lang: "ar" });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("مؤسسي"));
+  });
+
+  it("FRP.r4.6 Submit (draft) → Cancel (submitted) → Amend (cancelled) in the record toolbar, through the form's save pipeline", async () => {
+    const r = mount({}, { submittable: true });
+    await ready();
+    const submit = await waitFor(() => within(toolbar()).getByRole("button", { name: "Submit" }));
+    fireEvent.click(submit);
+    const dlg = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dlg).getAllByRole("button").at(-1)!);
+    await waitFor(() => expect(r.calls("frappe.desk.form.save.savedocs").some((c) => (c.args as { action?: string }).action === "Submit")).toBe(true));
+    const cancel = await waitFor(() => within(toolbar()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(cancel);
+    const dlg2 = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dlg2).getAllByRole("button").at(-1)!);
+    await waitFor(() => expect(r.calls("frappe.desk.form.save.cancel")).toHaveLength(1));
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: "Amend" })).toBeTruthy());
+  });
+
+  it("FRP.r4.7 the Activity tab: the conversation with the rights-gated comment box", async () => {
+    mount({}, {});
+    await ready();
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='activity']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-record-activity] [data-sf-comment-box]")).toBeTruthy());
+  });
+});

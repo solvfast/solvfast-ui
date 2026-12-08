@@ -877,3 +877,35 @@ describe("RP.r3 — 0.12.0-record.3 defaults: complete rail, no placeholder card
     expect(container.querySelector("[data-rail-card='sla']")).toBeNull();
   });
 });
+
+describe("RP.r4 — 0.12.0-record.4: toolbar Actions and unknown rights on SayrRecordPage", () => {
+  const mountAs = (session: { user: string; roles?: string[] }) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={qc}>
+        <FrappeProvider client={site(PAGE(), [])} queryClient={qc} session={session}>
+          <ThemeProvider defaultLanguage="en" storageKeys={null}>
+            <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} />
+          </ThemeProvider>
+        </FrappeProvider>
+      </QueryClientProvider>,
+    );
+  };
+  it("RP.r4.1 the toolbar has the lifecycle Actions (same transitions as the rail card)", async () => {
+    const { container } = mountAs({ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] } as never);
+    const lc = await waitFor(() => container.querySelector("[data-rail-card='lifecycle']") as HTMLElement);
+    const toolbar = container.querySelector("[data-record-toolbar]") as HTMLElement;
+    const trigger = await waitFor(() => within(toolbar).getByRole("button", { name: /Actions/ }));
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const labels = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) expect(lc.textContent).toContain(l);
+  });
+  it("RP.r4.2 unknown roles: no Actions, no transition in the card", async () => {
+    const { container } = mountAs({ user: "someone@x.test" });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='lifecycle'] [data-lifecycle-rail]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(container.querySelector("[data-record-toolbar]") as HTMLElement).queryByRole("button", { name: /Actions/ })).toBeNull();
+    expect(container.querySelector("[data-rail-card='lifecycle']")?.textContent).not.toContain("Start Work");
+  });
+});

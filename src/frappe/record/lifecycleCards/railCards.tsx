@@ -105,7 +105,7 @@ export interface UseSayrLifecycleArgs {
   /**
    * The user's right to change the record (`write`, what `execute_transition` checks): `true` known and allowed,
    * `false` known and refused (actions shown disabled with `deniedReason` when given, else none), `undefined` not known
-   * yet — no action is offered (fail closed). Default true (the server's list decides; older callers).
+   * yet (or omitted) — no action is offered (fail closed).
    */
   canAct?: boolean;
   /** With `canAct === false`: the reason the actions show disabled (omit to leave them out). */
@@ -119,7 +119,7 @@ export interface UseSayrLifecycleArgs {
 }
 
 /** The Sayr lifecycle's transition controller (see `SayrLifecycleController`). */
-export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct = true, deniedReason, beforeMove, onMoved, onRefused }: UseSayrLifecycleArgs): SayrLifecycleController {
+export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct, deniedReason, beforeMove, onMoved, onRefused }: UseSayrLifecycleArgs): SayrLifecycleController {
   const { t, isRTL } = useLocale();
   const api = useFrappeApi();
   const messages = useFrappeMessages();
@@ -194,7 +194,7 @@ export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, 
   controller?: SayrLifecycleController | null;
 }) {
   const { t, isRTL, language } = useLocale();
-  const own = useSayrLifecycle({ doctype, name, data, pending, dirty, onMoved: onMoved ?? (async () => undefined), onRefused: onRefused ?? (() => undefined) });
+  const own = useSayrLifecycle({ doctype, name, data, pending, dirty, canAct: true, onMoved: onMoved ?? (async () => undefined), onRefused: onRefused ?? (() => undefined) });
   const ctl = controller ?? own;
   const [diagram, setDiagram] = React.useState(false);
   React.useEffect(() => { setDiagram(false); }, [doctype, name]);
