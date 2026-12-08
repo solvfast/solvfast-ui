@@ -14,7 +14,9 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   Lifecycle card and the toolbar from the same answer and runs the same `execute_transition`; a move from either reloads
   the record and `record_page` once, so both follow. The form's mandatory check runs before a move; unsaved edits block
   it ("Save your changes first"; on phones the blocked menu steps aside so Back · Details · Save · ⋯ fit); a refusal
-  opens the refusal dialog. With a Sayr lifecycle the Frappe Workflow's own Actions are not drawn (one Actions button).
+  opens the refusal dialog. A workflow state's edit lock does not hide transitions (Sayr's list decides, as its server
+  does). With a Sayr lifecycle the Frappe Workflow's own Actions are not drawn (one Actions button; they also wait while
+  `record_page` loads).
   Regression check: `git log -S` over 130a124..HEAD finds no removal — the Sayr transitions were only ever in the rail
   card in that range; this adds the toolbar entry.
 - `FrappeForm` (additive): `workflowActions` (default true; `false` leaves the Frappe Workflow's Actions out) and
@@ -36,7 +38,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **Default change — Customize sections in the ⋯ menu.** The standalone button above the rail cards is gone by default;
   the record ⋯ menu (every width) has "Customize sections", opening the same checklist (`RecordRailCustomizeDialog`, new;
   `RecordRailCustomizeList`, new) over the same storage (`sf-record-rail:<doctype>`). `customizeButton` (FrappeRecordPage,
-  SayrRecordPage) brings the button back; `customize={false}` offers neither. Core `RecordRail` keeps its default.
+  SayrRecordPage) brings the button back (it also stays when `menu={false}` or the app's own menu node leaves no room
+  for the entry); `customize={false}` offers neither. Core `RecordRail` keeps its default.
 - SLA levels: a level outside Service / Customer / Corporate shows the server's `level_label` / `level_title` (through
   the site's translations), else the package's words, else the key humanised — never a message key (`slaLevelLabel`).
 - Simulator (`@solvfast/ui/frappe/testing`, `sayrHandlers`): `record_page` lists no action and `can_tick` is false
