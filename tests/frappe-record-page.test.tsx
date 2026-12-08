@@ -144,10 +144,10 @@ describe("FRP.frame — one frame: one Back, one header, one toolbar, one Save, 
     expect(document.querySelector("aside[data-record-rail]")).toBeTruthy();
   });
 
-  it("FRP.frame.2 page tabs About · History; History shows the timeline and keeps the form (and its edits)", async () => {
+  it("FRP.frame.2 page tabs About · History · Activity (record.4); History shows the timeline and keeps the form (and its edits)", async () => {
     await mount();
     await ready();
-    expect([...document.querySelectorAll("[data-page-tab]")].map((t) => t.getAttribute("data-page-tab"))).toEqual(["about", "history"]);
+    expect([...document.querySelectorAll("[data-page-tab]")].map((t) => t.getAttribute("data-page-tab"))).toEqual(["about", "history", "activity"]);
     const subject = screen.getByLabelText(/Subject/) as HTMLInputElement;
     fireEvent.change(subject, { target: { value: "Printer jams twice" } });
     fireEvent.blur(subject);
@@ -215,8 +215,12 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
     // 0.12.0-record.3: complete by default — Tasks (the ToDos), Followed By (track_changes) and Likes too; Seen By needs
     // track_seen / track_views (not on this DocType)
     await waitFor(() => expect(ids()).toEqual(["assignment", "tasks", "notes", "attachments", "tags", "shared", "followers", "likes"]));
-    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
-    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='tags']") as HTMLElement));
+    // 0.12.0-record.4: no standalone button by default — "Customize sections" is in the record ⋯ menu (a dialog, same storage)
+    expect(screen.queryByRole("button", { name: "Customize sections" })).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Customize sections" }));
+    await waitFor(() => expect(document.querySelector("[data-rail-customize-dialog]")).toBeTruthy());
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='tags']") as HTMLElement));
     await waitFor(() => expect(document.querySelector("[data-rail-card='tags']")).toBeNull());
     expect(JSON.parse(window.localStorage.getItem("sf-record-rail:Ticket") ?? "[]")).toEqual(["tags"]);
     cleanup();
@@ -233,7 +237,7 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
       React.useEffect(() => { const id = setTimeout(() => setOn(true), 20); return () => clearTimeout(id); }, []);
       return on ? <p>late body</p> : null;
     };
-    await mount({ extraSections: [{ id: "contact", label: "Contact", render: () => <div data-rail-card="contact"><Late /></div> }] });
+    await mount({ customizeButton: true, extraSections: [{ id: "contact", label: "Contact", render: () => <div data-rail-card="contact"><Late /></div> }] });
     await ready();
     expect(document.querySelector("[data-rail-card='shared']")).toBeNull();
     expect(document.querySelector("[data-rail-card='contact']")).toBeTruthy();
@@ -249,7 +253,7 @@ describe("FRP.rail — the Frappe sections over RecordRail", () => {
   });
 
   it("FRP.rail.4 with a workflow the Lifecycle section is pinned first and not in Customize", async () => {
-    await mountWf();
+    await mountWf({ customizeButton: true });
     await ready();
     await waitFor(() => expect(document.querySelector("[data-rail-card]")?.getAttribute("data-rail-card")).toBe("lifecycle"));
     fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
@@ -472,8 +476,16 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
   });
 
   it("FRP.comment.2 known denied (no read in docinfo.permissions): disabled with the reason; deniedControls=\"hide\": no box", async () => {
-    // a getdoc answer without docinfo.permissions is normalised to "nothing granted" (known): the record's rights refuse read
+    // 0.12.0-record.4: no session roles → unknown by default (fail closed: no box at all)
     await mount({}, { unknown: true });
+    await openHistory();
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(box()).toBeNull();
+    cleanup();
+    // record.3 (`requireKnownRoles={false}`): a getdoc answer without docinfo.permissions is normalised to "nothing granted"
+    // (known): the record's rights refuse read
+    await mount({ requireKnownRoles: false }, { unknown: true });
     await openHistory();
     await waitFor(() => expect(box()).toBeTruthy());
     const ta = box()!.querySelector("textarea") as HTMLTextAreaElement;
@@ -482,7 +494,7 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
     expect(box()!.querySelector("[data-comment-denied-reason]")?.textContent).toBe("You don't have permission to comment on this record");
     expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
     cleanup();
-    await mount({}, { unknown: true, denied: "hide" });
+    await mount({ requireKnownRoles: false }, { unknown: true, denied: "hide" });
     await openHistory();
     await waitFor(() => expect(document.querySelector("[data-page-tab-panel]")?.textContent).toBeTruthy());
     await new Promise((r) => setTimeout(r, 50));
@@ -560,7 +572,7 @@ describe("FRP.body — D5: the CRM card body (editing too), new records, child t
   });
 
   it("FRP.body.5 Arabic: the page tabs and Customize in Arabic", async () => {
-    await mount({}, { lang: "ar" });
+    await mount({ customizeButton: true }, { lang: "ar" });
     await ready();
     expect(screen.getByRole("button", { name: "تخصيص الأقسام" })).toBeTruthy();
   });
@@ -738,5 +750,160 @@ describe("FRP.r3.sayr — Sayr's Lifecycle / SLA / Playbook on FrappeRecordPage 
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(card("sla")).toBeNull();
     expect(document.querySelector("[role='alert']")).toBeNull();
+  });
+});
+
+describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, Submit / Cancel / Amend, SLA labels, comments", () => {
+  const SC = { ...TICKET, fields: [...TICKET.fields] } as DocTypeMeta;
+  const handlers = (sla: Record<string, unknown> = {}) => sayrHandlers({ doctypes: { Ticket: {
+    lifecycle: { states: [{ key: "open", en: "Open", phase: "open" }, { key: "hold", en: "On Hold", phase: "on_hold" }, { key: "closed", en: "Closed", phase: "closed" }],
+      transitions: [{ key: "hold", from: "open", to: "hold", en: "Put on hold" }, { key: "close", from: "open", to: "closed", en: "Complete" }], playbooks: { open: { title: "Intake", steps: ["Call back"] } } },
+    sla: { policyName: "Gold", targets: { first_response: 3600, resolution: 7200 }, ...sla },
+  } } });
+  const mountSayr = (o: { session?: { user: string; roles?: string[] }; sla?: Record<string, unknown>; props?: Partial<FrappeRecordPageProps>; workflow?: boolean | WorkflowInfo; lang?: "en" | "ar"; seed?: (raw: ReturnType<typeof createFixtureTransport>) => void } = {}) => {
+    const raw = createFixtureTransport({ meta: { Ticket: [SC], "Ticket Item": [ITEM] }, docs: { Ticket: [doc] }, ...(o.workflow ? { workflows: { Ticket: o.workflow === true ? WF : o.workflow } } : {}) }, { handlers: handlers(o.sla) });
+    o.seed?.(raw);
+    render(
+      <ThemeProvider defaultTheme="light" defaultLanguage={o.lang ?? "en"} storageKeys={null}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <FrappeProvider client={createFrappeClient({ transport: raw })} session={o.session ?? { user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Ticket" name="TCK-1" {...o.props} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    return raw;
+  };
+  const card = (id: string) => document.querySelector(`[data-rail-card='${id}']`);
+  const toolbar = () => document.querySelector("[data-record-toolbar]") as HTMLElement;
+
+  it("FRP.r4.1 the toolbar's Actions list the rail card's transitions (one controller); a move from the toolbar refreshes both", async () => {
+    const raw = mountSayr();
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    const trigger = await waitFor(() => within(toolbar()).getByRole("button", { name: /Actions/ }));
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Put on hold", "Complete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Put on hold" }));
+    await waitFor(() => expect(raw.store.docs.get("Ticket")?.get("TCK-1")?.workflow_state).toBe("On Hold"));
+    // the rail and the toolbar follow the same answer: from On Hold there is no way forward
+    await waitFor(() => expect(card("lifecycle")?.textContent).not.toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull());
+    // one record_page read per refresh (no second fetch for the toolbar)
+    expect(raw.store.calls.filter((c) => c.method.endsWith("record_page")).length).toBeLessThanOrEqual(3);
+  });
+
+  it("FRP.r4.2 a Frappe Workflow on the same DocType: one Actions button (Sayr's)", async () => {
+    mountSayr({ workflow: true });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).getAllByRole("button", { name: /Actions/ })).toHaveLength(1));
+    expect(within(toolbar()).queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("FRP.r4.3 unknown roles (getdoc sends docinfo.permissions): no Actions, no transition, no tick, no Save / Edit, no ⋯ write, no assign / comment box", async () => {
+    mountSayr({ session: { user: "someone@x.test" } });
+    await waitFor(() => expect(card("playbook")?.textContent).toContain("Call back"));
+    await waitFor(() => expect(card("lifecycle")).toBeTruthy());
+    expect(card("lifecycle")?.textContent).not.toContain("Complete");
+    expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull();
+    expect(card("playbook")?.querySelector("[role='checkbox']")).toBeNull();
+    expect(document.querySelector("[data-section-edit]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(card("notes")?.querySelector("textarea")).toBeNull();
+    expect(card("assignment")?.querySelector("[data-assign-add], button[aria-label*='Assign']")).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    const items = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+    for (const w of ["Rename", "Delete", "Duplicate"]) expect(items.some((x) => x.includes(w))).toBe(false);
+  });
+
+  it("FRP.r4.4 requireKnownRoles={false}: record.3 (docinfo.permissions is trusted)", async () => {
+    mountSayr({ session: { user: "someone@x.test" }, props: { requireKnownRoles: false } });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+  });
+
+  it("FRP.r4.5 SLA: a custom level shows the server's label, else humanised — never a message key", async () => {
+    mountSayr({ sla: { level: "Platinum", levelLabel: "Platinum Care" } });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("Platinum Care"));
+    expect(card("sla")?.textContent).not.toContain("rpLevel");
+    cleanup();
+    mountSayr({ sla: { level: "gold_plus" } });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("Gold Plus"));
+    cleanup();
+    mountSayr({ sla: { level: "Corporate" }, lang: "ar" });
+    await waitFor(() => expect(card("sla")?.textContent).toContain("مؤسسي"));
+  });
+
+  it("FRP.r4.6 Submit (draft) → Cancel (submitted) → Amend (cancelled) in the record toolbar, through the form's save pipeline", async () => {
+    const r = mount({}, { submittable: true });
+    await ready();
+    const submit = await waitFor(() => within(toolbar()).getByRole("button", { name: "Submit" }));
+    fireEvent.click(submit);
+    const dlg = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dlg).getAllByRole("button").at(-1)!);
+    await waitFor(() => expect(r.calls("frappe.desk.form.save.savedocs").some((c) => (c.args as { action?: string }).action === "Submit")).toBe(true));
+    const cancel = await waitFor(() => within(toolbar()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(cancel);
+    const dlg2 = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dlg2).getAllByRole("button").at(-1)!);
+    await waitFor(() => expect(r.calls("frappe.desk.form.save.cancel")).toHaveLength(1));
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: "Amend" })).toBeTruthy());
+  });
+
+  it("FRP.r4.7 the Activity tab: the conversation with the rights-gated comment box", async () => {
+    mount({}, {});
+    await ready();
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='activity']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-record-activity] [data-sf-comment-box]")).toBeTruthy());
+  });
+
+  const seedComments = (raw: ReturnType<typeof createFixtureTransport>) => {
+    for (const [name, owner] of [["C-own", "sm@x.test"], ["C-other", "omar@x.test"]]) {
+      raw.store.comments.set(name, { doctype: "Comment", name, comment_type: "Comment", reference_doctype: "Ticket", reference_name: "TCK-1", content: `<p>${name} body</p>`, owner, creation: T, modified: T });
+    }
+  };
+  const commentButtons = (id: string) => {
+    const li = document.getElementById(`comment-${id}`) as HTMLElement | null;
+    return li ? [...li.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label")) : null;
+  };
+
+  it("FRP.r4.8 History comments: Edit on your own comment only; Delete for a System Manager (delete on Comment); none while rights are unknown", async () => {
+    mountSayr({ seed: seedComments, session: { user: "sm@x.test", roles: ["System Manager"] } });
+    await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(commentButtons("C-own")).toBeTruthy());
+    expect(commentButtons("C-own")).toEqual(expect.arrayContaining(["Edit", "Delete"]));
+    expect(commentButtons("C-other")).not.toContain("Edit");
+    expect(commentButtons("C-other")).toContain("Delete");
+    cleanup();
+    mountSayr({ seed: (raw) => { seedComments(raw); raw.store.comments.get("C-other")!.owner = "someone@x.test"; }, session: { user: "someone@x.test" } });
+    await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(document.getElementById("comment-C-other")).toBeTruthy());
+    expect(commentButtons("C-other")).not.toContain("Edit");
+    expect(commentButtons("C-other")).not.toContain("Delete");
+    expect(document.querySelector("[data-page-tab-panel] [data-sf-comment-box]")).toBeNull();
+  });
+
+  it("FRP.r4.9 a workflow state's edit lock does not hide the lifecycle transitions (the server's list decides)", async () => {
+    const locked: WorkflowInfo = { ...WF, states: WF.states.map((st) => ({ ...st, allow_edit: "Supervisor" })) };
+    mountSayr({ workflow: locked });
+    await waitFor(() => expect(card("lifecycle")?.textContent).toContain("Complete"));
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: /Actions/ })).toBeTruthy());
+  });
+
+  it("FRP.r4.10 phone: the Actions sit in the toolbar row while clean; with unsaved edits they step aside for Save", async () => {
+    setWidth(390);
+    mountSayr({ props: { viewFirst: false } });
+    await waitFor(() => expect(within(toolbar()).getByRole("button", { name: /Actions/ })).toBeTruthy());
+    const subject = await waitFor(() => screen.getByLabelText(/Subject/) as HTMLInputElement);
+    fireEvent.change(subject, { target: { value: "Printer jams twice" } });
+    fireEvent.blur(subject);
+    await waitFor(() => expect(within(toolbar()).queryByRole("button", { name: /Actions/ })).toBeNull());
+    expect(within(toolbar()).getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("FRP.r4.11 menu={false}: no ⋯ entry, so the standalone Customize button stays", async () => {
+    mountSayr({ props: { menu: false } });
+    await waitFor(() => expect(card("assignment")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Customize sections" })).toBeTruthy();
   });
 });

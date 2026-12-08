@@ -7,13 +7,16 @@ import * as React from "react";
 import { cn } from "../../../lib/cn";
 import { Badge } from "../../../primitives/badge";
 import { Skeleton } from "../../../primitives/skeleton";
-import { LifecycleRail, type LifecycleRailNext } from "../../../record/LifecycleRail";
+import { LifecycleRail } from "../../../record/LifecycleRail";
+import { LifecycleActions } from "../../../record/LifecycleActions";
+import { useIsPhone } from "../../../theme/breakpoints";
 import { visitedLifecyclePath } from "../../../record/lifecycle";
 import { fmt } from "../../../record/format";
 import { useLocale } from "../../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc } from "../../contract";
 import { useFrappeApi, useFrappeSettings } from "../../FrappeProvider";
 import { useFrappeMessages } from "../../feedback/messages";
+import { useFrappeTranslate } from "../../services/useTranslate";
 import { isBlockingRefusalError } from "../../feedback/refusalModel";
 import { safeErrorText } from "../../feedback/FrappeErrorState";
 import { stateEntries } from "../../record/stateHistory";
@@ -59,50 +62,145 @@ export function useSayrCall<D>(method: string, args: Record<string, unknown>, ke
 }
 
 
-/** The Lifecycle card's body: the record's path, its valid next actions (Sayr's `execute_transition`), the diagram. */
-export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, dirty, typeLabel, title, lifecycleHref, onMoved, onRefused }: {
-  doctype: string; name: string; data?: RecordPageData; pending: boolean; doc?: FrappeDoc; docinfo?: DocInfo; dirty: boolean;
-  typeLabel?: string; title: string;
-  /** @deprecated see SayrRecordPage `lifecycleHref`. */
-  lifecycleHref?: (lifecycle: string) => string;
+/** 0.12.0-record.4: a lifecycle transition as the record page offers it (the rail card's next row, the toolbar's Actions). */
+export interface SayrLifecycleAction {
+  id: string;
+  label: string;
+  /** The destination state's key. */
+  to: string;
+  /** Shown but not available (unsaved edits, a transition running, the right known to be missing): the reason. */
+  disabledReason?: string;
+  disabled: boolean;
+}
+
+/**
+ * 0.12.0-record.4: ONE transition controller for a record's Sayr lifecycle — the rail's Lifecycle card and the toolbar's
+ * Actions read the same server-driven `record_page` answer (the actions Sayr lists for this user: its role and condition
+ * checks already applied) and run through the same `execute_transition`, so a move made from either refreshes both.
+ */
+export interface SayrLifecycleController {
+  doctype: string;
+  name: string;
+  data?: RecordPageData;
+  pending: boolean;
+  /** The ways forward offered right now (empty: none offered — no lifecycle, no allowed action, rights unknown). */
+  actions: SayrLifecycleAction[];
+  /** The whole set is blocked (unsaved edits: "Save your changes first"). */
+  blockedReason?: string;
+  /** A transition is running. */
+  moving: boolean;
+  /** The last move's line (success or a non-refusal error). */
+  note: { text: string; error: boolean } | null;
+  /** Run a transition by its key (after `beforeMove`, e.g. the form's mandatory check). */
+  run: (id: string) => Promise<void>;
+}
+
+export interface UseSayrLifecycleArgs {
+  doctype: string;
+  name: string;
+  data?: RecordPageData;
+  pending: boolean;
+  /** The form has unsaved edits: transitions wait for a save (blocked with the reason). */
+  dirty: boolean;
+  /**
+   * The user's right to change the record (`write`, what `execute_transition` checks): `true` known and allowed,
+   * `false` known and refused (actions shown disabled with `deniedReason` when given, else none), `undefined` not known
+   * yet (or omitted) — no action is offered (fail closed).
+   */
+  canAct?: boolean;
+  /** With `canAct === false`: the reason the actions show disabled (omit to leave them out). */
+  deniedReason?: string;
+  /** Before a move (e.g. the form's `checkMandatory()`): false stops it. */
+  beforeMove?: () => boolean | Promise<boolean>;
   /** After a transition: read the record and the page again. */
   onMoved: () => Promise<void>;
   /** A refused transition: read the page again (the stale action goes). */
   onRefused: () => void;
-}) {
-  const { t, isRTL, language } = useLocale();
+}
+
+/** The Sayr lifecycle's transition controller (see `SayrLifecycleController`). */
+export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct, deniedReason, beforeMove, onMoved, onRefused }: UseSayrLifecycleArgs): SayrLifecycleController {
+  const { t, isRTL } = useLocale();
   const api = useFrappeApi();
   const messages = useFrappeMessages();
   const settings = useFrappeSettings();
   // 0.11.0: a raw server failure's text only for an authorised developer (FrappeErrorState's rule)
   const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   const [moving, setMoving] = React.useState(false);
-  const [diagram, setDiagram] = React.useState(false);
-  const [moveNote, setMoveNote] = React.useState<{ text: string; error: boolean } | null>(null);
+  const [note, setNote] = React.useState<{ text: string; error: boolean } | null>(null);
   // a note about another record is not shown on this one
-  React.useEffect(() => { setMoveNote(null); setDiagram(false); }, [doctype, name]);
+  React.useEffect(() => { setNote(null); }, [doctype, name]);
   const lc = data?.lifecycle ?? null;
-  const stateLabel = (s?: { name_en: string; name_ar: string | null }) => (s ? (isRTL && s.name_ar) || s.name_en : "");
-  const current = lc?.states.find((s) => s.is_current);
-  const runTransition = async (next: LifecycleRailNext) => {
+  const offered = !!lc && !pending && (canAct === true || (canAct === false && !!deniedReason));
+  const blockedReason = dirty ? t("rpSaveFirst") : undefined;
+  const actions: SayrLifecycleAction[] = !offered ? [] : lc!.actions.map((a) => {
+    const reason = canAct === false ? deniedReason : blockedReason;
+    return { id: a.transition_key, label: (isRTL && a.action_ar) || a.action_en, to: a.to_state, disabledReason: reason, disabled: !!reason || moving };
+  });
+  const run = async (id: string) => {
+    const action = actions.find((a) => a.id === id);
+    if (!action || action.disabled || moving) return;
+    if (beforeMove && !(await beforeMove())) return;
     setMoving(true);
-    setMoveNote(null);
+    setNote(null);
     try {
-      await api.call(TRANSITION_METHOD, { doctype, name, transition_key: next.id });
-      const to = lc?.states.find((s) => s.state_key === lc.actions.find((a) => a.transition_key === next.id)?.to_state);
+      await api.call(TRANSITION_METHOD, { doctype, name, transition_key: id });
+      const to = lc?.states.find((s) => s.state_key === action.to);
       await onMoved();
-      setMoveNote({ text: fmt(t("rpMoved"), (isRTL && to?.name_ar) || to?.name_en || next.label), error: false });
+      setNote({ text: fmt(t("rpMoved"), (isRTL && to?.name_ar) || to?.name_en || action.label), error: false });
     } catch (e) {
       // §5.6 D/E: a refused transition opens the one refusal dialog and the page is read again, so the stale action goes;
       // a 500 / network error stays the card's own line
       if (isBlockingRefusalError(e)) {
         onRefused();
-        if (messages.showError) messages.showError(e); else setMoveNote({ text: (e as Error).message, error: true });
-      } else setMoveNote({ text: safeErrorText(e, t("feErrServer"), rawOk), error: true });
+        if (messages.showError) messages.showError(e); else setNote({ text: (e as Error).message, error: true });
+      } else setNote({ text: safeErrorText(e, t("feErrServer"), rawOk), error: true });
     } finally {
       setMoving(false);
     }
   };
+  return { doctype, name, data, pending, actions, blockedReason: offered ? blockedReason : undefined, moving, note, run };
+}
+
+/**
+ * 0.12.0-record.4: the record toolbar's lifecycle Actions menu (`LifecycleActions`) over the page's lifecycle controller —
+ * the same transitions as the rail card. Nothing is drawn without an offered action. On a phone with unsaved edits it
+ * steps aside (Save takes the row's place, as the Frappe Workflow's Actions do), so Back · Details · Save · ⋯ fit.
+ */
+export function SayrLifecycleToolbarActions({ controller, className }: { controller?: SayrLifecycleController | null; className?: string }) {
+  const phone = useIsPhone();
+  if (!controller || !controller.actions.length) return null;
+  if (phone && controller.blockedReason) return null;
+  return (
+    <LifecycleActions className={className} busy={controller.moving} blockedReason={controller.blockedReason}
+      actions={controller.actions.map((a) => ({ id: a.id, label: a.label, permitted: true, disabledReason: controller.blockedReason ? undefined : a.disabledReason }))}
+      onAction={(id) => controller.run(id)} />
+  );
+}
+
+/** The Lifecycle card's body: the record's path, its valid next actions (Sayr's `execute_transition`), the diagram.
+ *  0.12.0-record.4: give it the page's `controller` (`useSayrLifecycle`) so the toolbar's Actions and the card share one
+ *  transition state; without one it keeps its own, as before. */
+export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, dirty, typeLabel, title, lifecycleHref, onMoved, onRefused, controller }: {
+  doctype: string; name: string; data?: RecordPageData; pending: boolean; doc?: FrappeDoc; docinfo?: DocInfo; dirty: boolean;
+  typeLabel?: string; title: string;
+  /** @deprecated see SayrRecordPage `lifecycleHref`. */
+  lifecycleHref?: (lifecycle: string) => string;
+  /** After a transition: read the record and the page again (not used with `controller`). */
+  onMoved?: () => Promise<void>;
+  /** A refused transition: read the page again (the stale action goes; not used with `controller`). */
+  onRefused?: () => void;
+  /** 0.12.0-record.4: the page's shared transition controller. */
+  controller?: SayrLifecycleController | null;
+}) {
+  const { t, isRTL, language } = useLocale();
+  const own = useSayrLifecycle({ doctype, name, data, pending, dirty, canAct: true, onMoved: onMoved ?? (async () => undefined), onRefused: onRefused ?? (() => undefined) });
+  const ctl = controller ?? own;
+  const [diagram, setDiagram] = React.useState(false);
+  React.useEffect(() => { setDiagram(false); }, [doctype, name]);
+  const lc = data?.lifecycle ?? null;
+  const stateLabel = (s?: { name_en: string; name_ar: string | null }) => (s ? (isRTL && s.name_ar) || s.name_en : "");
+  const current = lc?.states.find((s) => s.is_current);
   const path = lc ? recordLifecyclePath(lc, doc, docinfo, isRTL, language) : [];
   return (
     <>
@@ -111,18 +209,12 @@ export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, 
       ) : (
         <LifecycleRail
           path={path}
-          next={lc.actions.map((a) => ({
-            id: a.transition_key,
-            label: (isRTL && a.action_ar) || a.action_en,
-            back: false,
-            disabled: dirty || moving,
-            disabledReason: dirty ? t("rpSaveFirst") : undefined,
-          }))}
+          next={ctl.actions.map((a) => ({ id: a.id, label: a.label, back: false, disabled: a.disabled, disabledReason: a.disabledReason }))}
           // End of lifecycle: no transition leaves the current state FOR ANYONE (the lifecycle's graph) — not "none for this
           // user" (0.11.0, §5.6 A). Without the graph (an older server), a closed state.
           ended={lc.transitions ? !lc.transitions.some((tr) => tr.from_state === lc.status) : sayrPhase(current?.phase ?? "") === "closed"}
           // The server lists only actions this user may take; zero actions → no way forward is drawn.
-          onSelectNext={(n) => void runTransition(n)}
+          onSelectNext={(n) => void ctl.run(n.id)}
           onViewAll={() => {
             if (!lifecycleHref) return setDiagram(true);
             warnLifecycleHrefDeprecated("SayrRecordPage");
@@ -135,7 +227,7 @@ export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, 
           title={fmt(t("rpLifecycleOf"), typeLabel || doctype, lc.title || lc.lifecycle)}
           subtitle={fmt(t("rpCurrently"), title, stateLabel(current))} />
       ) : null}
-      {moveNote ? <p role={moveNote.error ? "alert" : "status"} className={cn("text-xs", moveNote.error ? "text-destructive" : "text-muted-foreground")}>{moveNote.text}</p> : null}
+      {ctl.note ? <p role={ctl.note.error ? "alert" : "status"} className={cn("text-xs", ctl.note.error ? "text-destructive" : "text-muted-foreground")}>{ctl.note.text}</p> : null}
     </>
   );
 }
@@ -160,13 +252,35 @@ export function recordLifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>
 }
 
 
+/** "gold_plus" / "goldPlus" / "GOLD-PLUS" → "Gold Plus" (an all-caps short word such as "VIP" stays). */
+export function humaniseKey(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean);
+  return words.map((w) => (w.length <= 4 && w === w.toUpperCase() && /[A-Z]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(" ");
+}
+
+/** 0.12.0-record.4: an SLA level's display name — the server's label (`level_label` / `level_title`, through the site's
+ *  translations), else the package's words for the built-in levels, else the level humanised (translated by the site when
+ *  it has the words). Never a raw message key. */
+export function slaLevelLabel(sla: { level: string | null; level_label?: string | null; level_title?: string | null }, t: T, tr: (text: string) => string): string | null {
+  if (!sla.level) return null;
+  const given = sla.level_label || sla.level_title;
+  if (given) return tr(given);
+  const key = `rpLevel${sla.level}`;
+  const own = t(key as Parameters<T>[0]);
+  if (own && own !== key) return own;
+  const known = tr(sla.level);
+  return known !== sla.level ? known : tr(humaniseKey(sla.level));
+}
+
 export function SlaBody({ data, t, language, countdown, systemTimeZone }: { data?: RecordPageData; t: T; language: string; countdown?: SlaCountdownOptions; systemTimeZone?: string }) {
   const sla = data?.sla;
+  const frappeTr = useFrappeTranslate();
+  const tr = React.useCallback((text: string) => frappeTr(text, null), [frappeTr]);
   const clockNow = countdown?.now ?? Date.now;
   const ticking = !!countdown && !!sla && sla.deployed && sla.clock?.status === "Running";
   const nowMs = useTicker(ticking, countdown?.tickMs ?? 1000, clockNow);
   if (!sla || !sla.deployed) return <Empty>{t("rpNoSla")}</Empty>;
-  const level = sla.level ? t(`rpLevel${sla.level}` as Parameters<T>[0]) || sla.level : null;
+  const level = slaLevelLabel(sla, t, tr);
   const clock = sla.clock;
   const breached = !!clock && (clock.first_response.breached || clock.resolution.breached);
   const status = clock ? (breached ? { text: t("rpBreached"), variant: "destructive" as const }
@@ -224,7 +338,10 @@ export function SlaBody({ data, t, language, countdown, systemTimeZone }: { data
   );
 }
 
-export function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: string; name: string; status: string; t: T; onSaved: () => void }) {
+/** The Playbook card's body. 0.12.0-record.4: `canTick` — the record's `write` right (what `tick_step` checks): `true`
+ *  known allowed; `false` known refused (boxes disabled with the reason); `undefined` not known yet → no boxes (fail
+ *  closed). Omitted by an older caller: `true` (the server's `can_tick` alone decides, as before). */
+export function PlaybookBody({ doctype, name, status, t, onSaved, canTick = true }: { doctype: string; name: string; status: string; t: T; onSaved: () => void; canTick?: boolean | "unknown" }) {
   const api = useFrappeApi();
   const messages = useFrappeMessages();
   const settings = useFrappeSettings();
@@ -251,5 +368,6 @@ export function PlaybookBody({ doctype, name, status, t, onSaved }: { doctype: s
   if (checklist.error) return <p role="alert" className="text-xs text-destructive">{safeErrorText(checklist.error, t("rpLoadFailed"), rawOk)}</p>;
   const c = checklist.data;
   if (!c) return <Empty>{t("rpNoPlaybook")}</Empty>;
-  return <PlaybookChecklist checklist={c} onTick={(step, done) => void tick(step, done)} busy={ticking} error={tickError} />;
+  return <PlaybookChecklist checklist={c} onTick={(step, done) => void tick(step, done)} busy={ticking} error={tickError}
+    canTick={canTick} tickDeniedReason={t("rpNoTickRight")} />;
 }

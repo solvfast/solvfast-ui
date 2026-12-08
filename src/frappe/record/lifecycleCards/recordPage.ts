@@ -46,6 +46,10 @@ export interface RecordPageData {
   };
   sla: { deployed: false } | {
     deployed: true; policy: string; policy_name: string; level: string | null; calendar_name: string | null;
+    /** 0.12.0-record.4 (optional): the level's display name as the server gives it (`level_label`, else `level_title`);
+     *  shown through the site's translations. Without one: the package's words for Service / Customer / Corporate, else
+     *  the level humanised ("gold_plus" → "Gold Plus"). */
+    level_label?: string | null; level_title?: string | null;
     priority: string | null; targets: { first_response: number; resolution: number } | null;
     clock: null | { status: "Running" | "Paused" | "Fulfilled"; first_response: SlaTargetClock; resolution: SlaTargetClock };
   };
@@ -71,6 +75,8 @@ export interface TypePreviewData {
   } & Partial<LifecycleGraphData>;
   sla: { deployed: false } | {
     deployed: true; policy: string; policy_name: string; level: string | null; calendar_name: string | null;
+    /** 0.12.0-record.4 (optional): the level's display name (see RecordPageData `sla.level_label`). */
+    level_label?: string | null; level_title?: string | null;
     targets: { priority: "urgent" | "high" | "medium" | "low"; first_response: number; resolution: number }[];
   };
   assignment: { profile: string; profile_name: string; strategy: string }[];

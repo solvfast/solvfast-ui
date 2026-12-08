@@ -18,10 +18,10 @@
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
 import * as React from "react";
-import { ExternalLink, FileText, History, Link2, UsersRound } from "lucide-react";
+import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
-import { RecordRail, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
+import { RecordRail, RecordRailCustomizeDialog, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
 import { initials } from "../../record/format";
 import { Badge } from "../../primitives/badge";
 import { Skeleton } from "../../primitives/skeleton";
@@ -33,9 +33,12 @@ import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../cont
 import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
 import { useDoc, useMetaBundle, useRefreshDoc } from "../hooks/useDoc";
 import { FrappeHeaderImageMenu } from "./FrappeHeaderImageMenu";
-import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
+import { failClosedPermissions, usePermissions, type PermissionsResult } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
+import { commentRights } from "./comments";
+import { SayrLifecycleToolbarActions } from "./lifecycleCards/railCards";
 import { permitted } from "../services/permissions";
-import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
+import { FrappeForm, type FrappeFormMenuOptions, type FrappeFormProps } from "../form/FrappeForm";
 import { FrappeFormServices, useFormServices, type FormServices } from "../form/services";
 import { useUnsavedChangesDialog } from "../form/unsavedChanges";
 import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
@@ -142,13 +145,29 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   /** The app's own rail sections (shorthand for `sections.extra`): after the built-ins, hidden like them; an id of a
    *  built-in replaces it in its place. */
   extraSections?: ReadonlyArray<RecordRailSectionDef & { after?: string }>;
-  /** "Customize sections" (default true). */
+  /** "Customize sections" (default true): which rail sections show, kept per DocType. 0.12.0-record.4: offered as the
+   *  record ⋯ menu's "Customize sections" entry (desktop, tablet and phone), opening the same checklist in a dialog;
+   *  `false`: not offered. */
   customize?: boolean;
+  /** 0.12.0-record.4: also draw the standalone "Customize sections" button above the rail cards (the record.3 default).
+   *  Default false. */
+  customizeButton?: boolean;
   /** Where the hidden sections are kept (the full localStorage key). Default `sf-record-rail:<doctype>`. */
   railStorageKey?: string;
-  /** The page tabs after About (the form) and History (the timeline), e.g. the app's Activities. `false`: no page tab bar
-   *  (the form alone). Default: About · History. */
+  /** The page tabs after the standard ones, e.g. the app's own. `false`: no page tab bar (the form alone). Default:
+   *  the standard tabs only — About · History · Activity (record.4; About · History before). */
   pageTabs?: readonly FrappeRecordPageTab[] | false;
+  /** 0.12.0-record.4: the standard Activity tab — the record's conversation (comments and e-mails, `FrappeTimeline
+   *  activity="communications"`, the comment box under the user's rights). Default true; `false`: About · History as in
+   *  record.3. */
+  activityTab?: boolean;
+  /** 0.12.0-record.4: the Activity tab's timeline options (as `historyProps`). */
+  activityProps?: FrappeRecordPageProps["historyProps"];
+  /** 0.12.0-record.4: the rights count as known only once the session's roles are (`useCan(doctype).known`): until then
+   *  the page reads and offers no change — no section Edit, no Save / Submit, no ⋯ write, no assign / attach / tag /
+   *  share / comment / tick / transition — even when getdoc sent `docinfo.permissions`. Default true; `false`: trust
+   *  `docinfo.permissions` alone (record.3). The server stays the authority either way. */
+  requireKnownRoles?: boolean;
   /** The open page tab (`about`, `history` or a `pageTabs` id; controlled — default: kept by the page, About first). */
   pageTab?: string;
   onPageTabChange?: (id: string) => void;
@@ -165,7 +184,7 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   /** 0.12.0-record.2: the History tab's timeline options (`FrappeTimeline`: `showFilters`, `hiddenKinds`, `activity`,
    *  `allowPublish`, `copyLinks`, `communicationHref`, labels …). The comment box follows the user's rights and is not
    *  set here. Default: none (the timeline's defaults). */
-  historyProps?: Partial<Omit<FrappeTimelineProps, "doc" | "user" | "docinfo" | "bundle" | "canComment" | "commentDisabledReason">>;
+  historyProps?: Partial<Omit<FrappeTimelineProps, "doc" | "user" | "docinfo" | "bundle" | "canComment" | "commentDisabledReason" | "commentActions">>;
   /** The sections' look (FrappeFormView `sectionStyle`). Default "card" (the CRM record page's cards). */
   sectionStyle?: "plain" | "card";
   /** The page's surfaces: "glass" (default) or "plain" (RecordPage `surface`). */
@@ -200,9 +219,17 @@ export interface FrappeRecordFrameInternals {
   formClassName?: string;
   /** Desk's "See on Website" in the header on desktop (default true; SayrRecordPage draws its own, opt-in via railExtras). */
   headerWebLink?: boolean;
+  /** 0.12.0-record.4: the binding's lifecycle Actions for the toolbar (SayrRecordPage's controller). With it the Frappe
+   *  Workflow's own Actions are not drawn (one Actions button). */
+  toolbarActions?: React.ReactNode;
+  /** 0.12.0-record.4: the binding's rail customization (SayrRecordPage's own rail): the ⋯ entry and its dialog. */
+  railCustomize?: { options: { id: string; label: React.ReactNode }[]; hidden: ReadonlySet<string>; setHidden: (hidden: Iterable<string>) => void } | null;
+  /** 0.12.0-record.4: the Sayr lifecycle supersedes a Frappe Workflow on this record (no Frappe workflow Actions). */
+  lifecycleSupersedes?: boolean;
 }
 
-/** D9: the record's comment box from the user's rights (`permitted` / `known`) and the deniedControls policy. */
+/** D9: the record's comment box from the user's rights (`permitted` / `known`) and the deniedControls policy.
+ *  0.12.0-record.4: unknown rights → no box (and no comment edit / delete), even with the provider's "disable". */
 function commentGate(rights: PermissionsResult, denied: DeniedControls, reason: string): { show: boolean; reason?: string } {
   if (permitted(rights, "read")) return { show: true };
   if (rights.known && denied === "disable") return { show: true, reason };
@@ -221,9 +248,10 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
     doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
-    sections: sectionOpts, extraSections, customize = true, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
+    sections: sectionOpts, extraSections, customize = true, customizeButton = false, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
-    formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, ...form
+    activityTab = true, activityProps, requireKnownRoles = true,
+    formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, toolbarActions, railCustomize, lifecycleSupersedes, ...form
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -233,7 +261,11 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const loaded = useDoc(doctype, creating ? undefined : name);
   const doc = loaded.data?.doc as FrappeDoc | undefined;
   const docinfo = loaded.data?.docinfo;
-  const permissions = usePermissions(meta.data, doc, docinfo);
+  const serverPermissions = usePermissions(meta.data, doc, docinfo);
+  // 0.12.0-record.4: unknown session roles fail closed (the page reads, offers no change) — `requireKnownRoles`
+  const rolesKnown = useCan(doctype).known;
+  const permissions = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(serverPermissions) : serverPermissions),
+    [requireKnownRoles, rolesKnown, serverPermissions]);
 
   // the frame's toolbar end: the form draws its controls into it (one toolbar)
   const [toolbarEl, setToolbarEl] = React.useState<HTMLDivElement | null>(null);
@@ -257,6 +289,10 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   // still decides.
   const deniedControls = useDeniedControls();
   const comment = commentGate(permissions, deniedControls, t("rpNoCommentRight"));
+  // 0.12.0-record.4: comment edit / delete as Frappe allows (edit: the author; delete: author or System Manager with
+  // `delete` on Comment — comments.ts), only with the comment box itself (unknown rights: neither)
+  const cRights = commentRights(session);
+  const timelineRights = { isSystemManager: cRights.isSystemManager, canDeleteComment: cRights.canDeleteComment, commentActions: comment.show && !comment.reason };
 
   // page tabs: About (the form) · History (the timeline) · the app's
   // 0.12.0-record.3 (J): "merged" — the form's own tabs (its DocType's Tab Breaks) and its extra tabs (Connections) join this
@@ -280,6 +316,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     ...ownFormTabs.slice(1).map((ft) => ({ id: `form:${ft.key}`, label: ft.label, icon: FileText })),
     ...(merged ? formExtras.map((x) => ({ id: x.key, label: x.label, icon: x.key === "extra:connections" ? Link2 : FileText })) : []),
     ...(creating ? [] : [{ id: "history", label: t("rpHistory"), icon: History }]),
+    ...(creating || !activityTab ? [] : [{ id: "activity", label: t("rpActivity"), icon: MessagesSquare }]),
     ...(pageTabs ?? []),
   ];
   const pageTabBar = tabs && tabs.length > 1 ? (
@@ -288,9 +325,14 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       listProps={{ "data-page-tabs": "", "data-tabs-layout": merged ? "merged" : "nested" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
   const isFormTab = (id: string) => id === "about" || id.startsWith("form:") || id.startsWith("extra:");
-  const pageTabPanel = !pageTabBar || isFormTab(openTab) ? undefined : openTab === "history" ? (
-    doc && session?.user ? <FrappeTimeline {...historyProps} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
-  ) : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
+  const timeline = (own: FrappeRecordPageProps["historyProps"], base: Partial<FrappeTimelineProps>) => (
+    doc && session?.user ? <FrappeTimeline {...timelineRights} {...base} {...own} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
+  );
+  const pageTabPanel = !pageTabBar || isFormTab(openTab) ? undefined
+    : openTab === "history" ? timeline(historyProps, {})
+    // 0.12.0-record.4: Activity — the conversation (comments, e-mails; Desk's "Show all activity" off) of the same timeline
+    : openTab === "activity" && activityTab ? <div data-record-activity="">{timeline(activityProps, { activity: "communications" })}</div>
+    : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
   // the form's tab for the open page tab (merged): its first tab for About
   const formActiveTab = !merged || !pageTabBar ? undefined
     : openTab.startsWith("form:") ? openTab.slice(5) : openTab.startsWith("extra:") ? openTab : formTabs[0]?.key;
@@ -307,21 +349,50 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   };
 
   // the rail
-  const { sections, footer } = useFrappeRecordSections({
+  const { sections, footer, lifecycle, lifecyclePending } = useFrappeRecordSections({
     doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
+    // a lifecycle move checks the form's mandatory fields first (as a Frappe Workflow action does)
+    beforeLifecycleMove: () => (ctrlRef.current ? ctrlRef.current.checkMandatory() : true),
     ...sectionOpts,
     extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
     // a binding that draws its own rail (SayrRecordPage) reads nothing for this one
     ...(railOverride !== undefined ? { tasks: false, sla: false, playbook: false, lifecycle: false } : {}),
     dirty,
   });
+  // 0.12.0-record.4: the ⋯ menu can host "Customize sections" only when it is the built-in one (omitted / true / options);
+  // with `menu={false}` or the app's own node the standalone button stays (customization never becomes unreachable)
+  const menuIsOptions = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
   const railKey = railStorageKey ?? recordRailStorageName(doctype);
   const rail = useRecordRailHidden(railKey);
   const railNode = railOverride !== undefined ? railOverride : sections.length ? (
-    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize}
+    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize && (customizeButton || !menuIsOptions)}
       customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} footer={footer} ariaLabel={t("rpVisibleSections")}
       className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" />
   ) : null;
+
+  // 0.12.0-record.4: "Customize sections" in the record ⋯ menu (every width) — the same checklist and storage as the
+  // rail's button, in a dialog drawn by the page (on phones the rail sits in the closed Details sheet)
+  const [customizeOpen, setCustomizeOpen] = React.useState(false);
+  const custom = railCustomize !== undefined ? railCustomize
+    : railOverride === undefined && sections.some((x) => !x.pinned)
+      ? { options: sections.filter((x) => !x.pinned).map((x) => ({ id: x.id, label: x.label })), hidden: rail.hidden, setHidden: rail.setHidden }
+      : null;
+  const customizeOffered = customize && !!custom && custom.options.length > 0 && !creating;
+  const customizeDialog = customizeOffered && custom ? (
+    <RecordRailCustomizeDialog open={customizeOpen} onOpenChange={setCustomizeOpen} options={custom.options}
+      visible={new Set(custom.options.map((o) => o.id).filter((id) => !custom.hidden.has(id)))}
+      onToggle={(id) => { const next = new Set(custom.hidden); if (next.has(id)) next.delete(id); else next.add(id); custom.setHidden(next); }}
+      labels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} />
+  ) : null;
+  const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };
+  const menuOpts = (form.menu === undefined || form.menu === true ? {} : form.menu) as FrappeFormMenuOptions;
+  const menuProp: FrappeFormProps["menu"] = customizeOffered && menuIsOptions ? { ...menuOpts, extra: [...(menuOpts.extra ?? []), customizeItem] } : form.menu;
+  // 0.12.0-record.4: the Sayr lifecycle's Actions in the toolbar (the same controller as the rail card); with them the
+  // Frappe Workflow's own Actions step aside (one Actions button)
+  const lifecycleActions = toolbarActions ?? (lifecycle ? <SayrLifecycleToolbarActions controller={lifecycle} /> : null);
+  // while Sayr's answer is pending the Frappe Workflow's Actions wait too (they would show, then vanish)
+  const supersedes = !!lifecycleSupersedes || !!lifecycle || lifecyclePending;
+  const toolbarExtra = lifecycleActions || form.toolbarExtra ? <>{lifecycleActions}{form.toolbarExtra}</> : undefined;
 
   const ownFilter = form.fieldFilter;
   const oneFormFilter = React.useCallback((df: FrappeDocField) => noTabBreaks(df) && (ownFilter ? ownFilter(df) : true), [ownFilter]);
@@ -363,6 +434,10 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       key={formKey}
       stateInHeader="all"
       {...form}
+      menu={menuProp}
+      toolbarExtra={toolbarExtra}
+      workflowActions={form.workflowActions !== false && !supersedes}
+      requireKnownRoles={requireKnownRoles}
       className={formClassName}
       doctype={doctype}
       name={name}
@@ -383,7 +458,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   return (
     <RecordPage
       back={onBack ? { label: backLabel ?? t("rpBack"), onClick: () => leave.requestLeave(onBack) } : undefined}
-      between={<UnsavedChangesDialog {...leave.dialogProps} />}
+      between={<><UnsavedChangesDialog {...leave.dialogProps} />{customizeDialog}</>}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       aside={railNode ?? undefined}
       surface={surface}

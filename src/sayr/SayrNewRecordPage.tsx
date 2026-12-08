@@ -17,6 +17,8 @@ import { TYPE_PREVIEW_METHOD, type TypePreviewData } from "./recordPage";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { useSayrCall } from "./SayrRecordPage";
+import { slaLevelLabel } from "./railCards";
+import { useFrappeTranslate } from "../frappe/services/useTranslate";
 import { SayrTypeFinder } from "./SayrTypeFinder";
 import {
   CustomizeSections, Empty, PHASE_VARIANT, RailCard as SayrRailCard, railLabel, railOrder, duration, railStorageKeyOf, useHiddenCards,
@@ -135,8 +137,10 @@ function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
 }
 
 function SlaPreview({ sla, t }: { sla?: TypePreviewData["sla"]; t: T }) {
+  const frappeTr = useFrappeTranslate();
   if (!sla || !sla.deployed) return <Empty>{t("rpNoSla")}</Empty>;
-  const level = sla.level ? t(`rpLevel${sla.level}` as Parameters<T>[0]) || sla.level : null;
+  // 0.12.0-record.4: any level — the server's label, the package's words, else humanised (never a message key)
+  const level = slaLevelLabel(sla, t, (x) => frappeTr(x, null));
   const pr = { urgent: t("rpPrUrgent"), high: t("rpPrHigh"), medium: t("rpPrMedium"), low: t("rpPrLow") };
   return (
     <div className="space-y-2 text-xs" data-sla-preview={sla.policy}>

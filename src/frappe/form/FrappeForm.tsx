@@ -21,7 +21,8 @@ import { useRealtimeInvalidation } from "../hooks/useRealtime";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks/useDoc";
 import { useDocAction, useSaveDoc } from "../hooks/useDocMutations";
-import { usePermissions } from "../hooks/usePermissions";
+import { failClosedPermissions, usePermissions } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeApi } from "../FrappeProvider";
 import { useWorkflow } from "../record/useWorkflow";
@@ -85,6 +86,14 @@ export interface FrappeFormProps extends Omit<FrappeFormViewProps, "bundle" | "d
   /** Run 1 (C-67): the document was renamed from its title dialog (route to the new name). The menu's Rename uses
    *  `menu.onRenamed`; this one is used for both when the menu has none. */
   onRenamed?: (newName: string) => void;
+  /** 0.12.0-record.4: count the rights as known only once the session's roles are (`useCan(doctype).known`). Until then
+   *  the form reads (fields, ⋯ read-only entries) and offers no change — no Save / Submit / section Edit, no ⋯ write —
+   *  even when getdoc sent `docinfo.permissions` (`failClosedPermissions`). Default false (Desk-like FrappeForm keeps
+   *  trusting the server's docinfo); FrappeRecordPage / SayrRecordPage turn it on. */
+  requireKnownRoles?: boolean;
+  /** 0.12.0-record.4: the Frappe Workflow's Actions in the toolbar (default true). `false` when another lifecycle (Sayr's)
+   *  draws the record's Actions, so the page has one Actions button. Save / Submit / Cancel follow the workflow as before. */
+  workflowActions?: boolean;
 }
 
 const isNewName = (name?: string) => !name || name.startsWith("new-");
@@ -110,7 +119,7 @@ export function canCancelDoctype(meta: DocTypeMeta, session: SessionLike): boole
 export { FormSkeleton } from "./FormSkeleton";
 import { FormSkeleton } from "./FormSkeleton";
 
-export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu, connections, realtime, onRenamed, ...rest }: FrappeFormProps) {
+export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu, connections, realtime, onRenamed, requireKnownRoles = false, workflowActions = true, ...rest }: FrappeFormProps) {
   const { session, userDefaults } = useFrappeSettings();
   const { t } = useLocale();
   const meta = useMetaBundle(doctype);
@@ -142,7 +151,11 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   useRealtimeInvalidation(realtime ?? providerRealtime, creating ? undefined : doctype, creating ? undefined : name);
   // the loaded docinfo belongs to the loaded name only (not to a duplicate, a new document or a saved amendment)
   const docinfo = doc && loaded.data && doc.name === loaded.data.doc.name ? loaded.data.docinfo : undefined;
-  const permissions = usePermissions(bundle, doc ?? undefined, docinfo);
+  const serverPermissions = usePermissions(bundle, doc ?? undefined, docinfo);
+  // 0.12.0-record.4: unknown session roles → fail closed (a record page's default; see `requireKnownRoles`)
+  const rolesKnown = useCan(doctype).known;
+  const permissions = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(serverPermissions) : serverPermissions),
+    [requireKnownRoles, rolesKnown, serverPermissions]);
   const api = useFrappeApi();
   const wf = useWorkflow({ doc: doc ?? undefined, user: session?.user ?? "", roles: session?.roles, enabled: !!doc });
   const phone = useIsPhone();
@@ -192,7 +205,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   // 0.12.0: the workflow Actions in the toolbar row. Inside a record frame's toolbar on a phone (FrappeRecordPage), not
   // while the page has unsaved edits: they cannot run then (Desk hides them; apply_workflow would drop the edits), the
   // header says Not saved, and Save takes their place — so Back · Details · Save · ⋯ fit a 360 px row (en / ar).
-  const wfInRow = !!wf.workflow && !doc.__islocal && !!session?.user
+  const wfInRow = workflowActions && !(requireKnownRoles && !rolesKnown) && !!wf.workflow && !doc.__islocal && !!session?.user
     && !(phone && rest.toolbarContainer !== undefined && (viewDirty || !!doc.__unsaved || wf.needsSave));
 
   const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { setLocal(d); menuOpts?.onOpened?.(d, via); };
@@ -207,7 +220,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   const menuSlot = menuOpts ? (ctx: FrappeFormMenuContext) => {
     const { onOpened: _o, ...opts } = menuOpts;
     return (
-      <FrappeRecordMenu shortcuts={rest.hotkeys !== false} {...opts} onRenamed={opts.onRenamed ?? onRenamed} bundle={bundle} doc={ctx.doc} docinfo={docinfo} dirty={ctx.dirty}
+      <FrappeRecordMenu shortcuts={rest.hotkeys !== false} {...(requireKnownRoles && !rolesKnown ? { permissions } : {})} {...opts} onRenamed={opts.onRenamed ?? onRenamed} bundle={bundle} doc={ctx.doc} docinfo={docinfo} dirty={ctx.dirty}
         onDuplicate={opts.onDuplicate ?? ((copy) => openLocal(copy, "duplicate"))}
         onNew={opts.onNew ?? (() => openLocal(newDoc(bundle, { user: session?.user, userFullname: session?.fullName, userDefaults, ...newDocDefaults }), "new"))}
         onReload={ctx.reload}

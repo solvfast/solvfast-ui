@@ -4,6 +4,51 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.4 (local RC, not published)
+
+### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)
+
+- **Lifecycle Actions in the toolbar.** A record with a Sayr lifecycle (SayrRecordPage, and FrappeRecordPage with the
+  declared `sayr` capability) shows the DS `LifecycleActions` menu in the record toolbar whenever `record_page` lists
+  transitions for the user. One controller (`useSayrLifecycle`, exported from `@solvfast/ui/sayr`) feeds the rail's
+  Lifecycle card and the toolbar from the same answer and runs the same `execute_transition`; a move from either reloads
+  the record and `record_page` once, so both follow. The form's mandatory check runs before a move; unsaved edits block
+  it ("Save your changes first"; on phones the blocked menu steps aside so Back · Details · Save · ⋯ fit); a refusal
+  opens the refusal dialog. A workflow state's edit lock does not hide transitions (Sayr's list decides, as its server
+  does). With a Sayr lifecycle the Frappe Workflow's own Actions are not drawn (one Actions button; they also wait while
+  `record_page` loads).
+  Regression check: `git log -S` over 130a124..HEAD finds no removal — the Sayr transitions were only ever in the rail
+  card in that range; this adds the toolbar entry.
+- `FrappeForm` (additive): `workflowActions` (default true; `false` leaves the Frappe Workflow's Actions out) and
+  `requireKnownRoles` (default false for FrappeForm).
+- **Default change — unknown rights fail closed.** FrappeRecordPage and SayrRecordPage count the rights as known only
+  once the session's roles are (`useCan(doctype).known`), even when getdoc sent `docinfo.permissions`: until then the
+  page reads and offers no section Edit, Save / Submit, ⋯ write, assign / attach / tag / share / follow / like / comment
+  / tick / transition. `requireKnownRoles={false}` restores record.3. New `failClosedPermissions(perms)` (hooks).
+- Comments: the History / Activity comment box follows the rights as before (add needs read); comment Edit / Delete
+  follow Frappe (edit: the author; delete: author or System Manager with delete on Comment) and are not offered while
+  rights are unknown or refused (`FrappeTimeline commentActions`, additive). Assignment still needs read (record.3).
+- Playbook: ticks follow the record's write right on top of the server's `can_tick` — known refused: disabled with the
+  reason; unknown: no boxes (`PlaybookChecklist canTick` / `tickDeniedReason`, `PlaybookBody canTick`, additive).
+- **Default change — standard tabs.** The record page has About · History · Activity by default (Activity: the
+  conversation — comments and e-mails — of the same `FrappeTimeline`, `activity="communications"`, with the same
+  rights-gated box). The DocType's tabs and Connections stay merged in the one bar (record.3). `activityTab={false}`
+  removes Activity; `activityProps` configures it. SayrRecordPage now shows the standard tabs too (before: no tab bar
+  without `pageTabs`); `pageTabs={false}` restores that.
+- **Default change — Customize sections in the ⋯ menu.** The standalone button above the rail cards is gone by default;
+  the record ⋯ menu (every width) has "Customize sections", opening the same checklist (`RecordRailCustomizeDialog`, new;
+  `RecordRailCustomizeList`, new) over the same storage (`sf-record-rail:<doctype>`). `customizeButton` (FrappeRecordPage,
+  SayrRecordPage) brings the button back (it also stays when `menu={false}` or the app's own menu node leaves no room
+  for the entry); `customize={false}` offers neither. Core `RecordRail` keeps its default.
+- SLA levels: a level outside Service / Customer / Corporate shows the server's `level_label` / `level_title` (through
+  the site's translations), else the package's words, else the key humanised — never a message key (`slaLevelLabel`).
+- Simulator (`@solvfast/ui/frappe/testing`, `sayrHandlers`): `record_page` lists no action and `can_tick` is false
+  without write on the record (with `options.permissions`); `sla.levelLabel` defines a custom level's label. Submit /
+  Cancel / Amend for any submittable DocType were already simulated (docstatus rules, submit / cancel rights) and are
+  now pinned by a test; no docstatus change in the simulator.
+- Unchanged and re-checked: Undo / Redo covers field edits only — no rail operation has a reversal wired to an undo API,
+  so none is offered; the ⋯ Print flow (format, preview, settings).
+
 ## 0.12.0-record.3 — complete experience by default (local RC, not published)
 
 ### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)

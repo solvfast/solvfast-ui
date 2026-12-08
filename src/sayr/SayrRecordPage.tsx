@@ -35,7 +35,11 @@ import type { FrappeFormProps } from "../frappe/form/FrappeForm";
 import { FrappeRecordFrame } from "../frappe/record/FrappeRecordPage";
 import { useFormServices, type FormServices } from "../frappe/form/services";
 import type { FrappeFormHeaderContext } from "../frappe/form/FrappeFormView";
-import { useFormatContext, useFrappeSettings } from "../frappe/FrappeProvider";
+import { useDeniedControls, useFormatContext, useFrappeSettings } from "../frappe/FrappeProvider";
+import { failClosedPermissions } from "../frappe/hooks/usePermissions";
+import { useCan } from "../frappe/hooks/useCan";
+import { FrappeFollowersBody } from "../frappe/record/followSeen";
+import type { FormController } from "../frappe/form/events";
 import { permitted } from "../frappe/services/permissions";
 import { useDoc, useMetaBundle, usePermissions, useRefreshDoc } from "../frappe/hooks";
 import { FrappeAssignTo } from "../frappe/record/FrappeAssignTo";
@@ -43,7 +47,7 @@ import { FrappeAttachments } from "../frappe/record/FrappeAttachments";
 import { FrappeComments } from "../frappe/record/FrappeComments";
 import { parseFrappeTime } from "../frappe/record/timeline";
 import { RECORD_PAGE_METHOD, type RecordPageData } from "./recordPage";
-import { FollowersBody, HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
+import { HeaderImageMenu, SeenByBody, WebsiteLink, canFollow, canSeeViews, websiteRoute, type SayrRailExtras } from "./railExtras";
 import { FrappeDocTags } from "../frappe/record/FrappeDocTags";
 import { FrappeSidebarShare } from "../frappe/record/FrappeSidebarShare";
 import { FrappeSidebarLikes } from "../frappe/record/FrappeSidebarLikes";
@@ -103,9 +107,20 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
   /** A change made in the rail is saved at once — a lifecycle move, the assignment, a playbook step: the page calls this
    *  with "Saved" (translated) after each, e.g. for the host's toast. The change is in the History tab too. */
   notify?: (message: string) => void;
-  /** The page's tabs after About (the form) and History (the record's timeline), e.g. the app's Activities. With none
-   *  the page has no page tabs, as before. */
-  pageTabs?: readonly RecordPageTab[];
+  /** The page's tabs after the standard ones, e.g. the app's own. 0.12.0-record.4: the standard tabs About · History ·
+   *  Activity show by default (one bar with the DocType's own tabs, as FrappeRecordPage); `false`: no page tabs (the
+   *  record.3 default when none were given). */
+  pageTabs?: readonly RecordPageTab[] | false;
+  /** 0.12.0-record.4: the standard Activity tab (default true; see FrappeRecordPage `activityTab`). */
+  activityTab?: boolean;
+  /** 0.12.0-record.4: "Customize sections" in the record ⋯ menu (default true; `false`: not offered). */
+  customize?: boolean;
+  /** 0.12.0-record.4: also the standalone "Customize sections" button above the rail cards (record.3's). Default false.
+   *  (`railStyle="sayr"` keeps its own button.) */
+  customizeButton?: boolean;
+  /** 0.12.0-record.4: rights count as known only once the session's roles are (default true; see FrappeRecordPage
+   *  `requireKnownRoles`). `false`: trust getdoc's `docinfo.permissions` alone (record.3). */
+  requireKnownRoles?: boolean;
   /** The open page tab, `about`, `history` or a `pageTabs` id (controlled; default: kept by the page, About first). */
   pageTab?: string;
   onPageTabChange?: (id: string) => void;
@@ -150,14 +165,15 @@ export interface RecordPageTab {
 }
 
 export { useSayrCall } from "./railCards";
-import { useSayrCall, SayrLifecycleBody, SlaBody, PlaybookBody, type SlaCountdownOptions } from "./railCards";
+import { useSayrCall, useSayrLifecycle, SayrLifecycleBody, SayrLifecycleToolbarActions, SlaBody, PlaybookBody, type SlaCountdownOptions } from "./railCards";
 
 const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lcPhaseClosed" } as const;
 
 export function SayrRecordPage({
   doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
   onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", surface: surfaceProp, slaCountdown = true, railExtras: railExtrasProp, railPlaceholders = false,
-  className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit, ...form
+  className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit,
+  activityTab = true, customize = true, customizeButton = false, requireKnownRoles = true, ...form
 }: SayrRecordPageProps) {
   const { t, language, isRTL } = useLocale();
   const legacy = railStyle === "sayr";
@@ -171,7 +187,16 @@ export function SayrRecordPage({
   const loaded = useDoc(doctype, name);
   const doc = loaded.data?.doc as FrappeDoc | undefined;
   const docinfo = loaded.data?.docinfo;
-  const permissions = usePermissions(meta.data, doc, docinfo);
+  const serverPermissions = usePermissions(meta.data, doc, docinfo);
+  // 0.12.0-record.4: unknown session roles fail closed — the page reads and offers no change (`requireKnownRoles`)
+  const rolesKnown = useCan(doctype).known;
+  const permissions = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(serverPermissions) : serverPermissions),
+    [requireKnownRoles, rolesKnown, serverPermissions]);
+  const deniedControls = useDeniedControls();
+  // the right a transition / a tick needs (what execute_transition / tick_step check): unknown → undefined (none offered);
+  // a workflow state's edit lock (workflowReadOnly strips write) does NOT apply to a transition — the server's own list
+  // (and its can_tick) decide then; otherwise `write`
+  const writeRight: boolean | undefined = !permissions.known ? undefined : permissions.workflowReadOnly ? true : permitted(permissions, "write");
   // The fields Sayr's deployment adds to every lifecycle DocType carry fixed English labels; a site without their
   // translation showed them (and a section titled from them) in English on an Arabic page. Only those labels, only while
   // the site has no translation of its own: the package's words for them.
@@ -193,6 +218,8 @@ export function SayrRecordPage({
   const canWrite = !!doc && permitted(permissions, "write");
   const [dirty, setDirty] = React.useState(false);
   const [formKey, setFormKey] = React.useState(0);
+  const ownCtrl = React.useRef<FormController | null>(null);
+  const ctrlRef = form.controllerRef ?? ownCtrl;
 
   const page = useSayrCall<RecordPageData>(RECORD_PAGE_METHOD, { doctype, name }, `${doctype}\u0001${name}`);
   const refresh = page.reload;
@@ -225,13 +252,13 @@ export function SayrRecordPage({
         methods={typeof railExtras.share === "object" ? railExtras.share.methods : undefined} />
     ) }] : []),
     ...(railExtras.followers && canFollow(bundleMeta) ? [{ id: "followers", label: t("rxFollowers"), icon: BellRing, render: () => (
-      <FollowersBody doctype={doctype} name={name} user={session?.user} docinfo={docinfo} t={t} />
+      <FrappeFollowersBody doctype={doctype} name={name} user={session?.user} docinfo={docinfo} readOnly={!permissions.known} />
     ) }] : []),
     ...(railExtras.seenBy && canSeeViews(bundleMeta) ? [{ id: "seen", label: t("rxSeenBy"), icon: Eye, render: () => (
       <SeenByBody doc={doc} meta={bundleMeta} docinfo={docinfo} t={t} />
     ) }] : []),
     ...(railExtras.likes ? [{ id: "likes", label: t("rxLikes"), icon: Heart, render: () => (
-      <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} />
+      <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={!permissions.known} />
     ) }] : []),
   ] as RecordRailExtraCard[]).filter((c) => !appIds.has(c.id)); // an app card with the same id wins
   const allExtra = parityCards.length ? [...(extraCards ?? []), ...parityCards] : extraCards;
@@ -289,12 +316,19 @@ export function SayrRecordPage({
     : <RecordRailCard cardId={id} icon={icon} title={cardTitle} action={action}>{body}</RecordRailCard>;
 
   const noLifecycle = !!data && !data.lifecycle_deployed && !data.lifecycle;
+  // 0.12.0-record.4: ONE transition controller — the Lifecycle card and the toolbar's Actions share it (same data, same
+  // execute_transition, both refreshed after a move); rights unknown → no action, known refused → disabled with the reason
+  const lifecycleCtl = useSayrLifecycle({
+    doctype, name, data, pending: page.pending, dirty, canAct: writeRight,
+    deniedReason: deniedControls === "disable" ? t("rpNoWriteRight") : undefined,
+    beforeMove: () => (ctrlRef.current ? ctrlRef.current.checkMandatory() : true),
+    onMoved: async () => { await refreshDoc(doctype, name); await page.reload(); setFormKey((k) => k + 1); notify?.(t("formSaved")); },
+    onRefused: () => void page.reload(),
+  });
   // 0.12.0-record.3: the Lifecycle card's body is shared with FrappeRecordPage (railCards `SayrLifecycleBody`)
   const lifecycleCard = card("lifecycle", GitBranch, lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle"), (
     <SayrLifecycleBody doctype={doctype} name={name} data={data} pending={page.pending} doc={doc} docinfo={docinfo} dirty={dirty}
-      typeLabel={typeLabel} title={title} lifecycleHref={lifecycleHref}
-      onMoved={async () => { await refreshDoc(doctype, name); await page.reload(); setFormKey((k) => k + 1); notify?.(t("formSaved")); }}
-      onRefused={() => void page.reload()} />
+      typeLabel={typeLabel} title={title} lifecycleHref={lifecycleHref} controller={lifecycleCtl} />
   ));
 
   const slaShown = railPlaceholders || (!!data && data.sla.deployed);
@@ -303,13 +337,13 @@ export function SayrRecordPage({
   const cards: Record<string, React.ReactNode> = {
     assignment: card("assignment", ShieldCheck, t("rpAssignment"), doc && session?.user ? (
       <FrappeAssignTo layout="sidebar" doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} userFullName={session.fullName}
-        canWrite={canWrite} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
+        canWrite={canWrite} canAssign={permissions.known ? undefined : false} comment={data?.assignment.todo_description ? htmlToText(data.assignment.todo_description) : undefined} threePriorities onChanged={() => { void refresh(); notify?.(t("formSaved")); }} />
     ) : <Skeleton className="h-8" />),
     // 0.12.0-record.3 (A): SLA and Playbook only where Sayr deployed them (no placeholder card; `railPlaceholders` keeps
     // record.2's); they appear once record_page answered
     ...(slaShown ? { sla: card("sla", Timer, t("rpSla"), page.pending ? <Skeleton className="h-16" /> : <SlaBody data={data} t={t} language={language} countdown={slaCountdown ? (slaCountdown === true ? {} : slaCountdown) : undefined} systemTimeZone={formatCtx.timeZone?.system} />) } : {}),
     ...(playbookShown ? { playbook: card("playbook", ListChecks, t("rpPlaybook"), page.pending ? <Skeleton className="h-12" /> : lc?.playbook && lc.status ? (
-      <PlaybookBody doctype={doctype} name={name} status={lc.status} t={t} onSaved={() => notify?.(t("formSaved"))} />
+      <PlaybookBody doctype={doctype} name={name} status={lc.status} t={t} onSaved={() => notify?.(t("formSaved"))} canTick={writeRight ?? "unknown"} />
     ) : <Empty>{t("rpNoPlaybook")}</Empty>) } : {}),
     // Tasks: the record's ToDos (record_page), shared with FrappeRecordPage (`FrappeRecordTasks`): Add / Done / Reopen with
     // the record's write right (0.12.0-record.3)
@@ -345,6 +379,9 @@ export function SayrRecordPage({
   const order = [...railOrder(extraCards), ...parityCards.map((c) => c.id)].filter((id) => id in cards);
   const labelOf = (id: string) => allExtra?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
   const railClass = "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start";
+  // the built-in ⋯ menu hosts "Customize sections"; with `menu={false}` / the app's own node the button stays
+  const menuHostsCustomize = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
+  const railOptions = order.filter((id) => !(noLifecycle && LIFECYCLE_CARDS.has(id))).map((id) => ({ id, label: labelOf(id) }));
 
   const railNode = legacy ? (
     <aside className={railClass} aria-label={t("rpVisibleSections")}>
@@ -362,6 +399,7 @@ export function SayrRecordPage({
       ]}
       hidden={hidden}
       onHiddenChange={rail.setHidden}
+      customize={customize && (customizeButton || !menuHostsCustomize)}
       customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }}
       before={loadError}
       footer={footerLines ? <div data-rail-footer=""><RecordRailFooter lines={[]} className="text-[11px] text-muted-foreground">{footerLines}</RecordRailFooter></div> : null}
@@ -378,7 +416,14 @@ export function SayrRecordPage({
       onBack={onBack}
       backLabel={backLabel}
       renderHeader={renderHeader}
-      pageTabs={pageTabs?.length ? pageTabs : false}
+      pageTabs={pageTabs === false ? false : pageTabs ?? []}
+      activityTab={activityTab}
+      customize={customize}
+      requireKnownRoles={requireKnownRoles}
+      controllerRef={ctrlRef}
+      toolbarActions={<SayrLifecycleToolbarActions controller={lifecycleCtl} />}
+      lifecycleSupersedes={page.pending || !!lc}
+      railCustomize={legacy ? null : { options: railOptions, hidden, setHidden: rail.setHidden }}
       pageTab={pageTab}
       onPageTabChange={onPageTabChange}
       oneForm={oneForm}

@@ -28,3 +28,6 @@ export type { SlaStateBadgeProps, SlaCountdownProps, PlaybookChecklistProps, Sla
 export type { SlaTargetClock } from "./recordPage";
 // 0.12.0-dev.3 — Apply Assignment Profile: Sayr's bulk assignment for every list below a FrappeProvider
 export { SAYR_ASSIGNMENT_METHOD, SAYR_BULK_DEFAULTS } from "./bulk";
+// 0.12.0-record.4: the record page's ONE lifecycle transition controller (the rail card and the toolbar's Actions share it)
+export { useSayrLifecycle, SayrLifecycleToolbarActions, slaLevelLabel } from "./railCards";
+export type { SayrLifecycleController, SayrLifecycleAction, UseSayrLifecycleArgs } from "./railCards";

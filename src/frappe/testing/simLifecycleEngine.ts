@@ -47,7 +47,12 @@ export type SimSlaClock = NonNullable<Extract<RecordPageData["sla"], { deployed:
 export interface SimSayrSla {
   policy?: string;
   policyName: string;
+  /** The policy's level key — any key, not only Service / Customer / Corporate. */
   level?: string | null;
+  /** 0.12.0-record.4: the level's display name, sent as `level_label` (a custom level's label; the page translates it
+   *  through the site's translations). Without it the page shows the package's words for the built-in levels, else the
+   *  key humanised. */
+  levelLabel?: string | null;
   calendar?: string | null;
   /** The document field with the priority (default `priority`). */
   priorityField?: string;
@@ -117,6 +122,9 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
     initial_state: lc.initial ?? lc.states[0]?.key ?? null,
     transitions: lc.transitions.map((t) => ({ transition_key: t.key, from_state: t.from, to_state: t.to, action_en: t.en, action_ar: t.ar ?? null })),
   });
+  // 0.12.0-record.4: Sayr lists only what the session may do — a transition / a tick needs `write` on the record (what
+  // execute_transition / tick_step check), so without it record_page lists no action and the checklist says can_tick 0
+  const mayWrite = (ctx: FixtureContext | undefined, dt: unknown, doc: FrappeDoc) => !ctx?.permissions || ctx.permissions.hasPermission(String(dt), "write", doc);
   const read = (store: FixtureStore, ctx: FixtureContext | undefined, dt: unknown, name: unknown) => {
     const doc = docOf(store, dt, name);
     if (!doc) throw toFrappeError(404, { exc_type: "DoesNotExistError", _server_messages: JSON.stringify([JSON.stringify({ message: `${String(dt)} ${String(name)} not found` })]) });
@@ -145,11 +153,12 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
           status_label_en: state.en, status_label_ar: state.ar ?? null,
           playbook: lc.playbooks?.[cur] ? `PB-${cur}` : null,
           states: lc.states.map((s) => ({ state_key: s.key, name_en: s.en, name_ar: s.ar ?? null, phase: s.phase, color: s.color ?? null, is_current: s.key === cur })),
-          actions: allowed(lc, cur).map((t) => ({ transition_key: t.key, action_en: t.en, action_ar: t.ar ?? null, to_state: t.to, to_phase: lc.states.find((s) => s.key === t.to)?.phase ?? null })),
+          actions: (mayWrite(ctx, a.doctype, doc) ? allowed(lc, cur) : []).map((t) => ({ transition_key: t.key, action_en: t.en, action_ar: t.ar ?? null, to_state: t.to, to_phase: lc.states.find((s) => s.key === t.to)?.phase ?? null })),
           initial_state: graph(lc).initial_state, transitions: graph(lc).transitions,
         } : null,
         sla: sla ? {
-          deployed: true, policy: sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: sla.policyName, level: sla.level ?? null, calendar_name: sla.calendar ?? null,
+          deployed: true, policy: sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: sla.policyName, level: sla.level ?? null,
+          ...(sla.levelLabel ? { level_label: sla.levelLabel } : {}), calendar_name: sla.calendar ?? null,
           priority: (doc[sla.priorityField ?? "priority"] as string | undefined) ?? null, targets: sla.targets,
           clock: sla.clock ? sla.clock(doc, now) : computeSlaClock(doc, now, sla, state?.phase ?? null),
         } : { deployed: false },
@@ -195,7 +204,7 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
           steps: pb.steps.map((st, i) => ({ name: `${key}-${i}`, step_title: typeof st === "string" ? st : st.title, instruction: typeof st === "string" ? null : st.instruction ?? null, done_check: true, done: false, done_by: null })),
         });
       }
-      return { message: checklists.get(key) };
+      return { message: { ...checklists.get(key)!, can_tick: canTick && mayWrite(ctx, a.doctype, doc) } };
     },
     [TICK_STEP_METHOD]: (a, store, ctx) => {
       const cl = [...checklists.entries()].find(([, c]) => c.name === a.checklist);
@@ -210,7 +219,7 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
       st.done = !!Number(a.done);
       st.done_by = st.done ? (ctx?.user ?? "Administrator") : null;
       list.checks_done = list.steps.filter((s) => s.done).length;
-      return { message: list };
+      return { message: { ...list, can_tick: canTick && (!doc || mayWrite(ctx, dt, doc)) } };
     },
     [TYPE_PREVIEW_METHOD]: (a) => {
       const cfg = config.doctypes[String(a.doctype)];
@@ -221,7 +230,7 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
           lifecycle: lc.name ?? `LC-${String(a.doctype)}`, title: lc.title ?? String(a.doctype), states_count: lc.states.length,
           initial: first ? { state_key: first.key, name_en: first.en, name_ar: first.ar ?? null, phase: first.phase } : null, ...graph(lc),
         } : null,
-        sla: cfg?.sla ? { deployed: true, policy: cfg.sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: cfg.sla.policyName, level: cfg.sla.level ?? null, calendar_name: cfg.sla.calendar ?? null,
+        sla: cfg?.sla ? { deployed: true, policy: cfg.sla.policy ?? `SLA-${String(a.doctype)}`, policy_name: cfg.sla.policyName, level: cfg.sla.level ?? null, ...(cfg.sla.levelLabel ? { level_label: cfg.sla.levelLabel } : {}), calendar_name: cfg.sla.calendar ?? null,
           targets: (["urgent", "high", "medium", "low"] as const).map((p) => ({ priority: p, first_response: cfg.sla!.targets.first_response, resolution: cfg.sla!.targets.resolution })) } : { deployed: false },
         assignment: [],
       };
