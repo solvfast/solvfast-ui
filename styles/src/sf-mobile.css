@@ -202,3 +202,84 @@
   :where(.sf-theme) span[draggable="true"][role="button"] { margin-inline-end: 0.375rem; }
   :where(.sf-theme) [data-fb-section] > div:first-child:has(> button:only-child) { height: var(--sf-m-hit); margin-block: 0; }
 }
+
+/* ── 12. (record.4) Record page tabs on phones: compact, one row, scrolling inside themselves ─────────────────────── */
+/* Every tab bar of a record page (RecordTabs — About · History · … — in "fill" or "scroll" mode, and a form's section
+ * tabs): the tab list itself is the one scroller (a RecordTabs "scroll" wrapper stops scrolling and lets it); the tabs
+ * keep their content width (never truncated, never wrapped) and share any spare width; no visible scrollbar, and where
+ * supported a fade at the edge that has more tabs behind it (a scroll-driven mask: no fade when everything fits). The
+ * active tab is a light raised pill. The 44 px touch box of §4 is kept (the pill is painted inside it). */
+@property --sf-tabs-fs { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sf-tabs-fe { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sf-tabs-fade {
+  0% { --sf-tabs-fs: 0px; --sf-tabs-fe: 1.5rem; }
+  8% { --sf-tabs-fs: 1.5rem; }
+  92% { --sf-tabs-fe: 1.5rem; }
+  100% { --sf-tabs-fs: 1.5rem; --sf-tabs-fe: 0px; }
+}
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-record-page] div.overflow-x-auto:has(> [role="tablist"]) { overflow: visible; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] {
+    width: 100%; min-width: 0; max-width: 100%;
+    flex-wrap: nowrap; justify-content: flex-start; gap: 0.125rem;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  :where(.sf-theme) [data-record-page] [role="tablist"]::-webkit-scrollbar { display: none; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] {
+    flex: 1 0 auto; min-width: max-content;
+    position: relative; isolation: isolate;
+    padding-inline: 0.75rem; gap: 0.375rem;
+    font-size: var(--sf-m-control-text); line-height: 1.25rem; white-space: nowrap;
+  }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] .truncate { overflow: visible; text-overflow: clip; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] > svg { width: 0.875rem; height: 0.875rem; }
+  /* the active pill: 28 px, centred in the trigger's box (28 px on a fine pointer, the 44 px touch box on a coarse one) */
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"]::before {
+    content: ""; position: absolute; z-index: -1; inset-inline: 0; top: 50%;
+    height: calc(var(--sf-m-tab-h) - 0.5rem); transform: translateY(-50%); border-radius: 9999px;
+    background: transparent; transition: background-color var(--t-base, 150ms) ease, box-shadow var(--t-base, 150ms) ease;
+  }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"][data-state="active"]::before {
+    background: hsl(var(--card));
+    box-shadow: 0 0 0 1px hsl(var(--border) / 0.7), 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  }
+  .sf-theme.dark [data-record-page] [role="tablist"] > [role="tab"][data-state="active"]::before,
+  .sf-theme[data-theme="dark"] [data-record-page] [role="tablist"] > [role="tab"][data-state="active"]::before {
+    background: hsl(var(--foreground) / 0.1); box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.08);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 767.98px) {
+    :where(.sf-theme) [data-record-page] [role="tablist"] {
+      --sf-tabs-to: right;
+      -webkit-mask-image: linear-gradient(to var(--sf-tabs-to), transparent 0, #000 var(--sf-tabs-fs), #000 calc(100% - var(--sf-tabs-fe)), transparent 100%);
+      mask-image: linear-gradient(to var(--sf-tabs-to), transparent 0, #000 var(--sf-tabs-fs), #000 calc(100% - var(--sf-tabs-fe)), transparent 100%);
+      animation: sf-tabs-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+    :where(.sf-theme) [data-record-page] [role="tablist"]:dir(rtl) { --sf-tabs-to: left; }
+  }
+}
+
+/* ── 13. (record.4) Card bodies and page rhythm on phones ──────────────────────────────────────────────────────────── */
+/* record.3 compacted the card HEADERS (§7); the bodies too now: a Frappe / Sayr section's body, the rail cards (in the
+ * page or in the Details sheet) and their stacks, and the gaps between the page's blocks (header card · tabs · sections). */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) section[data-section] > header + div.p-4 { padding: var(--sf-m-card-pad); }
+  :where(.sf-theme) [data-record-rail-card].p-4 { padding: var(--sf-m-card-pad); }
+  :where(.sf-theme) [data-record-rail-card].space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
+  :where(.sf-theme) [data-record-rail].space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: var(--sf-m-gap); }
+  :where(.sf-theme) [data-record-page] > .grid { gap: var(--sf-m-gap); }
+  :where(.sf-theme) [data-record-page] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: var(--sf-m-gap); }
+}
+/* the read view's rows (ReadRow): a 28 px icon tile (32 on desktop) and a tighter row */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-read-row] { padding-block: 0.5rem; padding-inline-start: 2.375rem; }
+  :where(.sf-theme) [data-read-row] [data-read-tone] { top: 0.5rem; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; }
+}
+/* the lifecycle card's list of next steps (LifecycleRail, 2 or more): 32 px rows were stacked closer than a finger, each
+ * option's 44 px hit area reached into its neighbour — on touch the rows are 44 px tall */
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-next="box"] li { height: var(--sf-m-hit); }
+}

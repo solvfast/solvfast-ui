@@ -154,7 +154,7 @@ function PhoneNavbar({
   }
 
   return (
-    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-2" data-sf-header="shell">
+    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-3" data-sf-header="shell">
       {back ? <BackButton onClick={back.onClick} label={back.label} /> : logo && (
         <button type="button" onClick={logo.onClick} aria-label={logo.alt} className="shrink-0 rounded-lg p-1.5 hover:opacity-80 transition-opacity" data-sf-touch="">
           <img src={logo.src} alt={logo.alt} className="h-8 w-8 object-contain" />

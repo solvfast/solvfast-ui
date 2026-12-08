@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, PanelBottomOpen } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, PanelLeftOpen, PanelRightOpen } from "lucide-react";
 import { cn } from "../lib/cn";
 import { hasVisibleActions, visibleActions } from "../lib/actions";
 import { useLocale } from "../theme/ThemeProvider";
@@ -63,12 +63,14 @@ export interface RecordPageProps {
 
 /** 0.11.0-rc.4 (R3): the phone "Details" button that opens a record's rail in a bottom sheet. */
 export function RecordAsideButton({ onClick, label, className, iconOnly = true }: { onClick: () => void; label?: string; className?: string; iconOnly?: boolean }) {
-  const { t } = useLocale();
+  const { t, isRTL } = useLocale();
   const name = label ?? t("rlDetails");
+  // 0.12.0-record.4: the details-panel glyph (the rail is the page's end-side panel), mirrored in RTL
+  const Icon = isRTL ? PanelLeftOpen : PanelRightOpen;
   return (
     <Button type="button" variant="outline" size={iconOnly ? "icon-sm" : "sm"} className={cn("shrink-0 gap-1.5", className)} onClick={onClick}
       aria-label={iconOnly ? name : undefined} title={iconOnly ? name : undefined} data-record-aside-open="">
-      <PanelBottomOpen className="h-4 w-4" aria-hidden />{iconOnly ? null : name}
+      <Icon className="size-4" aria-hidden />{iconOnly ? null : name}
     </Button>
   );
 }
