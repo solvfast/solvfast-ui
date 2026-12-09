@@ -4,6 +4,17 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0 — final consolidation (local RC, not published)
+
+### Form stream (dedup inventory groups; ledger docs/final/ledger-form.tsv)
+- **Not saved badge x3**: one "Not saved" chip, `src/record/NotSavedChip.tsx` (internal). `RecordNotSavedPill` (pill look), `FrappeNotSavedBadge` (badge look: record header, section headings) and FrappeFormView's toolbar Not Saved all draw it; byte-identical to the former copies. `FrappeNotSavedBadge` gains an optional `colour` prop.
+- **Status indicator in FrappeFormView**: the standalone form's state chip is the record header's `FrappeStatusIndicator` (StatusBadge pill: rounded-full, dot) instead of its own Badge. Visible only in a standalone FrappeForm / a record frame with `stateInHeader` off; the Appliance-style record frame already drew this chip. `StatusBadge` / `FrappeStatusIndicator` accept `data-*` attributes.
+- **Tabs**: FrappeFormView's default (standalone) tab bar is `RecordTabs overflow="content"` (new mode with the former DOM); the record bar was already RecordTabs.
+- **RenameDialog two entry points**: one Rename controller, `FrappeRenameDialog` (new export on `/frappe`), with the title-update policy `titleUpdate: "never" | "when-editable"`, also reachable from the ⋯ Rename through the new `FrappeRecordMenu` / FrappeForm `menu` option `rename`. Without `onRenameTitle`, "when-editable" shows an error rather than a fabricated success. The ⋯ Rename (default "never": New Name + Merge → `frappe.rename_doc`) and the form title (`"when-editable"`: title + name + merge → `onRenameTitle`) keep their dialogs and requests.
+- **isNewName x5**: the last inline `new-…` checks (FrappeTypeForm, FrappeAttachField) use `isNewName`.
+- **Designer wizard rows and inspectors**: `designer-parts` adds `DesignerSwitchRow` and `DesignerField tone="panel"`. WizardToggle (new optional `id`), FieldDesigner's wizard switch, FormBuilder's switch rows, title, description and condition controls, and FieldDesigner's section, tab and field-set rows use them. Markup is unchanged.
+- **TypeConfig shells vs FrappeTypeForm**: FrappeTypeForm reuses the TypeConfig shell parts: the new shared `TypeConfigStack` (TypeConfigPage's section stack, 32 px between sections instead of 24) and `TypeAppearanceSection` for its icon field, which adds an "Appearance" heading over the same IconColorPicker. It does not take the `sf-type-config` glass root, which would restyle the host's own designer slot. Props and behaviour are unchanged. The component is not used in the Appliance app; before/after screenshots are in docs/final/evidence/form/typeform-*.
+
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
 ### Visual (styles, shell)
