@@ -326,6 +326,26 @@ describe("R5.pad — the record page's padding is decided once (RecordPage `padd
     await new Promise((r) => setTimeout(r, 100));
     expect(document.querySelector("[data-record-rail], [data-rail-card], [data-rail-loading]")).toBeNull();
   });
+  it("R5.pad.6 RecordPage `state` (every binding's 403 / not-found): only Back, the header and the state — no rail, no aside, no tabs, no actions", async () => {
+    const rail = { sections: [{ id: "a", label: "A", render: () => <div data-rail-card="a">a</div> }] };
+    const { container } = render(
+      <ThemeProvider defaultLanguage="en" storageKeys={null}>
+        <RecordPage back={{ label: "Back", onClick: () => {} }} header={<h1>Deal</h1>} actions={<button>Act</button>} rail={rail} aside={<p>aside</p>}
+          tabs={{ value: "x", onValueChange: () => {}, tabs: [{ value: "x", label: "X" }, { value: "y", label: "Y" }] }}
+          state={<div role="alert">Not permitted</div>}>
+          <p>record body</p>
+        </RecordPage>
+      </ThemeProvider>,
+    );
+    expect(container.querySelector("[data-record-state]")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Not permitted");
+    expect(screen.getByText("Deal")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Back/ })).toBeTruthy();
+    for (const gone of ["record body", "aside", "a"]) expect(screen.queryByText(gone)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Act" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(container.querySelector("[data-record-rail]")).toBeNull();
+  });
   it("R5.pad.5 a copy still in the query cache does not survive a 403: the page shows only the refusal (the showcase's Rights: Denied after Known)", async () => {
     let deny = false;
     const base = site([]);

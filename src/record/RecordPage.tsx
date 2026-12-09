@@ -68,6 +68,10 @@ export interface RecordPageProps {
    *  controller (which sections show, their order; saved per `storageKey`) shared by the rail and the ⋯ "Customize
    *  sections" dialog the page draws (`customizeOpen`). Instead of `aside` (which stays for a rail of the host's own). */
   rail?: RecordPageRail;
+  /** 0.12.0-record.5: a page-level state that REPLACES the record (403, not found, a failed load): only Back, the header
+   *  (if any) and this state are drawn — no rail / aside / Details, no tabs, no toolbar actions, nothing between.
+   *  Every binding (generic, Frappe, Sayr) passes its refusal here, so "only the state" is the frame's rule. */
+  state?: React.ReactNode;
   /** 0.12.0-record.5: the "Customize sections" dialog (controlled; e.g. opened from the record's ⋯ menu). */
   customizeOpen?: boolean;
   onCustomizeOpenChange?: (open: boolean) => void;
@@ -189,13 +193,15 @@ export function useRecordAsideHost(content: React.ReactNode, inSheet: boolean) {
   };
 }
 
-export function RecordPage({ back, banner, actions, header, between, aside: asideProp, children, className, surface = "glass", phoneAside = "sheet", asideLabel, tabs, asideOpen: asideOpenProp, onAsideOpenChange, rootProps, padding = true, rail, customizeOpen: customizeOpenProp, onCustomizeOpenChange }: RecordPageProps) {
+export function RecordPage({ back, banner, actions, header, between, aside: asideProp, children, className, surface = "glass", phoneAside = "sheet", asideLabel, tabs, asideOpen: asideOpenProp, onAsideOpenChange, rootProps, padding = true, rail: railProp, customizeOpen: customizeOpenProp, onCustomizeOpenChange, state }: RecordPageProps) {
+  const blocked = state != null && state !== false;
+  const rail = blocked ? undefined : railProp;
   const phone = useIsPhone();
   const [ownCustomizeOpen, setOwnCustomizeOpen] = React.useState(false);
   const customizeOpen = customizeOpenProp ?? ownCustomizeOpen;
   const setCustomizeOpen = (open: boolean) => { setOwnCustomizeOpen(open); onCustomizeOpenChange?.(open); };
   const pageRail = usePageRail(rail, customizeOpen, setCustomizeOpen);
-  const aside = rail ? pageRail.node ?? undefined : asideProp;
+  const aside = blocked ? undefined : rail ? pageRail.node ?? undefined : asideProp;
   const [ownAsideOpen, setOwnAsideOpen] = React.useState(false);
   const asideOpen = asideOpenProp ?? ownAsideOpen;
   const setAsideOpen = (open: boolean) => { setOwnAsideOpen(open); onAsideOpenChange?.(open); };
@@ -211,17 +217,16 @@ export function RecordPage({ back, banner, actions, header, between, aside: asid
     // 0.12.0-record.5 (7.6): the page's padding is decided here only (`padding`); the loading / error / 403 / empty states
     // a binding draws inside the page take it from here (they add none of their own)
     <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", padding ? RECORD_PAGE_PADDING : "p-0", className)} data-record-page
-      data-record-padding={padding ? undefined : "none"} data-record-back={back ? "" : undefined}>
+      data-record-padding={padding ? undefined : "none"} data-record-back={back ? "" : undefined} data-record-state={blocked ? "" : undefined}>
       {banner}
-      <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
+      <RecordToolbar back={back} actions={blocked ? undefined : actions} className={phone ? "mb-3" : "mb-4"}
         details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />
-      {between}
-      {pageRail.dialog}
+      {blocked ? null : between}
+      {blocked ? null : pageRail.dialog}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         <div className="lg:col-span-3 min-w-0 space-y-5">
           {header}
-          {tabs ? <RecordTabs {...tabs} /> : null}
-          {children}
+          {blocked ? state : <>{tabs ? <RecordTabs {...tabs} /> : null}{children}</>}
         </div>
         {asideInSheet ? null : asideHost.gridSlot}
       </div>

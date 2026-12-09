@@ -17,6 +17,7 @@
  * Permissions fail closed: the form and the leaves use the user's rights as `usePermissions` knows them (`permitted`,
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
+import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
 import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
@@ -485,6 +486,8 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       between={<><UnsavedChangesDialog {...leave.dialogProps} />{lifecycle?.dialog}</>}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       rail={rail}
+      // 0.12.0-record.5: a refusal / not-found is the PAGE's state (RecordPage `state`): only it, no rail, no toolbar
+      state={refused ? <FrappeErrorState error={loaded.error} /> : undefined}
       customizeOpen={customizeOffered ? customizeOpen : false}
       onCustomizeOpenChange={setCustomizeOpen}
       padding={padding}
