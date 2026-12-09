@@ -97,7 +97,30 @@ export function uniqueMembers(members: UserOption[], known: UserOption[] = []): 
   return out;
 }
 
-const DEFAULT_PRIORITY = "__default";
+/** The priority select's "server default" choice (the server then uses Medium, desk/form/assign_to.py:73-90). */
+export const DEFAULT_PRIORITY = "__default";
+
+/**
+ * The assignment's priority select — one implementation for AssignDialog and AssigneeGroup's inline picker (dedup row
+ * 6): the server's default (unless `threePriorities`), Low, Medium, High. The trigger's size and hint are the caller's.
+ */
+export function AssignPrioritySelect({ id, value, onChange, threePriorities, triggerClassName, describedBy, L }: {
+  id: string; value: AssignDetails["priority"]; onChange: (p: AssignDetails["priority"]) => void; threePriorities?: boolean;
+  triggerClassName: string; describedBy?: string;
+  L: { priorityDefault: string; low: string; medium: string; high: string };
+}) {
+  return (
+    <Select value={value ?? (threePriorities ? "Medium" : DEFAULT_PRIORITY)} onValueChange={(v) => onChange(v === DEFAULT_PRIORITY ? undefined : (v as AssignDetails["priority"]))}>
+      <SelectTrigger id={id} className={triggerClassName} aria-describedby={describedBy}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {threePriorities ? null : <SelectItem value={DEFAULT_PRIORITY}>{L.priorityDefault}</SelectItem>}
+        <SelectItem value="Low">{L.low}</SelectItem>
+        <SelectItem value="Medium">{L.medium}</SelectItem>
+        <SelectItem value="High">{L.high}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
 
 
 export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, single, count, existing, details, labels, note, defaultDetails, threePriorities, groups }: AssignDialogProps) {
@@ -250,15 +273,8 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
               {show.priority ? (
                 <div className="min-w-0 space-y-1">
                   <Label htmlFor={`${id}-priority`}>{L.priority}</Label>
-                  <Select value={d.priority ?? (threePriorities ? "Medium" : DEFAULT_PRIORITY)} onValueChange={(v) => setD((x) => ({ ...x, priority: v === DEFAULT_PRIORITY ? undefined : (v as AssignDetails["priority"]) }))}>
-                    <SelectTrigger id={`${id}-priority`} className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {threePriorities ? null : <SelectItem value={DEFAULT_PRIORITY}>{L.priorityDefault}</SelectItem>}
-                      <SelectItem value="Low">{L.low}</SelectItem>
-                      <SelectItem value="Medium">{L.medium}</SelectItem>
-                      <SelectItem value="High">{L.high}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <AssignPrioritySelect id={`${id}-priority`} triggerClassName="h-9" value={d.priority} threePriorities={threePriorities} L={L}
+                    onChange={(priority) => setD((x) => ({ ...x, priority }))} />
                 </div>
               ) : null}
             </div>

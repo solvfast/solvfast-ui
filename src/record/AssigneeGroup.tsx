@@ -7,7 +7,7 @@ import { Checkbox } from "../primitives/checkbox";
 import { DateField } from "../primitives/date-time-field";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../primitives/select";
+import { AssignPrioritySelect } from "./AssignDialog";
 import { Textarea } from "../primitives/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover";
 import { Skeleton } from "../primitives/skeleton";
@@ -55,7 +55,6 @@ export interface AssignPickerProps {
 
 /** Popover to choose users (searched through a callback) and assign them. */
 /** Radix Select needs a non-empty value for "nothing chosen": that option sends no `priority` (the server's default). */
-const DEFAULT_PRIORITY = "__default";
 
 export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, withDetails, labels, trigger, disabled, disabledReason }: AssignPickerProps) {
   const L = useAssignLabels(labels);
@@ -153,16 +152,8 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
               </div>
               <div className="min-w-0 space-y-1">
                 <Label htmlFor={`${fieldId}-priority`} className="text-xs">{L.priority}</Label>
-                <Select value={details.priority ?? DEFAULT_PRIORITY}
-                  onValueChange={(v) => setDetails((d) => ({ ...d, priority: v === DEFAULT_PRIORITY ? undefined : (v as AssignDetails["priority"]) }))}>
-                  <SelectTrigger id={`${fieldId}-priority`} className="h-8 text-xs" aria-describedby={`${fieldId}-priority-hint`}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT_PRIORITY}>{L.priorityDefault}</SelectItem>
-                    <SelectItem value="Low">{L.low}</SelectItem>
-                    <SelectItem value="Medium">{L.medium}</SelectItem>
-                    <SelectItem value="High">{L.high}</SelectItem>
-                  </SelectContent>
-                </Select>
+                <AssignPrioritySelect id={`${fieldId}-priority`} triggerClassName="h-8 text-xs" describedBy={`${fieldId}-priority-hint`} value={details.priority} L={L}
+                  onChange={(priority) => setDetails((d) => ({ ...d, priority }))} />
                 <p id={`${fieldId}-priority-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.priorityHint}</p>
               </div>
             </div>

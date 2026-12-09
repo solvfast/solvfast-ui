@@ -299,5 +299,41 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       [MAX_FILE_SIZE_METHOD, {}],
     ]);
   });
+
+  it("R5.dd.6 the assignment priority select: one implementation for AssignDialog and AssigneeGroup — same trigger, same choices", async () => {
+    const { render, cleanup, fireEvent, screen } = await import("@testing-library/react");
+    const { ThemeProvider } = await import("../src/theme/ThemeProvider");
+    const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = await import("../src/primitives/select");
+    const { AssignPrioritySelect, DEFAULT_PRIORITY } = await import("../src/record/AssignDialog");
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    for (const m of ["scrollIntoView", "setPointerCapture", "releasePointerCapture"]) proto[m] ??= () => {};
+    proto.hasPointerCapture ??= () => false;
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    const L = { priorityDefault: "Default", low: "Low", medium: "Medium", high: "High" };
+    // frozen former copies (AssigneeGroup.tsx:156-165 h-8 text-xs + hint; AssignDialog.tsx:253-261 h-9, threePriorities)
+    const Old = ({ value, three, group }: { value?: "Low" | "Medium" | "High"; three?: boolean; group?: boolean }) => (
+      <Select value={value ?? (three ? "Medium" : DEFAULT_PRIORITY)} onValueChange={() => {}}>
+        {group ? <SelectTrigger id="p" className="h-8 text-xs" aria-describedby="p-hint"><SelectValue /></SelectTrigger> : <SelectTrigger id="p" className="h-9"><SelectValue /></SelectTrigger>}
+        <SelectContent>
+          {three ? null : <SelectItem value={DEFAULT_PRIORITY}>{L.priorityDefault}</SelectItem>}
+          <SelectItem value="Low">{L.low}</SelectItem><SelectItem value="Medium">{L.medium}</SelectItem><SelectItem value="High">{L.high}</SelectItem>
+        </SelectContent>
+      </Select>
+    );
+    const dom = (n: React.ReactElement, open: boolean) => {
+      render(<ThemeProvider defaultLanguage="en" storageKeys={null}>{n}</ThemeProvider>);
+      if (open) fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+      const out = [document.body.innerHTML.replace(/radix-[^"]+/g, "r"), screen.queryAllByRole("option").map((o) => o.textContent).join("|")];
+      cleanup();
+      return out;
+    };
+    for (const value of [undefined, "High"] as const)
+      for (const [three, group] of [[false, true], [false, false], [true, false]] as const)
+        for (const open of [false, true]) {
+          const now = dom(<AssignPrioritySelect id="p" value={value} threePriorities={three} triggerClassName={group ? "h-8 text-xs" : "h-9"} describedBy={group ? "p-hint" : undefined} L={L} onChange={() => {}} />, open);
+          expect(now).toEqual(dom(<Old value={value} three={three} group={group} />, open));
+          if (open) expect(now[1]).toBe(three ? "Low|Medium|High" : "Default|Low|Medium|High");
+        }
+  });
 });
 
