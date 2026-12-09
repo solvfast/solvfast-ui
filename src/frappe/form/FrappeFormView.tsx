@@ -46,7 +46,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
-import { DESK_INDICATOR_COLOURS, statusColorStyles } from "../../primitives/status-dot";
+import { statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
@@ -61,7 +61,8 @@ import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
 import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
-import { resolveIndicator } from "../services/indicator";
+import { indicatorFor } from "../record/indicator";
+import { deskColour, FrappeNotSavedBadge, indicatorText } from "../record/FrappeStatusIndicator";
 import { canCancelDocument, workflowFromMeta } from "../record/workflow";
 import { amendDoc, canAmend } from "./model/copy";
 import { createDocStore, type DocStore, type FieldChange } from "./model/docStore";
@@ -984,15 +985,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
   const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String(titleField || "")) || doc.name);
-  const ind = resolveIndicator({
-    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc, isSubmittable: !!meta.is_submittable, hasField: (f) => fieldsByName.has(f),
-    states: meta.states as { title: string; color?: string }[] | undefined,
-    workflow: recWorkflow ? {
-      stateField: recWorkflow.workflow_state_field,
-      styleOf: (st) => recWorkflow.states.find((x) => x.state === st)?.style,
-      overrideStatus: !!recWorkflow.override_status,
-      avoidStatusOverride: (st) => !!recWorkflow.states.find((x) => x.state === st)?.avoid_status_override,
-    } : null,
+  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) and its words (indicatorText);
+  // the standalone form keeps its own chip look (Badge) — the StatusBadge pill is an owner decision (ledger)
+  const ind = indicatorFor({
+    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc,
+    meta: { is_submittable: meta.is_submittable, fields: meta.fields ?? [], states: meta.states as { title: string; color?: string }[] | undefined },
+    workflow: recWorkflow,
   });
   // header image (Desk: the sidebar image from meta.image_field, form_sidebar.js) — none without image_field; P36b
   // attachimage: Desk's "Change" → Upload / Remove (user_image.js) through FrappeFormImage
@@ -1001,15 +999,14 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
   // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
   const webRoute = websiteRoute(doc, meta);
-  const BUILTIN: Record<string, string> = { notSaved: t("formNotSaved"), draft: t("formDraft"), cancelled: t("formCancelled"), submitted: t("formSubmitted") };
   const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
-  const indColour = ind?.colour && DESK_INDICATOR_COLOURS.includes(ind.colour.toLowerCase()) ? ind.colour.toLowerCase() : undefined;
+  const indColour = deskColour(ind?.color);
   // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
   // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
   const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
   const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
-  const indicator = ind ? { text: (ind.builtin && BUILTIN[ind.builtin]) || s.translate(bundle, ind.label), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  const indicator = ind ? { text: indicatorText(ind, t, (x) => s.translate(bundle, x)), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {
@@ -1084,7 +1081,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     const isOpen = isSectionOpen(sec.key);
     const tools = !recordScope && sectionEditable(sec) ? (isOpen ? (
       <span className="inline-flex items-center gap-1.5">
-        {unsaved && <Badge variant="warning" className="h-5 px-1.5 text-[10px]" data-section-not-saved={sec.key}>{t("formNotSaved")}</Badge>}
+        {unsaved && <FrappeNotSavedBadge size="sm" data-section-not-saved={sec.key} />}
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!!saving} onClick={() => cancelSection(sec)} data-section-cancel={sec.key}>
           {t("formSectionCancel")}
         </Button>

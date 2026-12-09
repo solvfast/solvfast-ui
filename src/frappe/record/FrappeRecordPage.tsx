@@ -46,7 +46,7 @@ import { useUnsavedChangesDialog } from "../form/unsavedChanges";
 import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
 import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
-import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
+import { FrappeNotSavedBadge, FrappeStatusIndicator } from "./FrappeStatusIndicator";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
 import { FrappeWebsiteLink, websiteRoute } from "./followSeen";
 import { useIsPhone } from "../../theme/breakpoints";
@@ -428,7 +428,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       titleExtra: ctx.notSaved || webRoute || imageMenu ? (
         <>
           {imageMenu}
-          {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
+          {ctx.notSaved ? <FrappeNotSavedBadge data-form-indicator="" data-not-saved="" /> : null}
           {webRoute ? <FrappeWebsiteLink route={webRoute} /> : null}
         </>
       ) : undefined,

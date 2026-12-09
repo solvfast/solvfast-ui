@@ -145,5 +145,31 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       expect(wrap(<FrappeWebsiteLink route="/blog/a" />)).toBe(wrap(<a href="/blog/a" target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">{label}<ExternalLink className="size-3" aria-hidden /></a>));
     }
   });
+
+  it("R5.dd.34/37 the Frappe Not Saved chip and the status words: one implementation each, same markup / words as the former copies", async () => {
+    const { ThemeProvider, useLocale } = await import("../src/theme/ThemeProvider");
+    const { Badge } = await import("../src/primitives/badge");
+    const { FrappeNotSavedBadge, indicatorText } = await import("../src/frappe/record/FrappeStatusIndicator");
+    for (const lang of ["en", "ar"] as const) {
+      const wrap = (n: React.ReactElement) => html(<ThemeProvider defaultLanguage={lang} storageKeys={null}>{n}</ThemeProvider>);
+      const Old = ({ sm }: { sm?: boolean }) => {
+        const { t } = useLocale();
+        // FrappeRecordPage.tsx:431 and FrappeFormView.tsx:1090 (section heading)
+        return sm ? <Badge variant="warning" className="h-5 px-1.5 text-[10px]" data-section-not-saved="s1">{t("formNotSaved")}</Badge>
+          : <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge>;
+      };
+      expect(wrap(<FrappeNotSavedBadge data-form-indicator="" data-not-saved="" />)).toBe(wrap(<Old />));
+      expect(wrap(<FrappeNotSavedBadge size="sm" data-section-not-saved="s1" />)).toBe(wrap(<Old sm />));
+      // the words: FrappeFormView's former BUILTIN map (form* keys) gives the same text as the chip's rec* keys
+      const Words = () => {
+        const { t } = useLocale();
+        const old: Record<string, string> = { notSaved: t("formNotSaved"), draft: t("formDraft"), cancelled: t("formCancelled"), submitted: t("formSubmitted") };
+        return <>{(["notSaved", "draft", "cancelled", "submitted"] as const).map((b) => `${old[b]}=${indicatorText({ label: "x", builtin: b }, t as never, (x) => x)}|`)}{indicatorText({ label: "Open" }, t as never, (x) => `tr:${x}`)}</>;
+      };
+      const out = wrap(<Words />);
+      for (const pair of out.replace(/<[^>]+>/g, "").split("|").slice(0, 4)) { const [a, b] = pair.split("="); expect(b).toBe(a); }
+      expect(out).toContain("tr:Open");
+    }
+  });
 });
 
