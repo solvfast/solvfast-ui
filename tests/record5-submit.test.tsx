@@ -47,7 +47,7 @@ const META = (submittable: boolean): DocTypeMeta => ({
 const DOC = (docstatus = 0) => ({ doctype: "Expense Claim", name: "EC-1", owner: "omar@x.test", creation: T, modified: T, modified_by: "Administrator", docstatus, subject: "Taxi", amount: 40 } as FrappeDoc);
 
 type Who = "manager" | "clerk" | "unknown";
-function mount(o: { who?: Who; submittable?: boolean; docstatus?: number; width?: number } = {}) {
+function mount(o: { who?: Who; submittable?: boolean; docstatus?: number; width?: number; onAlert?: (m: { message: string }) => void; noServerAlerts?: boolean } = {}) {
   viewport(o.width ?? 1280);
   const who = o.who ?? "manager";
   const raw = createFixtureTransport({ meta: { "Expense Claim": [META(o.submittable ?? true)] }, docs: { "Expense Claim": [DOC(o.docstatus)] } },
@@ -57,13 +57,17 @@ function mount(o: { who?: Who; submittable?: boolean; docstatus?: number; width?
     const r = await raw(m, a) as { docinfo?: Record<string, unknown> };
     if (r?.docinfo) delete r.docinfo.permissions;
     return r as never;
+  }) : o.noServerAlerts ? (async (m: string, a: Record<string, unknown>) => {
+    const r = await raw(m, a) as { _server_messages?: unknown };
+    if (r) delete r._server_messages;
+    return r as never;
   }) : raw;
   const session = who === "unknown" ? { user: "someone@x.test" } : who === "manager" ? { user: "Administrator", roles: ["System Manager"] } : { user: "clerk@x.test", roles: ["Clerk"] };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
       <QueryClientProvider client={qc}>
-        <FrappeProvider client={createFrappeClient({ transport })} session={session}>
+        <FrappeProvider client={createFrappeClient({ transport })} session={session} onAlert={o.onAlert}>
           <FrappeRecordPage doctype="Expense Claim" name="EC-1" onBack={() => {}} viewFirst={false} />
         </FrappeProvider>
       </QueryClientProvider>
@@ -218,3 +222,31 @@ for (const [label, width] of [["desktop", 1280], ["phone", 390]] as const) {
     });
   });
 }
+
+describe("R5.alerts — one alert per document action (the server's when it sent one, else the form's)", () => {
+  for (const noServerAlerts of [false, true]) {
+    it(`R5.alerts.${noServerAlerts ? "fallback" : "server"} Save, Submit and Cancel each show exactly ONE alert${noServerAlerts ? " (response without _server_messages: the form's)" : " (savedocs / cancel answer their own, save.py:47 / :60)"}`, async () => {
+      const alerts: string[] = [];
+      const s = mount({ onAlert: (m) => alerts.push(String(m.message)), noServerAlerts });
+      await ready();
+      await waitFor(() => expect(subjectInput()).toBeTruthy());
+      fireEvent.change(subjectInput()!, { target: { value: "Taxi home" } });
+      await waitFor(() => expect(action("Save").some((b) => !b.hasAttribute("disabled"))).toBe(true));
+      fireEvent.click(action("Save").find((b) => !b.hasAttribute("disabled"))!);
+      await waitFor(() => expect(s.stored()?.subject).toBe("Taxi home"));
+      await waitFor(() => expect(alerts).toEqual(["Saved"]));
+      await waitFor(() => expect(action("Submit").some((b) => !b.hasAttribute("disabled"))).toBe(true));
+      fireEvent.click(action("Submit")[0]);
+      await confirm();
+      await waitFor(() => expect(Number(s.stored()?.docstatus)).toBe(1));
+      await waitFor(() => expect(alerts).toEqual(["Saved", "Submitted"]));
+      await waitFor(async () => { await readMenu(); expect(offered()).toContain("Cancel"); });
+      await run("Cancel");
+      await confirm();
+      await waitFor(() => expect(Number(s.stored()?.docstatus)).toBe(2));
+      await waitFor(() => expect(alerts).toHaveLength(3));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(alerts).toEqual(["Saved", "Submitted", "Cancelled"]);
+    });
+  }
+});
