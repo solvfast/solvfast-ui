@@ -76,19 +76,19 @@ function Body({ path, profile, go, isRTL, rights }: { path: string; profile: Pla
   const rec = /^\/desk\/requests\/(.+)$/.exec(path);
   if (rec) return <RecordPage name={decodeURIComponent(rec[1])} onDone={() => go(`${BASE}/requests`)} rights={rights} />;
   if (path === `${BASE}/requests`) return (
-    <div className="px-3 py-4 md:px-8" data-perm-app-list="">
+    <div data-perm-app-list="">
       <FrappeViews doctype={SR} urlState showUnavailable calendarView={{ initialMonth: "2026-11-01", today: "2026-11-24" }}
         bulk={{ exportNeedsRight: true }}
         list={{ sidebar: true, rowMeta: true, selectionMode: "header", create: { quickEntry: true }, onRowClick: (row) => go(`${BASE}/requests/${encodeURIComponent(String((row as FrappeDoc).name))}`) }} />
     </div>
   );
-  if (path === `${BASE}/tasks`) return <div className="px-3 py-4 md:px-8"><FrappeListView doctype="ToDo" /></div>;
-  if (path === `${BASE}/contacts`) return <div className="px-3 py-4 md:px-8"><FrappeListView doctype="Contact" /></div>;
+  if (path === `${BASE}/tasks`) return <FrappeListView doctype="ToDo" />;
+  if (path === `${BASE}/contacts`) return <FrappeListView doctype="Contact" />;
   if (path === `${BASE}/developer/error-log`) return (
-    <div className="px-3 py-4 md:px-8"><FrappeErrorState error={toFrappeError(417, { exc_type: "ValidationError", exc: JSON.stringify([TRACE]), _server_messages: JSON.stringify([JSON.stringify({ message: "Estimated cost exceeds the approval limit" })]) })} onRetry={() => undefined} /></div>
+    <FrappeErrorState error={toFrappeError(417, { exc_type: "ValidationError", exc: JSON.stringify([TRACE]), _server_messages: JSON.stringify([JSON.stringify({ message: "Estimated cost exceeds the approval limit" })]) })} onRetry={() => undefined} />
   );
   return (
-    <div className="space-y-2 px-3 py-6 text-sm md:px-8" data-perm-app-placeholder="">
+    <div className="space-y-2 text-sm" data-perm-app-placeholder="">
       <p className="font-medium">{path}</p>
       <p className="text-muted-foreground">{path.startsWith(`${BASE}/settings`)
         ? T(isRTL, "Configuration lives in Frappe Desk (Role Permissions Manager, Customize Form); the app only links to it for an authorized user.", "يوجد الإعداد في ديسك فرابيه (مدير أذونات الأدوار، تخصيص النموذج)؛ يربط التطبيق إليه للمستخدم المخوّل فقط.")
@@ -114,11 +114,11 @@ export default function PermAppDemo() {
       <NavigationProvider adapter={nav}>
         <div data-perm-app={profile.id}>
           <AppShell brand={{ name: { en: "Service Desk", ar: "مكتب الخدمة" } }} items={items} routes={ROUTES} currentPath={path} onNavigate={(href) => go(href)}
-            collapsedStorageKey={null} breadcrumbs assistant={false} documentTitle={false} showLanguageToggle showThemeToggle
+            collapsedStorageKey={null} breadcrumbs pagePadding assistant={false} documentTitle={false} showLanguageToggle showThemeToggle
             search={{ slot: <Search boot={boot} onNavigate={(url) => go(url.replace(/^\/app\/service-request/, `${BASE}/requests`))} /> }}
             user={{ name: session?.user ?? profile.user, fullName: profile.fullName, onProfile: () => undefined, onLogout: () => undefined }}
             back={{ fallbackHref: path.startsWith(`${BASE}/requests/`) ? `${BASE}/requests` : undefined }}>
-            <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] md:px-8" role="note" data-testid="perm-app-strip">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]" role="note" data-testid="perm-app-strip">
               <Badge variant="warning" className="h-auto max-w-full whitespace-normal text-start">{T(isRTL, "Simulated user · simulated permissions · simulated backend", "مستخدم محاكى · أذونات محاكاة · خلفية محاكاة")}</Badge>
               <span className="font-mono" dir="ltr">{profile.user} · {profile.roles.join(", ")}</span>
             </div>

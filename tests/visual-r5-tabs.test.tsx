@@ -16,7 +16,7 @@ import { buildPackageCss, hasChrome, inChromium, type Viewport } from "./helpers
 const TABS = [
   { value: "about", label: "About", icon: Users }, { value: "pricing", label: "Pricing", icon: Receipt },
   { value: "notes", label: "Notes", icon: FileText }, { value: "site", label: "Site", icon: MapPin },
-  { value: "history", label: "History", icon: History }, { value: "activity", label: "Activity", icon: Activity },
+  { value: "history", label: <span className="truncate">سجل التغييرات</span>, icon: History }, { value: "activity", label: "Activity", icon: Activity },
 ];
 const FRAMES = [
   { id: "light-ltr", dark: false, dir: "ltr" }, { id: "dark-ltr", dark: true, dir: "ltr" },
@@ -28,6 +28,9 @@ const html = FRAMES.map((f) => renderToStaticMarkup(
     <div className="sf-record-page p-3 mx-auto max-w-[1600px]" data-record-page="">
       <RecordTabs value="about" onValueChange={() => {}} tabs={TABS} overflow="scroll" ariaLabel="Record" />
     </div>
+    <div className="sf-record-page p-3 mx-auto max-w-[1600px]" data-record-page="" data-fill="">
+      <RecordTabs value="about" onValueChange={() => {}} tabs={TABS} ariaLabel="Record (fill)" />
+    </div>
     <div className="p-3" data-plain="">
       <Tabs value="a"><TabsList><TabsTrigger value="a">Overview</TabsTrigger><TabsTrigger value="b">Settings</TabsTrigger></TabsList></Tabs>
     </div>
@@ -35,7 +38,7 @@ const html = FRAMES.map((f) => renderToStaticMarkup(
 )).join("");
 
 interface Bar { bg: string; backdrop: string; shadow: string; radius: string; mask: string; height: number; activeColor: string; activeBg: string; activeBefore: string; activeWeight: string }
-interface Frame { record: Bar; plain: Bar; scrolls: boolean; hits: { tab: string; w: number; topHit: boolean; bottomHit: boolean; span: number }[] }
+interface Frame { record: Bar; plain: Bar; scrolls: boolean; truncated: string[]; hits: { tab: string; w: number; topHit: boolean; bottomHit: boolean; span: number }[] }
 interface Probe { coarse: boolean; overflow: number; frames: Record<string, Frame> }
 
 function probe(): Probe {
@@ -49,6 +52,9 @@ function probe(): Probe {
   const frames: Record<string, Frame> = {};
   for (const f of Array.from(document.querySelectorAll<HTMLElement>("[data-frame]"))) {
     const tl = f.querySelector<HTMLElement>('[data-record-page] [role="tablist"]')!;
+    // a label cut with an ellipsis (either mode): its text is wider than its box
+    const truncated = Array.from(f.querySelectorAll<HTMLElement>('[data-record-page] [role="tab"], [data-record-page] [role="tab"] .truncate'))
+      .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent ?? "");
     const r = tl.getBoundingClientRect();
     const hits = Array.from(tl.querySelectorAll<HTMLElement>('[role="tab"]')).map((t) => {
       const tr = t.getBoundingClientRect();
@@ -57,7 +63,7 @@ function probe(): Probe {
       // the visible bar is the hit row: a tab answers at the bar's top and bottom edge (its 44 px on touch)
       return { tab: t.textContent ?? "", w: tr.width, topHit: inTab(r.top + 1), bottomHit: inTab(r.bottom - 1), span: r.height };
     }).slice(0, 2); // the first tabs are on screen in both directions
-    frames[f.dataset.frame!] = { record: bar(tl), plain: bar(f.querySelector<HTMLElement>('[data-plain] [role="tablist"]')!), scrolls: tl.scrollWidth > tl.clientWidth, hits };
+    frames[f.dataset.frame!] = { record: bar(tl), plain: bar(f.querySelector<HTMLElement>('[data-plain] [role="tablist"]')!), scrolls: tl.scrollWidth > tl.clientWidth, truncated, hits };
   }
   return { coarse: matchMedia("(pointer: coarse)").matches, overflow: document.documentElement.scrollWidth - window.innerWidth, frames };
 }
@@ -111,6 +117,10 @@ describe.skipIf(!hasChrome)("R5-VIS-1 tab bars keep the desktop glass at every s
       }
     }
     expect(res[2].frames["light-ltr"].scrolls).toBe(true); // 6 tabs at 390: a sideways scroller
+  });
+
+  it("phone and tablet: no tab label is cut (fill and scroll mode; the long Arabic History label at 768)", () => {
+    for (const r of res.slice(1)) for (const f of FRAMES) expect(r.frames[f.id].truncated, f.id).toEqual([]);
   });
 
   it("phone with a fine pointer (narrow desktop window) keeps the compact 36 px bar", () => {

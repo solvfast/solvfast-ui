@@ -71,6 +71,11 @@ export interface AppShellProps
    *  / tablet; phones keep their one-line bar — the trail's last step becomes the phone Back target when no in-app
    *  history entry is behind the page (and `back` is not `false`). Off by default. */
   breadcrumbs?: boolean;
+  /** 0.12.0-record.5 (§7.6): the shell owns the page padding — its content is padded by the page gutter tokens
+   *  (`--sf-page-px` / `--sf-page-py`: 12 px on phones, 24 px from 768 px), so a list, or a loading / error / 403 / empty
+   *  state rendered as the page, gets the gutter without a wrapper of its own, and a `RecordPage` inside drops its own
+   *  padding (never twice). Default `false`: each page pads itself, as before. */
+  pagePadding?: boolean;
   children: React.ReactNode;
 }
 
@@ -88,7 +93,7 @@ export function AppShell({
   brand, items, routes, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
   mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
-  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, children,
+  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, pagePadding = false, children,
 }: AppShellProps) {
   const phone = useIsPhone();
   const backNav = useHeaderBack({ back });
@@ -189,7 +194,9 @@ export function AppShell({
         </div>
         <main ref={mainRef} id={mainId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain pt-14 pb-[var(--sf-app-bottom,4rem)] md:pb-0">
           <ShellTitleContext.Provider value={titleApi}>
-            <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>{children}</ShellCrumbContext.Provider>
+            <ShellCrumbContext.Provider value={breadcrumbs ? crumbApi : null}>
+              {pagePadding ? <div data-sf-page-padding="">{children}</div> : children}
+            </ShellCrumbContext.Provider>
           </ShellTitleContext.Provider>
         </main>
       </div>

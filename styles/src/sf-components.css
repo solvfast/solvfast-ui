@@ -315,3 +315,14 @@
  * page draws its own Back; it also reports through ShellOwnBackContext, which a shell can read instead) or a Back in the
  * record toolbar itself (earlier builds). */
 .sf-app:has([data-record-page][data-record-back], [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }
+
+/* 0.12.0-record.5 (§7.6) — page padding has ONE owner. The gutter is a token pair: 12 px on phones, 24 px from 768 px (the
+ * RecordPage frame's own p-3 / md:p-6). Owners: (a) the page root (RecordPage pads itself; an app's own page wrapper), or
+ * (b) the shell, when AppShell `pagePadding` is set: its content wrapper ([data-sf-page-padding]) pads every page — a
+ * list, a loading / error / 403 / empty state rendered as the page — and a RecordPage frame inside it drops its own, so
+ * nothing is padded twice and nothing is left touching the edge. Content components (FrappeErrorState, EmptyState,
+ * skeletons, lists) never pad the page. Logical properties: the same in RTL and LTR. */
+.sf-theme { --sf-page-px: 0.75rem; --sf-page-py: 0.75rem; }
+@media (min-width: 768px) { .sf-theme { --sf-page-px: 1.5rem; --sf-page-py: 1.5rem; } }
+:where(.sf-theme) [data-sf-page-padding] { padding: var(--sf-page-py) var(--sf-page-px); }
+:where(.sf-theme) [data-sf-page-padding] [data-record-page] { padding: 0; }
