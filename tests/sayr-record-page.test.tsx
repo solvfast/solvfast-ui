@@ -593,16 +593,37 @@ describe("RP.surface — glass surfaces (0.10.0 opt-in; 0.12.0: the default)", (
     await waitFor(() => expect(root.querySelector("section[data-section]")).toBeTruthy());
     expect(root.querySelector("[data-record-header]")).toBeTruthy();
   });
-  it("RP.surface.3 glass.css: every Sayr glass rule is scoped to sf-sayr-record-glass (nothing for a page that does not opt in)", async () => {
+  it("RP.surface.4 (0.12.0 final, one rail look) railStyle=\"sayr\" (deprecated) draws the canonical rail cards — no 0.11 card chrome", async () => {
+    const legacy = mount(PAGE(), "en", [], undefined, { railStyle: "sayr" });
+    await waitFor(() => expect(legacy.container.querySelectorAll("[data-rail-card]").length).toBeGreaterThan(2));
+    expect(legacy.container.querySelector("[data-rail-look]")).toBeNull();
+    const html = (c: Element) => [...c.querySelectorAll("[data-rail-card]")].map((x) => `${x.getAttribute("data-rail-card")}|${x.className}|${x.firstElementChild?.outerHTML.replace(/ (id|aria-controls|aria-labelledby)="[^"]*"/g, "")}`);
+    const sayr = html(legacy.container);
+    cleanup();
+    const crm = mount(PAGE(), "en", [], undefined, { railStyle: "crm" });
+    await waitFor(() => expect(crm.container.querySelectorAll("[data-rail-card]").length).toBe(sayr.length));
+    expect(html(crm.container)).toEqual(sayr);
+  });
+  // 0.12.0 final (ONE record glass): `sf-sayr-record-glass` is an ALIAS of the record page's glass — the class keeps
+  // producing the glass surface (an app puts it on its own root, sear_product StudioRecordPage), from the same rules.
+  // Before: its own pane rules (styles/src/sf-sayr-record-page.css, scoped to the class) — the scoping this test pinned
+  // still holds (nothing for a page that does not opt in): every selector naming the class is under it.
+  it("RP.surface.3 glass.css: sf-sayr-record-glass is an alias of the record page's glass (every .sf-record-page rule has its twin, nothing else)", async () => {
     const fs = await import("node:fs"); const path = await import("node:path"); const postcss = (await import("postcss")).default;
-    const read = (f: string) => postcss.parse(fs.readFileSync(path.join(__dirname, "..", "styles", f), "utf8"));
-    const own: string[] = [];
-    read("src/sf-sayr-record-page.css").walkRules((r) => { own.push(...r.selectors); });
-    expect(own.length).toBeGreaterThanOrEqual(7);                       // 2+1+2 top-level + 2 under @media
-    for (const sel of own) expect(sel, sel).toContain(".sf-sayr-record-glass");
-    const shipped: string[] = [];
-    read("glass.css").walkRules((r) => { if (r.selector.includes("sf-sayr-record-glass")) shipped.push(...r.selectors); });
-    expect(shipped.sort()).toEqual([...own].sort());                    // shipped in glass.css as authored, nothing else
+    const css = postcss.parse(fs.readFileSync(path.join(__dirname, "..", "styles", "glass.css"), "utf8"));
+    expect(fs.existsSync(path.join(__dirname, "..", "styles", "src", "sf-sayr-record-page.css"))).toBe(false);
+    let rules = 0;
+    const aliasSelectors: string[] = [];
+    css.walkRules((r) => {
+      const page = r.selectors.filter((x) => x.startsWith(".sf-record-page "));
+      const alias = r.selectors.filter((x) => x.includes("sf-sayr-record-glass"));
+      aliasSelectors.push(...alias);
+      if (!page.length) { expect(alias, r.selector).toEqual([]); return; }
+      rules++;
+      expect(alias.sort()).toEqual(page.map((x) => ".sf-sayr-record-glass" + x.slice(".sf-record-page".length)).sort());
+    });
+    expect(rules).toBeGreaterThanOrEqual(7);
+    for (const sel of aliasSelectors) expect(sel.startsWith(".sf-sayr-record-glass "), sel).toBe(true);
   });
 });
 

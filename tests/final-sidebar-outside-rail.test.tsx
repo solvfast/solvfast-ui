@@ -7,7 +7,6 @@
  * the rail): OR.absent pins that the legacy adapter at the base commit offered none of them either.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createFixtureTransport, type FixtureTransport, type SimulatedPermissions } from "../src/frappe/testing";
@@ -75,7 +74,7 @@ function mount(o: { who?: Who; doc?: Partial<FrappeDoc>; fail?: Record<string, n
       if (m.includes("docinfo") && r?.message && typeof r.message === "object") delete r.message.permissions;
     }
     return r as never;
-  }) as FixtureTransport;
+  }) as unknown as FixtureTransport;
   Object.assign(transport, { store: raw.store, files: raw.files });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

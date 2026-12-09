@@ -97,6 +97,7 @@ export interface RecordPageRail {
   customizeLabels?: { trigger?: string; heading?: string };
   ariaLabel?: string;
   className?: string;
+  /** @deprecated 0.12.0 final — accepted and ignored: the rail has one look (the canonical cards). */
   look?: RecordRailLook;
 }
 
@@ -121,7 +122,7 @@ function usePageRail(rail: RecordPageRail | undefined, open: boolean, setOpen: (
   const node = rail.sections.length ? (
     <RecordRail sections={rail.sections} hidden={prefs.hidden} onHiddenChange={prefs.setHidden} order={prefs.order} onOrderChange={prefs.setOrder}
       customize={customize && !!rail.customizeButton} customizeLabels={rail.customizeLabels} footer={rail.footer} before={rail.before} after={rail.after}
-      ariaLabel={rail.ariaLabel} look={rail.look} className={rail.className ?? "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start"} />
+      ariaLabel={rail.ariaLabel} className={rail.className ?? "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start"} />
   ) : null;
   const dialog = customize && options.length ? (
     <RecordRailCustomizeDialog open={open} onOpenChange={setOpen} options={options}

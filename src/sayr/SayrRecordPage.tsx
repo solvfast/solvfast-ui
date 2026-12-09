@@ -67,9 +67,10 @@ export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "
    *  default stays `"plain"` and `"glass"` also adds `sf-sayr-record-glass` (the 0.10 Sayr panes, glass.css), as before.
    *  Needs glass.css. */
   surface?: RecordPageSurface;
-  /** 0.12.0 (D3): the rail's look. `"crm"` (default) — the canonical rail (`RecordRail`, the CRM record page's cards and
-   *  Customize); `"sayr"` — the 0.11 Sayr rail (its own cards and Customize button), kept for one release. Both keep the
-   *  same cards, ids (`data-rail-card`, `data-rail-toggle`), order and saved hidden cards. */
+  /** @deprecated 0.12.0 final — the rail has ONE look: the canonical rail (`RecordRail`, the CRM record page's cards), as
+   *  the record page renders it. `"sayr"` no longer draws the 0.11 card chrome; it still keeps its other 0.11 defaults
+   *  (surface "plain", no page padding, plain sections, the standalone Customize button, `sf-sayr-record-glass` with
+   *  `surface="glass"` — now an alias of the record page's glass). Same cards, ids, order and saved hidden cards. */
   railStyle?: "crm" | "sayr";
   /** 0.12.0-record.4: the page frame's own padding (RecordPage's: 12 px on phones, 16 px, 24 px from 768 px; centred, at
    *  most 1600 px wide), so the page never touches the app's sidebar or the viewport edge inside AppShell (whose <main>
@@ -276,7 +277,6 @@ export function SayrRecordPage({
       formClassName={className}
       headerImage={!!railExtras?.headerImage}
       headerWebLink={!!railExtras?.website}
-      railLook={legacy ? "sayr" : "crm"}
       rootProps={{ "data-sayr-record-page": "", "data-surface": surface === "glass" ? "glass" : undefined, "data-rail-style": railStyle }}
     />
   );
