@@ -156,6 +156,23 @@ for (const [label, width] of [["desktop", 1280], ["phone", 390]] as const) {
       expect(within(header()).queryByText("Cancelled")).toBeNull();
       await waitFor(() => expect(within(header()).getByText("Draft")).toBeTruthy());
       await waitFor(async () => { await readMenu(); expect(offered()).toContain("Submit"); });
+      // data integrity: the page follows the document on screen — a comment added in History now lands on EC-1-1, and the
+      // rail's sections read EC-1-1 (not the cancelled original)
+      if (width >= 768) {
+        await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
+      }
+      await waitFor(() => expect(document.querySelector("[data-page-tab='history']")).toBeTruthy());
+      fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+      const ta = await waitFor(() => { const x = document.querySelector("[data-page-tab-panel] [data-sf-comment-box] textarea") as HTMLTextAreaElement | null; if (!x) throw new Error("no box"); return x; });
+      fireEvent.change(ta, { target: { value: "After the amendment" } });
+      fireEvent.click(within(document.querySelector("[data-page-tab-panel] [data-sf-comment-box]") as HTMLElement).getByRole("button", { name: "Comment" }));
+      await waitFor(() => expect(s.calls("frappe.desk.form.utils.add_comment")).toHaveLength(1));
+      expect(s.calls("frappe.desk.form.utils.add_comment")[0].args).toMatchObject({ reference_doctype: "Expense Claim", reference_name: "EC-1-1" });
+      const stored = [...s.raw.store.comments.values()].filter((c) => c.content === "After the amendment" || String(c.content).includes("After the amendment"));
+      expect(stored.map((c) => c.reference_name)).toEqual(["EC-1-1"]);
+      // nothing the page reads after the save asks for the cancelled original's docinfo / comments
+      const after = s.raw.store.calls.slice(s.raw.store.calls.findIndex((c) => c.method === "frappe.client.insert" || (c.method === "frappe.desk.form.save.savedocs" && JSON.stringify(c.args).includes("EC-1-1"))));
+      expect(after.filter((c) => /docinfo|add_comment|get_list/.test(c.method) && JSON.stringify(c.args).includes('"EC-1"'))).toHaveLength(0);
     }, 30_000);
 
     it(`R5.submit.perm.${label} a role with write but no submit / cancel: Save only on the draft; nothing on the submitted record; no request sent`, async () => {

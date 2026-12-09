@@ -245,7 +245,7 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 /** @internal FrappeRecordPage with SayrRecordPage's extras. */
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
-    doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
+    doctype, name: nameProp, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, customizeButton = false, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     activityTab = true, activityProps, requireKnownRoles = true,
@@ -253,6 +253,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
+  // 0.12.0-record.5 (data integrity): the document the form SHOWS. A save under another name — an amendment (<name>-1)
+  // or a new record's first save — moves the whole page to it at once (rail, History, Activity, connections, header),
+  // so a comment or an attachment added next lands on the document on screen, not on the cancelled original / nothing;
+  // the host's own route follows through `onSaved` (no waiting for it). A new `name` from the host wins again.
+  const [savedAs, setSavedAs] = React.useState<{ from: string | undefined; name: string } | null>(null);
+  const name = savedAs && savedAs.from === nameProp ? savedAs.name : nameProp;
+  const followSave = (d: FrappeDoc) => { if (d?.name && !d.__islocal && d.name !== name) setSavedAs({ from: nameProp, name: d.name }); };
   const meta = useMetaBundle(doctype);
   const creating = isNewName(name);
   // the same queries FrappeForm reads (one request each, shared through the query cache)
@@ -454,6 +461,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
       {...mergedFormProps}
       controllerRef={ctrlRef}
+      onSaved={(d, a) => { followSave(d); form.onSaved?.(d, a); }}
       onDirtyChange={(d) => { setDirty(d); form.onDirtyChange?.(d); }}
     />
   );
