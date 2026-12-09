@@ -52,18 +52,28 @@ describe("FP doc-only / proof-method rows of the inventory (n/a → checked as w
     expect(ids.filter((i) => /^FV-\d+$/.test(i))).toHaveLength(210);
     for (const r of rows) expect(r.length, r[0]).toBeGreaterThan(2);
   });
-  it("FP.CL-r1-15 the README names the canonical path and the docs carry an 'Icon sizes and touch targets' section", () => {
+  it("FP.CL-r1-15 the canonical path is in the README (RecordPage / FrappeRecordPage / SayrRecordPage → docs/guides/record-page.md), ARCHITECTURE and FRAPPE; foundation.md has the 'Icon sizes and touch targets' section with the scale and the 44 px hook", () => {
     const readme = read("README.md");
-    expect(readme).toMatch(/FrappeRecordPage|RecordPage/);
-    const docs = fs.readdirSync(path.join(ROOT, "docs"), { recursive: true }).map(String).filter((f) => f.endsWith(".md"));
-    const withIcons = docs.filter((f) => /Icon sizes and touch targets/.test(fs.readFileSync(path.join(ROOT, "docs", f), "utf8")));
-    expect(withIcons.length + (/Icon sizes and touch targets/.test(readme) ? 1 : 0)).toBeGreaterThan(0);
+    expect(readme).toMatch(/`RecordPage`[\s\S]*`FrappeRecordPage`[\s\S]*`SayrRecordPage`[\s\S]*docs\/guides\/record-page\.md/);
+    expect(fs.existsSync(path.join(ROOT, "docs/guides/record-page.md"))).toBe(true);
+    for (const f of ["docs/ARCHITECTURE.md", "docs/FRAPPE.md"]) expect(read(f), f).toContain("FrappeRecordPage");
+    const found = read("docs/components/foundation.md");
+    const sec = found.slice(found.indexOf("## Icon sizes and touch targets"));
+    expect(found.indexOf("## Icon sizes and touch targets")).toBeGreaterThan(-1);
+    const body = sec.slice(0, sec.indexOf("\n## ", 5) > 0 ? sec.indexOf("\n## ", 5) : undefined);
+    expect(body).toMatch(/sf-icon-button/);
+    expect(body).toMatch(/44/);
+    expect(body).toMatch(/sf-icon-(xs|sm|md|lg|xl)/);
   });
   it("FP.CL-r2-09 e2e/record-experience/canonical-bindings.mjs probes touch targets with a 7 × 7 elementFromPoint lattice over the 44 × 44 box", () => {
     const src = read("e2e/record-experience/canonical-bindings.mjs");
-    expect(src).toContain("elementFromPoint");
-    expect(src).toMatch(/\b7\b/);
-    expect(src).toMatch(/\b44\b/);
+    expect(src).toContain("document.elementFromPoint(x, y)");
+    // the hit square: max(box, 44) each way, edges inset 1 px; 7 points per axis (i, j = 0 … 6) = 49 probes
+    expect(src).toContain("Math.max(r.width, 44) / 2 - 1");
+    expect(src).toContain("Math.max(r.height, 44) / 2 - 1");
+    expect(src).toContain("(2 * hw * i) / 6");
+    expect(src).toContain("(2 * hh * j) / 6");
+    expect(src).toContain("/49 hit-box points miss");
   });
 });
 

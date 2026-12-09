@@ -19,7 +19,7 @@ import { buildPackageCss, hasChrome, inChromium } from "./helpers/browser-css";
 const bp = vi.hoisted(() => ({ phone: false }));
 vi.mock("../src/theme/breakpoints", async (orig) => ({ ...(await orig<typeof import("../src/theme/breakpoints")>()), useIsPhone: () => bp.phone }));
 
-const { ThemeProvider, RecordPage, RecordRailCard, Button } = await import("../src");
+const { ThemeProvider, RecordPage, RecordRailCard, Button, FormBuilder } = await import("../src");
 const { Paperclip, UserRound } = await import("lucide-react");
 const { ReadRow } = await import("../src/frappe/form/ReadRow");
 
@@ -59,15 +59,21 @@ function toolbarProbe() {
 /* CL-r3-21 — sheet glass twin */
 const sheetHtml = (withGlassPage: boolean) => renderToStaticMarkup(theme("en", (
   <>
-    {withGlassPage ? <div className="sf-record-page" data-probe-page=""><div className="rounded-2xl bg-card p-4" data-probe-card="page">page card</div></div> : null}
-    <div data-record-aside-sheet="" className="sf-glass-pane fixed inset-x-0 bottom-0 space-y-4 px-4"><div className="rounded-2xl bg-card p-4" data-probe-card="sheet">sheet card</div></div>
+    <RecordPage surface={withGlassPage ? "glass" : "plain"} back={{ label: "Cases", onClick: () => {} }} header={<section className="rounded-2xl border p-4">SUP-0002</section>}
+      rail={{ sections: [{ id: "a", label: "Assignment", render: () => <RecordRailCard title="Assignment" icon={UserRound} cardId="page"><p>Omar</p></RecordRailCard> }] }}>
+      <div>body</div>
+    </RecordPage>
+    {/* the sheet's container as RecordAsideSheet renders it (Radix portals do not render server-side): the same attributes */}
+    <div data-record-aside-sheet="" className="sf-glass-pane fixed inset-x-0 bottom-0 space-y-4 px-4">
+      <RecordRailCard title="Assignment" icon={UserRound} cardId="sheet"><p>Omar</p></RecordRailCard>
+    </div>
   </>
 ), { "data-sheet": withGlassPage ? "glass" : "plain" }));
 function sheetProbe() {
   const out: Record<string, { sheetBlur: string; pageBlur: string | null; sheetBg: string; pageBg: string | null }> = {};
   for (const c of Array.from(document.querySelectorAll<HTMLElement>("[data-sheet]"))) {
-    const s = getComputedStyle(c.querySelector('[data-probe-card="sheet"]')!);
-    const pEl = c.querySelector('[data-probe-card="page"]');
+    const s = getComputedStyle(c.querySelector('[data-rail-card="sheet"]')!);
+    const pEl = c.querySelector('[data-rail-card="page"]');
     const p = pEl ? getComputedStyle(pEl) : null;
     out[c.dataset.sheet!] = { sheetBlur: s.backdropFilter, pageBlur: p?.backdropFilter ?? null, sheetBg: s.backgroundColor, pageBg: p?.backgroundColor ?? null };
   }
@@ -75,15 +81,20 @@ function sheetProbe() {
 }
 
 /* CL-r3-23 — form builder touch rules (the real FormBuilder markup hooks: the drag handle span and the section strip) */
+const fld = (id: string, title: string) => ({ id, type: "text" as const, title, required: false, column: 1 as const });
 const builderHtml = renderToStaticMarkup(theme("en", (
   <div data-builder="">
-    <div className="flex items-center"><span draggable="true" role="button" aria-label="Drag" className="inline-flex size-6" data-probe-handle="">⋮⋮</span><span data-probe-after="">field</span></div>
-    <div data-fb-section=""><div className="h-2 flex items-center justify-center"><button type="button" className="size-6" data-probe-add="">+</button></div><div>section</div></div>
+    <FormBuilder value={{ wizard: false, steps: [{ id: "main", title: "", sections: [
+      { id: "a", title: "A", columns: 1 as const, rowId: "r_a", fields: [fld("n", "Name"), fld("x", "X")] },
+      { id: "b", title: "B", columns: 1 as const, rowId: "r_b", fields: [fld("z", "Z")] },
+    ] }] } as never} onChange={() => {}} />
   </div>
 )));
 function builderProbe() {
-  const h = document.querySelector<HTMLElement>("[data-probe-handle]")!;
+  // the real FormBuilder's field drag handle and the "Add section here" strip above a section
+  const h = document.querySelector<HTMLElement>("[data-fb-section] span[draggable='true'][role='button'][aria-label^='Reorder'], [data-fb-section] span[draggable='true'][role='button']")!;
   const strip = document.querySelector<HTMLElement>("[data-fb-section] > div:first-child")!;
+  if (!h || !strip || strip.children.length !== 1 || strip.firstElementChild!.tagName !== "BUTTON") throw new Error("the FormBuilder markup no longer carries the CSS hooks");
   return { handleMe: parseFloat(getComputedStyle(h).marginInlineEnd), stripH: Math.round(strip.getBoundingClientRect().height) };
 }
 
@@ -139,7 +150,7 @@ describe.skipIf(!hasChrome)("FP.CL-r3-21 the phone Details sheet's glass (Chromi
     const [b] = await inChromium(plain, css, [{ width: 390, height: 780, touch: true }], sheetProbe);
     res = { ...a, ...b };
   }, 120_000);
-  it("FP.CL-r3-21 with a glass record page mounted the sheet's card is glass (backdrop blur, the page card's look); without one it is not", () => {
+  it("FP.CL-r3-21 with a glass RecordPage mounted the sheet's RecordRailCard is glass (backdrop blur, the page card's look); beside a plain page it is not", () => {
     expect(res.glass.sheetBlur).toMatch(/blur\(/);
     expect(res.glass.sheetBlur).toBe(res.glass.pageBlur);
     expect(res.glass.sheetBg).toBe(res.glass.pageBg);
@@ -179,5 +190,7 @@ describe.skipIf(!hasChrome)("FP.CL-r4-17 phone density: read rows, rail and page
     expect(phone.cards).toBeGreaterThanOrEqual(2);
     expect(phone.railGap).toBe(12);
     expect(desktop.railGap).toBe(16);
+    expect(phone.gridGap).toBe("12px");
+    expect(desktop.gridGap).not.toBe("12px");
   });
 });

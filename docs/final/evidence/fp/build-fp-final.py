@@ -87,17 +87,38 @@ o("RP-129", "moved-verified", ev(FLP, r"B \(phone\): limited", r"A \(phone\): re
 
 # ---- 3. n/a (44) -> a reason class each; working capabilities get their test
 APP = "not-a-feature(app-side: owned outside the DS)"
-for i in ["LV-056", "LV-057", "RP-110", "RP-131", "RP-137", "GL-153", "GL-154", "AP-001", "AP-002", "AP-003", "AP-004", "AP-005", "AP-008", "AP-009"]:
+for i in ["LV-056", "RP-110", "RP-131", "RP-137", "GL-153", "AP-001", "AP-002", "AP-003", "AP-004", "AP-005", "AP-008", "AP-009"]:
     o(i, "blocked-external", [], APP)
 o("AP-006", "blocked-external", [], APP, "app backlog (Channels connect wizard)")
 o("AP-007", "blocked-external", [], APP, "app backlog (Connectors)")
 o("AP-010", "blocked-external", [], APP, "baseline blocked (Senaiy Generate)")
 o("GL-155", "blocked-external", [], "not-a-feature(reused Frappe server feature: Web Forms; nothing in the DS)")
 GAP = "not-a-feature(gap row: never built in 0.11.0)"
-for i in ["LV-103", "LV-106", "LV-109", "FV-069", "FV-070", "FV-071", "FV-072", "FV-073", "FV-074", "FV-075", "FV-076", "FV-077", "RP-058", "RP-094"]:
-    o(i, "previously-incomplete", [], GAP, "baseline status missing; re-checked in src at 1c8364e: still absent (Fold = a Section Break, layout.ts:8)")
-for i in ["LV-098", "LV-101", "RP-057"]:
-    o(i, "existing-backlog", [], "not-a-feature(gap row: backlog, never built)", "baseline status backlog")
+GAPNOTE = {
+    "LV-103": "src/frappe/views/FrappeKanbanView.tsx:17-19 'Not reproduced: creating a board, adding / archiving / renaming / reordering columns, colour picker, Kanban Settings…' (same at release-0110:17); board read + card move work (frappe-views-kanban)",
+    "LV-106": "src/frappe/views/FrappeCalendarView.tsx:15-16 'Not reproduced: week / day views, drag, create by selecting days, weekend toggle, Calendar View docs, tz' (same at release-0110:15); month view works",
+    "LV-109": "src/frappe/views/FrappeImageView.tsx:7-8 'Not reproduced: photo gallery / zoom, Like on the card' (same at release-0110:7)",
+    "FV-069": "src/frappe/form/FrappeField.tsx:395-399: Datetime = DateTimeField without parseDisplay (no typed entry); Date has it (:393, also at release-0110:386)",
+    "FV-070": "src/frappe/form/FrappeField.tsx:400-401 TimeInput: no 't' = now shortcut (no handler in date-time-field / FrappeField)",
+    "FV-071": "src/frappe/form/FrappeField.tsx:411-412 ColorInput: a hex box + the browser's picker (src/fields/ColorInput.tsx:41-50); no swatch palette",
+    "FV-072": "src/frappe/form/FrappeField.tsx:175-195 Autocomplete options come from df.options only; no get_query",
+    "FV-073": "src/frappe/form/FrappeField.tsx: Data has no copy button and no duplicate-name check (no clipboard / exists call)",
+    "FV-074": "src/fields/BarcodeInput.tsx: no scanning (CameraCapture is the Attach dialog's photo capture, src/record/AttachDialog.tsx:276, not a barcode scan)",
+    "FV-075": "src/fields/lib/code128.ts: CODE128 only",
+    "FV-076": "src/frappe/form/model/layout.ts: a Column Break's label / description are not drawn",
+    "FV-077": "src/frappe/form/model/layout.ts:8,23: Fold is treated as a Section Break (no 'Show more details' fold)",
+    "RP-058": "no auto-repeat / page-view card in useFrappeRecordSections (src/frappe/record/recordSections.tsx:53 section ids)",
+    "RP-094": "no My Work approval tasks for non-optional states in FrappeForm / SayrRecordPage (no source hit)",
+}
+for i, n in GAPNOTE.items():
+    o(i, "previously-incomplete", [], GAP, "baseline status missing; re-checked at 1c8364e: " + n)
+o("LV-057", "preserved-verified", ev("tests/list-record5.test.tsx", r"drafts → Submit", r"submitted → \"Cancel documents\"", r"no submit / cancel right"), "",
+  "was an app-specific gap (no bulk Submit / Cancel in Sayr); closed by record.5's list bulk Submit / Cancel for any submittable DocType (FrappeListView, which Sayr lists use)")
+o("GL-154", "preserved-verified", ev("tests/final-shell-permissions.test.tsx", r"drops unpermitted / unknown / hidden items", r"Sidebar \(desktop\): hidden modules", r"MobileNav \(phone\): hidden items absent"), "",
+  "the DS part (NavItem permitted / hidden → visibleNavItems: never drawn, never titled) is verified; the role → module mapping stays the app's")
+o("LV-098", "existing-backlog", [], "not-a-feature(gap row: backlog, never built)", "baseline backlog; src/list/views/types.ts:17 IMPLEMENTED_VIEWS = list, report, image, kanban, calendar (gantt / dashboard / map / tree / inbox offered as unavailable)")
+o("LV-101", "existing-backlog", [], "not-a-feature(gap row: backlog, never built)", "baseline backlog; src/frappe/views/FrappeReportView.tsx:9 'Not reproduced: saving as a Report Builder report, SQL group-by…'")
+o("RP-057", "existing-backlog", [], "not-a-feature(gap row: backlog, never built)", "baseline backlog; no reviews / energy-points section id (recordSections.tsx:53)")
 o("RP-086", "preserved-verified", ev("tests/record5-characterization.test.tsx", r"R5\.rp086"), "", "was a 0.11 gap (baseline missing); built in record.5 (SayrRecordPage sections) — a working capability now")
 o("CL-r5-04", "preserved-verified", ev("tests/visual-r5-tabs.test.tsx", r"desktop \(1440") + ev("tests/visual-r5-page-padding.test.tsx", r".") [:1] + ev("tests/visual-r5-record4-guards.test.tsx", r".")[:1] + ev("tests/shell-title-r5.test.tsx", r".")[:1], "not-a-feature(test list)", "the listed suites exist and run (Chromium ones skip without the pinned browser)")
 o("CL-r5-26", "preserved-verified", ev("tests/list-record5.test.tsx", r"drafts → Submit", r"submitted → \"Cancel documents\"", r"mixed selection", r"permission restriction: Submit only through if_owner", r"no submit / cancel right"), "not-a-feature(test list)", "the capability it lists (bulk Submit / Cancel in the list) is verified")

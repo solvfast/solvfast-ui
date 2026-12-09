@@ -9,7 +9,7 @@
  *   CL-r4-21 the record demos let the phone toolbar stick (Example `sticky` → overflow-clip below md) and add no padding.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "../src";
 import ViewportDemo, { VIEWPORT_WIDTHS } from "../showcase/src/demos/ViewportDemo";
 import { RefCoveragePage } from "../showcase/src/pages/reference/coverage";
@@ -17,6 +17,7 @@ import coverage from "../showcase/src/pages/reference/coverage.json";
 import { FrappeGalleryPage } from "../showcase/src/pages/frappe";
 import { Overview } from "../showcase/src/pages/start";
 import { Example } from "../showcase/src/doc/Doc";
+import { RefPermissionsPage } from "../showcase/src/pages/reference/permissions";
 import { resolveAddress } from "../showcase/src/App";
 import { COMPAT } from "../showcase/src/doc/compat";
 import { PAGES } from "../showcase/src/routes";
@@ -121,11 +122,18 @@ describe("FP.CL-r5-41 Overview: which component for which experience; the Playgr
     wrap(<Overview />, "ar");
     expect(document.body.textContent).toContain("أي مكوّن لأي تجربة");
   });
-  it("FP.CL-r5-41.padding the Permissions Playground wraps SayrRecordPage in an Example with p-0 and sticky (no p-2 / sm:p-4 of its own)", () => {
-    const src = fs.readFileSync(path.resolve(__dirname, "../showcase/src/pages/reference/permissions.tsx"), "utf8");
-    const line = src.split("\n").find((l) => l.includes("<SayrPart"))!;
-    expect(line).toMatch(/<Example className="p-0" sticky>/);
-    expect(line).not.toMatch(/p-2|sm:p-4/);
+  it("FP.CL-r5-41.padding the Permissions Playground's Sayr section: SayrRecordPage sits in a sticky Example whose body adds no padding (p-0: the page pads itself)", async () => {
+    wrap(<RefPermissionsPage />);
+    const section = await waitFor(() => { const e = document.getElementById("ref-permissions-sayr"); if (!e) throw new Error("no Sayr section"); return e; });
+    const frame = section.querySelector<HTMLElement>("[data-example-sticky]")!;
+    expect(frame).toBeTruthy();
+    const body = frame.lastElementChild as HTMLElement;
+    expect(body.className.split(/\s+/)).toContain("p-0");
+    expect(body.className).not.toMatch(/(^|\s)(p-[1-9]|sm:p-|p-6)/);
+    await waitFor(() => expect(body.querySelector("[data-record-page]")).toBeTruthy(), { timeout: 4000 });
+    const page = body.querySelector<HTMLElement>("[data-record-page]")!;
+    // nothing between the Example body and the page but the toolbar-offset wrapper (no padded wrapper)
+    for (let el = page.parentElement; el && el !== body; el = el.parentElement) expect(el.className, el.outerHTML.slice(0, 120)).not.toMatch(/(^|\s)(sm:)?p[xy]?-[1-9]/);
   });
 });
 
