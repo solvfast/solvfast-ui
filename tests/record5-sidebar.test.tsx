@@ -84,11 +84,11 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     cleanup();
     let clicked2 = 0;
     const DOCINFO_COMMENTS = [{ name: "C-1", content: "first", owner: "Administrator", creation: T, comment_type: "Comment" }];
-    function WithCount() {
+    function WithCount({ host = true }: { host?: boolean }) {
       const doc = useDoc("Support Case", "SC-1");
       const bundle = useMetaBundle("Support Case");
       const info = doc.data?.docinfo ? { ...doc.data.docinfo, comments: DOCINFO_COMMENTS } : undefined;
-      const r = useFrappeRecordSections({ doctype: "Support Case", name: "SC-1", doc: doc.data?.doc, docinfo: info as never, bundle: bundle.data, onCommentsClick: () => { clicked2++; } });
+      const r = useFrappeRecordSections({ doctype: "Support Case", name: "SC-1", doc: doc.data?.doc, docinfo: info as never, bundle: bundle.data, onCommentsClick: host ? () => { clicked2++; } : undefined });
       return <div>{r.sections.map((s) => <React.Fragment key={s.id}>{s.render()}</React.Fragment>)}</div>;
     }
     mount(<WithCount />);
@@ -97,6 +97,13 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     fireEvent.click(btn);
     expect(clicked2).toBe(1);
     expect(clicked).toBe(0);
+    cleanup();
+    // default: the click takes the viewer to the comment box (focus inside it), not to the card's container
+    mount(<WithCount host={false} />);
+    const btn2 = await el("[data-rail-card='notes'] [data-rail-comment-count]");
+    await el("[data-rail-card='notes'] [data-sf-comment-box]");
+    fireEvent.click(btn2);
+    expect(document.activeElement?.closest("[data-sf-comment-box]")).toBeTruthy();
   });
 
   it("R5.side.footer ONE footer in Desk's wording: modified first, a <time dateTime>, relative to the given clock", async () => {
@@ -116,6 +123,9 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     expect(within(document.querySelector<HTMLElement>("[data-sidebar-section='stats']")!).getByTestId("likes-slot")).toBeTruthy();
     expect(document.querySelector("[data-sidebar-section='meta'] [data-record-stamps] time[datetime]")).toBeTruthy();
     expect(document.querySelector("[data-sidebar-section='comments'] [data-sf-comment-box]")).toBeTruthy();
+    // the rail's default (ledger): "Followed by" where the DocType tracks changes, drawn in Desk's slot — standalone (no docinfo given)
+    await el("[data-sidebar-slot='followers']");
+    expect(document.querySelector("[data-sidebar-slot='seenBy']")).toBeNull(); // no track_seen / track_views
   });
 
   it("R5.side.unknown the sidebar fails closed under unknown rights (requireKnownRoles, default true); false restores the old behaviour", async () => {

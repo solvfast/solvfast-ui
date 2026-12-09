@@ -19,7 +19,7 @@ import { polyfills } from "./helpers/form-harness";
 
 const realMatchMedia = window.matchMedia;
 beforeAll(() => { polyfills(); });
-afterEach(() => { cleanup(); window.localStorage.clear(); window.matchMedia = realMatchMedia; });
+afterEach(() => { cleanup(); window.localStorage.clear(); window.matchMedia = realMatchMedia; MENU_ITEMS.clear(); });
 
 /** The viewport: `(min-width: N)` queries answer for this width (phone: 390). */
 function viewport(width: number) {
@@ -120,6 +120,7 @@ for (const [label, width] of [["desktop", 1280], ["phone", 390]] as const) {
       // draft: Submit offered (no unsaved change); the header says Draft
       await waitFor(() => expect(within(header()).getByText("Draft")).toBeTruthy());
       await waitFor(() => expect(offered()).toContain("Submit"));
+      await readMenu();
       expect(offered()).not.toContain("Cancel");
       expect(offered()).not.toContain("Amend");
       fireEvent.click(action("Submit")[0]);

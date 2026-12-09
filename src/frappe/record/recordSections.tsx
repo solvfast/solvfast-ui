@@ -18,7 +18,7 @@ import { Skeleton } from "../../primitives/skeleton";
 import { Button } from "../../primitives/button";
 import { fmt } from "../../record/format";
 import { Zap } from "lucide-react";
-import { RecordStamps, type FormSidebarStamp } from "../../record/FormSidebar";
+import { RecordStamps, RecordUserActions, type FormSidebarStamp } from "../../record/FormSidebar";
 import { useFrappeSettings as useSettings } from "../FrappeProvider";
 import { safeErrorText } from "../feedback/FrappeErrorState";
 import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
@@ -165,7 +165,9 @@ export function frappeRecordStamps(doc: FrappeDoc, docinfo: DocInfo | undefined,
 function focusComments(onClick?: () => void) {
   if (onClick) { onClick(); return; }
   if (typeof document === "undefined") return;
-  const box = document.querySelector<HTMLElement>("[data-rail-comments] [data-sf-comment-box], [data-sidebar-section='comments'] [data-sf-comment-box], [data-rail-comments], [data-sidebar-section='comments']");
+  // the comment box first (a comma list would return the first match in document order — the container)
+  const box = document.querySelector<HTMLElement>("[data-rail-comments] [data-sf-comment-box]") ?? document.querySelector<HTMLElement>("[data-sf-comment-box]")
+    ?? document.querySelector<HTMLElement>("[data-rail-comments]");
   box?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   (box?.querySelector<HTMLElement>("textarea, [contenteditable=true], input, button") ?? box)?.focus?.();
 }
@@ -245,13 +247,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   // host's leaf props) — drawn in a rail card here and in Desk's sidebar layout by FrappeFormSidebar (`bodies`)
   const bodies: FrappeRecordSectionBodies = {};
   if (saved && doc) {
-    bodies.actions = args.userActions?.length ? () => (
-      <ul className="space-y-1" data-sidebar-section="userActions">
-        {args.userActions!.map((a, i) => (
-          <li key={i}><button type="button" onClick={a.onClick} className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{a.label}</button></li>
-        ))}
-      </ul>
-    ) : undefined;
+    bodies.actions = args.userActions?.length ? () => <RecordUserActions actions={args.userActions!} /> : undefined;
     bodies.assignment = () => (user ? (
       <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={docinfo} user={user} userFullName={session?.fullName}
         canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={sayrChanged("assignment")}

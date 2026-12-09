@@ -89,6 +89,17 @@ export function RecordStamps({ created, modified, now, className }: { created?: 
   );
 }
 
+/** 0.12.0-record.5: Desk's `add_user_action` links — the ONE markup (the sidebar's first block and the rail's "actions"). */
+export function RecordUserActions({ actions }: { actions: readonly FormSidebarUserAction[] }) {
+  return (
+    <ul className="space-y-1" data-sidebar-section="userActions">
+      {actions.map((a, i) => (
+        <li key={i}><button type="button" onClick={a.onClick} className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{a.label}</button></li>
+      ))}
+    </ul>
+  );
+}
+
 export function FormSidebar({
   assign, attachments, tags, share, followers, seenBy, likes, comments, commentCount, commentCountSlot, onCommentsClick, userActions, created, modified, sections = FORM_SIDEBAR_SECTIONS,
   hidden, loading, error, onRetry, now, className,
@@ -124,13 +135,7 @@ export function FormSidebar({
   };
 
   const parts: Record<FormSidebarSectionId, React.ReactNode> = {
-    userActions: userActions?.length ? (
-      <ul className="space-y-1" data-sidebar-section="userActions">
-        {userActions.map((a, i) => (
-          <li key={i}><button type="button" onClick={a.onClick} className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{a.label}</button></li>
-        ))}
-      </ul>
-    ) : null,
+    userActions: userActions?.length ? <RecordUserActions actions={userActions} /> : null,
     assign, attachments, tags,
     share: share ? <div data-sidebar-slot="share">{share}</div> : null,
     followers: followers ? <div data-sidebar-slot="followers">{followers}</div> : null,

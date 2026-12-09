@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { Button } from "../primitives/button";
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../primitives/alert-dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../primitives/alert-dialog";
 
 export interface RecordLeaveDialogProps {
   open: boolean;
@@ -39,7 +39,8 @@ export function RecordLeaveDialog({ open, title, body, stayLabel, discardLabel, 
           <AlertDialogDescription>{body}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
-          <Button type="button" variant="ghost" disabled={saving} onClick={onStay} data-unsaved-stay="">{stayLabel}</Button>
+          {/* the alert dialog's Cancel (Radix focuses it on open: the safe answer); closing calls onStay */}
+          <AlertDialogCancel asChild><Button type="button" variant="ghost" disabled={saving} data-unsaved-stay="">{stayLabel}</Button></AlertDialogCancel>
           <Button type="button" variant="outline" disabled={saving} onClick={onDiscard} data-unsaved-discard="">{discardLabel}</Button>
           {onSave && canSave ? <Button type="button" loading={saving} onClick={onSave} data-unsaved-save="">{saveLabel}</Button> : null}
         </AlertDialogFooter>
