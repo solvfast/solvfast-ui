@@ -300,6 +300,10 @@ export const frappeKeys = {
   docinfo: (doctype: string, name: string) => ["sf-frappe", "docinfo", doctype, name] as const,
   list: (doctype: string) => ["sf-frappe", "list", doctype] as const,
   count: (doctype: string) => ["sf-frappe", "count", doctype] as const,
+  /** 0.12.0 final: the list's getdoctype bundle (meta + children + user_settings; useFrappeMeta). */
+  listMeta: (doctype: string) => ["sf-frappe", "list-meta", doctype] as const,
+  /** 0.12.0 final: List View Settings (get_list_settings), shared by the List, Report and Image views. */
+  listSettings: (doctype: string) => ["sf-frappe", "list-settings", doctype] as const,
   search: (doctype: string, txt: string, opts?: SearchLinkOptions) => ["sf-frappe", "search", doctype, txt, opts ?? null] as const,
   workflow: (doctype: string) => ["sf-frappe", "workflow", doctype] as const,
 };

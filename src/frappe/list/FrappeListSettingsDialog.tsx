@@ -18,6 +18,7 @@ import type { Messages } from "../../theme/messages";
 import type { DocMeta, FrappeClient } from "../client";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import type { ListViewSettings } from "./settings";
+import { frappeKeys } from "../contract";
 
 export const SAVE_LISTVIEW_SETTINGS_METHOD = "frappe.desk.doctype.list_view_settings.list_view_settings.save_listview_settings";
 /** `frappe.model.no_value_type` (model.js:40-52): never list columns. */
@@ -86,8 +87,8 @@ export function FrappeListSettingsDialog({ client, doctype, meta, settings, hasI
     try {
       const res = await client.call(SAVE_LISTVIEW_SETTINGS_METHOD, { doctype, listview_settings: JSON.stringify(values), removed_listview_fields: JSON.stringify(removed) });
       const saved = ((res.message as { listview_settings?: ListViewSettings } | undefined)?.listview_settings ?? values) as ListViewSettings;
-      qc.setQueryData(["sf-frappe", "list-settings", doctype], saved);
-      void qc.invalidateQueries({ queryKey: ["sf-frappe", "list-meta", doctype] });
+      qc.setQueryData(frappeKeys.listSettings(doctype), saved);
+      void qc.invalidateQueries({ queryKey: frappeKeys.listMeta(doctype) });
       onSaved?.(saved);
       onOpenChange(false);
     } catch (e) { setError(e); } finally { setBusy(false); }
