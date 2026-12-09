@@ -1,7 +1,7 @@
 import * as React from "react";
+import { DesignerField, DesignerSection, DesignerToggle } from "../designer-parts";
 import {
   ChevronDown, Download, Eye, Filter, GitBranch, Link2, ListChecks, Plus, Rows3, Settings2, ShieldCheck, Sigma, Table2, X,
-  type LucideIcon,
 } from "lucide-react";
 import { Button } from "../../primitives/button";
 import { Input } from "../../primitives/input";
@@ -86,39 +86,8 @@ export function fieldChoices(field: { optionsFrom?: string; options?: FormFieldO
 }
 
 /* ── collapsible property section ── */
-function PropSection({ title, icon: Icon, defaultOpen, children }: { title: string; icon: LucideIcon; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(!!defaultOpen);
-  const id = React.useId();
-  return (
-    <div className="border-t border-border/40 pt-2 first:border-t-0 first:pt-0" data-fb-prop-section={title}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} className="flex items-center gap-2 w-full text-start py-1">
-        <Icon className="h-3.5 w-3.5 text-primary" aria-hidden />
-        <span className="text-[11px] uppercase tracking-wide font-semibold text-muted-foreground flex-1">{title}</span>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      {open ? <div id={id} className="pt-2.5 pb-1 space-y-3">{children}</div> : null}
-    </div>
-  );
-}
 
-function ToggleRow({ label, checked, onChange }: { label: string; checked?: boolean; onChange: (v: boolean) => void }) {
-  const id = React.useId();
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <Label htmlFor={id} className="text-xs text-foreground font-normal">{label}</Label>
-      <Switch id={id} checked={!!checked} onCheckedChange={onChange} />
-    </div>
-  );
-}
 
-function Field({ label, children, htmlFor }: { label: React.ReactNode; children: React.ReactNode; htmlFor?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor} className="text-[11px] text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
 
 /** A picker over the app's sources of one kind (with a "None" choice). */
 export function SourcePicker({ value, onChange, sources, kind, placeholder, ariaLabel, labels }: {
@@ -273,19 +242,19 @@ function TableColumnsEditor({ columns, sourced, depth, onChange, types, sources,
               </div>
             ) : null}
             {c.kind === "derived" && c.type !== "table" ? (
-              <Field label={L("fbBoundTo")}>
+              <DesignerField label={L("fbBoundTo")}>
                 <SourcePicker value={c.sourceId} onChange={(id) => update(c.id, { sourceId: id })} sources={sources} kind="scalar" ariaLabel={L("fbBoundTo")} labels={labels} />
-              </Field>
+              </DesignerField>
             ) : null}
             {c.kind !== "derived" && (c.type === "dropdown" || c.type === "multi_select" || c.type === "radio") ? (
               <div className="space-y-1.5 rounded-md border border-dashed border-border/70 bg-card/50 p-2">
-                <Field label={L("fbOptionsFromSource")}>
+                <DesignerField label={L("fbOptionsFromSource")}>
                   <SourcePicker value={c.optionsFrom} onChange={(id) => update(c.id, { optionsFrom: id })} sources={sources} kind="options" placeholder={L("fbOptionalLiveList")} ariaLabel={L("fbOptionsFromSource")} labels={labels} />
-                </Field>
+                </DesignerField>
                 {!c.optionsFrom ? (
-                  <Field label={L("fbOrStatic")}>
+                  <DesignerField label={L("fbOrStatic")}>
                     <OptionsEditor options={c.options ?? []} onChange={(options) => update(c.id, { options })} arabic labels={labels} />
-                  </Field>
+                  </DesignerField>
                 ) : null}
               </div>
             ) : null}
@@ -406,22 +375,22 @@ export function FormFieldInspector({
 
   return (
     <div data-fb-inspector={field.id}>
-      <PropSection title={L("fbBasics")} icon={Settings2} defaultOpen>
-        <Field label={L("fbFieldTitle")} htmlFor={ids.title}>
+      <DesignerSection dataAttr="data-fb-prop-section" title={L("fbBasics")} icon={Settings2} open>
+        <DesignerField label={L("fbFieldTitle")} id={ids.title}>
           {renderTitleInput
             ? renderTitleInput({ value: ar ? field.titleAr ?? "" : field.title, onChange: (v) => onChange(ar ? { titleAr: v } : { title: v }), dir, placeholder: L("fbFieldTitlePh"), "aria-label": L("fbFieldTitle") })
             : <Input id={ids.title} value={ar ? field.titleAr ?? "" : field.title} onChange={(e) => onChange(ar ? { titleAr: e.target.value } : { title: e.target.value })} dir={dir} placeholder={L("fbFieldTitlePh")} className="h-9" />}
-        </Field>
+        </DesignerField>
         {caps.description ? (
-          <Field label={L("fbHelper")} htmlFor={ids.desc}>
+          <DesignerField label={L("fbHelper")} id={ids.desc}>
             <Textarea id={ids.desc} value={ar ? field.descriptionAr ?? "" : field.description ?? ""} onChange={(e) => onChange(ar ? { descriptionAr: e.target.value } : { description: e.target.value })}
               dir={dir} placeholder={L("fbHelperPh")} className="min-h-[52px] text-sm" />
-          </Field>
+          </DesignerField>
         ) : null}
         {caps.placeholder ? (
-          <Field label={field.type === "record_link" ? L("fbSearchHint") : L("fbPlaceholder")} htmlFor={ids.ph}>
+          <DesignerField label={field.type === "record_link" ? L("fbSearchHint") : L("fbPlaceholder")} id={ids.ph}>
             <Input id={ids.ph} value={field.placeholder ?? ""} onChange={(e) => onChange({ placeholder: e.target.value })} placeholder={L("fbPlaceholderPh")} className="h-9" />
-          </Field>
+          </DesignerField>
         ) : null}
         {caps.required ? (
           <div className="flex items-center justify-between pt-1">
@@ -430,24 +399,24 @@ export function FormFieldInspector({
           </div>
         ) : null}
         {caps.defaultValue ? (
-          <Field label={L("fbDefaultValue")}>
+          <DesignerField label={L("fbDefaultValue")}>
             <DefaultValueControl field={field} onChange={(v) => onChange({ defaultValue: v })} sources={sources} linkTargets={linkTargets} labels={labels} />
-          </Field>
+          </DesignerField>
         ) : null}
-      </PropSection>
+      </DesignerSection>
 
       {field.type === "display_value" ? (
-        <PropSection title={L("fbValueFrom")} icon={Sigma} defaultOpen>
-          <Field label={L("fbCalcSource")}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbValueFrom")} icon={Sigma} open>
+          <DesignerField label={L("fbCalcSource")}>
             <SourcePicker value={field.sourceId} onChange={(id) => onChange({ sourceId: id })} sources={sources} ariaLabel={L("fbCalcSource")} labels={labels} />
             <p className="text-[11px] text-muted-foreground">{L("fbCalcSourceHelp")}</p>
-          </Field>
-        </PropSection>
+          </DesignerField>
+        </DesignerSection>
       ) : null}
 
       {field.type === "table" ? (
-        <PropSection title={L("fbTable")} icon={Table2} defaultOpen>
-          <Field label={L("fbRowsFrom")}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbTable")} icon={Table2} open>
+          <DesignerField label={L("fbRowsFrom")}>
             <Select value={typeof field.rowsFrom === "object" ? "source" : "user"} onValueChange={(v) => onChange(v === "source" ? { rowsFrom: { source: "" } } : { rowsFrom: "user" })}>
               <SelectTrigger aria-label={L("fbRowsFrom")} className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -455,42 +424,42 @@ export function FormFieldInspector({
                 <SelectItem value="source">{L("fbRowsSource")}</SelectItem>
               </SelectContent>
             </Select>
-          </Field>
+          </DesignerField>
           {typeof field.rowsFrom === "object" ? (
-            <Field label={L("fbRowsSourceLabel")}>
+            <DesignerField label={L("fbRowsSourceLabel")}>
               <SourcePicker value={field.rowsFrom.source || undefined} onChange={(id) => onChange({ rowsFrom: { source: id ?? "" } })} sources={sources} kind="list" placeholder={L("fbPickRowsSource")} ariaLabel={L("fbRowsSourceLabel")} labels={labels} />
               <p className="text-[11px] text-muted-foreground">{L("fbRowsSourceHelp")}</p>
-            </Field>
+            </DesignerField>
           ) : null}
           <div className="space-y-1.5 pt-1">
             <Label className="text-[11px] text-muted-foreground">{L("fbColumns")}</Label>
             <TableColumnsEditor columns={field.columns ?? []} sourced={typeof field.rowsFrom === "object"} depth={0} types={fieldTypes} sources={sources} labels={labels} onChange={(columns) => onChange({ columns })} />
           </div>
-        </PropSection>
+        </DesignerSection>
       ) : null}
 
       {caps.choices ? (
-        <PropSection title={L("fbChoices")} icon={ListChecks}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbChoices")} icon={ListChecks}>
           {advanced ? (
             <div className="space-y-1.5 pb-1">
-              <Field label={L("fbLiveSource")}>
+              <DesignerField label={L("fbLiveSource")}>
                 <SourcePicker value={field.optionsFrom} onChange={(id) => onChange({ optionsFrom: id })} sources={sources} kind="options" placeholder={L("fbOptionalLiveList")} ariaLabel={L("fbLiveSource")} labels={labels} />
-              </Field>
+              </DesignerField>
               <p className="text-[11px] text-muted-foreground">{L("fbLiveSourceHelp")}</p>
             </div>
           ) : null}
           <OptionsEditor options={field.options ?? []} onChange={(options) => onChange({ options })} arabic={advanced} labels={labels} />
-        </PropSection>
+        </DesignerSection>
       ) : null}
 
       {caps.linkTarget ? (
-        <PropSection title={L("fbLinkTarget")} icon={Link2}>
-          <Field label={L("fbLinksTo")}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbLinkTarget")} icon={Link2}>
+          <DesignerField label={L("fbLinksTo")}>
             <SearchCombobox variant="field" aria-label={L("fbLinksTo")} value={field.linkTarget || undefined}
               onSelect={(v) => onChange({ linkTarget: v, linkFilters: [] })}
               options={(linkTargets ?? []).map((o) => ({ value: o.value, label: loc(o.label, language) }))}
               placeholder={L("fbChooseObject")} searchPlaceholder={L("fbSearch")} emptyText={L("fbNoResults")} className="text-sm" />
-          </Field>
+          </DesignerField>
           {field.linkTarget ? (
             <div className="space-y-1.5">
               <Label className="text-[11px] text-muted-foreground">{L("fbLimitRecords")}</Label>
@@ -502,38 +471,38 @@ export function FormFieldInspector({
               {filterOpen ? <LinkFilterRules target={target} rules={field.linkFilters ?? []} onChange={(r) => onChange({ linkFilters: r })} onClose={() => setFilterOpen(false)} labels={labels} /> : null}
             </div>
           ) : null}
-        </PropSection>
+        </DesignerSection>
       ) : null}
 
       {showValidation ? (
-        <PropSection title={L("fbValidation")} icon={ShieldCheck}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbValidation")} icon={ShieldCheck}>
           {caps.unique ? (
             <div>
-              <ToggleRow label={L("fbUnique")} checked={field.unique} onChange={(v) => onChange({ unique: v })} />
+              <DesignerToggle label={L("fbUnique")} checked={field.unique} onChange={(v) => onChange({ unique: v })} />
               {field.type === "email" || field.type === "phone" ? (
                 <p className="text-[11px] text-muted-foreground mt-1">{field.type === "email" ? L("fbEmailChecked") : L("fbPhoneChecked")}</p>
               ) : null}
             </div>
           ) : null}
           {caps.maxLength ? (
-            <Field label={L("fbMaxLength")} htmlFor={ids.max}>
+            <DesignerField label={L("fbMaxLength")} id={ids.max}>
               <Input id={ids.max} type="number" value={field.maxLength ?? ""} onChange={(e) => onChange({ maxLength: e.target.value ? Number(e.target.value) : undefined })} className="h-9 w-32" placeholder={L("fbNoLimit")} />
-            </Field>
+            </DesignerField>
           ) : null}
           {caps.minMax ? (
             <div className="grid grid-cols-2 gap-3">
-              <Field label={L("fbMin")} htmlFor={ids.min}>
+              <DesignerField label={L("fbMin")} id={ids.min}>
                 <Input id={ids.min} type="number" value={field.minValue ?? ""} onChange={(e) => onChange({ minValue: e.target.value ? Number(e.target.value) : undefined })} className="h-9" />
-              </Field>
-              <Field label={L("fbMax")} htmlFor={ids.maxv}>
+              </DesignerField>
+              <DesignerField label={L("fbMax")} id={ids.maxv}>
                 <Input id={ids.maxv} type="number" value={field.maxValue ?? ""} onChange={(e) => onChange({ maxValue: e.target.value ? Number(e.target.value) : undefined })} className="h-9" />
-              </Field>
+              </DesignerField>
             </div>
           ) : null}
-        </PropSection>
+        </DesignerSection>
       ) : null}
 
-      <PropSection title={L("fbConditions")} icon={GitBranch}>
+      <DesignerSection dataAttr="data-fb-prop-section" title={L("fbConditions")} icon={GitBranch}>
         {Condition({ label: L("fbShowWhen"), helper: L("fbShowWhenHelp"), value: field.showWhen ?? "", onChange: (v) => onChange({ showWhen: v }) })}
         {caps.conditions === "full" ? (
           <>
@@ -541,23 +510,23 @@ export function FormFieldInspector({
             {Condition({ label: L("fbReadOnlyWhen"), helper: L("fbReadOnlyWhenHelp"), value: field.readOnlyWhen ?? "", onChange: (v) => onChange({ readOnlyWhen: v }) })}
           </>
         ) : null}
-      </PropSection>
+      </DesignerSection>
 
       {showAutofill ? (
-        <PropSection title={L("fbAutofill")} icon={Download}>
-          <Field label={L("fbAutofillFrom")}>
+        <DesignerSection dataAttr="data-fb-prop-section" title={L("fbAutofill")} icon={Download}>
+          <DesignerField label={L("fbAutofillFrom")}>
             <Select value={field.fetchFromField ?? ""} onValueChange={(v) => onChange({ fetchFromField: v, fetchFromSource: undefined })} disabled={linkFields.length === 0}>
               <SelectTrigger aria-label={L("fbAutofillFrom")} className="h-9 text-sm"><SelectValue placeholder={linkFields.length === 0 ? L("fbAddAnotherLink") : L("fbWhichLink")} /></SelectTrigger>
               <SelectContent>{linkFields.map((lf) => <SelectItem key={lf.id} value={lf.id}>{fieldName(lf)}</SelectItem>)}</SelectContent>
             </Select>
-          </Field>
+          </DesignerField>
           {field.fetchFromField ? (
-            <Field label={L("fbFieldOn", { object: chosenTarget ? loc(chosenTarget.label, language) : L("fbTheLinkedObject") })}>
+            <DesignerField label={L("fbFieldOn", { object: chosenTarget ? loc(chosenTarget.label, language) : L("fbTheLinkedObject") })}>
               <Select value={field.fetchFromSource ?? ""} onValueChange={(v) => onChange({ fetchFromSource: v })} disabled={!chosenTarget?.fields?.length}>
                 <SelectTrigger aria-label={L("fbWhichField")} className="h-9 text-sm"><SelectValue placeholder={L("fbWhichField")} /></SelectTrigger>
                 <SelectContent>{(chosenTarget?.fields ?? []).map((sf) => <SelectItem key={sf.value} value={sf.value}>{loc(sf.label, language)}</SelectItem>)}</SelectContent>
               </Select>
-            </Field>
+            </DesignerField>
           ) : null}
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -566,26 +535,26 @@ export function FormFieldInspector({
             </div>
             <Switch aria-label={L("fbOnlyWhenEmpty")} checked={!!field.fetchOnlyWhenEmpty} onCheckedChange={(v) => onChange({ fetchOnlyWhenEmpty: v })} />
           </div>
-        </PropSection>
+        </DesignerSection>
       ) : null}
 
-      <PropSection title={L("fbDisplay")} icon={Eye}>
+      <DesignerSection dataAttr="data-fb-prop-section" title={L("fbDisplay")} icon={Eye}>
         {caps.display === "hidden" ? (
-          <ToggleRow label={L("fbHidden")} checked={field.hidden} onChange={(v) => onChange({ hidden: v })} />
+          <DesignerToggle label={L("fbHidden")} checked={field.hidden} onChange={(v) => onChange({ hidden: v })} />
         ) : (
           <>
-            <ToggleRow label={L("fbInList")} checked={field.inListView} onChange={(v) => onChange({ inListView: v })} />
-            <ToggleRow label={L("fbHideInPrint")} checked={field.hideInPrint} onChange={(v) => onChange({ hideInPrint: v })} />
-            <ToggleRow label={L("fbEditableClosed")} checked={field.editableWhenClosed} onChange={(v) => onChange({ editableWhenClosed: v })} />
-            <ToggleRow label={L("fbUseAsFilter")} checked={field.standardFilter} onChange={(v) => onChange({ standardFilter: v })} />
-            <ToggleRow label={L("fbGlobalSearch")} checked={field.globalSearch} onChange={(v) => onChange({ globalSearch: v })} />
-            <ToggleRow label={L("fbBold")} checked={field.bold} onChange={(v) => onChange({ bold: v })} />
-            <ToggleRow label={L("fbHidden")} checked={field.hidden} onChange={(v) => onChange({ hidden: v })} />
-            <ToggleRow label={L("fbReadOnly")} checked={field.readOnly} onChange={(v) => onChange({ readOnly: v })} />
-            <ToggleRow label={L("fbTranslatable")} checked={field.translatable} onChange={(v) => onChange({ translatable: v })} />
+            <DesignerToggle label={L("fbInList")} checked={field.inListView} onChange={(v) => onChange({ inListView: v })} />
+            <DesignerToggle label={L("fbHideInPrint")} checked={field.hideInPrint} onChange={(v) => onChange({ hideInPrint: v })} />
+            <DesignerToggle label={L("fbEditableClosed")} checked={field.editableWhenClosed} onChange={(v) => onChange({ editableWhenClosed: v })} />
+            <DesignerToggle label={L("fbUseAsFilter")} checked={field.standardFilter} onChange={(v) => onChange({ standardFilter: v })} />
+            <DesignerToggle label={L("fbGlobalSearch")} checked={field.globalSearch} onChange={(v) => onChange({ globalSearch: v })} />
+            <DesignerToggle label={L("fbBold")} checked={field.bold} onChange={(v) => onChange({ bold: v })} />
+            <DesignerToggle label={L("fbHidden")} checked={field.hidden} onChange={(v) => onChange({ hidden: v })} />
+            <DesignerToggle label={L("fbReadOnly")} checked={field.readOnly} onChange={(v) => onChange({ readOnly: v })} />
+            <DesignerToggle label={L("fbTranslatable")} checked={field.translatable} onChange={(v) => onChange({ translatable: v })} />
           </>
         )}
-      </PropSection>
+      </DesignerSection>
       {renderFieldProperties?.(field, onChange)}
     </div>
   );

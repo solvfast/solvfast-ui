@@ -1,8 +1,9 @@
 import * as React from "react";
+import { DesignerPanel } from "./designer-parts";
 import {
   AlignLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Calendar, CheckSquare, ChevronDown, Clock, Database, FileText, GripVertical, Hash,
   Image as ImageIcon, Layers, Link2, List, Lock, MapPin, Palette, PenLine, Phone, Plus, Star, Table, Trash2,
-  Type, Upload, X, type LucideIcon,
+  Type, Upload, type LucideIcon,
 } from "lucide-react";
 import { Badge } from "../primitives/badge";
 import { Button } from "../primitives/button";
@@ -295,7 +296,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   const panel = (() => {
     if (selection.kind === "add" && registry) {
       return (
-        <Panel title={L("fdAddField")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdAddField")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3" role="group" aria-label={L("fdFieldTypes")}>
             {registry.groups.map((g) => {
               const types = g.types.filter((k) => registry.types.some((x) => x.key === k));
@@ -318,15 +319,15 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               );
             })}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "deploy") {
       return (
-        <Panel title={L("fdDeploySet")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdDeploySet")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <DeploySetPanel adapter={adapter} L={L} present={new Set(items.map((i) => i.id))} canSection={!!adapter.sectionOf}
             onAdd={(set, picked, asSection) => addFromSet(set, picked, asSection, selection.where)} />
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "field" && selectedItem) {
@@ -335,7 +336,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
       const title = <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4 text-primary" />{item.definition ? typeLabel(item.definition.type) : item.label || item.id}</span>;
       const remove = !item.native ? () => { edit(items.filter((i) => i.id !== item.id)); setSelection({ kind: "none" }); } : undefined;
       return (
-        <Panel title={title} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}
+        <DesignerPanel title={title} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}
           action={remove && <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={`${L("fdRemove")}: ${item.label || item.id}`} onClick={remove}><Trash2 className="h-4 w-4" /></Button>}>
           {item.definition && registry ? (
             <FieldInspector definition={item.definition} onChange={(d) => updateDefinition(item.id, d)} registry={registry}
@@ -350,14 +351,14 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               </Note>
             </div>
           )}
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "section" && selectedItem) {
       const item = selectedItem;
       const where = whereOf(item.id);
       return (
-        <Panel title={L("fdSection")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdSection")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {item.own ? (
               <div className="space-y-1.5">
@@ -378,13 +379,13 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
             )}
             {!item.native && <p className="text-[11px] text-muted-foreground">{L("fdRemoveSectionHint")}</p>}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "tab" && tabs[selection.index]) {
       const brk = tabs[selection.index].breakItem;
       return (
-        <Panel title={wizard?.on ? L("fdStep") : L("fdTab")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={wizard?.on ? L("fdStep") : L("fdTab")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {brk?.own ? (
               <div className="space-y-1.5">
@@ -416,7 +417,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               </Button>
             )}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     return <p className="p-8 text-center text-sm text-muted-foreground">{L("fdSelectHint")}</p>;
@@ -582,18 +583,6 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   );
 }
 
-function Panel({ title, onClose, closeLabel, action, children }: { title: React.ReactNode; onClose: () => void; closeLabel: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <div className="min-w-0 flex-1 text-sm font-semibold">{title}</div>
-        {action}
-        <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X className="h-4 w-4" /></button>
-      </div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-4">{children}</div>
-    </div>
-  );
-}
 
 function Note({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return <p className="inline-flex items-start gap-1.5 text-[11px] text-muted-foreground"><Icon className="mt-0.5 h-3 w-3 shrink-0" />{children}</p>;
