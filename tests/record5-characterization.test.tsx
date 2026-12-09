@@ -113,8 +113,13 @@ describe("R5.char.sayr — SayrRecordPage's rail (record.4 behaviour, kept)", ()
     const { container } = mountSayr();
     await railReady(container);
     const footer = container.querySelector("[data-rail-footer]") as HTMLElement;
-    expect(within(footer).getByText("Omar Ali")).toBeTruthy();
-    expect(within(footer).getByText("Admin Person")).toBeTruthy();
+    // record.5: Desk's wording, modified first ("{0} last edited this", "{0} created this"; the ledger's footer row)
+    expect(within(footer).getByText(/Omar Ali/)).toBeTruthy();
+    // the session user (Administrator) edited it last: Desk's "You last edited this"
+    expect(footer.querySelector("[data-stamp='modified']")!.textContent).toMatch(/^You last edited this/);
+    const kinds = [...footer.querySelectorAll("[data-stamp]")].map((n) => n.getAttribute("data-stamp"));
+    expect(kinds).toEqual(["modified", "created"]);
+    expect(footer.querySelector("time[datetime]")).toBeTruthy();
   });
   it("R5.char.sayr.noLifecycle no lifecycle deployed: no Lifecycle / SLA / Playbook cards", async () => {
     const { container } = mountSayr({}, "admin", SAYR_PAGE({ lifecycle_deployed: false, lifecycle: null, sla: { deployed: false } }));

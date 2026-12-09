@@ -15,15 +15,19 @@
 import * as React from "react";
 import { BellRing, CheckSquare, Eye, GitBranch, Heart, ListChecks, MessageSquare, Paperclip, Share2, ShieldCheck, Tag, Timer } from "lucide-react";
 import { Skeleton } from "../../primitives/skeleton";
+import { Button } from "../../primitives/button";
+import { fmt } from "../../record/format";
+import { Zap } from "lucide-react";
+import { RecordStamps, type FormSidebarStamp } from "../../record/FormSidebar";
 import { useFrappeSettings as useSettings } from "../FrappeProvider";
 import { safeErrorText } from "../feedback/FrappeErrorState";
 import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
-import { relativeTime } from "../../lib/relative-time";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings } from "../FrappeProvider";
 import { permitted } from "../services/permissions";
-import { usePermissions, type PermissionsResult } from "../hooks/usePermissions";
+import { failClosedPermissions, usePermissions, type PermissionsResult } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
 import { FrappeAssignTo, type FrappeAssignToProps } from "./FrappeAssignTo";
 import { FrappeAttachments, type FrappeAttachmentsProps } from "./FrappeAttachments";
 import { FrappeComments, type FrappeCommentsProps } from "./FrappeComments";
@@ -87,6 +91,15 @@ export interface FrappeRecordSectionsOptions extends RecordSectionsOptions, Part
   /** 0.12.0-record.5: with `sayrPage`, a section whose capability is absent (no SLA, no playbook) says so instead of
    *  being left out (SayrRecordPage `railPlaceholders`). */
   placeholders?: boolean;
+  /** 0.12.0-record.5: Desk's `frm.sidebar.add_user_action` links, as a rail section ("actions") and in the sidebar. */
+  userActions?: { label: string; onClick: () => void }[];
+  /** 0.12.0-record.5: without `permissions`, the rights count as known only once the session's roles are (default true;
+   *  `false`: the server's answer alone, as before). */
+  requireKnownRoles?: boolean;
+  /** 0.12.0-record.5: clock for the footer's relative times (tests). */
+  now?: number;
+  /** 0.12.0-record.5: the comment count's click (default: scroll to and focus the comment box). */
+  onCommentsClick?: () => void;
   /** 0.12.0-record.5: ask before a Sayr lifecycle move (the app's rule; the server's `requires_confirmation` asks anyway):
    *  `true` every move, or per action (a string is the question). */
   confirmTransitions?: UseSayrLifecycleArgs["confirm"];
@@ -129,6 +142,32 @@ export interface FrappeRecordSections {
   lifecyclePending: boolean;
   /** 0.12.0-record.5: before the sections (a failed `record_page` read, as a line). */
   before: React.ReactNode;
+  /** 0.12.0-record.5: each Frappe section's body (the leaf with its gating, no card) — the ONE implementation the rail's
+   *  cards and Desk's sidebar layout (FrappeFormSidebar) both draw. Absent: the section does not apply. */
+  bodies: FrappeRecordSectionBodies;
+}
+
+/** 0.12.0-record.5: the bodies of the Frappe sections (`"rail"`: inside a rail card; `"sidebar"`: Desk's sidebar layout). */
+export type FrappeRecordSectionBodies = Partial<Record<FrappeRecordSectionId | "actions", (variant: "rail" | "sidebar") => React.ReactNode>>;
+
+/** 0.12.0-record.5: the record's created / last-edited stamps (one resolver for the rail footer and FrappeFormSidebar):
+ *  the full names from the page's record_page header when given, else docinfo's `user_info`. */
+export function frappeRecordStamps(doc: FrappeDoc, docinfo: DocInfo | undefined, user: string, header?: { owner?: string; owner_name?: string | null; modified_by?: string; modified_by_name?: string | null; creation?: string; modified?: string } | null): { created?: FormSidebarStamp; modified?: FormSidebarStamp } {
+  const who = (u: string, given?: string | null) => given || docinfo?.user_info?.[u]?.fullname || u;
+  const stamp = (u: unknown, given: string | null | undefined, at: unknown): FormSidebarStamp | undefined => (typeof u === "string" && u
+    ? { name: who(u, given), isYou: !!user && u === user, at: parseFrappeTime(typeof at === "string" ? at : undefined) || undefined } : undefined);
+  return header
+    ? { created: stamp(header.owner, header.owner_name, header.creation), modified: stamp(header.modified_by, header.modified_by_name, header.modified) }
+    : { created: stamp(doc.owner, undefined, doc.creation), modified: stamp(doc.modified_by, undefined, doc.modified) };
+}
+
+/** Scroll to and focus a comment box on the page (the rail's or the sidebar's), or call the host's handler. */
+function focusComments(onClick?: () => void) {
+  if (onClick) { onClick(); return; }
+  if (typeof document === "undefined") return;
+  const box = document.querySelector<HTMLElement>("[data-rail-comments] [data-sf-comment-box], [data-sidebar-section='comments'] [data-sf-comment-box], [data-rail-comments], [data-sidebar-section='comments']");
+  box?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  (box?.querySelector<HTMLElement>("textarea, [contenteditable=true], input, button") ?? box)?.focus?.();
 }
 
 /**
@@ -137,9 +176,13 @@ export interface FrappeRecordSections {
  */
 export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): FrappeRecordSections {
   const { doctype, name, doc, docinfo, bundle, readOnly, onChanged, onViewLifecycle, assignProps, attachmentsProps, commentsProps, tagsProps, shareProps, labels } = args;
-  const { t, isRTL, language } = useLocale();
+  const { t, language } = useLocale();
   const { session } = useFrappeSettings();
-  const own = usePermissions(bundle, doc, docinfo);
+  const server = usePermissions(bundle, doc, docinfo);
+  // 0.12.0-record.5: used alone (no `permissions` from a page), the rights count as known only once the session's roles
+  // are — the record page's rule (`requireKnownRoles`), so every host of the sections fails closed the same way
+  const rolesKnown = useCan(doctype).known;
+  const own = React.useMemo(() => (args.requireKnownRoles !== false && !rolesKnown ? failClosedPermissions(server) : server), [args.requireKnownRoles, rolesKnown, server]);
   const perms = args.permissions ?? own;
   const meta = bundle?.meta;
   const saved = !!doc && !doc.__islocal;
@@ -198,6 +241,43 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   // Playbook; while it is read, the Lifecycle card waits (skeleton) rather than appearing late
   const noLifecycle = !!given && !!given.data && !given.data.lifecycle_deployed && !given.data.lifecycle;
   const sayrChanged = (id: FrappeRecordSectionId) => () => { if (sayrOn) void sayr.reload(); onChanged?.(id); };
+  // 0.12.0-record.5: ONE implementation of each Frappe section — the leaf with its gating (`locked` always wins over the
+  // host's leaf props) — drawn in a rail card here and in Desk's sidebar layout by FrappeFormSidebar (`bodies`)
+  const bodies: FrappeRecordSectionBodies = {};
+  if (saved && doc) {
+    bodies.actions = args.userActions?.length ? () => (
+      <ul className="space-y-1" data-sidebar-section="userActions">
+        {args.userActions!.map((a, i) => (
+          <li key={i}><button type="button" onClick={a.onClick} className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{a.label}</button></li>
+        ))}
+      </ul>
+    ) : undefined;
+    bodies.assignment = () => (user ? (
+      <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={docinfo} user={user} userFullName={session?.fullName}
+        canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={sayrChanged("assignment")}
+        comment={sayrData?.assignment.todo_description ? htmlToText(sayrData.assignment.todo_description) : undefined} {...assignProps}
+        readOnly={locked || !!assignProps?.readOnly} />
+    ) : given ? <Skeleton className="h-8" /> : null);
+    // D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no comment box (fail closed)
+    bodies.notes = (variant) => variant === "sidebar" ? (
+      <FrappeComments doctype={doctype} name={name} docinfo={docinfo} {...commentsProps} readOnly={locked || !permitted(perms, "read") || !!commentsProps?.readOnly} />
+    ) : (
+      <div className="max-h-96 overflow-y-auto pe-1" data-rail-comments="">
+        <FrappeComments doctype={doctype} name={name} docinfo={docinfo} order="newest-first" {...commentsProps} readOnly={locked || !permitted(perms, "read") || !!commentsProps?.readOnly} />
+      </div>
+    );
+    bodies.attachments = () => <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} {...attachmentsProps} readOnly={locked || !!attachmentsProps?.readOnly} />;
+    if (enabled.has("tags") && !Number(meta?.issingle ?? 0)) bodies.tags = () => <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} {...tagsProps} readOnly={locked} />;
+    bodies.shared = (variant) => <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} heading={variant === "sidebar"} {...shareProps} readOnly={locked} />;
+    if (enabled.has("followers") && canFollow(meta)) bodies.followers = () => <FrappeFollowersBody doctype={doctype} name={name} user={user || undefined} docinfo={docinfo} readOnly={locked} />;
+    if (enabled.has("seen") && canSeeViews(meta)) bodies.seen = () => <FrappeSeenByBody doc={doc} meta={meta} docinfo={docinfo} />;
+    bodies.likes = () => <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} />;
+  }
+  const card = (id: FrappeRecordSectionId, fallbackIcon: React.ComponentType<{ className?: string }>, title: string, action?: React.ReactNode): RecordRailSectionDef => ({
+    id, label: label(id, title.replace(/ \(\d+\)$/, "")), render: () => (
+      <RecordRailCard cardId={id} icon={icon(id, fallbackIcon)} title={title} action={action}>{bodies[id]?.("rail")}</RecordRailCard>
+    ),
+  });
   const base: RecordRailSectionDef[] = [];
   if (saved && doc) {
     const hasWorkflow = !!perms.workflow;
@@ -230,18 +310,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         ),
       });
     }
-    if (enabled.has("assignment")) base.push({
-      id: "assignment", label: label("assignment", t("rpAssignment")), render: () => (
-        <RecordRailCard cardId="assignment" icon={icon("assignment", ShieldCheck)} title={label("assignment", t("rpAssignment"))}>
-          {user ? (
-            <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={docinfo} user={user} userFullName={session?.fullName}
-              canAssign={locked ? false : undefined} canWrite={!locked && permitted(perms, "write")} onChanged={sayrChanged("assignment")}
-              comment={sayrData?.assignment.todo_description ? htmlToText(sayrData.assignment.todo_description) : undefined} {...assignProps}
-              readOnly={locked || !!assignProps?.readOnly} />
-          ) : given ? <Skeleton className="h-8" /> : null}
-        </RecordRailCard>
-      ),
-    });
+    if (enabled.has("assignment")) base.push(card("assignment", ShieldCheck, label("assignment", t("rpAssignment"))));
     // SLA / Playbook: where Sayr deployed them; with `placeholders` (and the page's own record_page) a card that says so
     const placeholders = !!given && !!args.placeholders && !noLifecycle;
     if (enabled.has("sla") && !noLifecycle && (sayrData?.sla.deployed || placeholders)) {
@@ -283,56 +352,27 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
     }
     if (enabled.has("notes")) {
       const count = docinfo?.comments?.length ?? 0;
-      base.push({
-        id: "notes", label: label("notes", t("sbComments")), render: () => (
-          <RecordRailCard cardId="notes" icon={icon("notes", MessageSquare)} title={count ? `${label("notes", t("sbComments"))} (${count})` : label("notes", t("sbComments"))}>
-            <div className="max-h-96 overflow-y-auto pe-1">
-              {/* D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no comment box (fail closed) */}
-              <FrappeComments doctype={doctype} name={name} docinfo={docinfo} readOnly={locked || !permitted(perms, "read")} order="newest-first" {...commentsProps} />
-            </div>
-          </RecordRailCard>
-        ),
-      });
+      const title = label("notes", t("sbComments"));
+      // the comment count (Desk's sidebar stats): a button that takes the viewer to the comment box (or the host's
+      // `onCommentsClick`)
+      base.push(card("notes", MessageSquare, count ? `${title} (${count})` : title, count ? (
+        <Button type="button" variant="ghost" size="icon-sm" className="h-7 w-auto gap-1 px-1.5 text-xs text-muted-foreground" data-rail-comment-count=""
+          aria-label={fmt(t("sbCommentCount"), count)} title={t("sbComments")} onClick={() => focusComments(args.onCommentsClick)}>
+          <MessageSquare className="size-3.5" aria-hidden />{count}
+        </Button>
+      ) : undefined));
     }
-    if (enabled.has("attachments")) base.push({
-      id: "attachments", label: label("attachments", t("rpAttachments")), render: () => (
-        <RecordRailCard cardId="attachments" icon={icon("attachments", Paperclip)} title={label("attachments", t("rpAttachments"))}>
-          <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={locked} {...attachmentsProps} />
-        </RecordRailCard>
-      ),
-    });
-    if (enabled.has("tags") && !Number(meta?.issingle ?? 0)) base.push({
-      id: "tags", label: label("tags", t("rxTags")), render: () => (
-        <RecordRailCard cardId="tags" icon={icon("tags", Tag)} title={label("tags", t("rxTags"))}>
-          <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} readOnly={locked} {...tagsProps} />
-        </RecordRailCard>
-      ),
-    });
-    if (enabled.has("shared")) base.push({
-      id: "shared", label: label("shared", t("rxShared")), render: () => (
-        <RecordRailCard cardId="shared" icon={icon("shared", Share2)} title={label("shared", t("rxShared"))}>
-          <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} heading={false} {...shareProps} />
-        </RecordRailCard>
-      ),
-    });
-    if (enabled.has("followers") && canFollow(meta)) base.push({
-      id: "followers", label: label("followers", t("rxFollowers")), render: () => (
-        <RecordRailCard cardId="followers" icon={icon("followers", BellRing)} title={label("followers", t("rxFollowers"))}>
-          <FrappeFollowersBody doctype={doctype} name={name} user={user || undefined} docinfo={docinfo} readOnly={locked} />
-        </RecordRailCard>
-      ),
-    });
-    if (enabled.has("seen") && canSeeViews(meta)) base.push({
-      id: "seen", label: label("seen", t("rxSeenBy")), render: () => (
-        <RecordRailCard cardId="seen" icon={icon("seen", Eye)} title={label("seen", t("rxSeenBy"))}>
-          <FrappeSeenByBody doc={doc} meta={meta} docinfo={docinfo} />
-        </RecordRailCard>
-      ),
-    });
-    if (enabled.has("likes")) base.push({
-      id: "likes", label: label("likes", t("rxLikes")), render: () => (
-        <RecordRailCard cardId="likes" icon={icon("likes", Heart)} title={label("likes", t("rxLikes"))}>
-          <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} />
+    if (enabled.has("attachments")) base.push(card("attachments", Paperclip, label("attachments", t("rpAttachments"))));
+    if (bodies.tags) base.push(card("tags", Tag, label("tags", t("rxTags"))));
+    if (enabled.has("shared")) base.push(card("shared", Share2, label("shared", t("rxShared"))));
+    if (bodies.followers) base.push(card("followers", BellRing, label("followers", t("rxFollowers"))));
+    if (bodies.seen) base.push(card("seen", Eye, label("seen", t("rxSeenBy"))));
+    if (enabled.has("likes")) base.push(card("likes", Heart, label("likes", t("rxLikes"))));
+    // Desk's `add_user_action` links (the sidebar's first block): a section of their own when given
+    if (args.userActions?.length) base.unshift({
+      id: "actions", label: label("actions" as FrappeRecordSectionId, t("rpUserActions")), render: () => (
+        <RecordRailCard cardId="actions" icon={icon("actions" as FrappeRecordSectionId, Zap)} title={label("actions" as FrappeRecordSectionId, t("rpUserActions"))}>
+          {bodies.actions!("rail")}
         </RecordRailCard>
       ),
     });
@@ -341,23 +381,16 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
 
   let footer: React.ReactNode = null;
   if (saved && doc) {
-    const who = (u: unknown) => (typeof u === "string" && u ? docinfo?.user_info?.[u]?.fullname || u : undefined);
-    const when = (at: unknown) => {
-      const ms = parseFrappeTime(typeof at === "string" ? at : undefined);
-      return ms ? { when: relativeTime(ms, isRTL), whenTitle: new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms)) } : {};
-    };
-    // 0.12.0-record.5: ONE footer — the names from the page's record_page (SayrRecordPage: the header's full names) or docinfo
+    // 0.12.0-record.5: ONE footer — Desk's wording ("You last edited this · 2h ago"), modified first, `<time dateTime>`
+    // (RecordStamps, shared with FrappeFormSidebar); the names from the page's record_page (SayrRecordPage: the
+    // header's full names) or docinfo
     const h = given?.data?.header;
-    const lines = h ? [
-      { label: t("rpCreatedBy"), who: h.owner_name || h.owner, ...when(h.creation) },
-      { label: t("rpEditedBy"), who: h.modified_by_name || h.modified_by, ...when(h.modified) },
-    ] : [
-      { label: t("rpCreatedBy"), who: who(doc.owner), ...when(doc.creation) },
-      { label: t("rpEditedBy"), who: who(doc.modified_by), ...when(doc.modified) },
-    ];
+    const stamps = frappeRecordStamps(doc, docinfo, user, h);
     footer = given && !h ? null : (
       <div data-rail-footer="">
-        <RecordRailFooter lines={lines} className={given ? "text-[11px] text-muted-foreground" : undefined} />
+        <RecordRailFooter lines={[]} className={given ? "text-[11px] text-muted-foreground" : undefined}>
+          <RecordStamps created={stamps.created} modified={stamps.modified} now={args.now} className="text-[11px]" />
+        </RecordRailFooter>
       </div>
     );
   }
@@ -365,5 +398,5 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const settings = useSettings();
   const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   const before = given?.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(given.error, t("rpLoadFailed"), rawOk)}</p> : null;
-  return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null, lifecyclePending: sayrOn && sayr.pending, before };
+  return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null, lifecyclePending: sayrOn && sayr.pending, before, bodies };
 }

@@ -9,24 +9,30 @@
  * Likes and Comments parts are slots (`share`, `likes`, `comments`), drawn at Desk's positions.
  *
  * Desk hides the sidebar of an unsaved document (form_sidebar.js:71-74): nothing is rendered for one.
+ *
+ * 0.12.0-record.5: an ADAPTER. Every section's content is the record rail's own implementation
+ * (`useFrappeRecordSections(...).bodies`, the same leaves with the same gating as FrappeRecordPage's rail), drawn in
+ * Desk's sidebar layout (Core `FormSidebar`, which keeps the `data-form-sidebar` / `data-sidebar-section` /
+ * `data-sidebar-slot` DOM and the public section ids). Mapping to the rail's ids: assign → assignment, share → shared,
+ * comments → notes, seenBy → seen, stats → likes + the comment count, meta → the footer stamps (`RecordStamps`),
+ * userActions → the rail's "actions" section. A slot given a node replaces the section; `null` leaves it out.
+ * Behaviour changes (the rail's rules): unknown rights → nothing can be changed (`requireKnownRoles`, default true);
+ * `readOnly` also hides the assignment's Done / Remove; "Followed by" and "Seen by" are drawn where the DocType has them.
  */
-import { permitted } from "../services/permissions";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FormSidebar, type FormSidebarSectionId, type FormSidebarUserAction } from "../../record/FormSidebar";
 import { useLocale } from "../../theme/ThemeProvider";
-import { parseFrappeTime } from "./timeline";
 import { frappeKeys, type DocInfo, type FrappeDoc, type MetaBundle } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks";
 import { useRecordDocInfo } from "./data";
-import { usePermissions } from "../hooks/usePermissions";
-import { FrappeAssignTo, type FrappeAssignToProps } from "./FrappeAssignTo";
-import { FrappeAttachments, type FrappeAttachmentsProps } from "./FrappeAttachments";
-import { FrappeDocTags } from "./FrappeDocTags";
-import { FrappeSidebarShare } from "./FrappeSidebarShare";
-import { FrappeSidebarLikes } from "./FrappeSidebarLikes";
+import { failClosedPermissions, usePermissions } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
+import { type FrappeAssignToProps } from "./FrappeAssignTo";
+import { type FrappeAttachmentsProps } from "./FrappeAttachments";
 import { FrappeComments } from "./FrappeComments";
+import { frappeRecordStamps, useFrappeRecordSections } from "./recordSections";
 
 export interface FrappeFormSidebarProps {
   doctype: string;
@@ -56,12 +62,15 @@ export interface FrappeFormSidebarProps {
   assignProps?: Partial<Pick<FrappeAssignToProps, "searchUsers" | "labels" | "withDetails" | "onChanged">>;
   /** Clock for the relative times (tests). */
   now?: number;
+  /** 0.12.0-record.5: unknown rights (roles / permissions not loaded) → nothing can be changed (fail closed, as the
+   *  record rail). `false` restores the pre-record.5 behaviour (changes offered until the server refuses them). */
+  requireKnownRoles?: boolean;
   className?: string;
 }
 
 export function FrappeFormSidebar({
   doctype, name, doc: givenDoc, bundle: givenBundle, docinfo: givenInfo, readOnly, share, likes, comments, commentCount, sections, userActions, onCommentsClick, onOpenFileList, fileRecordHref,
-  assignProps, now, className,
+  assignProps, now, requireKnownRoles = true, className,
 }: FrappeFormSidebarProps) {
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -74,8 +83,18 @@ export function FrappeFormSidebar({
   const infoQ = useRecordDocInfo(givenDoc && !unsaved ? doctype : undefined, givenDoc ? name : undefined, givenInfo);
   const info = givenInfo ?? (givenDoc ? infoQ.data : docQ.data?.docinfo);
   const qc = useQueryClient();
-  const perms = usePermissions(bundle, doc, info);
+  const server = usePermissions(bundle, doc, info);
+  // the record page's rule: rights count as known only once the session's roles are; `requireKnownRoles={false}` is the
+  // legacy opt-out (the server's answer alone — it still refuses what the user may not do)
+  const rolesKnown = useCan(doctype).known;
+  const perms = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(server) : server), [requireKnownRoles, rolesKnown, server]);
   const user = session?.user ?? "";
+  // the record rail's sections — their bodies are the content of Desk's sidebar parts (no Sayr / Tasks: no extra request)
+  const rail = useFrappeRecordSections({
+    doctype, name: doc?.name ?? name, doc: info ? doc : undefined, bundle, docinfo: givenInfo, permissions: perms, readOnly,
+    lifecycle: false, sla: false, playbook: false, tasks: false,
+    assignProps, attachmentsProps: { onOpenFileList, fileRecordHref },
+  });
 
   if (unsaved || doc?.__islocal) return <FormSidebar hidden />;
   if (!doc || !bundle || !info) {
@@ -87,24 +106,25 @@ export function FrappeFormSidebar({
     return <FormSidebar loading className={className} />;
   }
 
-  const who = (u?: unknown) => (typeof u === "string" && u ? info.user_info?.[u]?.fullname || u : "");
-  const stamp = (u: unknown, at: unknown) => (typeof u === "string" && u ? { name: who(u), isYou: u === user, at: parseFrappeTime(typeof at === "string" ? at : undefined) || undefined } : undefined);
+  const locked = !!readOnly || !perms.known;
+  const part = (body: ((v: "rail" | "sidebar") => React.ReactNode) | undefined) => body?.("sidebar") ?? null;
+  const stamps = frappeRecordStamps(doc, info, user);
   return (
     <FormSidebar
       className={className} sections={sections} userActions={userActions} now={now}
-      assign={
-        <FrappeAssignTo layout="sidebar" doc={doc} bundle={bundle} docinfo={givenInfo} user={user} userFullName={session?.fullName} canAssign={readOnly ? false : undefined} canWrite={!readOnly && permitted(perms, "write")} {...assignProps} />
-      }
-      attachments={<FrappeAttachments doctype={doctype} name={doc.name} doc={doc} bundle={bundle} docinfo={givenInfo} readOnly={readOnly} onOpenFileList={onOpenFileList} fileRecordHref={fileRecordHref} />}
-      tags={<FrappeDocTags doctype={doctype} name={doc.name} doc={doc} bundle={bundle} docinfo={givenInfo} readOnly={readOnly} />}
-      // D2's parts by default (P36b integration); a host passes its own node, or `null` to leave a slot empty
-      share={share === undefined ? <FrappeSidebarShare doctype={doctype} name={doc.name} readOnly={readOnly} docinfo={givenInfo} /> : share}
-      likes={likes === undefined ? <FrappeSidebarLikes doctype={doctype} name={doc.name} readOnly={readOnly} docinfo={givenInfo} /> : likes}
-      comments={comments === undefined ? <FrappeComments doctype={doctype} name={doc.name} readOnly={readOnly} docinfo={givenInfo} /> : comments}
+      assign={part(rail.bodies.assignment)}
+      attachments={part(rail.bodies.attachments)}
+      tags={part(rail.bodies.tags)}
+      // a host passes its own node, or `null` to leave a slot empty
+      share={share === undefined ? part(rail.bodies.shared) : share}
+      followers={part(rail.bodies.followers)}
+      seenBy={part(rail.bodies.seen)}
+      likes={likes === undefined ? part(rail.bodies.likes) : likes}
+      comments={comments === undefined ? part(rail.bodies.notes) : comments}
       commentCount={(info.comments ?? []).length}
-      commentCountSlot={commentCount === undefined ? <FrappeComments doctype={doctype} name={doc.name} variant="count" readOnly={readOnly} docinfo={givenInfo} onCountClick={onCommentsClick} /> : commentCount}
+      commentCountSlot={commentCount === undefined ? <FrappeComments doctype={doctype} name={doc.name} variant="count" readOnly={locked} docinfo={givenInfo} onCountClick={onCommentsClick} /> : commentCount}
       onCommentsClick={onCommentsClick}
-      modified={stamp(doc.modified_by, doc.modified)} created={stamp(doc.owner, doc.creation)}
+      modified={stamps.modified} created={stamps.created}
     />
   );
 }

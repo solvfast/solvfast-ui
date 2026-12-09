@@ -95,7 +95,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
     } finally {
       if (id === seq.current) setLoading(false);
     }
-  }, [api, doctype, name]);
+  }, [api, doctype, name, methods?.getUsers]);
 
   const userInfo = info.data?.user_info;
   const entries = React.useMemo(() => shareEntries(rows, userInfo), [rows, userInfo]);

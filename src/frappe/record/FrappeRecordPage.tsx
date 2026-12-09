@@ -451,7 +451,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     : meta.data && serverPermissions.known && !permitted(serverPermissions, "create") ? "denied" : null;
   const docLabel = meta.data ? services.translate(meta.data, doctype) : doctype;
   const createNotice = createBlocked ? (
-    <div role="note" data-record-create-blocked={createBlocked} className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+    <div role="note" data-record-create-blocked={createBlocked} data-permissions={createBlocked} className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
       {interpolate(t(createBlocked === "unknown" ? "rpCreateUnknown" : "rpCreateDenied"), { doctype: docLabel })}
     </div>
   ) : null;

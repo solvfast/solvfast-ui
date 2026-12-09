@@ -67,11 +67,33 @@ export interface FormSidebarProps {
   className?: string;
 }
 
+/**
+ * 0.12.0-record.5: the created / last-edited lines in Desk's wording (`get_user_message`: "You last edited this · 2h ago",
+ * "{name} created this · 3d ago"), modified first, the time a `<time dateTime>` with the exact date as its tooltip. The
+ * ONE implementation of the record's stamps: the sidebar's `meta` part and the record rail's footer both draw it.
+ */
+export function RecordStamps({ created, modified, now, className }: { created?: FormSidebarStamp; modified?: FormSidebarStamp; now?: number; className?: string }) {
+  const { t, isRTL } = useLocale();
+  if (!created && !modified) return null;
+  const stamp = (s: FormSidebarStamp | undefined, you: string, other: string, kind: string) => (s ? (
+    <li data-stamp={kind}>
+      {s.isYou ? you : fmt(other, s.name)}
+      {s.at ? <time dateTime={new Date(s.at).toISOString()} title={new Date(s.at).toLocaleString()}>{` · ${relativeTime(s.at, isRTL, now)}`}</time> : null}
+    </li>
+  ) : null);
+  return (
+    <ul className={cn("space-y-1 text-xs text-muted-foreground", className)} data-record-stamps="">
+      {stamp(modified, t("sbYouEdited"), t("sbUserEdited"), "modified")}
+      {stamp(created, t("sbYouCreated"), t("sbUserCreated"), "created")}
+    </ul>
+  );
+}
+
 export function FormSidebar({
   assign, attachments, tags, share, followers, seenBy, likes, comments, commentCount, commentCountSlot, onCommentsClick, userActions, created, modified, sections = FORM_SIDEBAR_SECTIONS,
   hidden, loading, error, onRetry, now, className,
 }: FormSidebarProps) {
-  const { t, isRTL } = useLocale();
+  const { t } = useLocale();
   const commentsRef = React.useRef<HTMLDivElement>(null);
   if (hidden) return null;
   const shell = (children: React.ReactNode, busy?: boolean) => (
@@ -93,13 +115,6 @@ export function FormSidebar({
     );
   }
 
-  const when = (s?: FormSidebarStamp) => (s?.at ? ` · ${relativeTime(s.at, isRTL, now)}` : "");
-  const stamp = (s: FormSidebarStamp | undefined, you: string, other: string, kind: string) => (s ? (
-    <li data-stamp={kind}>
-      {s.isYou ? you : fmt(other, s.name)}
-      {s.at ? <time dateTime={new Date(s.at).toISOString()} title={new Date(s.at).toLocaleString()}>{when(s)}</time> : null}
-    </li>
-  ) : null);
   const scrollToComments = () => {
     if (onCommentsClick) { onCommentsClick(); return; }
     const el = commentsRef.current;
@@ -135,10 +150,7 @@ export function FormSidebar({
     meta: created || modified ? (
       <div data-sidebar-section="meta" className="space-y-3">
         <Separator />
-        <ul className="space-y-1 text-xs text-muted-foreground">
-          {stamp(modified, t("sbYouEdited"), t("sbUserEdited"), "modified")}
-          {stamp(created, t("sbYouCreated"), t("sbUserCreated"), "created")}
-        </ul>
+        <RecordStamps modified={modified} created={created} now={now} />
       </div>
     ) : null,
     comments: comments ? <div ref={commentsRef} tabIndex={-1} data-sidebar-section="comments" className="focus-visible:outline-none">{comments}</div> : null,
