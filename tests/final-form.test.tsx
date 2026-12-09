@@ -272,3 +272,25 @@ describe("FINAL.form — designer wizard rows and property inspectors (one share
     expect(await html(<DesignerField id="c" label="Show when" hint="Help" hintId="c-h">{ta("min-h-[52px] font-mono text-xs")}</DesignerField>)).toBe(await html(oldProp));
   });
 });
+
+describe("FINAL.form — TypeConfig shells vs FrappeTypeForm", () => {
+  it("FINAL.form.typeform.1 FrappeTypeForm renders in the TypeConfig shell (root + section stack) with the Appearance section; props and the picker's behaviour unchanged", async () => {
+    const { FrappeTypeForm } = await import("../src/frappe/family");
+    const { createFixtureTransport } = await import("../src/frappe/testing");
+    const PERM = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1 }];
+    const REG = { name: "Ticket Type", autoname: "field:type_name", title_field: "type_name", permissions: PERM,
+      fields: [{ fieldname: "type_name", fieldtype: "Data", label: "Name" }, { fieldname: "icon", fieldtype: "Data", label: "Icon" }, { fieldname: "color", fieldtype: "Data", label: "Color" }, { fieldname: "type_doctype", fieldtype: "Link", options: "DocType", label: "DocType" }] };
+    const t = createFixtureTransport({ meta: { "Ticket Type": [REG], Ticket: [{ name: "Ticket", permissions: PERM, fields: [] }] } as never,
+      docs: { "Ticket Type": [{ doctype: "Ticket Type", name: "Refund", type_name: "Refund", icon: "receipt", color: "blue", docstatus: 0, modified: "2026-11-10 09:00:00" }] } as never });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const r = render(<QueryClientProvider client={qc}><FrappeProvider client={createFrappeClient({ transport: t })} queryClient={qc} session={{ user: "Administrator", roles: ["System Manager"] }}><ThemeProvider storageKeys={null}>
+      <FrappeTypeForm family={{ parent: "Ticket", registry: "Ticket Type", labelField: "type_name" }} name="Refund" />
+    </ThemeProvider></FrappeProvider></QueryClientProvider>);
+    await screen.findByRole("heading", { name: "Appearance" });
+    const root = r.container.firstElementChild as HTMLElement;
+    expect(root.matches(".sf-type-config[data-sf-type-config]")).toBe(true);
+    expect((root.firstElementChild as HTMLElement).className).toBe("space-y-8");
+    // the colour field stays out of the form (the picker owns it), as before
+    expect(screen.queryByRole("textbox", { name: "Color" })).toBeNull();
+  });
+});

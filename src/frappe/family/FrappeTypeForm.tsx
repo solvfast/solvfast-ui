@@ -5,7 +5,8 @@ import { useFrappeApi } from "../FrappeProvider";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import type { FormController } from "../form/events";
 import type { DesignerPending } from "../../record/FieldDesigner";
-import { APPEARANCE_COLORS, IconColorPicker } from "../../fields/IconColorPicker";
+import { APPEARANCE_COLORS } from "../../fields/IconColorPicker";
+import { TypeAppearanceSection, TypeConfigStack } from "../../record/TypeConfig";
 import { familyField, type FamilyDescriptor } from "./family";
 import { isNewName } from "../record/data";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -68,7 +69,8 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
   const drawField = React.useCallback<NonNullable<FrappeFormProps["renderField"]>>((df, ctx) => {
     if (picker && df.fieldname === iconField) {
       return (
-        <IconColorPicker
+        // 0.12.0 final: the TypeConfig Appearance section (heading + the package IconColorPicker), as on a TypeConfigPage
+        <TypeAppearanceSection
           icon={(ctx.value as string) || null}
           color={(ctx.doc[colorField!] as string) || null}
           onIconChange={(icon) => {
@@ -124,7 +126,9 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     : newDocDefaults;
 
   return (
-    <div className="space-y-6">
+    // 0.12.0 final: the TypeConfig shell (root + section stack) around the registry's form and the designer
+    <div className="sf-type-config" data-sf-type-config="">
+    <TypeConfigStack>
       <FrappeForm
         {...form}
         doctype={family.registry}
@@ -146,6 +150,7 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
           newType: typeRow.data.doctype ? undefined : { parent: family.parent, doctype: newTypeDoctype },
         })
         : null}
+    </TypeConfigStack>
     </div>
   );
 }
