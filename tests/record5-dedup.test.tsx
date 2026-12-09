@@ -72,7 +72,7 @@ describe("DEDUP.nav a group navigates to its first reachable href (one rule for 
     expect(nav).toHaveBeenLastCalledWith("/deals", expect.objectContaining({ id: "sales" }));
   });
 
-  it.skip("DEDUP.nav.3 (union, was a MobileNav gap) MobileNav: a group whose only href is on a grandchild goes there, as on the Sidebar", () => {
+  it("DEDUP.nav.3 (union, was a MobileNav gap) MobileNav: a group whose only href is on a grandchild goes there, as on the Sidebar", () => {
     const nav = vi.fn();
     wrap(<MobileNav items={TREE} primary={[TREE[0], TREE[2]]} currentPath="/home" onNavigate={nav} />);
     fireEvent.click(screen.getByRole("link", { name: /Admin/ }));
@@ -116,7 +116,7 @@ describe("DEDUP.color one hex parser for the brand tokens and the workspace back
     expect(colorBackground({ mode: "color", style: "solid", colors: ["#abc"], intensity: 20 } as never, true)).toMatchInlineSnapshot(`"linear-gradient(180deg, rgba(170,187,204,0.25) 0%, rgba(170,187,204,0.2) 100%), #0e0e16"`);
   });
 
-  it.skip("DEDUP.color.2 (union, workspaceBackground already did it) a 3-digit colour is read as its 6-digit form in hexToHsl too", () => {
+  it("DEDUP.color.2 (union, workspaceBackground already did it) a 3-digit colour is read as its 6-digit form in hexToHsl too", () => {
     expect(hexToHsl("#fff")).toEqual([0, 0, 100]);
     expect(hexToHsl("#f00")).toEqual(hexToHsl("#ff0000"));
   });
@@ -159,7 +159,7 @@ describe("DEDUP.text ServerHtml htmlToText", () => {
     expect(htmlToText("  <p>x</p>  ")).toBe("x");
   });
 
-  it.skip("DEDUP.text.2 (fix) an escaped entity is decoded once: '&amp;lt;' reads '&lt;', not '<'", () => {
+  it("DEDUP.text.2 (fix) an escaped entity is decoded once: '&amp;lt;' reads '&lt;', not '<'", () => {
     expect(htmlToText("Use &amp;lt;b&amp;gt; for bold")).toBe("Use &lt;b&gt; for bold");
     expect(htmlToText("&amp;amp;")).toBe("&amp;");
   });
@@ -186,7 +186,7 @@ describe("DEDUP.typing the global shortcut skips editable targets", () => {
     host.remove();
   });
 
-  it.skip("DEDUP.typing.2 (union, RecordMenu's rule) a node INSIDE a contenteditable editor counts as typing", () => {
+  it("DEDUP.typing.2 (union, RecordMenu's rule) a node INSIDE a contenteditable editor counts as typing", () => {
     const host = document.createElement("div");
     host.innerHTML = '<div contenteditable="true"><p><b id="inner">x</b></p></div>';
     document.body.append(host);

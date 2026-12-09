@@ -54,7 +54,8 @@ function searchableDoctypes(store: FixtureStore): string[] {
   if (Array.isArray(rows)) {
     return [...(rows as Row[])].sort((a, b) => Number(a.idx ?? 0) - Number(b.idx ?? 0)).map((r) => String(r.document_type ?? "")).filter(Boolean);
   }
-  return Object.values(store.meta).map((m) => m[0]).filter((m) => m && !truthy(m.istable) && !truthy(m.issingle) && globalSearchFields(m).length).map((m) => m.name);
+  // the app's declared order (record.5: the built-in ToDo used to come first — store.meta's key order)
+  return (store.metaOrder ?? Object.keys(store.meta)).map((k) => store.meta[k]?.[0]).filter((m) => m && !truthy(m.istable) && !truthy(m.issingle) && globalSearchFields(m).length).map((m) => m.name);
 }
 
 /** `frappe.get_user().get_can_read()` (utils/user.py:130-183, 204-208): read / write / create right or a DocShare,

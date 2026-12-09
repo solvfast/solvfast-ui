@@ -44,6 +44,7 @@ import { buildRefusalMessages, isBlockingRefusalError } from "./refusalModel";
 import { markErrorShown, wasErrorShown } from "./shown";
 import { useDoctypeLabels } from "./doctypeNames";
 import { TONE_DOT, indicatorTone } from "./tone";
+import { errorText } from "../../record/format";
 
 export interface FrappeMessagesApi {
   /** Show messages with msgprint semantics. `replace`: drop what the dialog currently shows (a new server response). */
@@ -78,7 +79,7 @@ export function errorMessages(error: unknown, o: { labels?: Readonly<Record<stri
   const own = (error as { messages?: unknown; title?: unknown } | null)?.messages;
   const title = typeof (error as { title?: unknown } | null)?.title === "string" ? (error as { title: string }).title : undefined;
   if (Array.isArray(own) && own.length) return own.map((m) => ({ message: String(m), indicator: "red", ...(title ? { title } : {}) }));
-  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const text = errorText(error);
   return text ? [{ message: text, indicator: "red" }] : undefined;
 }
 

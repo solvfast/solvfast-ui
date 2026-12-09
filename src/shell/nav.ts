@@ -75,3 +75,12 @@ export function chainTo(items: NavItem[], target: NavItem | undefined): NavItem[
   }
   return [];
 }
+
+/**
+ * 0.12.0-record.5 (dedup): where an item navigates — its own `href`, else the first `href` found depth-first in its
+ * sub-tree. ONE rule for the Sidebar (collapsed rail) and MobileNav (bar and "More" rows); MobileNav used to look one
+ * level down only, so a group whose only link was on a grandchild did nothing on a phone.
+ */
+export function navItemHref(item: NavItem): string | undefined {
+  return item.href ?? item.children?.map(navItemHref).find(Boolean);
+}

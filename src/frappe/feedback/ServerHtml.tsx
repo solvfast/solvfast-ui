@@ -9,7 +9,7 @@ const ALLOWED = new Set(["b", "strong", "i", "em", "u", "s", "br", "p", "div", "
 const SAFE_HREF = /^(https?:|mailto:|\/(?!\/))/i;
 
 export function htmlToText(html: string): string {
-  return html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
+  return html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
 }
 
 function toNodes(node: Node, key: string): React.ReactNode {

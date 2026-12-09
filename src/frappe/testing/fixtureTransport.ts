@@ -105,6 +105,10 @@ export interface FixtureCall { method: string; args: Record<string, unknown> }
 export interface FixtureStore {
   docs: Map<string, Map<string, FrappeDoc>>;
   meta: Record<string, DocTypeMeta[]>;
+  /** 0.12.0-record.5: the DocTypes in the backend's declared order, then the built-in ones it does not ship (`meta`'s
+   *  own key order puts the built-ins first, which a lookup by name relies on). Where the simulator lists DocTypes in
+   *  "the app's order" — `global_search.search` without Global Search Settings — it follows this. */
+  metaOrder?: string[];
   workflows: Record<string, WorkflowInfo>;
   comments: Map<string, Row>;
   /** The `ToDo` documents (the same Map as `docs.get("ToDo")`): open ToDos drive assignments and `_assign`. */
@@ -315,17 +319,6 @@ export const BUILTIN_FIXTURE_META: Record<string, DocTypeMeta[]> = {
     ],
   }],
 };
-/**
- * The store's metas: the backend's own first, IN THE BACKEND'S ORDER, then the built-in ones it does not ship. Key order
- * matters where the simulator iterates the metas — e.g. `global_search.search` without Global Search Settings groups by
- * it (the app's declared order, as a site's `global_search_doctypes` hook would); record.3's built-in ToDo used to jump
- * ahead of an app's own DocTypes there. A backend meta still wins over a built-in one of the same name.
- */
-function builtinMetaAfter(own: Record<string, DocTypeMeta[]> | undefined): Record<string, DocTypeMeta[]> {
-  const meta: Record<string, DocTypeMeta[]> = { ...(own ?? {}) };
-  for (const [k, v] of Object.entries(clone(BUILTIN_FIXTURE_META))) if (!(k in meta)) meta[k] = v;
-  return meta;
-}
 /** `BLOCKED_DOCTYPES` (data_import.py:19): core DocTypes except User, Role, Print Format. */
 const IMPORT_BLOCKED = new Set(["DefaultValue", "DocType", "DocField", "DocPerm", "DocType Action", "DocType Link", "Has Role", "Page", "Module Def", "Report", "Customize Form", "Customize Form Field", "Property Setter", "Custom Field", "Client Script"]);
 const DI = "frappe.core.doctype.data_import.data_import";
@@ -336,7 +329,7 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   const now = options.now ?? (() => new Date());
   const user = options.permissions?.user ?? backend.user ?? "Administrator";
   const store: FixtureStore = {
-    docs: new Map(), meta: builtinMetaAfter(clone(backend.meta)), workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
+    docs: new Map(), meta: { ...clone(BUILTIN_FIXTURE_META), ...clone(backend.meta) }, metaOrder: [...Object.keys(backend.meta ?? {}), ...Object.keys(BUILTIN_FIXTURE_META).filter((k) => !(k in (backend.meta ?? {})))], workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
     userSettings: {}, user, calls: [], published: [],
   };
   store.docs.set("ToDo", store.todos as Map<string, FrappeDoc>);
