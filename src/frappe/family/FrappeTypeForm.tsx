@@ -5,8 +5,10 @@ import { useFrappeApi } from "../FrappeProvider";
 import { FrappeForm, type FrappeFormProps } from "../form/FrappeForm";
 import type { FormController } from "../form/events";
 import type { DesignerPending } from "../../record/FieldDesigner";
-import { APPEARANCE_COLORS, IconColorPicker } from "../../fields/IconColorPicker";
+import { APPEARANCE_COLORS } from "../../fields/IconColorPicker";
+import { TypeAppearanceSection, TypeConfigStack } from "../../record/TypeConfig";
 import { familyField, type FamilyDescriptor } from "./family";
+import { isNewName } from "../record/data";
 import { useLocale } from "../../theme/ThemeProvider";
 import { fmt } from "../../record/format";
 
@@ -67,7 +69,8 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
   const drawField = React.useCallback<NonNullable<FrappeFormProps["renderField"]>>((df, ctx) => {
     if (picker && df.fieldname === iconField) {
       return (
-        <IconColorPicker
+        // 0.12.0 final: the TypeConfig Appearance section (heading + the package IconColorPicker), as on a TypeConfigPage
+        <TypeAppearanceSection
           icon={(ctx.value as string) || null}
           color={(ctx.doc[colorField!] as string) || null}
           onIconChange={(icon) => {
@@ -84,7 +87,7 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     (df: FrappeDocField) => !hidden.has(df.fieldname) && (fieldFilter ? fieldFilter(df) : true),
     [hidden, fieldFilter],
   );
-  const name = form.name && !form.name.startsWith("new-") ? form.name : undefined;
+  const name = !isNewName(form.name) ? form.name : undefined; // dedup isNewName x5: the one rule (record/data)
   const link = familyField.typeDoctype(family);
   const key = ["sf-frappe", "family-type-doctype", family.registry, name];
   const typeRow = useQuery({
@@ -123,7 +126,9 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     : newDocDefaults;
 
   return (
-    <div className="space-y-6">
+    // 0.12.0 final: the TypeConfig shell parts (section stack, Appearance section) around the registry's form and the
+    // designer. Not the `sf-type-config` root class: its glass would restyle the host's designer slot (already glass)
+    <TypeConfigStack data-sf-type-config="">
       <FrappeForm
         {...form}
         doctype={family.registry}
@@ -145,6 +150,6 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
           newType: typeRow.data.doctype ? undefined : { parent: family.parent, doctype: newTypeDoctype },
         })
         : null}
-    </div>
+    </TypeConfigStack>
   );
 }

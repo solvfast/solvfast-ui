@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DesignerPanel } from "../designer-parts";
+import { DesignerField, DesignerPanel, DesignerSwitchRow } from "../designer-parts";
 import {
   Ban, ChevronDown, ChevronRight, Columns2, Columns3, Columns4, GripVertical, Lock, Plus, Search, Square, Trash2,
   type LucideIcon,
@@ -7,7 +7,6 @@ import {
 import { Button } from "../../primitives/button";
 import { Input } from "../../primitives/input";
 import { Label } from "../../primitives/label";
-import { Switch } from "../../primitives/switch";
 import { Textarea } from "../../primitives/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../primitives/select";
 import { APPEARANCE_ICONS } from "../../fields/IconColorPicker";
@@ -504,41 +503,33 @@ function AsideZone({ side, onDrop }: { side: "start" | "end"; onDrop: () => void
     </div>
   );
 }
+// 0.12.0 final: the form builder's switch rows and labelled panel controls are the shared designer parts
+// (designer-parts DesignerSwitchRow / DesignerField tone="panel"; same markup as the former local copies)
 function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const id = React.useId();
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-border p-2.5 mb-3 last:mb-0">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </div>
-  );
+  return <DesignerSwitchRow className="mb-3 last:mb-0" label={label} checked={checked} onCheckedChange={onChange} />;
 }
 function TitleInput({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}{required ? <span className="text-destructive" aria-hidden> *</span> : null}</Label>
+    <DesignerField tone="panel" id={id} label={label} required={required}>
       <Input id={id} value={value} required={required} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    </DesignerField>
   );
 }
 function TextArea({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
+    <DesignerField tone="panel" id={id} label={label}>
       <Textarea id={id} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    </DesignerField>
   );
 }
 function DefaultStepCondition({ label, helper, value, onChange }: FormBuilderConditionProps) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
+    <DesignerField tone="panel" id={id} label={label} hint={helper} hintId={`${id}-h`}>
       <Textarea id={id} rows={2} dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} className="font-mono text-xs" aria-describedby={`${id}-h`} />
-      <p id={`${id}-h`} className="text-[11px] text-muted-foreground">{helper}</p>
-    </div>
+    </DesignerField>
   );
 }
 function StepIconPicker({ value, icons, onChange, labels }: { value?: string; icons: Readonly<Record<string, LucideIcon>>; onChange: (name: string | undefined) => void; labels?: FormBuilderLabels }) {

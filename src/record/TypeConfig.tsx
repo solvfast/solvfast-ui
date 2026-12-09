@@ -61,12 +61,18 @@ export function TypeConfigPage({ title, subtitle, onBack, backLabel, notice, chi
         title={<span className="text-2xl">{title}</span>}
         subtitle={subtitle}
       />
-      <div className="space-y-8">
+      <TypeConfigStack>
         {children}
         {footer}
-      </div>
+      </TypeConfigStack>
     </div>
   );
+}
+
+/** 0.12.0 final: a type page's ordered sections (32 px apart) — TypeConfigPage's body, and FrappeTypeForm's (form, then
+ *  the designer). */
+export function TypeConfigStack({ children, className, ...data }: { children: React.ReactNode; className?: string } & Record<`data-${string}`, string | undefined>) {
+  return <div className={cn("space-y-8", className)} {...data}>{children}</div>;
 }
 
 export interface TypeConfigSectionProps {

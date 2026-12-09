@@ -4,7 +4,7 @@
  *  - Duplicate → `copyDoc(bundle, doc)` (form/model/copy.ts, Desk create_new.js copy_doc) → `onDuplicate(copy)`;
  *    nothing is saved until the host saves the copy.
  *  - Copy to Clipboard → `JSON.stringify(doc)` (toolbar.js:424-431).
- *  - Rename → Core `RenameDialog` → `useDocAction().rename` (`frappe.rename_doc(doctype, old, new, merge)`, model.js:733-779)
+ *  - Rename → FrappeRenameDialog (core `RenameDialog`) → `useDocAction().rename` (`frappe.rename_doc(doctype, old, new, merge)`, model.js:733-779)
  *    → `onRenamed(newName)`.
  *  - Delete → confirm "Permanently delete {title}?" (model.js:703-729) → `useDocAction().remove` (`frappe.client.delete`)
  *    → `onDeleted()`. A refusal (no delete right, submitted) is shown under the menu.
@@ -19,7 +19,7 @@
 import { permitted } from "../services/permissions";
 import * as React from "react";
 import { RecordMenu, type RecordMenuItem } from "../../record/RecordMenu";
-import { RenameDialog } from "../../record/RenameDialog";
+import { FrappeRenameDialog, type FrappeRenameDialogProps } from "./FrappeRenameDialog";
 import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { Messages } from "../../theme/messages";
@@ -50,6 +50,10 @@ export interface FrappeRecordMenuProps {
   printSettings?: PrintSettingsInput;
   onDuplicate?: (copy: FrappeDoc) => void;
   onRenamed?: (newName: string) => void;
+  /** 0.12.0 final: options of the one Rename controller (FrappeRenameDialog) for the ⋯ Rename — e.g.
+   *  `{ titleUpdate: "when-editable", titleEditable: true, onRenameTitle }` makes it the title + name + merge dialog.
+   *  Default: name + merge through frappe.rename_doc (as before). */
+  rename?: Partial<Pick<FrappeRenameDialogProps, "titleUpdate" | "titleEditable" | "titleLabel" | "allowNameChange" | "nameLabel" | "onRenameTitle">>;
   onDeleted?: () => void;
   onReload?: () => unknown;
   onNew?: () => void;
@@ -206,8 +210,6 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   // 0.12.0-record.5: bound by RecordMenu itself (one binding, the item's own `confirm` for Delete)
   const SHORTCUT_IDS: readonly FormMenuId[] = ["print", "email", "duplicate", "delete"];
 
-  const autonameField = typeof meta.autoname === "string" && meta.autoname.startsWith("field:") ? meta.autoname.slice(6) : "";
-  const autonameLabel = autonameField ? meta.fields.find((f) => f.fieldname === autonameField)?.label : undefined;
 
   return (
     <div className={className}>
@@ -215,13 +217,11 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
         {notice && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
         <RecordMenu items={items} bindShortcuts={props.shortcuts ? SHORTCUT_IDS : false} />
       </div>
-      <RenameDialog
-        open={dialog === "rename"} onOpenChange={(o) => setDialog(o ? "rename" : null)} name={doc.name}
-        nameLabel={autonameLabel ? fmt(t("r35New"), autonameLabel) : undefined}
-        onRename={async ({ newName, merge }) => {
-          const next = await actions.rename.mutateAsync({ doctype: doc.doctype, name: doc.name, newName, merge });
-          setNotice(fmt(t("r35Renamed"), next || newName)); props.onRenamed?.(next || newName);
-        }}
+      {/* 0.12.0 final: the one Rename controller (title-update policy "never": name + merge via frappe.rename_doc) */}
+      <FrappeRenameDialog
+        open={dialog === "rename"} onOpenChange={(o) => setDialog(o ? "rename" : null)} doc={doc} meta={meta}
+        onRenamed={(next) => { setNotice(fmt(t("r35Renamed"), next)); props.onRenamed?.(next); }}
+        {...props.rename}
       />
       {dialog === "print" && (
         <FrappeFormPrint doc={doc} meta={meta} open onOpenChange={(o) => setDialog(o ? "print" : null)} settings={printSettings} dirty={dirty}

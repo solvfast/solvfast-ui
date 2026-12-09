@@ -46,11 +46,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
-import { statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
-import { Tabs, TabsList, TabsTrigger } from "../../primitives/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -61,7 +59,7 @@ import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
 import { FrappeError } from "../client";
 import { indicatorFor } from "../record/indicator";
-import { deskColour, FrappeNotSavedBadge, indicatorText } from "../record/FrappeStatusIndicator";
+import { deskColour, FrappeNotSavedBadge, FrappeStatusIndicator } from "../record/FrappeStatusIndicator";
 import { canCancelDocument, workflowFromMeta } from "../record/workflow";
 import { amendDoc, canAmend } from "./model/copy";
 import { createDocStore, type DocStore, type FieldChange } from "./model/docStore";
@@ -86,7 +84,7 @@ import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 import type { TableController } from "./FrappeChildTable";
 import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
-import { RenameDialog } from "../../record/RenameDialog";
+import { FrappeRenameDialog } from "../record/FrappeRenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
 import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
@@ -991,8 +989,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
   const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta));
-  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) and its words (indicatorText);
-  // the standalone form keeps its own chip look (Badge) — the StatusBadge pill is an owner decision (ledger)
+  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) decides Not Saved vs a state;
+  // 0.12.0 final: both are drawn by the record header's chips (stateChip below)
   const ind = indicatorFor({
     doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc,
     meta: { is_submittable: meta.is_submittable, fields: meta.fields ?? [], states: meta.states as { title: string; color?: string }[] | undefined },
@@ -1005,14 +1003,20 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
   // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
   const webRoute = websiteRoute(doc, meta);
-  const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
   const indColour = deskColour(ind?.color);
   // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
   // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
   const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
   const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
-  const indicator = ind ? { text: indicatorText(ind, t, (x) => s.translate(bundle, x)), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  const indicator = ind ? { colour: indColour } : null;
+  // 0.12.0 final (dedup "Not saved badge x3"): Not Saved is the one chip (FrappeNotSavedBadge → core NotSavedChip), painted
+  // with Desk's colour as before
+  const stateChip = (className?: string) => !indicator ? null : ind?.builtin === "notSaved"
+    ? <FrappeNotSavedBadge colour={indicator.colour} className={className} data-form-indicator="true" />
+    // 0.12.0 final (dedup "Status indicator in FrappeFormView"): every other state is the record header's chip
+    // (FrappeStatusIndicator: the StatusBadge pill), over the definition and translations this form already holds
+    : <FrappeStatusIndicator doc={doc} bundle={bundle} workflow={recWorkflow} translate={(x) => s.translate(bundle, x)} className={className} data-form-indicator="true" />;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {
@@ -1263,15 +1267,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               // R3: on phones the name and the state pill share one line under the title, so the title keeps the row's width
               <div className="flex min-w-0 items-center gap-1.5">
                 {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && (
-                  <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="shrink-0">{indicator.text}</Badge>
-                )}
+                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && stateChip("shrink-0")}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
             {webRoute && !phone && <FrappeWebsiteLink route={webRoute} touch />}
           </div>
           </>}
-          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
+          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && stateChip()}
           {/* Open for editing, nothing changed yet, no indicator shown: keep "Not Saved"'s place (invisible), so the first
               change does not push the toolbar's buttons — on a narrow, wrapping toolbar a press on Save would otherwise
               land where Save was a moment before the change committed, and be lost. The label is CSS-generated
@@ -1382,19 +1384,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
-        props.tabBar === "record" ? (
-          // 0.12.0-record.5 (dedup #35): the record page's tab bar IS the core RecordTabs (one tabs styling)
-          <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow="fill" listProps={{ "data-tab-bar": "record" }}
-            tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
-            tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
-        ) : (
-        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => goTab(v)}>
-          <TabsList className="max-w-full overflow-x-auto" data-tab-bar={props.tabBar ?? "default"}>
-            {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key}>{tabLabel(tab)}</TabsTrigger>)}
-            {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key}>{x.label}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-        )
+        // 0.12.0-record.5 (dedup #35) + 0.12.0 final: both tab bars ARE the core RecordTabs (one tabs implementation) —
+        // "record": full-width equal tabs; "default" (the standalone form): the content-width bar ("content")
+        <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow={props.tabBar === "record" ? "fill" : "content"}
+          listProps={{ "data-tab-bar": props.tabBar ?? "default" }}
+          tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
+          tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
       )}
       {activeExtra && <div className="space-y-8" role="tabpanel" data-extra-tab-panel={activeExtra.key}>{activeExtra.render()}</div>}
       {currentTab && <div className={cardStyle ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}
@@ -1402,11 +1397,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       </>}
 
       {(titleEditable || nameRenamable) && props.onRenameTitle && (
-        <RenameDialog open={titleDialog} onOpenChange={setTitleDialog} name={doc.name} allowNameChange={nameRenamable}
-          title={titleEditable ? { value: String(doc[meta.title_field!] ?? ""), label: s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) } : undefined}
-          onRename={async ({ newName, merge, title: nextTitle }) => {
-            await props.onRenameTitle!({ docname: doc.name, name: nameRenamable ? newName : doc.name, title: nextTitle, merge });
-          }} />
+        // 0.12.0 final: the one Rename controller (title-update policy "when-editable": title + name + merge → onRenameTitle)
+        <FrappeRenameDialog open={titleDialog} onOpenChange={setTitleDialog} doc={doc} meta={meta} titleUpdate="when-editable"
+          titleEditable={titleEditable} allowNameChange={nameRenamable}
+          titleLabel={titleEditable ? s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) : undefined}
+          onRenameTitle={props.onRenameTitle} />
       )}
       <MissingFieldsDialog lines={missing?.lines} onClose={() => setMissing(null)} />
 

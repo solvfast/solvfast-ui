@@ -44,7 +44,7 @@ import { useIsPhone } from "../../theme/breakpoints";
 /** Configuration of FrappeForm's default "⋯" menu (`FrappeRecordMenu`). Host callbacks given here replace the built-in
  *  wiring of that entry (e.g. `onDuplicate` / `onNew` to route instead of opening the document in this form). */
 export interface FrappeFormMenuOptions extends Partial<Pick<FrappeRecordMenuProps,
-  "exclude" | "extra" | "printSettings" | "onDuplicate" | "onRenamed" | "onDeleted" | "onNew" | "onPrint" | "onEmail" | "onRemind" | "onCustomize"
+  "exclude" | "extra" | "printSettings" | "onDuplicate" | "onRenamed" | "onDeleted" | "onNew" | "onPrint" | "onEmail" | "onRemind" | "onCustomize" | "rename"
   | "deskUrl" | "onCopied" | "writeClipboard" | "printProps" | "emailProps" | "onReminderCreated" | "className" | "shortcuts" | "menuTargets"
   // rc.4 (R-Y8): a failed menu action the host shows itself (true = claimed, no inline copy)
   | "onError">> {

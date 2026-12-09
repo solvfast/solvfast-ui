@@ -1,4 +1,4 @@
-import { Badge } from "../../primitives/badge";
+import { NotSavedChip } from "../../record/NotSavedChip";
 import { StatusBadge } from "../../record/StatusBadge";
 import { DESK_INDICATOR_COLOURS } from "../../primitives/status-dot";
 import { useLocale } from "../../theme/ThemeProvider";
@@ -31,10 +31,12 @@ export interface FrappeStatusIndicatorProps {
   translate?: (text: string) => string;
   variant?: "pill" | "dot";
   className?: string;
+  /** 0.12.0 final: `data-*` attributes written on the chip (FrappeFormView's `data-form-indicator`). */
+  [data: `data-${string}`]: string | undefined;
 }
 
 /** The record’s status chip: `frappe.get_indicator` precedence (workflow state → Draft / Cancelled → meta.states → Submitted → status → enabled). */
-export function FrappeStatusIndicator({ doc, bundle, workflow, translate: translateProp, variant, className }: FrappeStatusIndicatorProps) {
+export function FrappeStatusIndicator({ doc, bundle, workflow, translate: translateProp, variant, className, ...data }: FrappeStatusIndicatorProps) {
   const { t } = useLocale();
   const tr = useFrappeTranslate(bundle);
   const translate = translateProp ?? ((s: string) => tr(s, null));
@@ -46,16 +48,16 @@ export function FrappeStatusIndicator({ doc, bundle, workflow, translate: transl
   if (!ind) return null;
   const label = indicatorText(ind, t, translate);
   // Run 1 D-64: Desk's colour (light-blue ≠ blue ≠ cyan) through the themed palette; the tone stays the data-tone
-  return <StatusBadge label={label} tone={ind.tone} color={deskColour(ind.color)} variant={variant} className={className} />;
+  return <StatusBadge {...data} label={label} tone={ind.tone} color={deskColour(ind.color)} variant={variant} className={className} />;
 }
 
 /**
- * The Frappe form's "Not Saved" chip (Badge, warning): the record page's header and the form's section headings draw
- * this one (dedup row 34); `size="sm"` is the section heading's compact size. The core edit session's
- * RecordNotSavedPill is a StatusBadge pill (the generic record look) — moving the Frappe surfaces to it is an owner
- * decision (ledger).
+ * The Frappe form's "Not Saved" chip (Badge, warning): the record page's header, the form's section headings
+ * (`size="sm"`), the standalone form's toolbar (`colour`: Desk's orange through the themed palette) and the family "new
+ * record" header draw this one. 0.12.0 final: it is the core NotSavedChip (badge look) — the one "Not saved" chip,
+ * also the core RecordNotSavedPill's (pill look).
  */
-export function FrappeNotSavedBadge({ size, className, ...rest }: { size?: "sm"; className?: string } & Record<`data-${string}`, string | undefined>) {
+export function FrappeNotSavedBadge({ size, className, colour, ...rest }: { size?: "sm"; className?: string; /** A Desk colour name painting the chip (and `data-color`). */ colour?: string } & Record<`data-${string}`, string | undefined>) {
   const { t } = useLocale();
-  return <Badge variant="warning" className={size === "sm" ? (className ? `h-5 px-1.5 text-[10px] ${className}` : "h-5 px-1.5 text-[10px]") : className} {...rest}>{t("formNotSaved")}</Badge>;
+  return <NotSavedChip label={t("formNotSaved")} size={size} className={className} colour={colour} {...rest} />;
 }

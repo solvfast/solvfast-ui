@@ -27,6 +27,8 @@ export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER, r
 export type { FormMenuId, FormMenuEntry, FormMenuInput, MenuDestination, MenuTarget } from "./formMenu";
 export { FrappeRecordMenu } from "./FrappeRecordMenu";
 export type { FrappeRecordMenuProps } from "./FrappeRecordMenu";
+export { FrappeRenameDialog } from "./FrappeRenameDialog";
+export type { FrappeRenameDialogProps, FrappeRenameTitlePolicy, FrappeRenameArgs } from "./FrappeRenameDialog";
 export { PRINT_PREVIEW_METHOD, DOWNLOAD_PDF_METHOD, printPreviewArgs, downloadPdfUrl, printViewUrl, downloadPdfArgs, parsePrintPreview } from "./formPrint";
 export type { FormPrintChoice } from "./formPrint";
 export { FrappePrintPreview } from "./FrappePrintPreview";
