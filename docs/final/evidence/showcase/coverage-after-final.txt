@@ -1,0 +1,4 @@
+# Coverage: every harvested address (addresses-after-final.txt, 172) appears in docs/final/showcase-map.tsv
+# method: map columns 1 (old_route#anchor) and 6 (new_route#anchor) split on '#' and '/', sorted unique; comm -23 harvested map
+# residual (harvested ids with no map row):
+(none)
