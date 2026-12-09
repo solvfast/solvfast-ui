@@ -12,7 +12,7 @@ import { defaultMessages } from "../src/theme/messages";
 import { createFrappeClient } from "../src/frappe/client";
 import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import { FrappeListView } from "../src/frappe/FrappeListView";
-import { createFixtureTransport } from "../src/frappe/testing";
+import { createFixtureTransport, KANBAN_BOARD_FIXTURE_META, withSimulatedSidebar, withSubmitRules } from "../src/frappe/testing";
 import { buildSimulatedPdf, pdfText } from "../src/frappe/testing/simPdf";
 import type { FixtureBackend } from "../src/frappe/contract";
 
@@ -370,6 +370,35 @@ describe("record.5 — known rights, select but not read: the list shows Desk's 
 });
 
 // ---- §7.5 status Links ---------------------------------------------------------------------------------------------
+const LEAD_META = () => ({
+  Lead: [{
+    name: "Lead", autoname: "hash",
+    fields: [
+      { fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 },
+      { fieldname: "lead_status", fieldtype: "Link", label: "Lead Status", options: "Lead Status", in_list_view: 1 },
+      { fieldname: "customer", fieldtype: "Link", label: "Customer", options: "Customer", in_list_view: 1 },
+      { fieldname: "stage", fieldtype: "Link", label: "Stage", options: "Sales Stage", in_list_view: 1 },
+      { fieldname: "kind", fieldtype: "Select", label: "Kind", options: "Hot\nCold" },
+    ],
+    permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, report: 1 }],
+  }],
+  "Lead Status": [{ name: "Lead Status", autoname: "field:status_name", title_field: "label", show_title_field_in_link: 1, fields: [{ fieldname: "status_name", fieldtype: "Data", label: "Name" }, { fieldname: "label", fieldtype: "Data", label: "Label" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+  Customer: [{ name: "Customer", autoname: "field:customer_name", fields: [{ fieldname: "customer_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+  "Sales Stage": [{ name: "Sales Stage", autoname: "field:stage_name", fields: [{ fieldname: "stage_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+  ...KANBAN_BOARD_FIXTURE_META,
+} as unknown as FixtureBackend["meta"]);
+const LEAD_DOCS = () => ({
+  Lead: [
+    { doctype: "Lead", name: "L-1", title: "First", kind: "Hot", lead_status: "Open", customer: "Open", stage: "Won", modified: "2026-11-02 10:00:00.000000" },
+    { doctype: "Lead", name: "L-2", title: "Second", kind: "Hot", lead_status: "Completed", customer: "Acme", stage: "Lost", modified: "2026-11-01 10:00:00.000000" },
+  ],
+  "Lead Status": [{ doctype: "Lead Status", name: "Open", status_name: "Open", label: "Open lead" }, { doctype: "Lead Status", name: "Completed", status_name: "Completed", label: "Done deal" }],
+  Customer: [{ doctype: "Customer", name: "Open", customer_name: "Open" }, { doctype: "Customer", name: "Acme", customer_name: "Acme" }],
+  "Sales Stage": [{ doctype: "Sales Stage", name: "Won", stage_name: "Won" }, { doctype: "Sales Stage", name: "Lost", stage_name: "Lost" }],
+  "Kanban Board": [{ doctype: "Kanban Board", name: "Leads", kanban_board_name: "Leads", reference_doctype: "Lead", field_name: "kind", private: 0, fields: JSON.stringify(["lead_status", "customer", "stage"]), filters: "[]",
+    columns: [{ column_name: "Hot", status: "Active", order: "[]" }, { column_name: "Cold", status: "Active", order: "[]" }] }],
+} as unknown as FixtureBackend["docs"]);
+
 describe("record.5 §7.5 — semantic colours for status fields of Link type", () => {
   it("the one rule: Select / status text (record.4) kept; a status Link or a Link to a '… Status' DocType qualifies; any other Link never; false turns it off; a map adds fields", async () => {
     const { semanticPill } = await import("../src/frappe/list/cells");
@@ -385,34 +414,10 @@ describe("record.5 §7.5 — semantic colours for status fields of Link type", (
     expect(semanticPill("customer", { fieldtype: "Link", options: "Customer" }, { customer: { Acme: "blue" } })).toBe(true);
   });
 
-  const meta = () => ({
-    Lead: [{
-      name: "Lead", autoname: "hash",
-      fields: [
-        { fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 },
-        { fieldname: "lead_status", fieldtype: "Link", label: "Lead Status", options: "Lead Status", in_list_view: 1 },
-        { fieldname: "customer", fieldtype: "Link", label: "Customer", options: "Customer", in_list_view: 1 },
-        { fieldname: "stage", fieldtype: "Link", label: "Stage", options: "Sales Stage", in_list_view: 1 },
-      ],
-      permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, report: 1 }],
-    }],
-    "Lead Status": [{ name: "Lead Status", autoname: "field:status_name", title_field: "label", show_title_field_in_link: 1, fields: [{ fieldname: "status_name", fieldtype: "Data", label: "Name" }, { fieldname: "label", fieldtype: "Data", label: "Label" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
-    Customer: [{ name: "Customer", autoname: "field:customer_name", fields: [{ fieldname: "customer_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
-    "Sales Stage": [{ name: "Sales Stage", autoname: "field:stage_name", fields: [{ fieldname: "stage_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
-  } as unknown as FixtureBackend["meta"]);
-  const docs = () => ({
-    Lead: [
-      { doctype: "Lead", name: "L-1", title: "First", lead_status: "Open", customer: "Open", stage: "Won", modified: "2026-11-02 10:00:00.000000" },
-      { doctype: "Lead", name: "L-2", title: "Second", lead_status: "Completed", customer: "Acme", stage: "Lost", modified: "2026-11-01 10:00:00.000000" },
-    ],
-    "Lead Status": [{ doctype: "Lead Status", name: "Open", status_name: "Open", label: "Open lead" }, { doctype: "Lead Status", name: "Completed", status_name: "Completed", label: "Done deal" }],
-    Customer: [{ doctype: "Customer", name: "Open", customer_name: "Open" }, { doctype: "Customer", name: "Acme", customer_name: "Acme" }],
-    "Sales Stage": [{ doctype: "Sales Stage", name: "Won", stage_name: "Won" }, { doctype: "Sales Stage", name: "Lost", stage_name: "Lost" }],
-  } as unknown as FixtureBackend["docs"]);
   const pillIn = (title: string, text: string) => [...rowOf(title).querySelectorAll("[data-select-colour]")].find((e) => e.textContent === text);
 
   it("FrappeListView: the status Link is a coloured pill (stored value decides, backend title is the label); a Customer named 'Open' stays plain; the app's map colours its own field", async () => {
-    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const t = createFixtureTransport({ meta: LEAD_META(), docs: LEAD_DOCS() });
     const client = createFrappeClient({ transport: t });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
@@ -434,7 +439,7 @@ describe("record.5 §7.5 — semantic colours for status fields of Link type", (
   });
 
   it("selectColours={false}: no Link pill at all (record.3's plain cells)", async () => {
-    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const t = createFixtureTransport({ meta: LEAD_META(), docs: LEAD_DOCS() });
     const client = createFrappeClient({ transport: t });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
@@ -447,7 +452,7 @@ describe("record.5 §7.5 — semantic colours for status fields of Link type", (
 
   it("FrappeReportView (read-only cells; editable cells keep their editor as before) uses the same rule: the status Link is coloured, the Customer Link is not, the map reaches it", async () => {
     const { FrappeReportView } = await import("../src/frappe/views/FrappeReportView");
-    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const t = createFixtureTransport({ meta: LEAD_META(), docs: LEAD_DOCS() });
     const client = createFrappeClient({ transport: t });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
@@ -459,5 +464,64 @@ describe("record.5 §7.5 — semantic colours for status fields of Link type", (
     expect(painted).toEqual(expect.arrayContaining(["Open:red", "Completed:green", "Won:green", "Lost:gray"]));
     expect(painted.filter((p) => p.startsWith("Acme"))).toEqual([]);
     expect(painted.filter((p) => p === "Open:red")).toHaveLength(1); // the Lead Status one, not the Customer "Open"
+  });
+});
+
+describe("record.5 §7.5 — FrappeKanbanView card fields follow the same rule", () => {
+  it("board card fields: the status Link and the mapped field are pills, the Customer Link stays text", async () => {
+    const { FrappeKanbanView } = await import("../src/frappe/views/FrappeKanbanView");
+    const t = createFixtureTransport({ meta: LEAD_META(), docs: LEAD_DOCS() });
+    const client = createFrappeClient({ transport: t });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+      <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }}>
+        <FrappeKanbanView doctype="Lead" board="Leads" selectColours={{ stage: { Won: "green" } }} />
+      </FrappeProvider></QueryClientProvider></ThemeProvider>);
+    await waitFor(() => expect(document.querySelectorAll("[data-card-key]").length).toBe(2));
+    const painted = [...document.querySelectorAll("[data-card-key] [data-select-colour]")].map((e) => `${e.textContent}:${e.getAttribute("data-select-colour")}`);
+    expect(painted).toEqual(expect.arrayContaining(["Open:red", "Completed:green", "Won:green", "Lost:gray"]));
+    expect(painted.filter((p) => p.startsWith("Acme"))).toEqual([]);
+    expect(painted.filter((p) => p === "Open:red")).toHaveLength(1);
+    expect(document.body.textContent).toContain("Acme");
+  });
+});
+
+describe("record.5 §7.4 — wrapped simulators keep the print delivery", () => {
+  for (const [label, wrap] of [["withSubmitRules", withSubmitRules], ["withSimulatedSidebar", withSimulatedSidebar]] as const) {
+    it(`${label}: realtime delivers task_complete and fileAt serves the PDF`, async () => {
+      const t = wrap(createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() }));
+      expect(t.realtime).toBeTruthy();
+      const task = (await t("frappe.utils.print_format.download_multi_pdf_async", { doctype: "Demo Order", name: JSON.stringify(["O-2", "O-3"]), format: "Plain", no_letterhead: "1", letterhead: "No Letterhead", options: '{"page-size":"A4"}' })) as { message: { task_id: string } };
+      const got = await new Promise<{ file_url: string }>((resolve) => t.realtime.on(`task_complete:${task.message.task_id}`, (d) => resolve(d as { file_url: string })));
+      expect(checkPdf(await bytesOf(t.fileAt(got.file_url)!.blob))).toBe(2);
+      const sync = await t.files.download("frappe.utils.print_format.download_multi_pdf", { doctype: "Demo Order", name: JSON.stringify(["O-2"]), format: "Plain", no_letterhead: "1", letterhead: "No Letterhead", options: '{"page-size":"A4"}' });
+      expect(checkPdf(await bytesOf(sync.blob))).toBe(1);
+    });
+  }
+});
+
+describe("record.5 §7.4 — the browser path of the dialog (object URLs)", () => {
+  it("background print in the list: Download PDF links an object URL of the simulated PDF, opened in a new tab", async () => {
+    const made = new Map<string, Blob>();
+    Object.assign(globalThis.URL, { createObjectURL: (b: Blob) => { const u = `blob:sim/${made.size + 1}`; made.set(u, b); return u; }, revokeObjectURL: () => {} });
+    const transport = withSubmitRules(createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() }));
+    mountSim(transport);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    checkRow("Jeddah visit"); checkRow("Dammam fair");
+    await runAction(en("listBulkPrint"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: en("listPrintLetterhead") }).textContent).toContain("Main LH"));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: en("listPrintBackground") }));
+    fireEvent.click(within(dialog).getByRole("button", { name: en("listBulkPrint") }));
+    const link = await within(dialog).findByRole("link", { name: en("listPrintDownload") });
+    const href = link.getAttribute("href")!;
+    expect(href).toMatch(/^blob:sim\//);
+    expect(link.getAttribute("target")).toBe("_blank");
+    const blob = made.get(href)!;
+    expect(blob.type).toBe("application/pdf");
+    const u = await bytesOf(blob);
+    expect(latin1(u.slice(0, 5))).toBe("%PDF-");
+    expect(checkPdf(u)).toBe(2);
+    expect(transport.fileAt(href)!.blob).toBe(blob);
   });
 });
