@@ -49,7 +49,6 @@ import { Badge } from "../../primitives/badge";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
-import { Tabs, TabsList, TabsTrigger } from "../../primitives/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -1385,19 +1384,12 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
-        props.tabBar === "record" ? (
-          // 0.12.0-record.5 (dedup #35): the record page's tab bar IS the core RecordTabs (one tabs styling)
-          <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow="fill" listProps={{ "data-tab-bar": "record" }}
-            tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
-            tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
-        ) : (
-        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => goTab(v)}>
-          <TabsList className="max-w-full overflow-x-auto" data-tab-bar={props.tabBar ?? "default"}>
-            {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key}>{tabLabel(tab)}</TabsTrigger>)}
-            {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key}>{x.label}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-        )
+        // 0.12.0-record.5 (dedup #35) + 0.12.0 final: both tab bars ARE the core RecordTabs (one tabs implementation) —
+        // "record": full-width equal tabs; "default" (the standalone form): the content-width bar ("content")
+        <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow={props.tabBar === "record" ? "fill" : "content"}
+          listProps={{ "data-tab-bar": props.tabBar ?? "default" }}
+          tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
+          tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
       )}
       {activeExtra && <div className="space-y-8" role="tabpanel" data-extra-tab-panel={activeExtra.key}>{activeExtra.render()}</div>}
       {currentTab && <div className={cardStyle ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}

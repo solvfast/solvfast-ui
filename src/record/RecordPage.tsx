@@ -382,8 +382,10 @@ export interface RecordTabsProps {
   onValueChange: (value: string) => void;
   tabs: RecordTab[];
   /** "fill" (default): the tabs share the bar's width. "scroll": each tab keeps its content width (no truncation) and
-   *  the bar scrolls horizontally when they don't fit (on a phone, or with many tabs); on a wide screen it still fills. */
-  overflow?: "fill" | "scroll";
+   *  the bar scrolls horizontally when they don't fit (on a phone, or with many tabs); on a wide screen it still fills.
+   *  0.12.0 final: "content": a content-width bar (the standalone Frappe form's, Desk-like) that scrolls sideways
+   *  inside its container's width when the tabs don't fit; the tabs keep the primitive's own size. */
+  overflow?: "fill" | "scroll" | "content";
   /** The tab list's accessible name (e.g. "Activity sections"). */
   ariaLabel?: string;
   /** The panels (`TabsContent`), after the bar. */
@@ -398,10 +400,11 @@ export interface RecordTabsProps {
 /** The record page's full-width tab bar (About · History · Activities · …): equal tabs, an icon before each label. */
 export function RecordTabs({ value, onValueChange, tabs, overflow = "fill", ariaLabel, children, className, listProps, tabProps }: RecordTabsProps) {
   const scroll = overflow === "scroll";
+  const content = overflow === "content";
   const list = (
-    <TabsList {...listProps} className={scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
+    <TabsList {...listProps} className={content ? "max-w-full overflow-x-auto" : scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
       {tabs.filter((t) => !t.hidden).map((t) => (
-        <TabsTrigger {...tabProps?.(t)} key={t.value} value={t.value} className={scroll ? "min-w-0 flex-1 gap-1.5 whitespace-nowrap" : "min-w-0 flex-1 gap-1.5"}>
+        <TabsTrigger {...tabProps?.(t)} key={t.value} value={t.value} className={content ? undefined : scroll ? "min-w-0 flex-1 gap-1.5 whitespace-nowrap" : "min-w-0 flex-1 gap-1.5"}>
           {t.icon ? <t.icon className="h-3.5 w-3.5" /> : null}{t.label}
         </TabsTrigger>
       ))}

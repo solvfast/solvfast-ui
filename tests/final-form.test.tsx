@@ -135,3 +135,24 @@ describe("FINAL.form — Status indicator in FrappeFormView", () => {
     expect(chip.hasAttribute("data-tone")).toBe(false);
   });
 });
+
+describe("FINAL.form — Tabs: record tab bar vs FrappeFormView tab bar", () => {
+  const TABS: DocTypeMeta = {
+    ...META, name: "Tabbed",
+    fields: [{ fieldname: "title", fieldtype: "Data", label: "Title" }, { fieldname: "t2", fieldtype: "Tab Break", label: "More" }, { fieldname: "city", fieldtype: "Data", label: "City" }],
+  };
+  const norm = (h: string) => h.replace(/(id|aria-controls|aria-labelledby)="[^"]*"/g, '$1=""');
+  it("FINAL.form.tabs.1 the standalone form's tab bar (tabBar default) is RecordTabs overflow=\"content\" with the former DOM", async () => {
+    const { Tabs, TabsList, TabsTrigger } = await import("../src/primitives/tabs");
+    const { RecordTabs } = await import("../src/record/RecordPage");
+    render(view({ ...D1, doctype: "Tabbed" }, {}, TABS));
+    const got = norm((document.querySelector("[role=tablist]") as HTMLElement).outerHTML);
+    // frozen: FrappeFormView.tsx:1391-1396 @1c8364e
+    const old = norm(frozen(<Tabs value="__details"><TabsList className="max-w-full overflow-x-auto" data-tab-bar="default"><TabsTrigger value="__details">Details</TabsTrigger><TabsTrigger value="t2">More</TabsTrigger></TabsList></Tabs>));
+    expect(old).toContain(got.slice(0, 40));
+    expect(got).toBe(norm((new DOMParser().parseFromString(old, "text/html").querySelector("[role=tablist]") as HTMLElement).outerHTML));
+    // and RecordTabs content mode draws exactly that
+    const rt = norm(frozen(<RecordTabs value="__details" onValueChange={() => {}} overflow="content" listProps={{ "data-tab-bar": "default" }} tabs={[{ value: "__details", label: "Details" }, { value: "t2", label: "More" }]} />));
+    expect(rt).toBe(old);
+  });
+});
