@@ -30,6 +30,25 @@ export interface SlaTargetClock {
   used_percent?: number;
 }
 
+/** One way forward Sayr lists for the user. 0.12.0-record.5: the optional parts of the transition contract — the DS asks
+ *  before a transition that wants it (`requires_confirmation`, with the server's words when given), asks for the fields a
+ *  condition needs set (`required_fields`, as Sayr's `available_actions` lists them: missing on the record now), and shows
+ *  a transition whose condition is not met disabled (`blocked`, `condition`). A server without them is unchanged. */
+export interface SayrTransitionAction {
+  transition_key: string; action_en: string; action_ar: string | null; to_state: string; to_phase: string | null;
+  has_condition?: boolean;
+  /** The condition's text (shown as the reason a blocked action is disabled). */
+  condition?: string | null;
+  /** The condition is not met now: shown, disabled. */
+  blocked?: boolean;
+  /** Ask before moving (the words: `confirmation_en` / `confirmation_ar`, else the package's). */
+  requires_confirmation?: boolean;
+  confirmation_en?: string | null;
+  confirmation_ar?: string | null;
+  /** Fields that must be set first (asked for in the move's dialog, saved, then the move runs). */
+  required_fields?: { field: string; label?: string | null }[];
+}
+
 export interface RecordPageData {
   header: {
     owner: string; owner_name: string | null; creation: string;
@@ -40,7 +59,7 @@ export interface RecordPageData {
     lifecycle: string; title: string | null; status: string | null; phase: string | null;
     status_label_en: string | null; status_label_ar: string | null; playbook: string | null;
     states: { state_key: string; name_en: string; name_ar: string | null; phase: string; color: string | null; is_current: boolean }[];
-    actions: { transition_key: string; action_en: string; action_ar: string | null; to_state: string; to_phase: string | null }[];
+    actions: SayrTransitionAction[];
     initial_state?: string | null;
     transitions?: LifecycleGraphData["transitions"];
   };

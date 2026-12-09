@@ -13,7 +13,11 @@ import { useIsPhone } from "../../../theme/breakpoints";
 import { visitedLifecyclePath } from "../../../record/lifecycle";
 import { fmt } from "../../../record/format";
 import { useLocale } from "../../../theme/ThemeProvider";
-import type { DocInfo, FrappeDoc } from "../../contract";
+import type { DocInfo, FrappeDoc, FrappeDocField, MetaBundle } from "../../contract";
+import { Button } from "../../../primitives/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../primitives/dialog";
+import { FrappeField } from "../../form/FrappeField";
+import { isEmptyValue } from "../../form/model/depends";
 import { useFrappeApi, useFrappeSettings } from "../../FrappeProvider";
 import { useFrappeMessages } from "../../feedback/messages";
 import { useFrappeTranslate } from "../../services/useTranslate";
@@ -24,7 +28,7 @@ import { parseFrappeTime } from "../../record/timeline";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { PlaybookChecklist, SlaCountdown, slaDue, slaTiming, useTicker } from "./presentational";
-import { OPEN_CHECKLIST_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD, type ChecklistData, type RecordPageData, type SlaTargetClock } from "./recordPage";
+import { OPEN_CHECKLIST_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD, type ChecklistData, type RecordPageData, type SayrTransitionAction, type SlaTargetClock } from "./recordPage";
 import { Empty, dateTime, duration, type T } from "./rail";
 
 export interface SlaCountdownOptions {
@@ -68,15 +72,25 @@ export interface SayrLifecycleAction {
   label: string;
   /** The destination state's key. */
   to: string;
-  /** Shown but not available (unsaved edits, a transition running, the right known to be missing): the reason. */
+  /** Shown but not available (unsaved edits, a transition running, the right known to be missing, a condition not met):
+   *  the reason. */
   disabledReason?: string;
   disabled: boolean;
+  /** 0.12.0-record.5: the move asks first (the server's `requires_confirmation`, or the page's `confirm`). */
+  confirm?: string;
+  /** 0.12.0-record.5: fields the move needs set first (asked for in its dialog). */
+  requiredFields?: { field: string; label: string }[];
 }
 
 /**
  * 0.12.0-record.4: ONE transition controller for a record's Sayr lifecycle — the rail's Lifecycle card and the toolbar's
  * Actions read the same server-driven `record_page` answer (the actions Sayr lists for this user: its role and condition
  * checks already applied) and run through the same `execute_transition`, so a move made from either refreshes both.
+ * 0.12.0-record.5: the complete contract — conditions (a `blocked` action shows disabled with the reason), confirmations
+ * and required fields (asked in ONE dialog the page draws: `dialog`), validation (every required field set), the
+ * permission (`canAct`, fail closed), the server's execution (the fields saved with `frappe.client.set_value`, then
+ * `execute_transition`; a failure of either stops the move and says why — success is never assumed), then the record and
+ * the lifecycle are read again (`onMoved`) and the toolbar and the rail show the same new state.
  */
 export interface SayrLifecycleController {
   doctype: string;
@@ -91,8 +105,13 @@ export interface SayrLifecycleController {
   moving: boolean;
   /** The last move's line (success or a non-refusal error). */
   note: { text: string; error: boolean } | null;
-  /** Run a transition by its key (after `beforeMove`, e.g. the form's mandatory check). */
+  /** Start a transition by its key: asks first when it needs a confirmation or fields (the `dialog`), else runs it (after
+   *  `beforeMove`, e.g. the form's mandatory check). */
   run: (id: string) => Promise<void>;
+  /** 0.12.0-record.5: the move's confirmation / required-fields dialog — render it once (the record page does). */
+  dialog: React.ReactNode;
+  /** 0.12.0-record.5: the action waiting in the dialog (null: none). */
+  prompting: SayrLifecycleAction | null;
 }
 
 export interface UseSayrLifecycleArgs {
@@ -116,10 +135,16 @@ export interface UseSayrLifecycleArgs {
   onMoved: () => Promise<void>;
   /** A refused transition: read the page again (the stale action goes). */
   onRefused: () => void;
+  /** 0.12.0-record.5: the record (required fields already set on it are not asked again) and its meta (the fields' controls). */
+  doc?: FrappeDoc;
+  bundle?: MetaBundle;
+  /** 0.12.0-record.5: ask before these moves too (the app's rule): `true` every move; a function per action (a string is
+   *  the question). The server's `requires_confirmation` asks either way. */
+  confirm?: boolean | ((action: SayrTransitionAction) => boolean | string);
 }
 
 /** The Sayr lifecycle's transition controller (see `SayrLifecycleController`). */
-export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct, deniedReason, beforeMove, onMoved, onRefused }: UseSayrLifecycleArgs): SayrLifecycleController {
+export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct, deniedReason, beforeMove, onMoved, onRefused, doc, bundle, confirm }: UseSayrLifecycleArgs): SayrLifecycleController {
   const { t, isRTL } = useLocale();
   const api = useFrappeApi();
   const messages = useFrappeMessages();
@@ -128,38 +153,103 @@ export function useSayrLifecycle({ doctype, name, data, pending, dirty, canAct, 
   const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
   const [moving, setMoving] = React.useState(false);
   const [note, setNote] = React.useState<{ text: string; error: boolean } | null>(null);
-  // a note about another record is not shown on this one
-  React.useEffect(() => { setNote(null); }, [doctype, name]);
+  const [prompt, setPrompt] = React.useState<{ id: string; values: Record<string, unknown>; errors: Record<string, string>; error: string | null } | null>(null);
+  // a note / a question about another record is not shown on this one
+  React.useEffect(() => { setNote(null); setPrompt(null); }, [doctype, name]);
   const lc = data?.lifecycle ?? null;
   const offered = !!lc && !pending && (canAct === true || (canAct === false && !!deniedReason));
   const blockedReason = dirty ? t("rpSaveFirst") : undefined;
+  const fieldLabel = (f: { field: string; label?: string | null }) => f.label || bundle?.meta.fields.find((x) => x.fieldname === f.field)?.label || f.field;
   const actions: SayrLifecycleAction[] = !offered ? [] : lc!.actions.map((a) => {
-    const reason = canAct === false ? deniedReason : blockedReason;
-    return { id: a.transition_key, label: (isRTL && a.action_ar) || a.action_en, to: a.to_state, disabledReason: reason, disabled: !!reason || moving };
+    const label = (isRTL && a.action_ar) || a.action_en;
+    const condition = a.blocked ? (a.condition ? `${t("rpMoveBlocked")} (${a.condition})` : t("rpMoveBlocked")) : undefined;
+    const reason = canAct === false ? deniedReason : blockedReason ?? condition;
+    const to = lc!.states.find((s) => s.state_key === a.to_state);
+    const toLabel = (isRTL && to?.name_ar) || to?.name_en || a.to_state;
+    const own = typeof confirm === "function" ? confirm(a) : confirm;
+    const question = a.requires_confirmation
+      ? ((isRTL && a.confirmation_ar) || a.confirmation_en || fmt(t("rpMoveConfirmBody"), String(doc?.name ?? name), toLabel))
+      : own ? (typeof own === "string" ? own : fmt(t("rpMoveConfirmBody"), String(doc?.name ?? name), toLabel)) : undefined;
+    // the fields still empty on the record (the server's list, re-checked against the record as loaded)
+    const required = (a.required_fields ?? []).filter((f) => !doc || isEmptyValue(doc[f.field])).map((f) => ({ field: f.field, label: fieldLabel(f) }));
+    return { id: a.transition_key, label, to: a.to_state, disabledReason: reason, disabled: !!reason || moving, confirm: question, requiredFields: required.length ? required : undefined };
   });
-  const run = async (id: string) => {
-    const action = actions.find((a) => a.id === id);
-    if (!action || action.disabled || moving) return;
-    if (beforeMove && !(await beforeMove())) return;
+  const execute = async (action: SayrLifecycleAction, values: Record<string, unknown>): Promise<boolean> => {
     setMoving(true);
     setNote(null);
     try {
-      await api.call(TRANSITION_METHOD, { doctype, name, transition_key: id });
+      // the required fields are saved first (the transition takes none); a refusal stops here, nothing moves
+      if (Object.keys(values).length) await api.call("frappe.client.set_value", { doctype, name, fieldname: values });
+      await api.call(TRANSITION_METHOD, { doctype, name, transition_key: action.id });
       const to = lc?.states.find((s) => s.state_key === action.to);
       await onMoved();
       setNote({ text: fmt(t("rpMoved"), (isRTL && to?.name_ar) || to?.name_en || action.label), error: false });
+      return true;
     } catch (e) {
       // §5.6 D/E: a refused transition opens the one refusal dialog and the page is read again, so the stale action goes;
-      // a 500 / network error stays the card's own line
+      // a 500 / network error stays the card's own line (and the dialog's, while it is open)
       if (isBlockingRefusalError(e)) {
         onRefused();
         if (messages.showError) messages.showError(e); else setNote({ text: (e as Error).message, error: true });
-      } else setNote({ text: safeErrorText(e, t("feErrServer"), rawOk), error: true });
+      } else {
+        const text = safeErrorText(e, t("feErrServer"), rawOk);
+        setNote({ text, error: true });
+        setPrompt((p) => (p ? { ...p, error: text } : p));
+        return false;
+      }
+      return true;
     } finally {
       setMoving(false);
     }
   };
-  return { doctype, name, data, pending, actions, blockedReason: offered ? blockedReason : undefined, moving, note, run };
+  const run = async (id: string) => {
+    const action = actions.find((a) => a.id === id);
+    if (!action || action.disabled || moving) return;
+    if (beforeMove && !(await beforeMove())) return;
+    if (action.confirm || action.requiredFields) {
+      setPrompt({ id, values: {}, errors: {}, error: null });
+      return;
+    }
+    await execute(action, {});
+  };
+  const prompting = prompt ? actions.find((a) => a.id === prompt.id) ?? null : null;
+  const submit = async () => {
+    if (!prompt || !prompting) return;
+    // validation: every required field set (a DS field per field, Desk's mandatory rule)
+    const errors: Record<string, string> = {};
+    for (const f of prompting.requiredFields ?? []) if (isEmptyValue(prompt.values[f.field])) errors[f.field] = fmt(t("rpMoveFieldRequired"), f.label);
+    if (Object.keys(errors).length) { setPrompt({ ...prompt, errors }); return; }
+    const values = Object.fromEntries((prompting.requiredFields ?? []).map((f) => [f.field, prompt.values[f.field]]));
+    if (await execute(prompting, values)) setPrompt(null);
+  };
+  const dialog = prompting && prompt ? (
+    <Dialog open onOpenChange={(open) => { if (!open && !moving) setPrompt(null); }}>
+      <DialogContent className="max-w-md" data-lifecycle-move-dialog={prompting.id}>
+        <DialogHeader>
+          <DialogTitle>{prompting.requiredFields ? fmt(t("rpMoveFieldsTitle"), prompting.label) : fmt(t("rpMoveConfirmTitle"), prompting.label)}</DialogTitle>
+          <DialogDescription>{prompting.confirm ?? fmt(t("rpMoveFieldsBody"), (isRTL && lc?.states.find((s) => s.state_key === prompting.to)?.name_ar) || lc?.states.find((s) => s.state_key === prompting.to)?.name_en || prompting.to)}</DialogDescription>
+        </DialogHeader>
+        {prompting.requiredFields ? (
+          <div className="space-y-3" data-lifecycle-move-fields="">
+            {prompting.requiredFields.map((f) => {
+              const df = { ...(bundle?.meta.fields.find((x) => x.fieldname === f.field) ?? { fieldname: f.field, fieldtype: "Data" }), label: f.label, reqd: 1, read_only: 0, hidden: 0 } as FrappeDocField;
+              return (
+                <FrappeField key={f.field} df={df} bundle={bundle} doc={doc ? { ...doc, ...prompt.values } : undefined} value={prompt.values[f.field] ?? null}
+                  error={prompt.errors[f.field]} id={`sf-move-${f.field}`}
+                  onChange={(v) => setPrompt((p) => (p ? { ...p, values: { ...p.values, [f.field]: v }, errors: { ...p.errors, [f.field]: "" } } : p))} />
+              );
+            })}
+          </div>
+        ) : null}
+        {prompt?.error ? <p role="alert" className="text-xs text-destructive">{prompt.error}</p> : null}
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={moving} onClick={() => setPrompt(null)}>{t("rpMoveCancel")}</Button>
+          <Button type="button" disabled={moving} onClick={() => void submit()} data-lifecycle-move-confirm="">{prompting.label || t("rpMoveConfirm")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ) : null;
+  return { doctype, name, data, pending, actions, blockedReason: offered ? blockedReason : undefined, moving, note, run, dialog, prompting };
 }
 
 /**
@@ -227,6 +317,7 @@ export function SayrLifecycleBody({ doctype, name, data, pending, doc, docinfo, 
           title={fmt(t("rpLifecycleOf"), typeLabel || doctype, lc.title || lc.lifecycle)}
           subtitle={fmt(t("rpCurrently"), title, stateLabel(current))} />
       ) : null}
+      {controller ? null : own.dialog}
       {ctl.note ? <p role={ctl.note.error ? "alert" : "status"} className={cn("text-xs", ctl.note.error ? "text-destructive" : "text-muted-foreground")}>{ctl.note.text}</p> : null}
     </>
   );

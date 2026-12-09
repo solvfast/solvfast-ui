@@ -863,8 +863,10 @@ describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
     const methods = lastTransport!.store.calls.map((c) => c.method).sort();
     // ea643c2 made five: getdoctype twice (the second was the workflow definition's own meta read), getdoc, get_docinfo
     // and record_page once each. 0.12.0-record.2: the definition reads the cached meta — one getdoctype, four requests.
+    // 0.12.0-record.5: the rail is the one section provider, drawn once getdoc answered (its docinfo seeds every leaf):
+    // the separate get_docinfo a leaf made while the record was still loading is gone — three requests.
     expect(methods).toEqual([
-      "frappe.desk.form.load.get_docinfo", "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
+      "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
       RECORD_PAGE_METHOD,
     ].sort());
   });
@@ -895,7 +897,8 @@ describe("RP.r4 — 0.12.0-record.4: toolbar Actions and unknown rights on SayrR
   };
   it("RP.r4.1 the toolbar has the lifecycle Actions (same transitions as the rail card)", async () => {
     const { container } = mountAs({ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] } as never);
-    const lc = await waitFor(() => container.querySelector("[data-rail-card='lifecycle']") as HTMLElement);
+    // record.5: the rail is drawn once the record is read (one section provider) — wait for the card itself
+    const lc = await waitFor(() => { const el = container.querySelector("[data-rail-card='lifecycle']") as HTMLElement | null; if (!el) throw new Error("no card yet"); return el; });
     const toolbar = container.querySelector("[data-record-toolbar]") as HTMLElement;
     const trigger = await waitFor(() => within(toolbar).getByRole("button", { name: /Actions/ }));
     fireEvent.keyDown(trigger, { key: "Enter" });

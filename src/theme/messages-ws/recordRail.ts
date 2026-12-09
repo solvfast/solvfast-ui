@@ -9,6 +9,10 @@ export const recordRailEn = {
   rrChange: "Change",
   rrClear: "Clear",
   rrArticles: "Articles",
+  rrMoveUp: "Move {0} up",
+  rrMoveDown: "Move {0} down",
+  rrReorderHint: "Drag a section, or use the arrows, to change the order.",
+  rrResetOrder: "Reset order",
 };
 export const recordRailAr: { [K in keyof typeof recordRailEn]: string } = {
   rrCustomize: "تخصيص الأقسام",
@@ -19,4 +23,8 @@ export const recordRailAr: { [K in keyof typeof recordRailEn]: string } = {
   rrChange: "تغيير",
   rrClear: "مسح",
   rrArticles: "المقالات",
+  rrMoveUp: "نقل {0} لأعلى",
+  rrMoveDown: "نقل {0} لأسفل",
+  rrReorderHint: "اسحب القسم أو استخدم الأسهم لتغيير الترتيب.",
+  rrResetOrder: "استعادة الترتيب",
 };

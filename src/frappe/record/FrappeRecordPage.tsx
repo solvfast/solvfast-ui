@@ -21,7 +21,7 @@ import * as React from "react";
 import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
-import { RecordRail, RecordRailCustomizeDialog, recordRailStorageName, useRecordRailHidden, type RecordRailSectionDef } from "../../record/RecordRail";
+import { recordRailStorageName, type RecordRailLook, type RecordRailSectionDef } from "../../record/RecordRail";
 import { initials } from "../../record/format";
 import { Badge } from "../../primitives/badge";
 import { Skeleton } from "../../primitives/skeleton";
@@ -144,7 +144,7 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   sections?: FrappeRecordSectionsOptions;
   /** The app's own rail sections (shorthand for `sections.extra`): after the built-ins, hidden like them; an id of a
    *  built-in replaces it in its place. */
-  extraSections?: ReadonlyArray<RecordRailSectionDef & { after?: string }>;
+  extraSections?: ReadonlyArray<RecordRailSectionDef & { after?: string | readonly string[] }>;
   /** "Customize sections" (default true): which rail sections show, kept per DocType. 0.12.0-record.4: offered as the
    *  record ⋯ menu's "Customize sections" entry (desktop, tablet and phone), opening the same checklist in a dialog;
    *  `false`: not offered. */
@@ -205,27 +205,25 @@ export interface FrappeRecordPageProps extends Omit<FrappeFormProps,
   headerImage?: boolean;
 }
 
-/** @internal What SayrRecordPage adds on top (not part of the public props). */
+/** @internal What SayrRecordPage adds on top (not part of the public props): configuration only — the frame draws
+ *  everything (0.12.0-record.5: no rail, toolbar or customization of the binding's own). */
 export interface FrappeRecordFrameInternals {
   /** Remount the form (after a change made outside it, e.g. a Sayr transition). */
   formKey?: React.Key;
   /** Form services for the form (memoized by the caller). */
   formServices?: Partial<FormServices>;
-  /** The rail, drawn instead of the Frappe sections' rail (null: no rail). */
-  railOverride?: React.ReactNode;
   /** The page root's attributes. */
   rootProps?: RecordPageProps["rootProps"];
   /** The form's own className (FrappeForm `className`). */
   formClassName?: string;
-  /** Desk's "See on Website" in the header on desktop (default true; SayrRecordPage draws its own, opt-in via railExtras). */
+  /** Desk's "See on Website" in the header on desktop (default true). */
   headerWebLink?: boolean;
-  /** 0.12.0-record.4: the binding's lifecycle Actions for the toolbar (SayrRecordPage's controller). With it the Frappe
-   *  Workflow's own Actions are not drawn (one Actions button). */
-  toolbarActions?: React.ReactNode;
-  /** 0.12.0-record.4: the binding's rail customization (SayrRecordPage's own rail): the ⋯ entry and its dialog. */
-  railCustomize?: { options: { id: string; label: React.ReactNode }[]; hidden: ReadonlySet<string>; setHidden: (hidden: Iterable<string>) => void } | null;
-  /** 0.12.0-record.4: the Sayr lifecycle supersedes a Frappe Workflow on this record (no Frappe workflow Actions). */
-  lifecycleSupersedes?: boolean;
+  /** 0.12.0-record.5: header card values that replace the defaults (SayrRecordPage: the lifecycle's state as `status`). */
+  headerOverrides?: Partial<RecordHeaderCardProps>;
+  /** 0.12.0-record.5: the rail's card look (SayrRecordPage `railStyle`). */
+  railLook?: RecordRailLook;
+  /** 0.12.0-record.5: the page frame's padding (RecordPage `padding`). */
+  padding?: boolean;
 }
 
 /** D9: the record's comment box from the user's rights (`permitted` / `known`) and the deniedControls policy.
@@ -251,7 +249,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     sections: sectionOpts, extraSections, customize = true, customizeButton = false, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     activityTab = true, activityProps, requireKnownRoles = true,
-    formKey, formServices, railOverride, rootProps, formClassName, headerWebLink = true, toolbarActions, railCustomize, lifecycleSupersedes, ...form
+    formKey, formServices, rootProps, formClassName, headerWebLink = true, headerOverrides, railLook, padding, ...form
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -348,50 +346,34 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     } : {}),
   };
 
-  // the rail
-  const { sections, footer, lifecycle, lifecyclePending } = useFrappeRecordSections({
+  // the rail: ONE section provider (Frappe's leaves; Sayr's cards when the site / the binding has them)
+  const { sections, footer, lifecycle, lifecyclePending, before } = useFrappeRecordSections({
     doctype, name: name ?? "", doc, docinfo, bundle: meta.data, permissions, onChanged: () => notify?.(t("formSaved")),
     // a lifecycle move checks the form's mandatory fields first (as a Frappe Workflow action does)
     beforeLifecycleMove: () => (ctrlRef.current ? ctrlRef.current.checkMandatory() : true),
     ...sectionOpts,
     extra: [...(sectionOpts?.extra ?? []), ...(extraSections ?? [])],
-    // a binding that draws its own rail (SayrRecordPage) reads nothing for this one
-    ...(railOverride !== undefined ? { tasks: false, sla: false, playbook: false, lifecycle: false } : {}),
     dirty,
   });
   // 0.12.0-record.4: the ⋯ menu can host "Customize sections" only when it is the built-in one (omitted / true / options);
   // with `menu={false}` or the app's own node the standalone button stays (customization never becomes unreachable)
   const menuIsOptions = form.menu === undefined || form.menu === true || (typeof form.menu === "object" && form.menu !== null && !React.isValidElement(form.menu) && !(Symbol.iterator in (form.menu as object)));
-  const railKey = railStorageKey ?? recordRailStorageName(doctype);
-  const rail = useRecordRailHidden(railKey);
-  const railNode = railOverride !== undefined ? railOverride : sections.length ? (
-    <RecordRail sections={sections} hidden={rail.hidden} onHiddenChange={rail.setHidden} customize={customize && (customizeButton || !menuIsOptions)}
-      customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} footer={footer} ariaLabel={t("rpVisibleSections")}
-      className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start" />
-  ) : null;
-
-  // 0.12.0-record.4: "Customize sections" in the record ⋯ menu (every width) — the same checklist and storage as the
-  // rail's button, in a dialog drawn by the page (on phones the rail sits in the closed Details sheet)
+  // 0.12.0-record.4 / record.5: "Customize sections" in the record ⋯ menu (every width) opens the page's dialog (show /
+  // hide and order — RecordPage keeps the one customization state with the rail)
   const [customizeOpen, setCustomizeOpen] = React.useState(false);
-  const custom = railCustomize !== undefined ? railCustomize
-    : railOverride === undefined && sections.some((x) => !x.pinned)
-      ? { options: sections.filter((x) => !x.pinned).map((x) => ({ id: x.id, label: x.label })), hidden: rail.hidden, setHidden: rail.setHidden }
-      : null;
-  const customizeOffered = customize && !!custom && custom.options.length > 0 && !creating;
-  const customizeDialog = customizeOffered && custom ? (
-    <RecordRailCustomizeDialog open={customizeOpen} onOpenChange={setCustomizeOpen} options={custom.options}
-      visible={new Set(custom.options.map((o) => o.id).filter((id) => !custom.hidden.has(id)))}
-      onToggle={(id) => { const next = new Set(custom.hidden); if (next.has(id)) next.delete(id); else next.add(id); custom.setHidden(next); }}
-      labels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} />
-  ) : null;
+  const customizeOffered = customize && sections.some((x) => !x.pinned) && !creating;
+  const customizeLabels = { trigger: t("rpCustomize"), heading: t("rpVisibleSections") };
+  const rail = sections.length ? {
+    sections, footer, before, storageKey: railStorageKey ?? recordRailStorageName(doctype), customize,
+    customizeButton: customizeButton || !menuIsOptions, customizeLabels, ariaLabel: t("rpVisibleSections"), look: railLook,
+  } : undefined;
   const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };
   const menuOpts = (form.menu === undefined || form.menu === true ? {} : form.menu) as FrappeFormMenuOptions;
   const menuProp: FrappeFormProps["menu"] = customizeOffered && menuIsOptions ? { ...menuOpts, extra: [...(menuOpts.extra ?? []), customizeItem] } : form.menu;
   // 0.12.0-record.4: the Sayr lifecycle's Actions in the toolbar (the same controller as the rail card); with them the
-  // Frappe Workflow's own Actions step aside (one Actions button)
-  const lifecycleActions = toolbarActions ?? (lifecycle ? <SayrLifecycleToolbarActions controller={lifecycle} /> : null);
-  // while Sayr's answer is pending the Frappe Workflow's Actions wait too (they would show, then vanish)
-  const supersedes = !!lifecycleSupersedes || !!lifecycle || lifecyclePending;
+  // Frappe Workflow's own Actions step aside (one Actions button); while Sayr's answer is pending they wait too
+  const lifecycleActions = lifecycle ? <SayrLifecycleToolbarActions controller={lifecycle} /> : null;
+  const supersedes = !!lifecycle || lifecyclePending;
   const toolbarExtra = lifecycleActions || form.toolbarExtra ? <>{lifecycleActions}{form.toolbarExtra}</> : undefined;
 
   const ownFilter = form.fieldFilter;
@@ -410,7 +392,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
     const cardProps: RecordHeaderCardProps = {
-      ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), nameAction: ctx.editAction,
+      ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), ...headerOverrides, nameAction: ctx.editAction,
       // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status;
       // 0.12.0-record.2: Desk's "See on Website" (the form's title block is not drawn in a record frame; on phones the
       // form's ⋯ menu has it)
@@ -458,9 +440,12 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   return (
     <RecordPage
       back={onBack ? { label: backLabel ?? t("rpBack"), onClick: () => leave.requestLeave(onBack) } : undefined}
-      between={<><UnsavedChangesDialog {...leave.dialogProps} />{customizeDialog}</>}
+      between={<><UnsavedChangesDialog {...leave.dialogProps} />{lifecycle?.dialog}</>}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
-      aside={railNode ?? undefined}
+      rail={rail}
+      customizeOpen={customizeOffered ? customizeOpen : false}
+      onCustomizeOpenChange={setCustomizeOpen}
+      padding={padding}
       surface={surface}
       phoneAside={phoneAside}
       asideLabel={asideLabel}

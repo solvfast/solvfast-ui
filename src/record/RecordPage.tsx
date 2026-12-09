@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useIsPhone } from "../theme/breakpoints";
 import { useShellOwnBack } from "../primitives/shell-back";
+import { RecordRail, RecordRailCustomizeDialog, applyRecordRailOrder, useRecordRailPreferences, type RecordRailLook, type RecordRailPreferences, type RecordRailSectionDef } from "./RecordRail";
 
 /**
  * RecordPage — a record's details page as a layout: the toolbar (Back on the start side; Save, Actions and ⋯ on the
@@ -59,6 +60,65 @@ export interface RecordPageProps {
   onAsideOpenChange?: (open: boolean) => void;
   /** 0.12.0: attributes for the page's root element (e.g. `{ "data-my-page": "" }`); `className` stays the prop above. */
   rootProps?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | number | boolean | undefined>;
+  /** 0.12.0-record.5: the page's own padding — the ONE place a record page (and its loading / error / 403 / empty states,
+   *  drawn inside it) is padded: 12 px on phones, 16 px, 24 px from 768 px; centred, at most 1600 px wide. Default true;
+   *  `false`: flush (a host that pads its content itself). */
+  padding?: boolean;
+  /** 0.12.0-record.5: the canonical rail, drawn by the page — `RecordRail` over these sections, with ONE customization
+   *  controller (which sections show, their order; saved per `storageKey`) shared by the rail and the ⋯ "Customize
+   *  sections" dialog the page draws (`customizeOpen`). Instead of `aside` (which stays for a rail of the host's own). */
+  rail?: RecordPageRail;
+  /** 0.12.0-record.5: the "Customize sections" dialog (controlled; e.g. opened from the record's ⋯ menu). */
+  customizeOpen?: boolean;
+  onCustomizeOpenChange?: (open: boolean) => void;
+}
+
+/** 0.12.0-record.5: the record page's rail, drawn by `RecordPage` (see `RecordPageProps.rail`). */
+export interface RecordPageRail {
+  sections: RecordRailSectionDef[];
+  footer?: React.ReactNode;
+  /** Between the Customize button and the sections (e.g. a load error line). */
+  before?: React.ReactNode;
+  after?: React.ReactNode;
+  /** The FULL localStorage name of the hidden list (e.g. `recordRailStorageName("Deal")`); the order is kept beside it. */
+  storageKey?: string;
+  /** The customization state, when the host keeps it (default: kept by the page under `storageKey`). */
+  preferences?: RecordRailPreferences;
+  /** Offer "Customize sections" (default true): as the page's dialog (`customizeOpen`); with `customizeButton` also the
+   *  standalone button above the cards. */
+  customize?: boolean;
+  customizeButton?: boolean;
+  /** The dialog's / button's words (default the rail's). */
+  customizeLabels?: { trigger?: string; heading?: string };
+  ariaLabel?: string;
+  className?: string;
+  look?: RecordRailLook;
+}
+
+/** 0.12.0-record.5: the Customize options of a rail (its non-pinned sections, in the viewer's order). */
+export function recordRailCustomizeOptions(sections: readonly RecordRailSectionDef[], order: readonly string[] | undefined) {
+  const own = sections.filter((s) => !s.pinned);
+  return applyRecordRailOrder(own.map((s) => s.id), order).map((id) => ({ id, label: own.find((s) => s.id === id)!.label }));
+}
+
+/** @internal the rail a `RecordPage` draws from its `rail` prop, and its Customize dialog. */
+function usePageRail(rail: RecordPageRail | undefined, open: boolean, setOpen: (open: boolean) => void) {
+  const own = useRecordRailPreferences(rail?.preferences ? undefined : rail?.storageKey);
+  if (!rail) return { node: null as React.ReactNode, dialog: null as React.ReactNode };
+  const prefs = rail.preferences ?? own;
+  const customize = rail.customize !== false;
+  const options = recordRailCustomizeOptions(rail.sections, prefs.order);
+  const node = rail.sections.length ? (
+    <RecordRail sections={rail.sections} hidden={prefs.hidden} onHiddenChange={prefs.setHidden} order={prefs.order} onOrderChange={prefs.setOrder}
+      customize={customize && !!rail.customizeButton} customizeLabels={rail.customizeLabels} footer={rail.footer} before={rail.before} after={rail.after}
+      ariaLabel={rail.ariaLabel} look={rail.look} className={rail.className ?? "space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start"} />
+  ) : null;
+  const dialog = customize && options.length ? (
+    <RecordRailCustomizeDialog open={open} onOpenChange={setOpen} options={options}
+      visible={new Set(options.map((o) => o.id).filter((id) => !prefs.hidden.has(id)))} onToggle={prefs.toggle}
+      onReorder={prefs.setOrder} labels={rail.customizeLabels} />
+  ) : null;
+  return { node, dialog };
 }
 
 /** 0.11.0-rc.4 (R3): the phone "Details" button that opens a record's rail in a bottom sheet. */
@@ -124,8 +184,13 @@ export function useRecordAsideHost(content: React.ReactNode, inSheet: boolean) {
   };
 }
 
-export function RecordPage({ back, banner, actions, header, between, aside, children, className, surface = "glass", phoneAside = "sheet", asideLabel, tabs, asideOpen: asideOpenProp, onAsideOpenChange, rootProps }: RecordPageProps) {
+export function RecordPage({ back, banner, actions, header, between, aside: asideProp, children, className, surface = "glass", phoneAside = "sheet", asideLabel, tabs, asideOpen: asideOpenProp, onAsideOpenChange, rootProps, padding = true, rail, customizeOpen: customizeOpenProp, onCustomizeOpenChange }: RecordPageProps) {
   const phone = useIsPhone();
+  const [ownCustomizeOpen, setOwnCustomizeOpen] = React.useState(false);
+  const customizeOpen = customizeOpenProp ?? ownCustomizeOpen;
+  const setCustomizeOpen = (open: boolean) => { setOwnCustomizeOpen(open); onCustomizeOpenChange?.(open); };
+  const pageRail = usePageRail(rail, customizeOpen, setCustomizeOpen);
+  const aside = rail ? pageRail.node ?? undefined : asideProp;
   const [ownAsideOpen, setOwnAsideOpen] = React.useState(false);
   const asideOpen = asideOpenProp ?? ownAsideOpen;
   const setAsideOpen = (open: boolean) => { setOwnAsideOpen(open); onAsideOpenChange?.(open); };
@@ -138,12 +203,15 @@ export function RecordPage({ back, banner, actions, header, between, aside, chil
   // kept; a shell that reads `ShellOwnBackContext` (AppShell) leaves its own phone Back out while this page has one.
   useShellOwnBack(!!back);
   return (
-    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto", className)} data-record-page
-      data-record-back={back ? "" : undefined}>
+    // 0.12.0-record.5 (7.6): the page's padding is decided here only (`padding`); the loading / error / 403 / empty states
+    // a binding draws inside the page take it from here (they add none of their own)
+    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", padding ? (phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto") : "p-0", className)} data-record-page
+      data-record-padding={padding ? undefined : "none"} data-record-back={back ? "" : undefined}>
       {banner}
       <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
         details={asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={asideLabel} /> : null} />
       {between}
+      {pageRail.dialog}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         <div className="lg:col-span-3 min-w-0 space-y-5">
           {header}
