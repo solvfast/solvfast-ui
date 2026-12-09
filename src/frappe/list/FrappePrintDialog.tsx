@@ -20,8 +20,7 @@ import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { saveFile } from "./export";
-import { PrintPreviewFrame } from "../../record/PrintPreviewFrame";
-import { PRINT_PREVIEW_METHOD, parsePrintPreview } from "../record/formPrint";
+import { FrappePrintPreview } from "../record/FrappePrintPreview";
 import {
   BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, useLetterheads,
   pdfOptions, printFormatOptions, type PrintSettingsInput, type PrintTaskSubscriber,
@@ -84,18 +83,9 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
     onOpenChange(o);
   };
 
-  // record.3: the server's rendering of the first document, refreshed when the format or letter head changes
-  const [shown, setShown] = React.useState<{ loading: boolean; html: string | null; style: string; error?: unknown }>({ loading: false, html: null, style: "" });
+  // record.3: the server's rendering of the first document, refreshed when the format or letter head changes —
+  // 0.12.0-record.5 (dedup #10): through the one FrappePrintPreview (by name, this dialog's client, no Retry)
   const first = names[0];
-  React.useEffect(() => {
-    if (!open || !preview || !first) return;
-    let live = true;
-    setShown((x) => ({ ...x, loading: true, error: undefined }));
-    Promise.resolve().then(() => api.call(PRINT_PREVIEW_METHOD, { doc: doctype, name: first, print_format: value.format, no_letterhead: value.letterhead === NO_LETTERHEAD ? 1 : 0, letterhead: value.letterhead, settings: "{}" }))
-      .then((res) => { if (live) setShown({ loading: false, ...parsePrintPreview((res ?? {}) as { message?: unknown }) }); })
-      .catch((e: unknown) => { if (live) setShown({ loading: false, html: null, style: "", error: e }); });
-    return () => { live = false; };
-  }, [open, preview, first, doctype, value.format, value.letterhead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (v: PrintDocumentsValue) => {
     setError(null);
@@ -147,8 +137,8 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
       background={{ forced }} busy={busy} status={status}
       preview={preview && first ? (
         <div className="space-y-1">
-          <PrintPreviewFrame title={`${doctype} ${first}`} html={shown.html} style={shown.style} loading={shown.loading} height="60vh"
-            error={shown.error ? <FrappeErrorState error={shown.error} compact /> : undefined} />
+          <FrappePrintPreview api={api} doctype={doctype} name={first} format={value.format} letterhead={value.letterhead}
+            title={`${doctype} ${first}`} retry={false} height="60vh" />
           {names.length > 1 && <p className="text-xs text-muted-foreground">{first} · 1 / {names.length}</p>}
         </div>
       ) : undefined}
