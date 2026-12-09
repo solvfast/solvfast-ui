@@ -405,8 +405,12 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const headerFn = (ctx: FrappeFormHeaderContext) => {
     // the title follows the form's live document (a new one too); the status is the saved copy's
     const live = ctx.doc ?? doc;
+    // 0.12.0-record.5 (D): the form holds ANOTHER document than the page's (an amendment of a cancelled one, saved as
+    // <name>-1): its status is that document's own — a local copy has none yet ("Not saved"), a saved one its own
+    // docstatus — never the cancelled original's
+    const savedCopy = !live || !doc || live.name === doc.name ? doc : live.__islocal ? undefined : live;
     const cardProps: RecordHeaderCardProps = {
-      ...buildHeader({ ...headerOpts, doc: live, savedDoc: doc }, t, services.translate), ...headerOverrides, nameAction: ctx.editAction,
+      ...buildHeader({ ...headerOpts, doc: live, savedDoc: savedCopy }, t, services.translate), ...headerOverrides, nameAction: ctx.editAction,
       // on phones the toolbar row keeps Save / the actions in view: "Not saved" is said here, after the status;
       // 0.12.0-record.2: Desk's "See on Website" (the form's title block is not drawn in a record frame; on phones the
       // form's ⋯ menu has it)

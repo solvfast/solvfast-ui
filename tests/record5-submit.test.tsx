@@ -7,7 +7,6 @@
  * R5.lc), which never appear here.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
@@ -42,7 +41,7 @@ const META = (submittable: boolean): DocTypeMeta => ({
     { fieldname: "subject", fieldtype: "Data", label: "Subject" },
     { fieldname: "amount", fieldtype: "Currency", label: "Amount" },
     // Frappe adds it to every submittable DocType (the amendment's link to the cancelled original)
-    ...(submittable ? [{ fieldname: "amended_from", fieldtype: "Link", label: "Amended From", options: "Expense Claim", read_only: 1, no_copy: 1 }] : []),
+    ...(submittable ? [{ fieldname: "amended_from", fieldtype: "Link", label: "Amended From", options: "Expense Claim", read_only: 1 as const, no_copy: 1 as const }] : []),
   ],
 });
 const DOC = (docstatus = 0) => ({ doctype: "Expense Claim", name: "EC-1", owner: "omar@x.test", creation: T, modified: T, modified_by: "Administrator", docstatus, subject: "Taxi", amount: 40 } as FrappeDoc);
@@ -152,6 +151,8 @@ for (const [label, width] of [["desktop", 1280], ["phone", 390]] as const) {
       expect(s.stored("EC-1-1")!.amended_from).toBe("EC-1");
       expect(Number(s.stored()!.docstatus)).toBe(2);
       // the page now shows the amendment, a draft: Submit offered again
+      expect(within(header()).getByText("#EC-1-1")).toBeTruthy();
+      expect(within(header()).queryByText("Cancelled")).toBeNull();
       await waitFor(() => expect(within(header()).getByText("Draft")).toBeTruthy());
       await waitFor(async () => { await readMenu(); expect(offered()).toContain("Submit"); });
     }, 30_000);
