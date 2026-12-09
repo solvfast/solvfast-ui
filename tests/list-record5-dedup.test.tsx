@@ -159,7 +159,7 @@ describe("record.5 dedup — the Frappe saved-filters store's browser copy and t
   });
 });
 
-describe("record.5 dedup — FrappePrintDialog's preview (characterization; FrappePrintPreview cannot replace it without an export change)", () => {
+describe("record.5 dedup — FrappePrintDialog's preview (characterization; now served by FrappePrintPreview's by-name mode)", () => {
   it("asks get_html_and_style for the FIRST name by doctype + name (the server loads the stored document), titles the frame '<DocType> <name>', no Retry", async () => {
     const { FrappePrintDialog } = await import("../src/frappe/list/FrappePrintDialog");
     const t = site(false);
