@@ -264,5 +264,40 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       for (const label of [undefined, "Back to list"]) expect(wrap(<BackButton onClick={() => {}} label={label} />)).toBe(wrap(<OldPrim label={label} />));
     }
   });
+
+  it("R5.dd.17 upload / Library: one path for the sidebar's Attachments and the Attach field — the same requests, each with its own folder", async () => {
+    const m = await import("../src/frappe/record/useFormSidebarActions");
+    const { ATTACHMENTS_FOLDER, UPLOAD_FILE_METHOD, FILE_SEARCH_METHOD } = await import("../src/frappe/record/attachments");
+    const { ATTACH_FIELD_FOLDER, MAX_FILE_SIZE_METHOD } = await import("../src/frappe/form/FrappeAttachField");
+    const sent: unknown[] = [];
+    const api = {
+      call: async (method: string, args: Record<string, unknown>) => { sent.push([method, args]);
+        return { message: method === FILE_SEARCH_METHOD ? [{ name: "F1", file_name: "", file_url: "/files/a.png" }, { name: "F2", file_name: "b.pdf", file_url: "/files/b.pdf" }] : method === MAX_FILE_SIZE_METHOD ? 1024 : { name: "F9", file_url: "/files/x" } }; },
+      uploadFile: async (_f: Blob, filename: string, o: Record<string, unknown>) => { sent.push(["uploadFile", filename, o]); return { name: "F9", file_url: "/files/x" }; },
+    } as never;
+    const file = new Blob(["x"]);
+    const sidebar = { target: { doctype: "Note", docname: "N-1" }, folder: ATTACHMENTS_FOLDER };
+    const field = { target: { doctype: "Note", docname: "N-1", fieldname: "image" }, folder: ATTACH_FIELD_FOLDER };
+    await m.uploadAttachmentFile(api, file, "a.png", { ...sidebar, isPrivate: true, optimize: true });
+    await m.uploadAttachmentFile(api, file, "a.png", { target: field.target, isPrivate: false });
+    await m.attachExistingFile(api, "F2", sidebar);
+    await m.attachExistingFile(api, "F2", field);
+    await m.attachFileLink(api, "https://x.test/a", sidebar);
+    await m.attachFileLink(api, "https://x.test/a", { folder: ATTACH_FIELD_FOLDER });
+    expect(await m.librarySearch(api)("a")).toEqual([{ id: "F1", fileName: "/files/a.png", fileUrl: "/files/a.png" }, { id: "F2", fileName: "b.pdf", fileUrl: "/files/b.pdf" }]);
+    expect(await m.librarySearch(api)("  ")).toEqual([]);
+    expect(await m.fetchMaxFileSize(api)).toBe(1024);
+    // frozen: the former requests (useFormSidebarActions.ts:48-58, FrappeAttachField.tsx:126-131, :137)
+    expect(sent).toEqual([
+      ["uploadFile", "a.png", { doctype: "Note", docname: "N-1", isPrivate: true, folder: "Home/Attachments", optimize: true }],
+      ["uploadFile", "a.png", { doctype: "Note", docname: "N-1", fieldname: "image", isPrivate: false }], // the field: no folder
+      [UPLOAD_FILE_METHOD, { library_file_name: "F2", folder: "Home/Attachments", doctype: "Note", docname: "N-1" }],
+      [UPLOAD_FILE_METHOD, { library_file_name: "F2", folder: "Home", doctype: "Note", docname: "N-1", fieldname: "image" }],
+      [UPLOAD_FILE_METHOD, { file_url: "https://x.test/a", is_private: 0, folder: "Home/Attachments", doctype: "Note", docname: "N-1" }],
+      [UPLOAD_FILE_METHOD, { file_url: "https://x.test/a", is_private: 0, folder: "Home" }], // a field outside a document
+      [FILE_SEARCH_METHOD, { text: "a" }],
+      [MAX_FILE_SIZE_METHOD, {}],
+    ]);
+  });
 });
 

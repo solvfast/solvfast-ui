@@ -31,12 +31,12 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { useFrappeApi } from "../FrappeProvider";
 import { frappeKeys, type AttachmentInfo, type DocInfo, type FrappeDoc, type FrappeDocField, type MetaBundle } from "../contract";
 import { applyDocInfoChange } from "../services/cache";
-import { REMOVE_ATTACH_METHOD, UPLOAD_FILE_METHOD } from "../record/attachments";
-import { searchFiles } from "../record/useFormSidebarActions";
+import { REMOVE_ATTACH_METHOD } from "../record/attachments";
+import { attachExistingFile, attachFileLink, fetchMaxFileSize, librarySearch, uploadAttachmentFile } from "../record/useFormSidebarActions";
 import { attachSaveAction, useAttachHost } from "./attachHost";
 
 /** core/api/file.py:86-91 — System Settings `max_file_size` (MB) × 1 MiB, else site config, else 25 MiB. */
-export const MAX_FILE_SIZE_METHOD = "frappe.core.api.file.get_max_file_size";
+export { MAX_FILE_SIZE_METHOD } from "../record/useFormSidebarActions";
 /** FileUploader.vue:270-272 — the uploader's default folder (the attach controls pass none). */
 export const ATTACH_FIELD_FOLDER = "Home";
 
@@ -119,22 +119,21 @@ export function useFrappeAttach(o: UseFrappeAttachOptions) {
     latest.current.onUploaded(url, doc!);
     return doc!;
   };
-  const fileDoc = (r: { message?: unknown }) => (r.message ?? undefined) as FrappeDoc | undefined;
-  const json = target ? { doctype: target.doctype, docname: target.docname, fieldname: target.fieldname } : {};
+  const where = { target: target ? { doctype: target.doctype, docname: target.docname, fieldname: target.fieldname } : undefined, folder: ATTACH_FIELD_FOLDER };
 
   const uploadLocal = async (file: File, isPrivate: boolean, optimize = false) => {
     // FileUploader.vue:693-695: `optimize` only when the row's switch is on
-    const doc = await api.uploadFile(file, file.name, { ...(target ?? {}), isPrivate, ...(optimize ? { optimize: true } : {}) });
+    const doc = await uploadAttachmentFile(api, file, file.name, { target, isPrivate, optimize });
     setLast({ file, isPrivate, optimize });
     return done(doc);
   };
-  const attachExisting = async (f: LibraryFile) => done(fileDoc(await api.call(UPLOAD_FILE_METHOD, { library_file_name: f.id, folder: ATTACH_FIELD_FOLDER, ...json })));
-  const attachLink = async (url: string) => done(fileDoc(await api.call(UPLOAD_FILE_METHOD, { file_url: url, is_private: 0, folder: ATTACH_FIELD_FOLDER, ...json })));
+  const attachExisting = async (f: LibraryFile) => done(await attachExistingFile(api, f.id, where));
+  const attachLink = async (url: string) => done(await attachFileLink(api, url, where));
 
   const openUploader = () => {
     setFailure(null);
     setOpen(true);
-    void api.call(MAX_FILE_SIZE_METHOD, {}).then((r) => { const n = Number(r.message); setMaxSize(n > 0 ? n : undefined); }, () => { /* no limit known: the server decides */ });
+    void fetchMaxFileSize(api).then(setMaxSize, () => { /* no limit known: the server decides */ });
   };
 
   const reload = last ? async () => {
@@ -165,7 +164,7 @@ export function useFrappeAttach(o: UseFrappeAttachOptions) {
     <AttachDialog open={open} onOpenChange={setOpen} maxFiles={1} accept={opts.accept} maxSize={maxSize != null ? maxSize - 1 : undefined}
       defaultPrivate={opts.defaultPrivate} allowOptimize
       onUpload={(file, isPrivate, u) => uploadLocal(file, isPrivate, u.optimize)}
-      searchLibrary={async (text) => (await searchFiles(api, text)).map((f) => ({ id: f.name, fileName: f.file_name || f.file_url, fileUrl: f.file_url }))}
+      searchLibrary={librarySearch(api)}
       onAttachExisting={attachExisting}
       onAttachLink={attachLink} />
   );
