@@ -49,6 +49,43 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **Internal:** `useRecordPermissions`, the fail-closed record rights, is shared by the rail, the sidebar adapters and the comment right.
 - Ledger: `docs/final/ledger-sidebar.tsv`. Evidence: `docs/final/evidence/sidebar/`.
 
+### List (internal dedup; the approved List View is unchanged)
+
+- **One Frappe Check reading** for the list's print helpers and the form menu: `list/print.ts` uses `formMenu.ts`'s
+  `on()` (dedup "Checkbox-ish option helper on() x2"). Characterized in `tests/final-list-dedup.test.tsx`.
+- **`frappeKeys.listMeta(doctype)` / `frappeKeys.listSettings(doctype)`** (additive): the list's getdoctype bundle and
+  List View Settings entries, with the SAME key values as before (`["sf-frappe","list-meta",dt]`,
+  `["sf-frappe","list-settings",dt]`); `useFrappeList`, `FrappeListSettingsDialog` and `like.ts` stop building keys by
+  hand (dedup "getMeta key builders / ad-hoc query keys").
+- **`loadDocTypeBundle` splits a getdoctype answer with `toMetaBundle`** (dedup "getdoctype meta loaded under two cache
+  keys"); the list keeps its user_settings, `cached_timestamp` revalidation and the DocType's own `__messages`, so its
+  labels and meta-cache payload are unchanged. Seeding the record's meta-bundle entry from a list load is NOT done (it
+  would change the frozen Record Page's request count and first paint).
+- **The list's YYYY-MM-DD strings are `lib/datetime` `toDateValue`** (calendar model, filter timespans; dedup "Local
+  date / datetime string helpers", list half; same output).
+- Verified already done in record.5 (no change): the print dialog's preview (FrappePrintPreview by name), the letterhead
+  loader, the draft / cancelled print rule, the like toggle, the Image / Report selection wiring, the List View Settings
+  query and the browser saved filters (docs/final/ledger-list.tsv).
+
+### Showcase
+
+- **No separate legacy Frappe sidebar entry.** The former `#frappe-form-sidebar` page (the Desk sidebar on its own) and
+  its `#p36b-social` part are interactive parts of the Desk-style form (`#desk-form`); the old addresses redirect there
+  (doc/compat.json). The canonical rail is the Record Page's (`#ref-record`).
+- **One copy of each Showcase helper**: RequestLog (5 → 1), Pane (2 → 1), LiveField (2 → 1), Out (3 → 1), the field-type
+  completeness badge map (2 → 1); the bulk and Image-view scenarios share one Demo Invoice site.
+- **docs/final/showcase-map.tsv**: every former address (record.5's 191 rows + 8 record.5 addresses) → where it lands,
+  whether it is interactive, and the test. `e2e/deeplinks.mjs` now also fails an address that logs a page error or a
+  console error.
+- **Showcase timeout, root cause fixed.** A fresh `#address` keeps its section in view while the content above loads
+  (up to 3.5 s); it used to stop only on wheel / touch / key, so a click inside that window (tick rows, open Actions)
+  was followed by a re-scroll to the anchor and an open menu was scrolled away from under the pointer — the smoke's
+  dark-ar "mixed records — bulk Delete" 30 s click timeout under load (2 of 3 runs). A pointerdown now ends it too
+  (`SHOWCASE.final.pin.1`). No timeout raised for it.
+- **Tests: Testing Library's async wait is 5 s** (`tests/setup/async-timeout.ts`). The 1 s default was below what the
+  FrappeViews demos measure to first rows under a loaded machine (0.74–1.0 s of CPU, no simulated latency; 29 files
+  already set 3–8 s by hand); no assertion changed.
+
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
 ### Visual (styles, shell)

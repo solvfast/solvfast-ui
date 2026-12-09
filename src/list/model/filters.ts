@@ -4,6 +4,7 @@
  */
 import type { Language, Messages } from "../../theme/messages";
 import { loc } from "../../lib/localized";
+import { toDateValue } from "../../lib/datetime";
 
 export type FieldType = "text" | "select" | "number" | "date" | "boolean" | "link";
 export type Operator =
@@ -139,9 +140,9 @@ export const TIMESPAN_LABEL: Record<Timespan, keyof Messages> = {
   "next quarter": "tsNextQuarter", "next 6 months": "tsNext6Months", "next year": "tsNextYear",
 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 /** A local date as YYYY-MM-DD. */
-export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** 0.12.0 final (dedup "Local date / datetime string helpers"): lib/datetime's toDateValue (same output). */
+export const ymd = toDateValue;
 const day = (y: number, m: number, d: number) => new Date(y, m, d);
 const addDays = (d: Date, n: number) => day(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const monthStart = (d: Date, months = 0) => day(d.getFullYear(), d.getMonth() + months, 1);

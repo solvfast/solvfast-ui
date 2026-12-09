@@ -2,6 +2,7 @@
  * Month-grid arithmetic for `CalendarMonth` (pure TS, local dates as "YYYY-MM-DD" strings so no time zone shifts a day).
  * Desk's calendar is FullCalendar (frappe/public/js/frappe/views/calendar/calendar.js); this is the month view only.
  */
+import { toDateValue } from "../../lib/datetime";
 
 export interface CalendarEvent {
   id: string;
@@ -17,8 +18,8 @@ export interface CalendarEvent {
   data?: unknown;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** 0.12.0 final (dedup "Local date / datetime string helpers"): lib/datetime's toDateValue (same output). */
+export const ymd = toDateValue;
 /** The date part of a Frappe date / datetime / ISO string, or "" when it is not one. */
 export const dayOf = (v: string | null | undefined) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "");
 export const parseDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };

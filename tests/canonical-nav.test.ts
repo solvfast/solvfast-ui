@@ -70,7 +70,9 @@ describe("NAV.routes canonical navigation", () => {
     expect(GROUPS.find((g) => g.id === "frappe-field-types")!.pages.map((p) => p.id)).toEqual(["fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout"]);
     for (const g of GROUPS.filter((x) => ["components", "data", "overlays", "navigation", "patterns", "desk"].includes(x.id))) expect(g.section?.en, g.id).toBe("Component Library");
     expect(GROUPS.find((g) => g.id === "desk")!.title.en).toBe("Desk-style form (specialised)");
-    expect(GROUPS.find((g) => g.id === "desk")!.pages.map((p) => p.id)).toEqual(["desk-form", "frappe-form-sidebar", "frappe-record-actions", "frappe-record"]);
+    // 0.12.0 final (§5): no separate legacy Frappe sidebar entry — #frappe-form-sidebar is a part of #desk-form (doc/compat.json)
+    expect(GROUPS.find((g) => g.id === "desk")!.pages.map((p) => p.id)).toEqual(["desk-form", "frappe-record-actions", "frappe-record"]);
+    expect(resolveAddress("frappe-form-sidebar")).toEqual(["desk-form", "frappe-form-sidebar"]);
     for (const g of GROUPS.filter((x) => ["frappe-field-types", "responsive"].includes(x.id))) expect(g.section?.en, g.id).toBe("Advanced");
     expect(PAGES.map((p) => p.id)).toEqual(GROUPS.flatMap((g) => g.pages.map((p) => p.id)));
   });

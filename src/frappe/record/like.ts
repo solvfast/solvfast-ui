@@ -43,7 +43,7 @@ export function applyLikeToDoc(qc: QueryClient, doctype: string, name: string, u
 
 export async function applyLikeToCaches(qc: QueryClient, doctype: string, name: string, user: string, like: boolean): Promise<void> {
   qc.setQueryData<FrappeDoc>(frappeKeys.doc(doctype, name), (d) => (d ? { ...d, _liked_by: JSON.stringify(nextLikedBy(likedByOf(d), user, like)) } : d));
-  qc.setQueriesData<InfiniteData<{ rows: Record<string, unknown>[] }>>({ queryKey: ["sf-frappe", "list", doctype] }, (data) => {
+  qc.setQueriesData<InfiniteData<{ rows: Record<string, unknown>[] }>>({ queryKey: frappeKeys.list(doctype) }, (data) => {
     if (!data || !Array.isArray((data as { pages?: unknown }).pages)) return data;
     return {
       ...data,

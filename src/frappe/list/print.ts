@@ -20,7 +20,7 @@
 import * as React from "react";
 import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
 import type { Check, DocTypeMeta, FrappeDoc } from "../contract";
-import { printAllowedForStatus } from "../record/formMenu";
+import { on, printAllowedForStatus } from "../record/formMenu";
 
 export const PRINT_METHODS = {
   pdf: "frappe.utils.print_format.download_multi_pdf",
@@ -52,7 +52,6 @@ export interface PrintSettingsInput {
 export const PRINT_SETTINGS_DEFAULTS: Required<Pick<PrintSettingsInput, "allow_print_for_draft" | "allow_print_for_cancelled" | "enable_raw_printing" | "pdf_page_size">> = {
   allow_print_for_draft: 1, allow_print_for_cancelled: 0, enable_raw_printing: 0, pdf_page_size: "A4",
 };
-const on = (v: unknown) => v === true || v === 1 || v === "1";
 
 export type PrintCheck =
   | { ok: true; names: string[]; background: boolean }

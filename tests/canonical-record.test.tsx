@@ -409,7 +409,7 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     const ids = ADVANCED.map((a) => a.id);
     // record.5: ref-sayr / ref-sayr-create / record-page-crm are configurations of this page now; record-extras and
     // frappe-assign-user-group are parts of #frappe-assign; the Sayr pieces are #sayr-parts, the hand-composed parts #record-parts
-    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
+    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
       expect(ids, id).toContain(id);
       expect(PAGES.some((p) => p.id === id), `route ${id}`).toBe(true);
     }
@@ -418,7 +418,9 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     expect(resolveAddress("ref-sayr-create")).toEqual(["ref-record", "ref-record-page"]);
     expect(resolveAddress("record-page-crm")).toEqual(["ref-record", "ref-record-page"]);
     expect(resolveAddress("record-extras")).toEqual(["frappe-assign", "record-extras"]);
-    expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
+    // 0.12.0 final (§5): the Desk sidebar page and its social part are parts of #desk-form (no separate sidebar entry)
+    expect(resolveAddress("frappe-form-sidebar")).toEqual(["desk-form", "frappe-form-sidebar"]);
+    expect(resolveAddress("p36b-social")).toEqual(["desk-form", "p36b-social"]);
     expect(resolveAddress("frappe-assign-user-group")).toEqual(["frappe-assign", "frappe-assign-user-group"]);
   });
 });

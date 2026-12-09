@@ -73,7 +73,9 @@ export interface FormMenuInput {
   known?: boolean;
 }
 
-const on = (v: unknown) => v === true || v === 1 || v === "1";
+/** A Frappe Check value that is on (1 / "1" / true). 0.12.0 final (dedup "Checkbox-ish option helper on() x2"): the ONE
+ *  reading for the form menu and the list's print helpers (list/print.ts imports it). Internal (not re-exported). */
+export const on = (v: unknown): boolean => v === true || v === 1 || v === "1";
 const isNew = (doc: FrappeDoc) => on(doc.__islocal);
 
 /** Desk's print status rule (toolbar.js:345-355). */

@@ -16,7 +16,10 @@
  *   perm-<p>       → `[data-perm-profile="<p>"]` present (Permissions Playground with that profile)
  *   demo-…         → the full-screen demo rendered (body has a [data-demo] / iframe / main landmark, no "unknown section")
  *   vp<w>-<page>   → the viewport frame (iframe) present with the page inside
- * Output: [{hash, kind, ok, detail, expect?}] — compare baseline vs final with the same list. Exit 1 on any failure.
+ * 0.12.0 final: every address must also load WITHOUT a page error or a console error (collected per address, between
+ * the two navigations; NOERRORS=0 turns the check off for a baseline that predates it). A `.tsv` may be the final map
+ * (docs/final/showcase-map.tsv: the same first six columns + interactive + test).
+ * Output: [{hash, kind, ok, detail, expect?, errors?}] — compare baseline vs final with the same list. Exit 1 on any failure.
  */
 import fs from "node:fs";
 import { chromium } from "playwright-core";
@@ -47,7 +50,14 @@ const COMPAT = fs.existsSync(compatUrl) ? JSON.parse(fs.readFileSync(compatUrl, 
 const kindOf = (h) => /^vp\d{3,4}-/.test(h) ? "viewport" : /^perm-/.test(h) ? "perm" : /^demo-/.test(h) ? "demo" : PAGE_IDS.has(h) ? "page" : Object.hasOwn(COMPAT, h) ? "redirect" : PAGE_ALIASES.has(h) ? "alias" : "inner";
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-let page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const CHECK_ERRORS = process.env.NOERRORS !== "0";
+let errors = [];
+const watch = (p) => {
+  p.on("pageerror", (e) => errors.push(`pageerror ${String(e.message ?? e).split("\n")[0]}`));
+  p.on("console", (m) => { if (m.type() === "error") errors.push(`console ${m.text().split("\n")[0].slice(0, 200)}`); });
+  return p;
+};
+let page = watch(await browser.newPage({ viewport: { width: 1280, height: 900 } }));
 const out = [];
 const heading = async (id) => {
   const sel = id === "overview" ? `#${id} h3` : `#${id}-content h3`; // HERO has no -content wrapper
@@ -71,9 +81,10 @@ for (const [hash, expect] of entries) {
   const kind = kindOf(hash);
   let ok = false, detail = "";
   // a crashed renderer (memory, on a loaded machine) is not the address's fault: a fresh tab, and the address again
-  if (page.isClosed() || (await page.evaluate(() => 1).catch(() => 0)) !== 1) page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  if (page.isClosed() || (await page.evaluate(() => 1).catch(() => 0)) !== 1) page = watch(await browser.newPage({ viewport: { width: 1280, height: 900 } }));
   try {
     await page.goto("about:blank");
+    errors = [];
     await page.goto(`${BASE}#${hash}`);
     if (kind === "page" || kind === "alias") {
       const id = kind === "alias" ? PAGE_ALIASES.get(hash) : hash;
@@ -120,16 +131,17 @@ for (const [hash, expect] of entries) {
       detail = `body ${txt.length} chars`; ok = txt.length > 50;
     }
     if (ok && expect) detail += await destination(expect);
+    if (ok && CHECK_ERRORS && errors.length) { ok = false; detail += ` · ${errors.length} error(s): ${errors[0]}`; }
   } catch (e) { ok = false; detail += ` ${String(e.message ?? e).split("\n")[0].slice(0, 120)}`; }
   if (!ok && /crash/i.test(detail) && !entries.retried?.has(hash)) {
     (entries.retried ??= new Set()).add(hash);
     await page.close().catch(() => {});
-    page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page = watch(await browser.newPage({ viewport: { width: 1280, height: 900 } }));
     entries.push([hash, expect]); // retried once, at the end, in a fresh tab
     process.stdout.write(`retry    #${hash} (renderer crashed)\n`);
     continue;
   }
-  out.push({ hash, kind, ok, detail, ...(expect ? { expect } : {}) });
+  out.push({ hash, kind, ok, detail, ...(expect ? { expect } : {}), ...(errors.length ? { errors: [...errors] } : {}) });
   process.stdout.write(`${ok ? "ok  " : "FAIL"} ${kind.padEnd(8)} #${hash}  ${detail}\n`);
 }
 await browser.close();

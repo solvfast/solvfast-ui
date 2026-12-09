@@ -33,17 +33,22 @@ beforeAll(() => {
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); location.hash = ""; });
 
 const ROOT = path.resolve(__dirname, "..");
-const TSV = fs.readFileSync(path.join(ROOT, "docs/record5/showcase-map.tsv"), "utf8").trim().split("\n");
+// 0.12.0 final: the map is docs/final/showcase-map.tsv (record.5's 191 rows + the record.5 pages / anchors harvested from
+// the record.5 build, two more columns: interactive, test); the record.5 file stays as the historical input
+const TSV = fs.readFileSync(path.join(ROOT, "docs/final/showcase-map.tsv"), "utf8").trim().split("\n");
 const ROWS = TSV.slice(1).map((l) => l.split("\t"));
-const BASELINE = fs.readFileSync(path.join(ROOT, "docs/record5/showcase-baseline-addresses.txt"), "utf8").split("\n").map((s) => s.trim()).filter(Boolean);
+const BASELINE = ["docs/record5/showcase-baseline-addresses.txt", "docs/final/evidence/showcase/addresses-before-record5.txt"]
+  .flatMap((f) => fs.readFileSync(path.join(ROOT, f), "utf8").split("\n")).map((s) => s.trim()).filter(Boolean);
 const typedOf = (old: string) => (old.startsWith("#") ? old.slice(1) : old.includes("#") ? old.split("#")[1] : old);
 const ids = PAGES.map((p) => p.id);
 
 describe("SHOWCASE.map the showcase map covers every former address with a live destination", () => {
-  it("SHOWCASE.map.1 six columns, the header of the brief, every verdict from the brief's list", () => {
-    expect(TSV[0].split("\t")).toEqual(["old_route#anchor", "what_it_demonstrates", "component(s)", "scenarios_unique_to_it", "verdict", "new_route#anchor"]);
+  it("SHOWCASE.map.1 record.5's six columns + interactive + test (0.12.0 final), the header of the brief, every verdict from the brief's list", () => {
+    expect(TSV[0].split("\t")).toEqual(["old_route#anchor", "what_it_demonstrates", "component(s)", "scenarios_unique_to_it", "verdict", "new_route#anchor", "interactive", "test"]);
     for (const r of ROWS) {
-      expect(r, r[0]).toHaveLength(6);
+      expect(r, r[0]).toHaveLength(8);
+      expect(r[6], r[0]).toMatch(/^(yes|no)$/);
+      expect(r[7], r[0]).toContain("e2e/deeplinks.mjs");
       expect(r[4], r[0]).toMatch(/^(canonical|merge-into:[a-z0-9-]+|distinct-capability|component-doc)$/);
     }
   });
@@ -178,8 +183,11 @@ describe("SHOWCASE.dedup the inventory's showcase groups (docs/record5/dedup-inv
 
   it("SHOWCASE.dedup.2 one sidebar entry: #p36b-social is a part of #frappe-form-sidebar; one permission scenario page holds the saved-document demo", () => {
     expect(PAGES.some((p) => p.id === "p36b-social")).toBe(false);
-    expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
-    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")!.title.en).toBe("Form sidebar, share, likes & comments");
+    // 0.12.0 final (§5): not even that one — no separate legacy sidebar entry; both are parts of #desk-form
+    // (tests/showcase-final.test.tsx::SHOWCASE.final.sidebar.2 proves they are still interactive there)
+    expect(PAGES.some((p) => p.id === "frappe-form-sidebar")).toBe(false);
+    expect(resolveAddress("p36b-social")).toEqual(["desk-form", "p36b-social"]);
+    expect(resolveAddress("frappe-form-sidebar")).toEqual(["desk-form", "frappe-form-sidebar"]);
     const frappe = fs.readFileSync(path.join(ROOT, "showcase/src/pages/frappe/index.tsx"), "utf8");
     const perms = frappe.slice(frappe.indexOf("export function FrappePermissionsPage"));
     const forms = frappe.slice(frappe.indexOf("export function FrappeFormsPage"), frappe.indexOf("export function FrappeRecordPage"));

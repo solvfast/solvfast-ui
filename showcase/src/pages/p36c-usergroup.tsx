@@ -14,6 +14,7 @@ import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 import { DEMO_USER_GROUPS } from "./frappe/user-groups-demo";
 import { Picker, Readout, SessionBadge, SimulatedPermissionStrip, StatusStrip, sessionPermissions, SESSIONS, type SessionKey } from "./frappe/shared";
+import { RequestLog } from "./reference/shared";
 
 const METHODS = ["frappe.desk.search.search_link", "frappe.desk.reportview.get_list", "frappe.desk.form.assign_to.add"];
 type Perms = "native" | "noDeskRead";
@@ -30,12 +31,6 @@ function useUserGroupSite(session: SessionKey, perms: Perms) {
   }, [session, perms]);
 }
 
-function RequestLog({ transport }: { transport: ReturnType<typeof useUserGroupSite>["transport"] }) {
-  const [, tick] = React.useState(0);
-  React.useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 600); return () => clearInterval(id); }, []);
-  const rows = transport.store.calls.filter((c) => METHODS.includes(c.method)).slice(-6).reverse();
-  return <Readout label="SIMULATED requests (newest first):">{rows.length ? rows.map((c) => `${c.method} ${JSON.stringify(c.args)}`).join("\n") : "—"}</Readout>;
-}
 
 const CORE_USERS = [{ id: "a@x.com", label: "Amal" }, { id: "b@x.com", label: "Badr" }, { id: "c@x.com", label: "Chadi" }, { id: "d@x.com", label: "دانة" }];
 const CORE_GROUPS: Record<string, string[]> = { Support: ["a@x.com", "c@x.com"], "فريق المبيعات": ["b@x.com", "d@x.com"] };
@@ -68,7 +63,7 @@ export function UserGroupAssignPage() {
             <div className="max-w-xs"><FrappeFormSidebar doctype="Travel Request" name="TR-0001" sections={["assign"]} /></div>
           </FrappeProvider>
         </Example>
-        <RequestLog transport={site.transport} />
+        <RequestLog site={site} methods={METHODS} max={6} truncate={false} label="SIMULATED requests (newest first):" />
       </Section>
       <Section title={l("The Core slot, without Frappe", "المنفذ الأساسي بلا فرابيه")}
         description={l("AssignDialog takes a `groups` source: a search and a members read. Here the host keeps the groups in memory.",

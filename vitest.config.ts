@@ -9,5 +9,6 @@ export default defineConfig({
     { find: /^@ui\/frappe$/, replacement: path.resolve(__dirname, "src/frappe/index.ts") },
     { find: /^@ui$/, replacement: path.resolve(__dirname, "src/index.ts") },
   ] },
-  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"] },
+  // 0.12.0 final: tests/setup/async-timeout.ts — one 5 s wait budget for async UI state (the "Showcase timeout")
+  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"], setupFiles: ["tests/setup/async-timeout.ts"] },
 });

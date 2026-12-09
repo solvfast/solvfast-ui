@@ -847,6 +847,27 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await side.getByText("Omar Q").first().waitFor();
     if ((await side.getByText("Sara Q").count()) < 2) throw new Error("Followed By (Sara Q) missing");
   });
+  // 0.12.0 final (§5): no separate legacy sidebar entry — the former #frappe-form-sidebar page and #p36b-social are parts
+  // of #desk-form; their addresses land there and the parts stay interactive
+  await check("desk-form#frappe-form-sidebar: the old address lands; the session switch reaches the simulated server", async () => {
+    const sec = await go(page, "frappe-form-sidebar");
+    if (!(await page.locator("#desk-form-content #frappe-form-sidebar").count())) throw new Error("not inside #desk-form");
+    await sec.getByText("itinerary.pdf").first().waitFor({ timeout: 15_000 });
+    const attach = sec.getByRole("button", { name: new RegExp(`^${T("Attach", "إرفاق")}`) });
+    await attach.first().waitFor({ timeout: 10_000 });
+    await sec.getByRole("radio", { name: T("Sales User", "مستخدم المبيعات") }).click();
+    await page.waitForFunction(() => ![...document.querySelectorAll("#frappe-form-sidebar button")].some((b) => /^(Attach|إرفاق)/.test(b.textContent?.trim() ?? "") || /^(Attach|إرفاق)/.test(b.getAttribute("aria-label") ?? "")), null, { timeout: 10_000 });
+    await sec.getByText("itinerary.pdf").first().waitFor({ timeout: 10_000 });
+  });
+  await check("desk-form#p36b-social: the old address lands; Like toggles on the simulator", async () => {
+    const sec = await go(page, "p36b-social");
+    if (!(await page.locator("#desk-form-content #p36b-social").count())) throw new Error("not inside #desk-form");
+    const like = sec.getByRole("button", { name: T("Like", "إعجاب"), exact: true }).first();
+    await like.waitFor({ timeout: 15_000 });
+    const before = await like.getAttribute("aria-pressed");
+    await like.click();
+    await page.waitForFunction((b) => [...document.querySelectorAll("#p36b-social button[aria-pressed]")].find((x) => /^(Like|إعجاب)$/.test((x.getAttribute("aria-label") ?? x.textContent ?? "").trim()))?.getAttribute("aria-pressed") !== b, before, { timeout: 10_000 });
+  });
   await check("ref-list-url: search and view go to the URL; Back restores", async () => {
     const sec = await go(page, "ref-list");
     await sec.locator("tbody tr").first().waitFor({ timeout: 15_000 });
@@ -980,9 +1001,10 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     const list = page.locator('[data-perm-profile="mixed-records"]').getByTestId("perm-list");
     await list.getByRole("checkbox").nth(1).waitFor({ timeout: 20_000 });
     // SR-0004 (his own) and SR-0005 (not his), by subject
-    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await list.locator("tr", { hasText: subject }).getByRole("checkbox").click();
-    await list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
-    await page.getByRole("menuitem", { name: T("Delete", "حذف") }).click();
+    const step = async (what, fn) => { try { await fn(); } catch (e) { if (process.env.DIAG) await page.screenshot({ path: `${process.env.DIAG}/mixed-${theme}-${lang}.png`, fullPage: false }); throw new Error(`${what}: ${e.message.split("\n")[0]}`); } };
+    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await step(`select ${subject}`, () => list.locator("tr", { hasText: subject }).getByRole("checkbox").click());
+    await step("Actions", () => list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click());
+    await step("Delete item", () => page.getByRole("menuitem", { name: T("Delete", "حذف") }).click());
     const confirm = page.getByRole("alertdialog");
     await confirm.waitFor({ timeout: 5000 });
     await confirm.getByRole("button", { name: T("Confirm", "تأكيد") }).click();

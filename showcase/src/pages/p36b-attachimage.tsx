@@ -13,7 +13,8 @@ import { createFixtureTransport } from "../../../src/frappe/testing";
 import { withSimulatedSidebar } from "../../../src/frappe/testing/handlers/sidebar";
 import { Example, Section } from "../doc/Doc";
 import { l } from "../i18n";
-import { Picker, Readout, SessionBadge, SimulatedPermissionStrip, StatusStrip, sessionPermissions, SESSIONS, type SessionKey } from "./frappe/shared";
+import { Picker, SessionBadge, SimulatedPermissionStrip, StatusStrip, sessionPermissions, SESSIONS, type SessionKey } from "./frappe/shared";
+import { RequestLog } from "./reference/shared";
 
 const SM = { role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, submit: 1, cancel: 1, amend: 1 } as const;
 const SITE_VISIT: DocTypeMeta = {
@@ -47,12 +48,6 @@ function useSite(session: SessionKey) {
   }, [session]);
 }
 
-function RequestLog({ transport }: { transport: ReturnType<typeof useSite>["transport"] }) {
-  const [, tick] = React.useState(0);
-  React.useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 600); return () => clearInterval(id); }, []);
-  const rows = transport.store.calls.filter((c) => METHODS.includes(c.method)).slice(-8).reverse();
-  return <Readout label="SIMULATED requests (newest first):">{rows.length ? rows.map((c) => `${c.method} ${JSON.stringify(c.args).slice(0, 300)}`).join("\n") : "—"}</Readout>;
-}
 
 export function P36bAttachImagePage() {
   const [session, setSession] = React.useState<SessionKey>("admin");
@@ -76,7 +71,7 @@ export function P36bAttachImagePage() {
             <FrappeForm doctype="Site Visit" name="SV-0001" guardUnload={false} menu={false} />
           </FrappeProvider>
         </Example>
-        <RequestLog transport={site.transport} />
+        <RequestLog site={site} methods={METHODS} truncate={300} label="SIMULATED requests (newest first):" />
       </Section>
       <Section title={l("The Core control, without Frappe", "عنصر التحكم الأساسي بلا فرابيه")}
         description={l("AttachInput draws Desk's Attach button and attached-file row; the host uploads. Here the host keeps the value in memory.",
