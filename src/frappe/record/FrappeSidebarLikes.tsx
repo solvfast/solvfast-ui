@@ -11,11 +11,13 @@
  *   A failure leaves everything as it was (Desk's call is `quiet`, like.js:19; `onError` lets the host say something).
  * - Guests / no session user / `readOnly`: the heart is disabled; the count and the list stay.
  */
+import { safeErrorText } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LikedBy, type LikedByProps } from "../../record/LikedBy";
 import { Skeleton } from "../../primitives/skeleton";
+import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc } from "../hooks";
@@ -40,6 +42,7 @@ export function FrappeSidebarLikes({ doctype, name, readOnly, docinfo, onError, 
   const api = useRecordApi();
   const qc = useQueryClient();
   const { session } = useFrappeSettings();
+  const { t } = useLocale();
   const unsaved = isNewName(name);
   const loaded = useDoc(unsaved ? undefined : doctype, unsaved ? undefined : name);
   const info = useRecordDocInfo(unsaved ? undefined : doctype, name, docinfo);
@@ -50,7 +53,7 @@ export function FrappeSidebarLikes({ doctype, name, readOnly, docinfo, onError, 
   const users = React.useMemo(() => likedBy.map((u) => ({ id: u, label: userInfo?.[u]?.fullname || u, image: userInfo?.[u]?.image ?? null })), [likedBy, userInfo]);
 
   if (unsaved) return null; // the sidebar is hidden for new documents (form_sidebar.js:69-71)
-  if (!doc) return loaded.error ? <p role="alert" className="text-xs text-destructive">{loaded.error.message}</p> : <Skeleton className="h-7 w-14" />;
+  if (!doc) return loaded.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(loaded.error, t("sbLoadFailed"))}</p> : <Skeleton className="h-7 w-14" />;
   const canLike = !readOnly && !!user && user !== "Guest";
 
   return (

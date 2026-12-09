@@ -16,6 +16,7 @@
  *   The server decides in the end (share.py:216-244, docshare.py:57-69); its refusal is shown in the dialog.
  * - New (unsaved) documents: no "+" (share.js:16-18).
  */
+import { safeErrorText } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
 import { Plus, Users } from "lucide-react";
@@ -141,7 +142,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
           ) : null}
         </div>
       ) : null}
-      {info.isLoading ? <Skeleton className="h-6 w-24" /> : info.error ? <p role="alert" className="text-xs text-destructive">{info.error.message}</p> : (
+      {info.isLoading ? <Skeleton className="h-6 w-24" /> : info.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(info.error, t("sbLoadFailed"))}</p> : (
         <SharedAvatars users={avatars} everyone={everyone} max={maxAvatars} onOpen={unsaved ? undefined : () => void show()} />
       )}
       {/* rc.3: without the heading row (a rail card) the "+" is gone — an explicit button keeps sharing reachable, also

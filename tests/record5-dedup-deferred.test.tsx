@@ -189,5 +189,37 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
     }
     expect(frappeDocTitle(doc("T"), undefined)).toBe("ISS-1");
   });
+
+  it("R5.dd.43 the sidebar leaves' inline load errors never print a raw server failure (safeErrorText); a server-chosen message still shows", async () => {
+    const { render, cleanup, waitFor } = await import("@testing-library/react");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { ThemeProvider } = await import("../src/theme/ThemeProvider");
+    const { FrappeProvider } = await import("../src/frappe/FrappeProvider");
+    const { createFrappeClient, FrappeError } = await import("../src/frappe/client");
+    const { FrappeAssignTo } = await import("../src/frappe/record/FrappeAssignTo");
+    const { FrappeSidebarShare } = await import("../src/frappe/record/FrappeSidebarShare");
+    const { FrappeSidebarLikes } = await import("../src/frappe/record/FrappeSidebarLikes");
+    const { FrappeComments } = await import("../src/frappe/record/FrappeComments");
+    const RAW = "pymysql.err.OperationalError: (1054, \"Unknown column 'secret_col'\")";
+    const raw = () => new FrappeError(RAW, 500, "OperationalError", { kind: "server" });
+    const chosen = () => new FrappeError("Not permitted to read this note", 403, "PermissionError", { messages: [{ message: "Not permitted to read this note" }] as never });
+    const doc = { doctype: "Note", name: "N-1", owner: "a@x.test", docstatus: 0 } as never;
+    const leaves = [
+      <FrappeAssignTo doc={doc} user="a@x.test" />,
+      <FrappeSidebarShare doctype="Note" name="N-1" />,
+      <FrappeSidebarLikes doctype="Note" name="N-1" />,
+      <FrappeComments doctype="Note" name="N-1" />,
+    ];
+    for (const make of [raw, chosen])
+      for (const leaf of leaves) {
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const client = createFrappeClient({ transport: async () => { throw make(); } });
+        render(<QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={{ user: "a@x.test", roles: ["System Manager"] }}><ThemeProvider defaultLanguage="en" storageKeys={null}>{leaf}</ThemeProvider></FrappeProvider></QueryClientProvider>);
+        const alert = await waitFor(() => { const a = document.querySelector("[role=alert]"); expect(a).toBeTruthy(); return a!; });
+        if (make === raw) { expect(alert.textContent).not.toContain("secret_col"); expect(alert.textContent).toBe("The sidebar could not be loaded."); }
+        else expect(alert.textContent).toContain("Not permitted to read this note");
+        cleanup();
+      }
+  });
 });
 
