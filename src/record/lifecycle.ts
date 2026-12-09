@@ -13,7 +13,7 @@
  */
 import type { Tone } from "./types";
 import type { LifecycleNodeKind, LifecyclePhase } from "./LifecycleDiagram";
-import { hexToRgb, rgbToHsl } from "../lib/color";
+import { hexToRgb } from "../lib/color";
 
 export interface LifecycleStateDef {
   id: string;
@@ -58,14 +58,17 @@ export interface LifecycleGraph {
 }
 
 /** Hue and saturation of a "#RGB" / "#RRGGBB" colour; anything else → undefined (strict: no lenient parse here).
- *  0.12.0 final: the one parser and converter (lib/color.ts hexToRgb / rgbToHsl). Rounded to 1e-9 so a colour exactly
- *  on a threshold below (hue 20° / 340°, saturation 0.5 / 0.15) follows the documented inclusive rule instead of the
- *  floating-point noise of one formula (8-bit colours are never closer than ~1e-6 to a threshold otherwise). */
-const round9 = (x: number) => Math.round(x * 1e9) / 1e9;
+ *  0.12.0 final: parsing is the one lib/color.ts hexToRgb. The hue keeps this function's own arithmetic on purpose:
+ *  lib rgbToHsl's equivalent formula rounds differently in floating point, which flips the tone of 2317 of the 16.7M
+ *  colours that sit exactly on a threshold (e.g. #F0DCD2, hue 20°) — characterization tests/final012-core-record-remainders. */
 const hexHueSat = (hex?: string): { h: number; s: number } | undefined => {
   if (!/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) return undefined;
-  const [h, s] = rgbToHsl(hexToRgb(hex));
-  return { h: round9(h), s: round9(s) };
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255) as [number, number, number];
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  if (d === 0) return { h: 0, s: 0 };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { h: (h + 360) % 360, s };
 };
 
 /** The badge tone of a state: open → info, on hold → warning; closed → neutral for a grey colour (saturation < 0.15),

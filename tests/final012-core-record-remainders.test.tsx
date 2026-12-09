@@ -48,27 +48,12 @@ describe("FINAL.remainders", () => {
     const colours: (string | undefined)[] = [undefined, "", "red", "#12", "#12345", "#1234567", "#ggg", " #fff", "rgb(0,0,0)"];
     for (const r of hex) for (const g of hex) for (const b of hex) colours.push(`#${r}${g}${b}`);
     for (let i = 0; i < 4000; i++) colours.push("#" + ((i * 2654435761) >>> 0).toString(16).padStart(8, "0").slice(0, 6));
-    colours.push("ABCDEF", "abc", "#E24C4C", "#ff0000", "#ff2a00", "#ff0055", "#808080", "#7f8c8d");
-    const onThreshold = (c?: string) => {
-      const v = oldHexHueSat(c);
-      return !!v && [v.h - 20, v.h - 340, v.s - 0.5, v.s - 0.15].some((d) => Math.abs(d) < 1e-9);
-    };
-    let boundary = 0;
-    for (const c of colours) {
-      const tone = lifecycleTone({ phase: "closed", color: c } as never);
-      if (!onThreshold(c)) expect([c, tone]).toEqual([c, oldTone(c)]);
-      else {
-        boundary++; // documented inclusive rule (exact arithmetic): s ≥ 0.5 and (h ≤ 20 or h ≥ 340) → danger; s < 0.15 → neutral
-        const v = oldHexHueSat(c)!;
-        const s = Math.round(v.s * 1e9) / 1e9, h = Math.round(v.h * 1e9) / 1e9;
-        expect([c, tone]).toEqual([c, s < 0.15 ? "neutral" : s >= 0.5 && (h <= 20 || h >= 340) ? "danger" : "success"]);
-      }
-    }
-    expect(boundary).toBeGreaterThan(0);
-    // the colours the Frappe workflow adapter gives closed states (workflow.ts) — what the Appliance app shows — are unchanged
-    expect(lifecycleTone({ phase: "closed", color: "#dc2626" } as never)).toBe(oldTone("#dc2626"));
-    expect(lifecycleTone({ phase: "closed", color: "#6b7280" } as never)).toBe(oldTone("#6b7280"));
-    expect(src("record/lifecycle.ts")).toContain("rgbToHsl(hexToRgb(hex))");
+    colours.push("#F0DCD2", "#F0D2DC", "#F1D3DD", "#090303", "ABCDEF", "abc", "#E24C4C", "#ff0000", "#ff2a00", "#ff0055", "#808080", "#7f8c8d");
+    for (const c of colours) expect([c, lifecycleTone({ phase: "closed", color: c } as never)]).toEqual([c, oldTone(c)]);
+    // the colours the Frappe workflow adapter gives closed states (workflow.ts) — what the Appliance app shows
+    expect(lifecycleTone({ phase: "closed", color: "#dc2626" } as never)).toBe("danger");
+    expect(lifecycleTone({ phase: "closed", color: "#6b7280" } as never)).toBe("neutral");
+    expect(src("record/lifecycle.ts")).toContain("hexToRgb(hex)");
   });
 
   it("FINAL.typing.1 RecordMenu shortcuts use lib isTypingTarget — same answer as the old typingIn", () => {
@@ -81,11 +66,18 @@ describe("FINAL.remainders", () => {
   });
 
   it("FINAL.error.1 errorText(e, { stringify: true }) is the old inline expression; the default rule is unchanged", () => {
-    const values: unknown[] = [new Error("boom"), new TypeError("t"), "plain", "", undefined, null, 0, 42, false, { a: 1 }, ["x"], Symbol.for("s")];
+    const values: unknown[] = [new Error("boom"), new Error(""), new TypeError("t"), "plain", "", undefined, null, 0, 42, false, { a: 1 }, ["x"], Symbol.for("s")];
     for (const v of values) {
       expect(errorText(v, { stringify: true })).toBe(oldInlineError(v));
       expect(recordErrorText(v)).toBe(v instanceof Error ? v.message : typeof v === "string" ? v : "");
     }
+    // EditableTitle's rule (old: e instanceof Error ? e.message : String(e) || fallback — an empty Error shows nothing)
+    const titleSrc = src("primitives/editable-title.tsx");
+    expect(titleSrc).toContain('errorText(e, { stringify: true }) || (e instanceof Error ? "" : t("titleSaveFailed"))');
+    const oldTitle = (e: unknown) => (e instanceof Error ? e.message : String(e) || "FALLBACK");
+    const newTitle = (e: unknown) => errorText(e, { stringify: true }) || (e instanceof Error ? "" : "FALLBACK");
+    for (const v of values) expect(newTitle(v)).toBe(oldTitle(v));
+    expect(newTitle(new Error(""))).toBe("");
     for (const f of ["primitives/editable-title.tsx", "record/useAsyncOptions.ts", "record/FieldDesigner.tsx", "frappe/search/FrappeLinkSearchDialog.tsx", "frappe/feedback/refusal.tsx"])
       expect([f, src(f).includes("instanceof Error ? e.message")]).toEqual([f, false]);
   });
