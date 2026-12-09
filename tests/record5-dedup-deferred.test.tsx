@@ -30,4 +30,43 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
           for (const name of ["Ada Lovelace", "سارة أحمد", "x"])
             expect(html(<UserAvatar name={name} image={image} className={className} {...(h === 7 ? { size: 7 as const } : {})} />)).toBe(html(<Old name={name} image={image} className={className} h={h} />));
   });
+
+  it("R5.dd.99 workflowFromMeta: the client's public shape is the record parser over the raw rows — old keys kept, values the same", async () => {
+    const { workflowFromMeta: clientWf } = await import("../src/frappe/client");
+    const { workflowFromMeta: recordWf } = await import("../src/frappe/record/workflow");
+    const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
+    // frozen copy of the former client.ts:451 implementation
+    const Old = (meta: { __workflow_docs?: unknown } | undefined) => {
+      const docs = arr(meta?.__workflow_docs);
+      const wf = docs.find((d) => d?.doctype === "Workflow");
+      if (!wf) return null;
+      const styles = new Map(docs.filter((d) => d?.doctype === "Workflow State").map((d) => [String(d.name), d.style as string | undefined]));
+      const states = arr(wf.states).map((s) => (s.style || !styles.get(s.state as string) ? s : { ...s, style: styles.get(s.state as string) }));
+      return { ...wf, name: String(wf.name), document_type: String(wf.document_type), workflow_state_field: String(wf.workflow_state_field), states, transitions: arr(wf.transitions) };
+    };
+    const metas = [
+      { name: "Deal Note", fields: [], __workflow_docs: [
+        { doctype: "Workflow", name: "Deal Approval", document_type: "Deal Note", workflow_state_field: "workflow_state", is_active: 1, override_status: 0,
+          states: [{ idx: 1, state: "Draft", doc_status: "0", allow_edit: "Sales User" }, { idx: 2, state: "Approved", doc_status: "1", allow_edit: "Sales Manager", style: "", avoid_status_override: 1 }],
+          transitions: [{ idx: 1, state: "Draft", action: "Approve", next_state: "Approved", allowed: "Sales Manager", allow_self_approval: 1, condition: "" }] },
+        { doctype: "Workflow State", name: "Draft", style: "" }, { doctype: "Workflow State", name: "Approved", style: "Success", icon: "ok" },
+      ] },
+      { name: "Plain", fields: [], __workflow_docs: [] },
+      { name: "None", fields: [] },
+    ];
+    for (const meta of metas) {
+      const now = clientWf(meta as never) as Record<string, unknown> | null;
+      const old = Old(meta);
+      if (!old) { expect(now).toBeNull(); expect(recordWf(meta)).toBeNull(); continue; }
+      const rec = recordWf(meta)!;
+      // every former key keeps its value, except the documented normalisations (an empty string stays as sent)
+      expect(now).toMatchObject({ ...old, states: (old.states as object[]).map((s) => expect.objectContaining(s)), transitions: (old.transitions as object[]).map((t) => expect.objectContaining(t)) });
+      // and the values the record page reads are exactly the record parser's
+      expect(now).toMatchObject({ name: rec.name, document_type: rec.document_type, workflow_state_field: rec.workflow_state_field, override_status: rec.override_status });
+      (now!.states as Record<string, unknown>[]).forEach((s, i) => expect(s).toMatchObject(Object.fromEntries(Object.entries(rec.states[i]).filter(([, v]) => v !== undefined))));
+      (now!.transitions as Record<string, unknown>[]).forEach((t, i) => expect(t).toMatchObject(Object.fromEntries(Object.entries(rec.transitions[i]).filter(([, v]) => v !== undefined))));
+    }
+    expect(clientWf(undefined)).toBeNull();
+  });
 });
+
