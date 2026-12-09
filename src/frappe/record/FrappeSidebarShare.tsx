@@ -22,6 +22,7 @@ import * as React from "react";
 import { Plus, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/cn";
+import { SidebarSection } from "../../record/SidebarSection";
 import { Skeleton } from "../../primitives/skeleton";
 import { ShareDialog, SharedAvatars, type ShareDialogLabels, type ShareEntry, type ShareRight, type ShareRights } from "../../record/ShareDialog";
 import type { UserOption } from "../../record/types";
@@ -129,19 +130,9 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
   const everyone = shared.some((s) => s.everyone === 1 || s.everyone === true);
   const headingText = labels?.heading ?? t("socShare");
 
-  return (
-    <div className={cn("space-y-1.5", className)} data-sf-sidebar-share="">
-      {heading ? (
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden />{headingText}</span>
-          {canShare ? (
-            <button type="button" onClick={() => void show()} aria-label={labels?.open ?? t("socShareOpen")} title={labels?.open ?? t("socShareOpen")}
-              className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+  const openLabel = labels?.open ?? t("socShareOpen");
+  const body = (
+    <>
       {info.isLoading ? <Skeleton className="h-6 w-24" /> : info.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(info.error, t("sbLoadFailed"))}</p> : (
         <SharedAvatars users={avatars} everyone={everyone} max={maxAvatars} onOpen={unsaved ? undefined : () => void show()} />
       )}
@@ -150,9 +141,21 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       {!heading && canShare ? (
         <button type="button" onClick={() => void show()} data-share-open=""
           className="inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Plus className="h-3 w-3" aria-hidden />{labels?.open ?? t("socShareOpen")}
+          <Plus className="h-3 w-3" aria-hidden />{openLabel}
         </button>
       ) : null}
+    </>
+  );
+
+  return (
+    <div className={cn("space-y-1.5", className)} data-sf-sidebar-share="">
+      {/* 0.12 final (dedup "ShareDialog / FrappeSidebarShare"): the standalone heading row is the ONE sidebar section heading
+          (SidebarSection: h3 + labelled section + its "+" action); the rail card (heading={false}) is unchanged */}
+      {heading ? (
+        <SidebarSection id="share" label={headingText} icon={Users} action={canShare ? { label: openLabel, onClick: () => void show() } : undefined}>
+          {body}
+        </SidebarSection>
+      ) : body}
       {!unsaved ? (
         <ShareDialog
           open={open} onOpenChange={(o) => { setOpen(o); if (!o) seq.current++; }} docName={name} entries={entries} loading={loading}
