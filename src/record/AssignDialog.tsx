@@ -13,7 +13,7 @@
 import * as React from "react";
 import { Check, X } from "lucide-react";
 import { cn } from "../lib/cn";
-import { Avatar, AvatarFallback, AvatarImage } from "../primitives/avatar";
+import { UserAvatar } from "./UserAvatar";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
 import { DateField } from "../primitives/date-time-field";
@@ -26,7 +26,7 @@ import { Textarea } from "../primitives/textarea";
 import { useLocale } from "../theme/ThemeProvider";
 import { LinkInput } from "../fields/LinkInput";
 import type { SearchFn, Suggestion } from "../fields/autocomplete";
-import { fmt, initials } from "./format";
+import { fmt } from "./format";
 import type { AssignDetails, Assignee, UserOption } from "./types";
 import { useAsyncOptions } from "./useAsyncOptions";
 
@@ -99,14 +99,6 @@ export function uniqueMembers(members: UserOption[], known: UserOption[] = []): 
 
 const DEFAULT_PRIORITY = "__default";
 
-function UserAvatar({ name, image, className }: { name: string; image?: string | null; className?: string }) {
-  return (
-    <Avatar aria-hidden className={cn("h-6 w-6 text-[10px]", className)}>
-      {image ? <AvatarImage src={image} alt="" /> : null}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
 
 export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, single, count, existing, details, labels, note, defaultDetails, threePriorities, groups }: AssignDialogProps) {
   const { t } = useLocale();
