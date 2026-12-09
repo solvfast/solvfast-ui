@@ -6,8 +6,9 @@ const DOT: Record<string, string> = {
   neutral: "bg-muted-foreground", success: "bg-success", warning: "bg-warning", danger: "bg-destructive", info: "bg-info", brand: "bg-primary",
 };
 /** Run 1 (D-64): the tinted pills' text is the tone mixed with the foreground (as a configured colour's), so it reads at
- *  ≥ 4.5:1 on its tint in light and dark (was 1.7–3.4:1 for success / warning / info / danger in light). */
-const PILL: Record<string, string> = {
+ *  ≥ 4.5:1 on its tint in light and dark (was 1.7–3.4:1 for success / warning / info / danger in light). The ONE tone →
+ *  tinted-pill map: Timeline status entries use it too (0.12 final, dedup "Status pill classes"). Module-internal export. */
+export const PILL: Record<string, string> = {
   neutral: "bg-muted text-muted-foreground",
   success: "bg-success/15 text-[color-mix(in_oklab,hsl(var(--success))_45%,hsl(var(--foreground)))]",
   warning: "bg-warning/15 text-[color-mix(in_oklab,hsl(var(--warning))_45%,hsl(var(--foreground)))]",

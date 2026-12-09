@@ -76,3 +76,27 @@ describe("FD.assign — one implementation of the assignment detail fields (dedu
     expect(strip(date.outerHTML) + "\n" + strip(comment.outerHTML)).toMatchSnapshot();
   });
 });
+
+describe("FD.pill — Timeline status entries use StatusBadge's tone map (dedup: Status pill classes: Timeline STATUS_PILL vs StatusBadge PILL)", () => {
+  it("FD.pill.1 each tone's timeline pill carries the StatusBadge pill tone classes (D-64 contrast), keeping the timeline's compact geometry", async () => {
+    const { Timeline } = await import("../src/record/Timeline");
+    const { StatusBadge } = await import("../src/record/StatusBadge");
+    const tones = ["neutral", "success", "warning", "danger", "info", "brand"] as const;
+    const items = tones.map((tone, i) => ({ id: `s-${i}`, kind: "communication" as const, actor: "A", at: 1_700_000_000_000 - i, card: true, body: "b", bodyFormat: "text" as const, status: { label: `L-${tone}`, tone } }));
+    render(<ThemeProvider><Timeline items={items} /></ThemeProvider>);
+    for (const tone of tones) {
+      const pill = screen.getByText(`L-${tone}`);
+      expect(pill.hasAttribute("data-status")).toBe(true);
+      const { container } = render(<ThemeProvider><StatusBadge label="x" tone={tone} variant="pill" /></ThemeProvider>);
+      const badge = container.querySelector("span")!;
+      const toneClasses = [...badge.classList].filter((c) => c.startsWith("bg-") || c.startsWith("text-["));
+      expect(toneClasses.length).toBeGreaterThan(0);
+      // brand: StatusBadge's bg-primary/12 generates no CSS rule (not on Tailwind's opacity scale); the timeline keeps bg-primary/10
+      for (const c of toneClasses) expect(pill.classList.contains(c === "bg-primary/12" ? "bg-primary/10" : c), `${tone}: ${c}`).toBe(true);
+      // geometry stays the timeline's (compact), not the badge's
+      for (const c of ["rounded-full", "px-2", "py-0.5", "text-[11px]", "font-medium"]) expect(pill.classList.contains(c)).toBe(true);
+      cleanup();
+      render(<ThemeProvider><Timeline items={items} /></ThemeProvider>);
+    }
+  });
+});
