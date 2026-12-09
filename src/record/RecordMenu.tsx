@@ -19,6 +19,7 @@ import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { errorText, fmt } from "./format";
 import { visibleActions } from "../lib/actions";
+import { isTypingTarget } from "../lib/typingTarget";
 
 export interface RecordMenuConfirm { title?: string; body?: string; confirmLabel?: string }
 
@@ -111,12 +112,6 @@ export function shortcutMatches(s: ParsedShortcut, e: Pick<KeyboardEvent, "key" 
   if (/^[0-9]$/.test(s.key)) return e.code === `Digit${s.key}`;
   return false;
 }
-const typingIn = (el: EventTarget | null): boolean => {
-  const n = el as HTMLElement | null;
-  if (!n || typeof n.closest !== "function") return false;
-  if (n.tagName === "INPUT" || n.tagName === "TEXTAREA" || n.tagName === "SELECT" || n.isContentEditable) return true;
-  return !!n.closest('[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]');
-};
 /** Bound menus in mount order: only the last (topmost) answers. */
 const boundMenus: object[] = [];
 
@@ -167,7 +162,7 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
     const token = {};
     boundMenus.push(token);
     const onKey = (e: KeyboardEvent) => {
-      if (boundMenus[boundMenus.length - 1] !== token || e.defaultPrevented || e.repeat || typingIn(e.target)) return;
+      if (boundMenus[boundMenus.length - 1] !== token || e.defaultPrevented || e.repeat || isTypingTarget(e.target)) return;
       const cur = latest.current;
       if (cur.blocked) return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
