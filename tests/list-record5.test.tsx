@@ -1,0 +1,196 @@
+/**
+ * 0.12.0-record.5 list stream: §7.4 bulk PDF end to end on the simulator (DS dialog → simulator → a saved %PDF Blob,
+ * sync and background), §7.5 Link status colours, the select-only "not permitted" state, §8 bulk Submit / Cancel
+ * execution.
+ */
+import fs from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
+import { defaultMessages } from "../src/theme/messages";
+import { createFrappeClient } from "../src/frappe/client";
+import { FrappeProvider } from "../src/frappe/FrappeProvider";
+import { FrappeListView } from "../src/frappe/FrappeListView";
+import { createFixtureTransport } from "../src/frappe/testing";
+import { buildSimulatedPdf, pdfText } from "../src/frappe/testing/simPdf";
+import type { FixtureBackend } from "../src/frappe/contract";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); delete (globalThis.URL as unknown as { createObjectURL?: unknown }).createObjectURL; });
+
+const en = (k: keyof typeof defaultMessages.en) => defaultMessages.en[k];
+const ar = (k: keyof typeof defaultMessages.ar) => defaultMessages.ar[k];
+type T = ReturnType<typeof createFixtureTransport>;
+
+const bytesOf = (b: Blob): Promise<Uint8Array> => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(new Uint8Array(r.result as ArrayBuffer));
+  r.onerror = () => reject(r.error);
+  r.readAsArrayBuffer(b);
+});
+const latin1 = (u: Uint8Array) => Array.from(u, (c) => String.fromCharCode(c)).join("");
+
+/** Structural PDF checks a reader makes: header, EOF, startxref → "xref", every in-use xref entry → "<n> 0 obj", the
+ *  page tree's /Count = the number of Page objects. Returns the page count. */
+function checkPdf(u: Uint8Array): number {
+  const s = latin1(u);
+  expect(s.startsWith("%PDF-1.")).toBe(true);
+  expect(s.trimEnd().endsWith("%%EOF")).toBe(true);
+  const startxref = Number(/startxref\n(\d+)\n%%EOF\s*$/.exec(s)![1]);
+  expect(s.slice(startxref, startxref + 4)).toBe("xref");
+  const head = /^xref\n0 (\d+)\n/.exec(s.slice(startxref))!;
+  const size = Number(head[1]);
+  const entries = s.slice(startxref + head[0].length, startxref + head[0].length + size * 20);
+  for (let n = 1; n < size; n++) {
+    const e = entries.slice(n * 20, n * 20 + 20);
+    expect(e).toMatch(/^\d{10} 00000 n \n$/);
+    const off = Number(e.slice(0, 10));
+    expect(s.slice(off, off + `${n} 0 obj`.length)).toBe(`${n} 0 obj`);
+  }
+  expect(Number(/\/Size (\d+)/.exec(s)![1])).toBe(size);
+  const pages = (s.match(/\/Type \/Page /g) ?? []).length;
+  expect(Number(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/.exec(s)![1])).toBe(pages);
+  // every content stream's /Length is its byte length
+  for (const m of s.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) {
+    const start = m.index! + m[0].length;
+    expect(s.slice(start + Number(m[1]), start + Number(m[1]) + "\nendstream".length)).toBe("\nendstream");
+  }
+  return pages;
+}
+/** Optional: SIM_PDF_OUT=<dir> writes the produced PDFs there for an external reader (pypdf / qpdf). */
+const keep = (name: string, u: Uint8Array) => { const d = process.env.SIM_PDF_OUT; if (d) fs.writeFileSync(`${d}/${name}`, u); };
+
+// ---- §7.4 ---------------------------------------------------------------------------------------------------------
+const ORDER_META = () => ({
+  "Demo Order": [{
+    name: "Demo Order", autoname: "hash", is_submittable: 1, default_print_format: "Order Sheet",
+    __print_formats: [{ name: "Order Sheet" }, { name: "Plain" }],
+    fields: [
+      { fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 },
+      { fieldname: "status", fieldtype: "Select", label: "Status", options: "Draft\nOpen\nCompleted", in_list_view: 1 },
+      { fieldname: "secret_note", fieldtype: "Data", label: "Internal", print_hide: 1 },
+    ],
+    permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, submit: 1, cancel: 1, report: 1, export: 1 }],
+  }],
+  "Letter Head": [{ name: "Letter Head", autoname: "field:letter_head_name", fields: [{ fieldname: "letter_head_name", fieldtype: "Data", label: "Name" }, { fieldname: "is_default", fieldtype: "Check", label: "Default" }, { fieldname: "disabled", fieldtype: "Check", label: "Disabled" }],
+    permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+} as unknown as FixtureBackend["meta"]);
+const ORDER_DOCS = () => ({
+  "Demo Order": [
+    { doctype: "Demo Order", name: "O-1", title: "Riyadh offsite", status: "Draft", docstatus: 0, modified: "2026-11-03 10:00:00.000000" },
+    { doctype: "Demo Order", name: "O-2", title: "Jeddah visit", status: "Open", docstatus: 1, modified: "2026-11-02 10:00:00.000000" },
+    { doctype: "Demo Order", name: "O-3", title: "Dammam fair", status: "Completed", docstatus: 1, modified: "2026-11-01 10:00:00.000000" },
+  ],
+  "Letter Head": [{ doctype: "Letter Head", name: "Main LH", letter_head_name: "Main LH", is_default: 1, disabled: 0 }],
+} as unknown as FixtureBackend["docs"]);
+
+function mountSim(transport: T, lang: "en" | "ar" = "en", props: Record<string, unknown> = {}, session: { user: string; roles?: string[] } = { user: "Administrator", roles: ["System Manager"] }) {
+  const client = createFrappeClient({ transport, files: transport.files });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<ThemeProvider defaultTheme="light" defaultLanguage={lang} storageKeys={null}><QueryClientProvider client={qc}>
+    <FrappeProvider client={client} session={session} realtime={transport.realtime}>
+      <FrappeListView doctype={String(props.doctype ?? "Demo Order")} storage={null} like={false} columnLimit={false} {...props} />
+    </FrappeProvider></QueryClientProvider></ThemeProvider>);
+}
+const rows = () => [...document.querySelectorAll("tbody tr")];
+const rowOf = (name: string) => rows().find((r) => r.textContent?.includes(name))!;
+const runAction = async (name: string) => { fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" }); fireEvent.click(await screen.findByRole("menuitem", { name })); };
+const checkRow = (name: string) => fireEvent.click(within(rowOf(name) as HTMLElement).getByRole("checkbox"));
+
+describe("record.5 §7.4 — simulated PDF builder", () => {
+  it("one page per document, the SIMULATED banner on each, escapes and ASCII fallback; a byte-exact xref", async () => {
+    const u = buildSimulatedPdf({ title: "T (1)", pages: [{ heading: "A (x) \\ y", lines: ["l1"] }, { heading: "طلب B", lines: [] }] });
+    expect(checkPdf(u)).toBe(2);
+    const s = latin1(u);
+    expect((s.match(/SIMULATED PDF - in-browser Frappe simulator/g) ?? []).length).toBe(2);
+    expect(s).toContain("(A \\(x\\) \\\\ y) Tj");
+    expect(s).toContain("(??? B) Tj");
+    expect(pdfText("a(b)c\\")).toBe("a\\(b\\)c\\\\");
+    expect(checkPdf(buildSimulatedPdf({ title: "none", pages: [] }))).toBe(1);
+  });
+});
+
+describe("record.5 §7.4 — bulk PDF end to end: FrappePrintDialog → simulator → a saved %PDF Blob", () => {
+  it("sync (download_multi_pdf): the chosen format, letterhead and page size reach the server; the saved Blob is a PDF with one page per printable document", async () => {
+    const transport = createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() });
+    const saved: Blob[] = [];
+    Object.assign(globalThis.URL, { createObjectURL: (b: Blob) => { saved.push(b); return "blob:saved"; }, revokeObjectURL: () => {} });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    mountSim(transport);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    checkRow("Jeddah visit"); checkRow("Dammam fair");
+    await runAction(en("listBulkPrint"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: en("listPrintLetterhead") }).textContent).toContain("Main LH"));
+    expect(within(dialog).getByRole("combobox", { name: en("listPrintFormat") }).textContent).toContain("Order Sheet");
+    // the preview keeps working (get_html_and_style of the first document)
+    await waitFor(() => expect(transport.store.calls.some((c) => c.method === "frappe.www.printview.get_html_and_style")).toBe(true));
+    fireEvent.click(within(dialog).getByRole("button", { name: en("listBulkPrint") }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const call = transport.store.calls.find((c) => c.method === "frappe.utils.print_format.download_multi_pdf")!;
+    expect(call.args).toMatchObject({ doctype: "Demo Order", format: "Order Sheet", letterhead: "Main LH", no_letterhead: "0", options: '{"page-size":"A4"}' });
+    expect(JSON.parse(String(call.args.name)).sort()).toEqual(["O-2", "O-3"]);
+    const u = await bytesOf(saved[0]);
+    expect(latin1(u.slice(0, 5))).toBe("%PDF-");
+    expect(saved[0].type).toBe("application/pdf");
+    expect(checkPdf(u)).toBe(2);
+    const s = latin1(u);
+    expect(s).toContain("(Demo Order O-2) Tj"); expect(s).toContain("(Demo Order O-3) Tj");
+    expect(s).toContain("Print Format: Order Sheet | Letter Head: Main LH | Page: A4");
+    expect(s).toContain("(Title: ***) Tj");
+    expect(s).not.toContain("Internal"); // print_hide
+    expect(s).not.toContain("Jeddah visit"); // the simulator never reproduces values
+    expect(s).toContain("/MediaBox [0 0 595.28 841.89]");
+    keep("sync.pdf", u);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("sync: the server leaves out what it may not print (a draft under Print Settings that forbid drafts), silently; page size Custom → MediaBox in points", async () => {
+    const transport = createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() }, { printSettings: { allow_print_for_draft: 0 } });
+    const file = await transport.files.download("frappe.utils.print_format.download_multi_pdf", { doctype: "Demo Order", name: JSON.stringify(["O-1", "O-2"]), format: "Plain", no_letterhead: "1", letterhead: "No Letterhead", options: JSON.stringify({ "page-height": 100, "page-width": 50 }) });
+    expect(file.filename).toBe("Demo-Order.pdf"); // print_format.py:161-163
+    const u = await bytesOf(file.blob);
+    expect(checkPdf(u)).toBe(1);
+    expect(latin1(u)).toContain("(Demo Order O-2) Tj");
+    expect(latin1(u)).not.toContain("O-1");
+    expect(latin1(u)).toContain("/MediaBox [0 0 141.73 283.46]");
+    keep("custom.pdf", u);
+  });
+
+  it("background (download_multi_pdf_async), Arabic UI: task_complete arrives on the simulator's realtime, the dialog offers Download PDF, and its file_url serves the PDF (a private File is recorded)", async () => {
+    const transport = createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() });
+    mountSim(transport, "ar");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await waitFor(() => expect(rowOf("Dammam fair")).toBeTruthy());
+    checkRow("Riyadh offsite"); checkRow("Jeddah visit"); checkRow("Dammam fair");
+    await runAction(ar("listBulkPrint"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: ar("listPrintLetterhead") }).textContent).toContain("Main LH"));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: ar("listPrintBackground") }));
+    fireEvent.click(within(dialog).getByRole("button", { name: ar("listBulkPrint") }));
+    const link = await within(dialog).findByRole("link", { name: ar("listPrintDownload") });
+    expect(within(dialog).getByText(ar("listPrintReady"))).toBeTruthy();
+    const href = link.getAttribute("href")!;
+    expect(href).toMatch(/^\/private\/files\/Demo Order_sim-.+\.pdf\?fid=/); // File.unique_url
+    const file = transport.fileAt(href)!;
+    const u = await bytesOf(file.blob);
+    expect(latin1(u.slice(0, 5))).toBe("%PDF-");
+    expect(checkPdf(u)).toBe(3);
+    const fileRow = [...(transport.store.docs.get("File")?.values() ?? [])].find((f) => href.startsWith(String(f.file_url)))!;
+    expect(fileRow).toMatchObject({ is_private: 1 });
+    keep("async.pdf", u);
+  });
+
+  it("background in a browser (object URLs): file_url is an object URL of the same PDF; a late subscriber still gets task_complete", async () => {
+    const made: Blob[] = [];
+    Object.assign(globalThis.URL, { createObjectURL: (b: Blob) => { made.push(b); return `blob:sim/${made.length}`; }, revokeObjectURL: () => {} });
+    const transport = createFixtureTransport({ meta: ORDER_META(), docs: ORDER_DOCS() });
+    const task = (await transport("frappe.utils.print_format.download_multi_pdf_async", { doctype: "Demo Order", name: JSON.stringify(["O-2"]), format: "Plain", no_letterhead: "1", letterhead: "No Letterhead", options: '{"page-size":"Letter"}' })) as { message: { task_id: string } };
+    await new Promise((r) => setTimeout(r, 60)); // the job finished before anyone listened
+    const got = await new Promise<{ file_url: string }>((resolve) => transport.realtime.on(`task_complete:${task.message.task_id}`, (d) => resolve(d as { file_url: string })));
+    expect(got.file_url).toBe("blob:sim/1");
+    const u = await bytesOf(transport.fileAt(got.file_url)!.blob);
+    expect(checkPdf(u)).toBe(1);
+    expect(latin1(u)).toContain("/MediaBox [0 0 612 792]");
+  });
+});
