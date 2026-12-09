@@ -47,6 +47,7 @@ import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
 import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeNotSavedBadge, FrappeStatusIndicator } from "./FrappeStatusIndicator";
+import { FrappeCreateBlockedNote } from "./FrappeCreateBlocked";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
 import { FrappeWebsiteLink, websiteRoute } from "./followSeen";
 import { useIsPhone } from "../../theme/breakpoints";
@@ -470,11 +471,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     : requireKnownRoles && !rolesKnown ? "unknown"
     : meta.data && serverPermissions.known && !permitted(serverPermissions, "create") ? "denied" : null;
   const docLabel = meta.data ? services.translate(meta.data, doctype) : doctype;
-  const createNotice = createBlocked ? (
-    <div role="note" data-record-create-blocked={createBlocked} data-permissions={createBlocked} className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-      {interpolate(t(createBlocked === "unknown" ? "rpCreateUnknown" : "rpCreateDenied"), { doctype: docLabel })}
-    </div>
-  ) : null;
+  const createNotice = createBlocked ? <FrappeCreateBlockedNote state={createBlocked} doctype={docLabel} /> : null;
 
   return (
     <RecordPage
