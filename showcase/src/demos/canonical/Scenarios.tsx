@@ -31,7 +31,7 @@ export interface Scenario {
 function stored(host: string, ids: string[]): string | null {
   const typed = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("?")[0];
   if (ids.includes(typed)) return typed;
-  try { const s = localStorage.getItem(SCENARIO_STORAGE_PREFIX + host); if (s && ids.includes(s)) return s; } catch { /* storage blocked */ }
+  try { const s = sessionStorage.getItem(SCENARIO_STORAGE_PREFIX + host); if (s && ids.includes(s)) return s; } catch { /* storage blocked */ }
   return null;
 }
 
@@ -48,7 +48,7 @@ export function Scenarios({ host, items, title = l("Scenarios on other data", "�
     return () => { window.removeEventListener(PRESET_EVENT, on); window.removeEventListener("hashchange", on); };
   }, [host, ids]);
   const choose = (id: string | null) => {
-    try { if (id) localStorage.setItem(SCENARIO_STORAGE_PREFIX + host, id); else localStorage.removeItem(SCENARIO_STORAGE_PREFIX + host); } catch { /* storage blocked */ }
+    try { if (id) sessionStorage.setItem(SCENARIO_STORAGE_PREFIX + host, id); else sessionStorage.removeItem(SCENARIO_STORAGE_PREFIX + host); } catch { /* storage blocked */ }
     setCurrent(id);
   };
   const sel = items.find((s) => s.id === current);
@@ -79,7 +79,8 @@ export function Scenarios({ host, items, title = l("Scenarios on other data", "�
             <h3 className="text-base font-semibold text-foreground">{tr(sel.title)}</h3>
             <Button size="sm" variant="outline" onClick={() => choose(null)}>{tr(l("Close scenario", "إغلاق السيناريو"))}</Button>
           </div>
-          <React.Suspense fallback={<Skeleton className="h-48 w-full" />}><sel.Component /></React.Suspense>
+          {/* `<old id>-content`: the root older scripts and links used for the page this scenario was */}
+          <div id={`${sel.id}-content`} data-compat-root=""><React.Suspense fallback={<Skeleton className="h-48 w-full" />}><sel.Component /></React.Suspense></div>
         </div>
       )}
     </Section>

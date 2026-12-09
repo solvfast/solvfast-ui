@@ -12,7 +12,9 @@ import { PROFILE_STORAGE_KEY, PROFILES } from "../playground/src/demo/permission
 import { RefRecordPage } from "../showcase/src/pages/reference/record";
 import { DeskFormPage } from "../showcase/src/pages/reference/desk-form";
 import { genericPresent } from "../showcase/src/pages/reference/record/GenericRecordDemo";
-import { RefSayrPage } from "../showcase/src/pages/reference/sayr";
+import { SayrPartsPage } from "../showcase/src/pages/reference/sayr";
+import { COMPAT } from "../showcase/src/doc/compat";
+import { RECORD_CONFIG_KEY } from "../showcase/src/pages/reference/record/config";
 import { PAGES } from "../showcase/src/routes";
 import { resolveAddress } from "../showcase/src/App";
 import {
@@ -407,7 +409,7 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     const ids = ADVANCED.map((a) => a.id);
     // record.5: ref-sayr / ref-sayr-create / record-page-crm are configurations of this page now; record-extras and
     // frappe-assign-user-group are parts of #frappe-assign; the Sayr pieces are #sayr-parts, the hand-composed parts #record-parts
-    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
+    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
       expect(ids, id).toContain(id);
       expect(PAGES.some((p) => p.id === id), `route ${id}`).toBe(true);
     }
@@ -416,18 +418,23 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     expect(resolveAddress("ref-sayr-create")).toEqual(["ref-record", "ref-record-page"]);
     expect(resolveAddress("record-page-crm")).toEqual(["ref-record", "ref-record-page"]);
     expect(resolveAddress("record-extras")).toEqual(["frappe-assign", "record-extras"]);
+    expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
     expect(resolveAddress("frappe-assign-user-group")).toEqual(["frappe-assign", "frappe-assign-user-group"]);
   });
 });
 
-describe("RECORD.sayr #ref-sayr keeps working (the composition moved to a shared module)", () => {
-  it("RECORD.sayr.1 #ref-sayr renders ref-sayr-record with the SayrRecordPage and ref-sayr-parts", async () => {
-    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><RefSayrPage /></ThemeProvider>);
-    const rec = await screen.findByTestId("ref-sayr-record");
+describe("RECORD.sayr #ref-sayr keeps working (record.5: the Record Page under the Sayr binding, preset by compat.json)", () => {
+  it("RECORD.sayr.1 #ref-sayr's preset renders SayrRecordPage RT-0001 (SLA at risk) in the Record Page; the pieces are #sayr-parts", async () => {
+    localStorage.setItem(RECORD_CONFIG_KEY, JSON.stringify(COMPAT["ref-sayr"].record));
+    renderPage();
+    const rec = await screen.findByTestId("record-binding");
+    expect(rec.getAttribute("data-binding")).toBe("sayr");
     await waitFor(() => expect(rec.querySelector('[data-rail-card="lifecycle"]')).toBeTruthy(), { timeout: 10_000 });
     await waitFor(() => expect(rec.querySelector('[data-rail-card="tags"]')).toBeTruthy(), { timeout: 10_000 });
     expect(rec.querySelector("[data-sla-at-risk]")).toBeTruthy();
-    expect(document.getElementById("ref-sayr-record")).toBeTruthy();
-    expect(document.getElementById("ref-sayr-parts")).toBeTruthy();
+    cleanup();
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><SayrPartsPage /></ThemeProvider>);
+    expect(document.getElementById("sayr-parts-pieces")).toBeTruthy();
+    expect(screen.getByTestId("playbook-standalone")).toBeTruthy();
   }, 20_000);
 });

@@ -800,8 +800,8 @@
  {
   "hash": "ref-code-editor",
   "kind": "inner",
-  "ok": true,
-  "detail": "visible · dest ref-optional-fields#ref-code-editor ✓",
+  "ok": false,
+  "detail": " locator.waitFor: Timeout 15000ms exceeded.",
   "expect": "ref-optional-fields#ref-code-editor"
  },
  {
@@ -1270,14 +1270,14 @@
   "hash": "vp390-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26305 chars · section ref-record",
+  "detail": "iframe body 26855 chars · section ref-record",
   "expect": "viewport/ref-record?w=390"
  },
  {
   "hash": "vp768-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26339 chars · section ref-record",
+  "detail": "iframe body 26889 chars · section ref-record",
   "expect": "viewport/ref-record?w=768"
  },
  {
@@ -1312,7 +1312,7 @@
   "hash": "vp390-p36b-bulk",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 29941 chars · section ref-list",
+  "detail": "iframe body 29942 chars · section ref-list",
   "expect": "viewport/ref-list?w=390"
  },
  {
@@ -1326,14 +1326,14 @@
   "hash": "vp768-record-page-crm",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26927 chars · section ref-record",
+  "detail": "iframe body 26929 chars · section ref-record",
   "expect": "viewport/ref-record?w=768"
  },
  {
   "hash": "vp390-responsive-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34429 chars · section ref-list",
+  "detail": "iframe body 34430 chars · section ref-list",
   "expect": "viewport/ref-list?w=390"
  }
 ]

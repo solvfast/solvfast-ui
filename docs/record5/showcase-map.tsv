@@ -1,79 +1,79 @@
 old_route#anchor	what_it_demonstrates	component(s)	scenarios_unique_to_it	verdict	new_route#anchor
-app-shell	App Shell: Sidebar, top bar, app switcher, notifications and mobile navigation in one layout.	-	the primary demonstration	canonical	app-shell
+app-shell	App Shell: Sidebar, top bar, app switcher, notifications and mobile navigation in one layout.	AppShell, Sidebar, Navbar, AppSwitcher, NotificationPanel	the primary demonstration	canonical	app-shell
 ref-list	List View: SIMULATED backend — FrappeViews / FrappeListView: metadata columns, standard and advanced filters, saved filters, sort, group-by sidebar, status indicators, bulk actions, + Add with Quick Entry, the view switcher, counts and paging, the list menu...	FrappeViews FrappeListView	the primary demonstration	canonical	ref-list
 ref-form	Form View: SIMULATED backend — one complete FrappeForm: every common field type, tabs / sections / columns / collapsible, depends_on, fetch_from, Link + Quick Entry, child table with CSV / paste / reorder, Save / Submit / Cancel / Amend, Workflow, custom bu...	FrappeForm	the primary demonstration	canonical	ref-form
 ref-record	Record Page: The canonical record page — one RecordPage frame in three bindings: Generic (RecordPage + RecordRail), Frappe (FrappeRecordPage, SIMULATED Frappe site) and Sayr (SayrRecordPage, FAKE Sayr engine). One Back / Save / ⋯ and header card, the canoni...	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	the primary demonstration	canonical	ref-record
 dashboard	Dashboard: A workspace dashboard from the package: StatCard with trends and loading / empty / error states, IconStatCard, a chart with legend and tooltip, and EmptyState for a panel with no data — desktop, tablet and phone, in both languages and themes.	StatCard IconStatCard EmptyState	the primary demonstration	canonical	dashboard
-ref-feedback	Feedback and Errors: SIMULATED backend — server refusals as Desk's dialogs by error kind (validation, mandatory, 403, link, timestamp, duplicate, linked), the error state with the role-gated developer traceback, toasts, confirmations, publish_progress and s...	-	the primary demonstration	canonical	ref-feedback
-overview	Overview: What @solvfast/ui is, its entry points, and how to start.	-	kept on its page	distinct-capability	overview
-theming	Theme & language: ThemeProvider: light and dark, Arabic and English, right-to-left; the colour tokens and type roles.	-	kept on its page	distinct-capability	theming
-ref-permissions	Permissions Playground: SIMULATED users, permissions and backend — eight profiles (Full access, Read-only, Restricted actions, No lifecycle transitions, Limited field visibility, Mixed record permissions, Administrator, Developer) over the real form, record...	-	kept on its page	distinct-capability	ref-permissions
-frappe-permissions	Permission scenarios (server evaluation): A role picker over usePermissions, canImport, canExport and bulkMenu: the rights, a permlevel-1 field's display status, and what the UI hides. Client-side mirror of Desk; the server is the authority.	-	kept on its page	distinct-capability	frappe-permissions
-ref-global	Global UI & formats: SIMULATED backend — the top bar with global search, the notification bell, language, Light / Dark / Auto and the user menu; breadcrumbs; currency, number and date formats from the site's settings.	-	kept on its page	distinct-capability	ref-global
-ref-coverage	Coverage map (89 items): Every Sayr UI parity requirement → the DS component and file, its import path, the Showcase section that demonstrates it, the docs, and what stays in the apps or is Sayr business logic.	-	kept on its page	distinct-capability	ref-coverage
+ref-feedback	Feedback and Errors: SIMULATED backend — server refusals as Desk's dialogs by error kind (validation, mandatory, 403, link, timestamp, duplicate, linked), the error state with the role-gated developer traceback, toasts, confirmations, publish_progress and s...	FrappeErrorState, FrappeForm, FrappeProgressDialog, AlertDialog, Toaster (toast)	the primary demonstration	canonical	ref-feedback
+overview	Overview: What @solvfast/ui is, its entry points, and how to start.	Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ThemeProvider	kept on its page	distinct-capability	overview
+theming	Theme & language: ThemeProvider: light and dark, Arabic and English, right-to-left; the colour tokens and type roles.	Button, ThemeProvider	kept on its page	distinct-capability	theming
+ref-permissions	Permissions Playground: SIMULATED users, permissions and backend — eight profiles (Full access, Read-only, Restricted actions, No lifecycle transitions, Limited field visibility, Mixed record permissions, Administrator, Developer) over the real form, record...	FrappeForm, FrappeFormSidebar, FrappeViews, FrappeErrorState, SayrRecordPage, usePermissions	kept on its page	distinct-capability	ref-permissions
+frappe-permissions	Permission scenarios (server evaluation): A role picker over usePermissions, canImport, canExport and bulkMenu: the rights, a permlevel-1 field's display status, and what the UI hides. Client-side mirror of Desk; the server is the authority.	Button, FrappeDataImport, FrappeExportDialog, FrappeForm, FrappeListView, Skeleton	kept on its page	distinct-capability	frappe-permissions
+ref-global	Global UI & formats: SIMULATED backend — the top bar with global search, the notification bell, language, Light / Dark / Auto and the user menu; breadcrumbs; currency, number and date formats from the site's settings.	Navbar, GlobalSearchBar, Breadcrumbs, NotificationPanel, formatValue	kept on its page	distinct-capability	ref-global
+ref-coverage	Coverage map (89 items): Every Sayr UI parity requirement → the DS component and file, its import path, the Showcase section that demonstrates it, the docs, and what stays in the apps or is Sayr business logic.	(documentation index: every parity requirement → component)	kept on its page	distinct-capability	ref-coverage
 ref-sayr	Sayr record page: Sayr engine SIMULATED — SayrRecordPage: lifecycle rail, valid next actions and the full diagram, Phase / Status, SLA countdown with At Risk and Breached, the playbook checklist, tasks, and Followed By / Seen By / See on Website.	SayrRecordPage SlaStateBadge SlaCountdown PlaybookChecklist	SLA clock picker incl. Running/Paused/No SLA; standalone SLA pieces (#ref-sayr-parts) -> Record Page Sayr binding SLA clock (same six clocks) + #sayr-parts	merge-into:ref-record	ref-record#ref-record-page
 ref-sayr-create	Sayr new record & Type Finder: Sayr engine SIMULATED — SayrNewRecordPage with the type picker, the type preview rail and SayrTypeFinder walking a routing tree.	SayrNewRecordPage SayrTypeFinder	SayrNewRecordPage with type picker / type preview / SayrTypeFinder -> Record Page Sayr binding, Record: New (same component and props)	merge-into:ref-record	ref-record#ref-record-page
 ref-optional-fields	Code editor & map (optional): The optional entries @solvfast/ui/fields/code (CodeEditor, CodeMirror 6) and @solvfast/ui/fields/map (GeolocationMap, Leaflet) — value in / value out, Frappe's stored formats; the map uses a local tile, no map host.	CodeEditor CodeMirror GeolocationMap	kept on its page	component-doc	ref-optional-fields
-button	Button: Variants, sizes, states and icon buttons.	-	kept on its page	component-doc	button
-badge	Badge: Compact status, category and count labels.	-	kept on its page	component-doc	badge
-card	Card: The glass container: header, content and footer.	-	kept on its page	component-doc	card
-fields	Text fields: Input, Textarea and Label, with labels, hints and the disabled state.	-	kept on its page	component-doc	fields
-choices	Checkbox & Switch: Binary choices.	-	kept on its page	component-doc	choices
-radio-group	Radio group: One choice from a short, visible list.	-	kept on its page	component-doc	radio-group
-select	Select: Pick one value from a list, with groups.	-	kept on its page	component-doc	select
-tabs	Tabs: Switch between views of the same context.	-	kept on its page	component-doc	tabs
-avatar	Avatar: A person's image with an initials fallback.	-	kept on its page	component-doc	avatar
-feedback	Skeleton & Separator: Loading placeholders and dividers.	-	kept on its page	component-doc	feedback
-scroll-area	Scroll area: A scroll container with a styled scrollbar.	-	kept on its page	component-doc	scroll-area
-calendar	Calendar: Single dates and ranges, in both directions.	-	kept on its page	component-doc	calendar
+button	Button: Variants, sizes, states and icon buttons.	Button	kept on its page	component-doc	button
+badge	Badge: Compact status, category and count labels.	Badge	kept on its page	component-doc	badge
+card	Card: The glass container: header, content and footer.	Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle	kept on its page	component-doc	card
+fields	Text fields: Input, Textarea and Label, with labels, hints and the disabled state.	Input, Label, Textarea	kept on its page	component-doc	fields
+choices	Checkbox & Switch: Binary choices.	Badge, Checkbox, Label, Switch	kept on its page	component-doc	choices
+radio-group	Radio group: One choice from a short, visible list.	Label, RadioGroup, RadioGroupItem	kept on its page	component-doc	radio-group
+select	Select: Pick one value from a list, with groups.	Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue	kept on its page	component-doc	select
+tabs	Tabs: Switch between views of the same context.	Tabs, TabsContent, TabsList, TabsTrigger	kept on its page	component-doc	tabs
+avatar	Avatar: A person's image with an initials fallback.	Avatar, AvatarFallback, AvatarImage	kept on its page	component-doc	avatar
+feedback	Skeleton & Separator: Loading placeholders and dividers.	Separator, Skeleton	kept on its page	component-doc	feedback
+scroll-area	Scroll area: A scroll container with a styled scrollbar.	ScrollArea	kept on its page	component-doc	scroll-area
+calendar	Calendar: Single dates and ranges, in both directions.	Calendar	kept on its page	component-doc	calendar
 date-time-fields	Date & time fields: DateField, TimeField and DateTimeField: glass pickers instead of native inputs.	DateField TimeField DateTimeField	kept on its page	component-doc	date-time-fields
-search-combobox	Search combobox: Pick one record found by a server search.	-	kept on its page	component-doc	search-combobox
-rich-text	Rich text: A light editor and its read-only view; sanitized HTML.	-	kept on its page	component-doc	rich-text
-form	Form: @solvfast/ui/form — fields wired to react-hook-form.	-	kept on its page	component-doc	form
-toggle	Toggle & toggle group: Two-state buttons, alone or in a group.	-	kept on its page	component-doc	toggle
-slider	Slider: A number in a range.	-	kept on its page	component-doc	slider
-accordion	Accordion & collapsible: Sections that open and close.	-	kept on its page	component-doc	accordion
-aspect-ratio	Aspect ratio: Media at a fixed ratio.	-	kept on its page	component-doc	aspect-ratio
+search-combobox	Search combobox: Pick one record found by a server search.	Label, SearchCombobox	kept on its page	component-doc	search-combobox
+rich-text	Rich text: A light editor and its read-only view; sanitized HTML.	RichText, RichTextEditor	kept on its page	component-doc	rich-text
+form	Form: @solvfast/ui/form — fields wired to react-hook-form.	Button, Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage, Input	kept on its page	component-doc	form
+toggle	Toggle & toggle group: Two-state buttons, alone or in a group.	Toggle, ToggleGroup, ToggleGroupItem	kept on its page	component-doc	toggle
+slider	Slider: A number in a range.	Slider	kept on its page	component-doc	slider
+accordion	Accordion & collapsible: Sections that open and close.	Accordion, AccordionContent, AccordionItem, AccordionTrigger, Button, Collapsible, CollapsibleContent, CollapsibleTrigger	kept on its page	component-doc	accordion
+aspect-ratio	Aspect ratio: Media at a fixed ratio.	AspectRatio	kept on its page	component-doc	aspect-ratio
 core-fields	Field controls: NumberInput, TimeInput, DurationInput, LinkInput, TagInput, Rating, ColorInput and DataGrid: Frappe-free, value in / value out.	NumberInput TimeInput DurationInput LinkInput TagInput ColorInput DataGrid	kept on its page	component-doc	core-fields
-file-dropzone	File dropzone: Pick or drop files: accept, size and count checks, a list with preview and remove. Client-side only.	-	kept on its page	component-doc	file-dropzone
+file-dropzone	File dropzone: Pick or drop files: accept, size and count checks, a list with preview and remove. Client-side only.	FileDropzone	kept on its page	component-doc	file-dropzone
 combobox-p35	Multi-select & grouped search: SearchCombobox with static options and multiple selection; LinkInput results with groups and icons.	SearchCombobox LinkInput	kept on its page	component-doc	combobox-p35
 p36b-linkinput	LinkInput as a picker: Opt-in select-like LinkInput: open on click when filled, a check mark and aria-selected on the current value, Escape restores, a None row — in-memory options.	LinkInput	kept on its page	component-doc	p36b-linkinput
 print-p36e	Print (browser): PrintView and PrintDocumentsDialog: Desk's print page and list Print Documents dialog for a host that renders locally; the preview is the exact document the browser prints (Save as PDF there).	PrintView PrintDocumentsDialog	kept on its page	component-doc	print-p36e
 stat-cards	Stat cards: StatCard from the Design System and IconStatCard from Sear's overview: a number at a glance.	StatCard IconStatCard	kept on its page	component-doc	stat-cards
-status-pill	Status dot & pill: Frappe-style status and rounded chips.	-	kept on its page	component-doc	status-pill
-progress	Progress: How far a task has got.	-	kept on its page	component-doc	progress
-chart	Chart: @solvfast/ui/chart — the Design System's chart helpers on recharts.	-	kept on its page	component-doc	chart
-table	Table: A plain table for small, fixed data.	-	kept on its page	component-doc	table
+status-pill	Status dot & pill: Frappe-style status and rounded chips.	Pill, StatusDot	kept on its page	component-doc	status-pill
+progress	Progress: How far a task has got.	Button, Progress	kept on its page	component-doc	progress
+chart	Chart: @solvfast/ui/chart — the Design System's chart helpers on recharts.	ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent	kept on its page	component-doc	chart
+table	Table: A plain table for small, fixed data.	Badge, Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow	kept on its page	component-doc	table
 empty-trend	Empty state & stat trend: EmptyState for cards and panels; IconStatCard with a trend.	EmptyState IconStatCard	kept on its page	component-doc	empty-trend
 list-view	Core ListView (plain data): Search, saved filters, advanced filter, column manager, sorting and paging — Sear's data grid.	ListView	kept; moved / retitled in the Component Library	component-doc	list-view
 list-states	Core ListView states: Loading, empty and error.	ListView	Core ListView loading/empty/error -> part #list-states of #list-view	merge-into:list-view	list-view#list-states
-filters	Filters: The filter builder on its own, and the filter model behind it.	-	kept on its page	component-doc	filters
+filters	Filters: The filter builder on its own, and the filter model behind it.	Badge, Button, FilterBuilder	kept on its page	component-doc	filters
 export-import	Export & Import: ExportDialog and DataImportDialog from the core entry: the Design System's Export Data dialog and Data Import tool behind an adapter — no Frappe server.	ExportDialog DataImportDialog	kept on its page	component-doc	export-import
-tooltip	Tooltip: A short label for an icon or truncated control.	-	kept on its page	component-doc	tooltip
-alert	Alert: A static message in the page.	-	kept on its page	component-doc	alert
-toast	Toast: Short, non-blocking confirmations — @solvfast/ui/toast, on sonner.	-	kept on its page	component-doc	toast
-dialog	Dialog: A focused task on top of the page.	-	kept on its page	component-doc	dialog
-alert-dialog	Alert dialog: Confirm a consequential or destructive action.	-	kept on its page	component-doc	alert-dialog
-sheet	Sheet: A panel that slides in from an edge.	-	kept on its page	component-doc	sheet
-popover	Popover: Rich content anchored to a trigger.	-	kept on its page	component-doc	popover
-dropdown-menu	Dropdown menu: Actions and options in a menu.	-	kept on its page	component-doc	dropdown-menu
-command	Command: A searchable list of commands, inline or as a dialog.	-	kept on its page	component-doc	command
-hover-card	Hover card: A preview on hover or focus.	-	kept on its page	component-doc	hover-card
-context-menu	Context menu: Actions on right-click.	-	kept on its page	component-doc	context-menu
-menubar	Menubar: A desktop-style row of menus.	-	kept on its page	component-doc	menubar
-breadcrumb	Breadcrumb: Where this page sits.	-	kept on its page	component-doc	breadcrumb
-pagination	Pagination: Page links for server-paged lists.	-	kept on its page	component-doc	pagination
-navigation-menu	Navigation menu: Site-style top navigation with panels.	-	kept on its page	component-doc	navigation-menu
+tooltip	Tooltip: A short label for an icon or truncated control.	Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger	kept on its page	component-doc	tooltip
+alert	Alert: A static message in the page.	Alert, AlertDescription, AlertTitle	kept on its page	component-doc	alert
+toast	Toast: Short, non-blocking confirmations — @solvfast/ui/toast, on sonner.	Button, Toaster	kept on its page	component-doc	toast
+dialog	Dialog: A focused task on top of the page.	Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Label	kept on its page	component-doc	dialog
+alert-dialog	Alert dialog: Confirm a consequential or destructive action.	AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Button	kept on its page	component-doc	alert-dialog
+sheet	Sheet: A panel that slides in from an edge.	Button, Input, Label, Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger	kept on its page	component-doc	sheet
+popover	Popover: Rich content anchored to a trigger.	Button, Input, Label, Popover, PopoverContent, PopoverTrigger	kept on its page	component-doc	popover
+dropdown-menu	Dropdown menu: Actions and options in a menu.	Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger	kept on its page	component-doc	dropdown-menu
+command	Command: A searchable list of commands, inline or as a dialog.	Button, Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut	kept on its page	component-doc	command
+hover-card	Hover card: A preview on hover or focus.	HoverCard, HoverCardContent, HoverCardTrigger	kept on its page	component-doc	hover-card
+context-menu	Context menu: Actions on right-click.	ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger	kept on its page	component-doc	context-menu
+menubar	Menubar: A desktop-style row of menus.	Menubar, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShortcut, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger	kept on its page	component-doc	menubar
+breadcrumb	Breadcrumb: Where this page sits.	Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator	kept on its page	component-doc	breadcrumb
+pagination	Pagination: Page links for server-paged lists.	Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious	kept on its page	component-doc	pagination
+navigation-menu	Navigation menu: Site-style top navigation with panels.	NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger	kept on its page	component-doc	navigation-menu
 page-header	Page header: Back, title, details and actions — PageHeader and EditableTitle.	PageHeader	kept on its page	component-doc	page-header
-stepper	Stepper: Progress through a multi-step flow.	-	kept on its page	component-doc	stepper
-shell-parts	Shell parts: The app switcher and the notification panel on their own.	-	kept on its page	component-doc	shell-parts
-record-p35	Record status, lifecycle & feed: Configured status colours, skipped / failed lifecycle steps, timeline icons and click-to-open, and the assignee role line.	-	kept on its page	component-doc	record-p35
+stepper	Stepper: Progress through a multi-step flow.	Button, Stepper	kept on its page	component-doc	stepper
+shell-parts	Shell parts: The app switcher and the notification panel on their own.	AppSwitcher, Button, NotificationPanel	kept on its page	component-doc	shell-parts
+record-p35	Record status, lifecycle & feed: Configured status colours, skipped / failed lifecycle steps, timeline icons and click-to-open, and the assignee role line.	AssigneeGroup, LifecycleRail, StatusBadge, StatusDot, Timeline	kept on its page	component-doc	record-p35
 editor-stepper-p35	Editor inserts & stepper overflow: RichTextEditor's insert API and toolbar slot; the Stepper's overflow cue.	RichTextEditor	kept on its page	component-doc	editor-stepper-p35
 record-extras	Like & assign dialog: LikeToggle and AssignDialog: Desk's heart and Assign To dialog without Frappe.	LikeToggle AssignDialog	LikeToggle, AssignDialog without Frappe -> part #record-extras of #frappe-assign	merge-into:frappe-assign	frappe-assign#record-extras
 frappe-assign	Assignment & comments: FrappeAssignTo through the simulator, the generic AssigneeGroup / AssignPicker, and CommentComposer with mentions.	FrappeAssignTo AssigneeGroup AssignPicker CommentComposer	kept; moved / retitled in the Component Library	component-doc	frappe-assign
-type-config	Type configuration: A type's settings page (Lead Type, Task Type, Asset Type…): appearance, settings, the Form section with the field library — all fields or selected fields — label checks and the save gate.	-	kept on its page	distinct-capability	type-config
+type-config	Type configuration: A type's settings page (Lead Type, Task Type, Asset Type…): appearance, settings, the Form section with the field library — all fields or selected fields — label checks and the save gate.	FormBuilder, TypeAppearanceSection, TypeConfigFooter, TypeConfigPage, TypeConfigSection, TypeFieldPicker, TypeFormSection	kept on its page	distinct-capability	type-config
 desk-form	Desk-style form (specialised): SIMULATED backend — Desk parity, not the recommended record page: FrappeForm (header, status, toolbar, tabs) with FrappeFormSidebar (Assigned To, Attachments, Tags, Shared With, Likes, created / modified) in its aside and Frap...	FrappeForm FrappeFormSidebar FrappeTimeline	kept on its page	distinct-capability	desk-form
-frappe-form-sidebar	Form sidebar (FormSidebar): SIMULATED backend operations: Assigned To (add with details, Done, remove), Attachments (upload, Library, Link, remove, max_attachments), Tags (add with suggestions, remove) and the Share / Likes / Comments slots, in Desk's order.	-	kept on its page	component-doc	frappe-form-sidebar
+frappe-form-sidebar	Form sidebar (FormSidebar): SIMULATED backend operations: Assigned To (add with details, Done, remove), Attachments (upload, Library, Link, remove, max_attachments), Tags (add with suggestions, remove) and the Share / Likes / Comments slots, in Desk's order.	AttachmentList, Badge, FormSidebar, FrappeFormSidebar, FrappeProvider, TagList	kept on its page	component-doc	frappe-form-sidebar
 frappe-list-view	FrappeListView scenarios: FrappeListView on the simulated ToDo site: search, filters, saved filters, columns, sort, paging, selection, bulk actions, realtime, and the loading / empty / error states.	FrappeListView	ToDo scenario server (45/loading/empty/403), admin vs Sales session, 1,000+ count cap, bar mode -> List View scenario	merge-into:ref-list	ref-list#frappe-list-view
 frappe-views	List views: SIMULATED: the view switcher and the Report, Image, Kanban and Calendar views on the in-browser simulator, plus the Core KanbanBoard and CalendarMonth.	FrappeViews ViewSwitcher KanbanBoard CalendarMonth ImageView	views demo site, Report child-table columns, standalone FrappeImageView, Core views on plain data -> List View scenario	merge-into:ref-list	ref-list#frappe-views
 p35-list	Desk list features (SIMULATED): Lifecycle state indicator, Assigned To / Tags, group-by sidebar with counts, Add {DocType}, page sizes, select all matching, Is Global saved filters, List Settings, card layout — on the in-page simulator.	FrappeListView	Approval Memo: workflow indicator, Is Global saved filters, List Settings, create.render, Core cards -> List View scenario	merge-into:ref-list	ref-list#p35-list
@@ -86,60 +86,60 @@ frappe-forms	Frappe forms: FrappeForm: Contact with child tables, new ToDo, Trav
 frappe-form-p35	Form: shortcuts, Quick Entry, slots: SIMULATED — Ctrl/⌘+S runs the visible primary action, undo / redo, custom buttons, the menu and extraTabs slots, the unsaved-changes guard and Quick Entry, on the in-browser simulator.	FrappeForm FrappeQuickEntry	form events, shortcuts, slots, Quick Entry -> Form View scenario	merge-into:ref-form	ref-form#frappe-form-p35
 p36b-attachimage	Attach Image (SIMULATED): Desk's Attach Image control: the uploader (My Device / Library / Link), save after upload, preview, Clear with remove_attach, Reload File and the form image's Change menu, on the in-page simulator.	FrappeForm FrappeField AttachInput	Attach Image uploader, header image Change/Remove -> Form View scenario	merge-into:ref-form	ref-form#p36b-attachimage
 frappe-ftypes-p36e	Signature, Icon, Barcode, Geolocation: Frappe's Signature (Complete), Icon (Complete with Desk's sprite), Barcode and Geolocation (Partial: display only) through FrappeField from a DocField: write, read, empty, required — and unsafe / invalid stored values.	FrappeField	Signature/Icon/Barcode/Geolocation edge states -> Form View scenario	merge-into:ref-form	ref-form#frappe-ftypes-p36e
-fieldtypes-inventory	Inventory: Every Frappe 15.110 field type (DocField.fieldtype, Long Int, Page Break, the six Data options): its native control, the DS component and what is Complete, Partial or Not implemented yet.	-	kept on its page	component-doc	fieldtypes-inventory
+fieldtypes-inventory	Inventory: Every Frappe 15.110 field type (DocField.fieldtype, Long Int, Page Break, the six Data options): its native control, the DS component and what is Complete, Partial or Not implemented yet.	Badge	kept on its page	component-doc	fieldtypes-inventory
 fieldtypes-inspector	Inspect a field type: One type at a time through FrappeField from a DocField: default, filled, required, read-only, read by permission, validation error, loading, with the stored value — in Arabic / English and light / dark.	FrappeField	kept on its page	component-doc	fieldtypes-inspector
-fieldtypes-links	Links & files (SIMULATED): Link, Dynamic Link, Table MultiSelect, Attach and Attach Image on the in-page simulator: search_link, validate_link, upload_file, a slow-server loading state and the request log.	-	kept on its page	component-doc	fieldtypes-links
+fieldtypes-links	Links & files (SIMULATED): Link, Dynamic Link, Table MultiSelect, Attach and Attach Image on the in-page simulator: search_link, validate_link, upload_file, a slow-server loading state and the request log.	FrappeField	kept on its page	component-doc	fieldtypes-links
 fieldtypes-layout	Layout & display types: Tab, Section and Column Breaks, Fold, Heading, HTML, Button, Image and Table in one FrappeFormView built from a DocType's fields.	FrappeFormView	kept on its page	component-doc	fieldtypes-layout
 frappe-record-actions	Record actions: SIMULATED backend operations: the form ⋯ menu (Desk's toolbar rules), form print with a sandboxed server preview, Connections from meta.__dashboard with get_open_count, and the e-mail composer.	FrappeRecordMenu FrappeFormPrint FrappeConnections FrappeEmailComposer	kept; moved / retitled in the Component Library	component-doc	frappe-record-actions
-p36b-social	Form sidebar: Share, Like, Comments (SIMULATED): SIMULATED — Desk's Share dialog (Everyone + users, Can Read / Write / Submit / Share), the liked-by heart and list, and comments with mentions, edit, delete and publish, on the in-browser simulator.	-	kept; moved / retitled in the Component Library	component-doc	p36b-social
+p36b-social	Form sidebar: Share, Like, Comments (SIMULATED): SIMULATED — Desk's Share dialog (Everyone + users, Can Read / Write / Submit / Share), the liked-by heart and list, and comments with mentions, edit, delete and publish, on the in-browser simulator.	Badge, FrappeComments, FrappeSidebarLikes, FrappeSidebarShare	none (Share dialog, likes, comments stay whole as a part of the Form sidebar page)	merge-into:frappe-form-sidebar	frappe-form-sidebar#p36b-social
 frappe-assign-user-group	Assign To User Group (SIMULATED): Desk's Assign To User Group: a group's members replace the users to assign in Add to ToDo and the list's Assign To dialog; permissions and the members read on the in-page simulator.	FrappeAssignTo AssignDialog	Assign To User Group -> part of #frappe-assign	merge-into:frappe-assign	frappe-assign#frappe-assign-user-group
 frappe-workflow	Lifecycle: FrappeWorkflowActions on the Approval Memo lifecycle (a Frappe Workflow; header Actions menu, Lifecycle rail and compact), plus the generic LifecycleRail, LifecycleActions and ActionBar.	FrappeWorkflowActions LifecycleRail LifecycleActions ActionBar	kept; moved / retitled in the Component Library	component-doc	frappe-workflow
 frappe-record	Record detail: FrappeStatusIndicator and FrappeTimeline with the comment composer, versions and assignment logs.	FrappeStatusIndicator FrappeTimeline	kept; moved / retitled in the Component Library	component-doc	frappe-record
 record-page-crm	Record page parts (generic): The generic binding's parts on their own: the toolbar, the header card with quick actions, the tabs area and the right rail (RecordRail), glass or plain; a closed request with LifecycleActions. The canonical page is Build an App...	RecordPage RecordHeaderCard RecordQuickActionMenu RecordRail RecordTabs RecordInteractions RecordEditSession LifecycleActions	RecordQuickActionMenu split/more, RecordInfoTile, RecordScoreRing, RecordInteractions, RecordRailArticles, surface glass/plain -> added to the Record Page Generic binding; the closed-request composition -> #record-parts	merge-into:ref-record	ref-record#ref-record-page
-p36b-search	Global search (SIMULATED): Desk's awesome bar and Global Search dialog in the Navbar, on the in-page simulator: grouped results, More paging, keyboard, permissions.	-	kept on its page	distinct-capability	p36b-search
+p36b-search	Global search (SIMULATED): Desk's awesome bar and Global Search dialog in the Navbar, on the in-page simulator: grouped results, More paging, keyboard, permissions.	FrappeProvider, Navbar	kept on its page	distinct-capability	p36b-search
 release-010	Lifecycle diagram & record editing: LifecycleGraphView (a post's lifecycle, a branching one, and LifecycleGraphDialog through ./sayr) and FrappeForm sectionEdit with editScope "section" and "record" — SIMULATED form data.	LifecycleGraphView LifecycleGraphDialog FrappeForm	kept on its page	distinct-capability	release-010
-frappe-gallery	Frappe component gallery: Every 0.4 Frappe component with its status from the completion matrix and a link to where it runs.	-	kept on its page	distinct-capability	frappe-gallery
-frappe-rtl	RTL and LTR: The same list and form in Arabic (right-to-left) and English (left-to-right), side by side, with mixed-direction text.	-	kept on its page	component-doc	frappe-rtl
-frappe-themes	Light and dark: List, form and timeline in two themed containers at once.	-	kept on its page	component-doc	frappe-themes
-responsive-headers	Phone headers: One-line page headers on phones: Back · title · the primary action · ⋯ (the rest), from 360 px up.	-	kept on its page	component-doc	responsive-headers
-responsive-overlays	Phone overlays: Dialogs and alerts as bottom sheets below 768 px, full-screen dialogs, the opt-out, side sheets, menus, selects and date pickers on phones.	-	kept on its page	component-doc	responsive-overlays
+frappe-gallery	Frappe component gallery: Every 0.4 Frappe component with its status from the completion matrix and a link to where it runs.	Badge, Card, CardContent, CardDescription, CardHeader, CardTitle	kept on its page	distinct-capability	frappe-gallery
+frappe-rtl	RTL and LTR: The same list and form in Arabic (right-to-left) and English (left-to-right), side by side, with mixed-direction text.	ThemeProvider	kept on its page	component-doc	frappe-rtl
+frappe-themes	Light and dark: List, form and timeline in two themed containers at once.	Skeleton, ThemeProvider	kept on its page	component-doc	frappe-themes
+responsive-headers	Phone headers: One-line page headers on phones: Back · title · the primary action · ⋯ (the rest), from 360 px up.	Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Label, PageHeader …	kept on its page	component-doc	responsive-headers
+responsive-overlays	Phone overlays: Dialogs and alerts as bottom sheets below 768 px, full-screen dialogs, the opt-out, side sheets, menus, selects and date pickers on phones.	AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Button, DateField, DateTimeField …	kept on its page	component-doc	responsive-overlays
 responsive-list	Phone list: List → Record → Linked record → Back: A filtered list as stacked cards with the Filters sheet; open a record, then a linked record; Back returns one step at a time with the filters kept in the URL.	FrappeListView NavigationProvider useBackAction	in-page app route: List -> Record -> Linked record -> Back, phone Kanban locked card -> List View scenario	merge-into:ref-list	ref-list#responsive-list
-responsive-dashboard	Phone dashboard: Stat cards and charts at phone widths.	-	kept on its page	component-doc	responsive-dashboard
-dashboard#dashboard-advanced	inner section dashboard-advanced of dashboard	-	-	canonical	dashboard#dashboard-advanced
-dashboard#dashboard-recipe	inner section dashboard-recipe of dashboard	-	-	canonical	dashboard#dashboard-recipe
-dashboard#dashboard-workspace	inner section dashboard-workspace of dashboard	-	-	canonical	dashboard#dashboard-workspace
+responsive-dashboard	Phone dashboard: Stat cards and charts at phone widths.	ChartContainer, ChartTooltip, ChartTooltipContent, IconStatCard	kept on its page	component-doc	responsive-dashboard
+dashboard#dashboard-advanced	inner section dashboard-advanced of dashboard	Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ChartContainer, ChartLegend, ChartLegendContent …	-	canonical	dashboard#dashboard-advanced
+dashboard#dashboard-recipe	inner section dashboard-recipe of dashboard	Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ChartContainer, ChartLegend, ChartLegendContent …	-	canonical	dashboard#dashboard-recipe
+dashboard#dashboard-workspace	inner section dashboard-workspace of dashboard	Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ChartContainer, ChartLegend, ChartLegendContent …	-	canonical	dashboard#dashboard-workspace
 desk-form#desk-form-advanced	inner section desk-form-advanced of desk-form	FrappeForm FrappeFormSidebar FrappeTimeline	-	distinct-capability	desk-form#desk-form-advanced
 desk-form#desk-form-page	inner section desk-form-page of desk-form	FrappeForm FrappeFormSidebar FrappeTimeline	-	distinct-capability	desk-form#desk-form-page
 desk-form#desk-form-props	inner section desk-form-props of desk-form	FrappeForm FrappeFormSidebar FrappeTimeline	-	distinct-capability	desk-form#desk-form-props
-type-config#form-builder	inner section form-builder of type-config	-	-	distinct-capability	type-config#form-builder
-overview#overview-build	inner section overview-build of overview	-	-	distinct-capability	overview#overview-build
-ref-optional-fields#ref-code-editor	inner section ref-code-editor of ref-optional-fields	-	-	component-doc	ref-optional-fields#ref-code-editor
-ref-feedback#ref-feedback-form	inner section ref-feedback-form of ref-feedback	-	-	canonical	ref-feedback#ref-feedback-form
-ref-feedback#ref-feedback-refusals	inner section ref-feedback-refusals of ref-feedback	-	-	canonical	ref-feedback#ref-feedback-refusals
-ref-feedback#ref-feedback-save	inner section ref-feedback-save of ref-feedback	-	-	canonical	ref-feedback#ref-feedback-save
-ref-feedback#ref-feedback-toast	inner section ref-feedback-toast of ref-feedback	-	-	canonical	ref-feedback#ref-feedback-toast
-ref-feedback#ref-feedback-traceback	inner section ref-feedback-traceback of ref-feedback	-	-	canonical	ref-feedback#ref-feedback-traceback
+type-config#form-builder	inner section form-builder of type-config	FormBuilder, TypeAppearanceSection, TypeConfigFooter, TypeConfigPage, TypeConfigSection, TypeFieldPicker, TypeFormSection	-	distinct-capability	type-config#form-builder
+overview#overview-build	inner section overview-build of overview	Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ThemeProvider	-	distinct-capability	overview#overview-build
+ref-optional-fields#ref-code-editor	inner section ref-code-editor of ref-optional-fields	CodeEditor	-	component-doc	ref-optional-fields#ref-code-editor
+ref-feedback#ref-feedback-form	inner section ref-feedback-form of ref-feedback	FrappeForm	-	canonical	ref-feedback#ref-feedback-form
+ref-feedback#ref-feedback-refusals	inner section ref-feedback-refusals of ref-feedback	FrappeForm, AlertDialog (refusal dialogs)	-	canonical	ref-feedback#ref-feedback-refusals
+ref-feedback#ref-feedback-save	inner section ref-feedback-save of ref-feedback	FrappeForm, FrappeProgressDialog	-	canonical	ref-feedback#ref-feedback-save
+ref-feedback#ref-feedback-toast	inner section ref-feedback-toast of ref-feedback	Toaster (toast)	-	canonical	ref-feedback#ref-feedback-toast
+ref-feedback#ref-feedback-traceback	inner section ref-feedback-traceback of ref-feedback	FrappeErrorState	-	canonical	ref-feedback#ref-feedback-traceback
 ref-form#ref-form-advanced	inner section ref-form-advanced of ref-form	FrappeForm	-	canonical	ref-form#ref-form-advanced
 ref-form#ref-form-complete	inner section ref-form-complete of ref-form	FrappeForm	-	canonical	ref-form#ref-form-complete
 ref-form#ref-form-local	inner section ref-form-local of ref-form	FrappeForm	-	canonical	ref-form#ref-form-local
 ref-form#ref-form-props	inner section ref-form-props of ref-form	FrappeForm	-	canonical	ref-form#ref-form-props
 ref-form#ref-form-recipe	inner section ref-form-recipe of ref-form	FrappeForm	-	canonical	ref-form#ref-form-recipe
 ref-form#ref-form-recipe-notes	inner section ref-form-recipe-notes of ref-form	FrappeForm	-	canonical	ref-form#ref-form-recipe-notes
-ref-optional-fields#ref-geolocation-map	inner section ref-geolocation-map of ref-optional-fields	-	-	component-doc	ref-optional-fields#ref-geolocation-map
-ref-global#ref-global-breadcrumbs	inner section ref-global-breadcrumbs of ref-global	-	-	distinct-capability	ref-global#ref-global-breadcrumbs
-ref-global#ref-global-formats	inner section ref-global-formats of ref-global	-	-	distinct-capability	ref-global#ref-global-formats
-ref-global#ref-global-topbar	inner section ref-global-topbar of ref-global	-	-	distinct-capability	ref-global#ref-global-topbar
+ref-optional-fields#ref-geolocation-map	inner section ref-geolocation-map of ref-optional-fields	GeolocationMap	-	component-doc	ref-optional-fields#ref-geolocation-map
+ref-global#ref-global-breadcrumbs	inner section ref-global-breadcrumbs of ref-global	Breadcrumbs	-	distinct-capability	ref-global#ref-global-breadcrumbs
+ref-global#ref-global-formats	inner section ref-global-formats of ref-global	formatValue (currency / number / date formats)	-	distinct-capability	ref-global#ref-global-formats
+ref-global#ref-global-topbar	inner section ref-global-topbar of ref-global	Navbar, GlobalSearchBar, NotificationPanel	-	distinct-capability	ref-global#ref-global-topbar
 ref-list#ref-list-advanced	inner section ref-list-advanced of ref-list	FrappeViews FrappeListView	-	canonical	ref-list#ref-list-advanced
 ref-list#ref-list-complete	inner section ref-list-complete of ref-list	FrappeViews FrappeListView	-	canonical	ref-list#ref-list-complete
 ref-list#ref-list-entry-points	inner section ref-list-entry-points of ref-list	FrappeViews FrappeListView	-	canonical	ref-list#ref-list-entry-points
 ref-list#ref-list-recipe	inner section ref-list-recipe of ref-list	FrappeViews FrappeListView	-	canonical	ref-list#ref-list-recipe
 ref-list#ref-list-what-you-get	inner section ref-list-what-you-get of ref-list	FrappeViews FrappeListView	-	canonical	ref-list#ref-list-what-you-get
-ref-permissions#ref-permissions-app	inner section ref-permissions-app of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-app
-ref-permissions#ref-permissions-errors	inner section ref-permissions-errors of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-errors
-ref-permissions#ref-permissions-list	inner section ref-permissions-list of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-list
-ref-permissions#ref-permissions-profiles	inner section ref-permissions-profiles of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-profiles
-ref-permissions#ref-permissions-record	inner section ref-permissions-record of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-record
-ref-permissions#ref-permissions-sayr	inner section ref-permissions-sayr of ref-permissions	-	-	distinct-capability	ref-permissions#ref-permissions-sayr
+ref-permissions#ref-permissions-app	inner section ref-permissions-app of ref-permissions	AppShell, FrappeViews, FrappeForm (full-screen app demo)	-	distinct-capability	ref-permissions#ref-permissions-app
+ref-permissions#ref-permissions-errors	inner section ref-permissions-errors of ref-permissions	FrappeErrorState	-	distinct-capability	ref-permissions#ref-permissions-errors
+ref-permissions#ref-permissions-list	inner section ref-permissions-list of ref-permissions	FrappeViews (FrappeListView)	-	distinct-capability	ref-permissions#ref-permissions-list
+ref-permissions#ref-permissions-profiles	inner section ref-permissions-profiles of ref-permissions	usePermissions (profiles over the simulated session)	-	distinct-capability	ref-permissions#ref-permissions-profiles
+ref-permissions#ref-permissions-record	inner section ref-permissions-record of ref-permissions	FrappeForm, FrappeFormSidebar	-	distinct-capability	ref-permissions#ref-permissions-record
+ref-permissions#ref-permissions-sayr	inner section ref-permissions-sayr of ref-permissions	SayrRecordPage	-	distinct-capability	ref-permissions#ref-permissions-sayr
 ref-record#ref-record-advanced	inner section ref-record-advanced of ref-record	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record#ref-record-advanced
 ref-record#ref-record-page	inner section ref-record-page of ref-record	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record#ref-record-page
 ref-record#ref-record-recipe	inner section ref-record-recipe of ref-record	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record#ref-record-recipe
@@ -147,13 +147,13 @@ ref-record#ref-record-supplied	inner section ref-record-supplied of ref-record	R
 ref-sayr-create#ref-sayr-new	inner section ref-sayr-new of ref-sayr-create	SayrNewRecordPage SayrTypeFinder	SayrNewRecordPage with type picker / type preview / SayrTypeFinder -> Record Page Sayr binding, Record: New (same component and props)	merge-into:ref-record	ref-record#ref-record-page
 ref-sayr#ref-sayr-parts	inner section ref-sayr-parts of ref-sayr	SlaStateBadge SlaCountdown PlaybookChecklist	SlaStateBadge, SlaCountdown (My Work rows), PlaybookChecklist -> #sayr-parts (component doc)	merge-into:sayr-parts	sayr-parts
 ref-sayr#ref-sayr-record	inner section ref-sayr-record of ref-sayr	SayrRecordPage SlaStateBadge SlaCountdown PlaybookChecklist	SLA clock picker incl. Running/Paused/No SLA; standalone SLA pieces (#ref-sayr-parts) -> Record Page Sayr binding SLA clock (same six clocks) + #sayr-parts	merge-into:ref-record	ref-record#ref-record-page
-type-config#type-config-asset	inner section type-config-asset of type-config	-	-	distinct-capability	type-config#type-config-asset
-type-config#type-config-props	inner section type-config-props of type-config	-	-	distinct-capability	type-config#type-config-props
-type-config#type-field-picker	inner section type-field-picker of type-config	-	-	distinct-capability	type-config#type-field-picker
+type-config#type-config-asset	inner section type-config-asset of type-config	FormBuilder, TypeAppearanceSection, TypeConfigFooter, TypeConfigPage, TypeConfigSection, TypeFieldPicker, TypeFormSection	-	distinct-capability	type-config#type-config-asset
+type-config#type-config-props	inner section type-config-props of type-config	FormBuilder, TypeAppearanceSection, TypeConfigFooter, TypeConfigPage, TypeConfigSection, TypeFieldPicker, TypeFormSection	-	distinct-capability	type-config#type-config-props
+type-config#type-field-picker	inner section type-field-picker of type-config	FormBuilder, TypeAppearanceSection, TypeConfigFooter, TypeConfigPage, TypeConfigSection, TypeFieldPicker, TypeFormSection	-	distinct-capability	type-config#type-field-picker
 #list-view-canonical	plain-hash alias of ref-list	FrappeViews FrappeListView	-	canonical	ref-list
 #form-view	plain-hash alias of ref-form	FrappeForm	-	canonical	ref-form
 #record-page	plain-hash alias of ref-record	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record
-#build-app-shell	plain-hash alias of app-shell	-	-	canonical	app-shell
+#build-app-shell	plain-hash alias of app-shell	Button	-	canonical	app-shell
 #record-page-dental	plain-hash alias of ref-record	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record
 #record-page-generic	plain-hash alias of ref-record in the generic binding	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record (binding=generic)
 #record-page-frappe	plain-hash alias of ref-record in the frappe binding	RecordPage RecordRail FrappeRecordPage SayrRecordPage SayrNewRecordPage	-	canonical	ref-record (binding=frappe)

@@ -32,7 +32,7 @@ export function applyPreset(e: CompatEntry): void {
       localStorage.setItem(RECORD_CONFIG_KEY, JSON.stringify({ ...cur, ...e.record }));
       if (e.record.binding) localStorage.setItem(VARIANT_KEY, e.record.binding);
     }
-    if (e.scenario) localStorage.setItem(`sfui-showcase-scenario:${e.page}`, e.scenario);
+    if (e.scenario) sessionStorage.setItem(`sfui-showcase-scenario:${e.page}`, e.scenario);
   } catch { /* storage blocked */ }
   if (typeof window !== "undefined") setTimeout(() => window.dispatchEvent(new Event(PRESET_EVENT)), 0);
 }

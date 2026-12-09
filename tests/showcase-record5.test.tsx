@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "../src";
 import { PROFILE_STORAGE_KEY } from "../playground/src/demo/permission-profiles";
 import { RefRecordPage } from "../showcase/src/pages/reference/record";
@@ -30,7 +30,7 @@ beforeAll(() => {
   proto.hasPointerCapture ??= () => false;
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
 });
-afterEach(() => { cleanup(); localStorage.clear(); location.hash = ""; });
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); location.hash = ""; });
 
 const ROOT = path.resolve(__dirname, "..");
 const TSV = fs.readFileSync(path.join(ROOT, "docs/record5/showcase-map.tsv"), "utf8").trim().split("\n");
@@ -152,13 +152,50 @@ describe("SHOWCASE.record the Record Page's record.5 configurations drive real i
 describe("SHOWCASE.scenarios a former list / form page is a scenario of its canonical page", () => {
   it("SHOWCASE.scenarios.1 #p36b-bulk resolves to the List View, stores the scenario, and the picker opens it", async () => {
     expect(resolveAddress("p36b-bulk")).toEqual(["ref-list", "p36b-bulk"]);
-    expect(localStorage.getItem("sfui-showcase-scenario:ref-list")).toBe("p36b-bulk");
+    expect(sessionStorage.getItem("sfui-showcase-scenario:ref-list")).toBe("p36b-bulk");
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><Scenarios host="ref-list" items={LIST_SCENARIOS} /></ThemeProvider>);
     const picker = screen.getByTestId("scenario-picker");
     expect(picker.getAttribute("data-scenario-current")).toBe("p36b-bulk");
     expect(document.getElementById("p36b-bulk")).toBeTruthy();
+    expect(document.querySelector("#p36b-bulk > div#p36b-bulk-content")).toBeTruthy();
     await act(async () => { (within(picker).getByRole("button", { pressed: true }) as HTMLButtonElement).click(); });
     expect(screen.getByTestId("scenario-picker").getAttribute("data-scenario-current")).toBe("");
     expect(document.getElementById("p36b-bulk")).toBeNull();
   });
+});
+
+describe("SHOWCASE.dedup the inventory's showcase groups (docs/record5/dedup-inventory.tsv in rc5-main)", () => {
+  it("SHOWCASE.dedup.1 the generic LifecycleRail / LifecycleActions / ActionBar demo is in #record-p35 (not the Frappe Workflow page); its refusal still shows", async () => {
+    const { GenericLifecycleSection } = await import("../showcase/src/pages/lifecycle-generic");
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><GenericLifecycleSection /></ThemeProvider>);
+    expect(screen.getByText(/ActionBar alone/)).toBeTruthy();
+    const src = fs.readFileSync(path.join(ROOT, "showcase/src/pages/p35-core.tsx"), "utf8");
+    expect(src).toContain("<GenericLifecycleSection />");
+    expect(fs.readFileSync(path.join(ROOT, "showcase/src/pages/frappe/index.tsx"), "utf8")).not.toContain("function GenericLifecycleDemo");
+    fireEvent.click(screen.getAllByRole("button", { name: /Mark lost/ })[0]);
+    expect(await screen.findByText(/cannot be lost/, undefined, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it("SHOWCASE.dedup.2 one sidebar entry: #p36b-social is a part of #frappe-form-sidebar; one permission scenario page holds the saved-document demo", () => {
+    expect(PAGES.some((p) => p.id === "p36b-social")).toBe(false);
+    expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
+    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")!.title.en).toBe("Form sidebar, share, likes & comments");
+    const frappe = fs.readFileSync(path.join(ROOT, "showcase/src/pages/frappe/index.tsx"), "utf8");
+    const perms = frappe.slice(frappe.indexOf("export function FrappePermissionsPage"));
+    const forms = frappe.slice(frappe.indexOf("export function FrappeFormsPage"), frappe.indexOf("export function FrappeRecordPage"));
+    expect(perms).toContain('id="frappe-permissions-form"');
+    expect(perms).toContain("<ScenarioFormDemo />");
+    expect(forms).not.toContain("<ScenarioFormDemo />");
+    expect(resolveAddress("frappe-permissions-form")).toEqual(["frappe-permissions", "frappe-permissions-form"]);
+  });
+
+  it("SHOWCASE.dedup.3 the responsive list's record Back is the DS BackButton (data-header-back) with the e2e hooks kept", async () => {
+    window.history.replaceState(null, "", "/?rl=todo/TD-0001#responsive-list");
+    const { ResponsiveListPage } = await import("../showcase/src/pages/responsive-list");
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><ResponsiveListPage /></ThemeProvider>);
+    const back = await screen.findByTestId("rl-back", undefined, { timeout: 10_000 });
+    expect(back.getAttribute("data-can-go-back")).not.toBeNull();
+    expect(back.querySelector("button[data-header-back]")?.getAttribute("aria-label")).toBe("Back");
+    window.history.replaceState(null, "", "/");
+  }, 20_000);
 });

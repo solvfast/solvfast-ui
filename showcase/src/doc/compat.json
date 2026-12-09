@@ -151,5 +151,10 @@
   "inner": "frappe-ftypes-p36e",
   "scenario": "frappe-ftypes-p36e",
   "note": "a scenario of the Form View (Scenarios on other data)"
+ },
+ "p36b-social": {
+  "page": "frappe-form-sidebar",
+  "inner": "p36b-social",
+  "note": "Share, likes & comments = a part of the Form sidebar page (dedup: one sidebar entry)"
  }
 }

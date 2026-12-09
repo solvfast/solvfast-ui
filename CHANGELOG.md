@@ -23,6 +23,16 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   viewport switcher, `e2e/deeplinks.mjs` (new `redirect` kind and a TSV coverage mode) and the tests. Map: `docs/record5/showcase-map.tsv`.
 - Overview: "Which component for which experience". Permissions Playground: the Sayr part no longer adds its own padding around
   SayrRecordPage (which pads itself).
+- A scenario or merged part keeps its old `<id>-content` root, and the chosen scenario is kept per tab (sessionStorage). The
+  unrouted page modules (RefSayrPage, RefSayrCreatePage, RecordPageDemoPage) are deleted. The coverage map still links merged
+  addresses. `e2e/showcase-smoke.mjs`, `responsive-matrix.mjs`, `final-perm-responsive.mjs`, `responsive-audit.mjs` and
+  `record-foundation-shots.mjs` are re-pointed at the canonical pages.
+- Dedup inventory (showcase groups): the generic LifecycleRail / LifecycleActions / ActionBar demo moved from the Frappe
+  Workflow page to `#record-p35`; Share, likes & comments (`#p36b-social`) is a part of `#frappe-form-sidebar` (one sidebar
+  entry; the old address opens the part); the saved-document-by-scenario form moved from the Frappe forms scenario to
+  `#frappe-permissions` (`#frappe-permissions-form`); the responsive list's Back is the DS `BackButton`. Kept, with reasons in
+  the ledger: the two forced-save helpers (different layers), the radiogroup switchers (the DS ToggleGroup has no radiogroup /
+  select-on-arrow) and the per-page demo scaffolding.
 
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 

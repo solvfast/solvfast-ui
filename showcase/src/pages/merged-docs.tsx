@@ -4,7 +4,9 @@
  *  - `#list-view` — the Core ListView (plain data): the basics, the opt-in features (former `#list-features`) and the
  *    loading / empty / error states (former `#list-states`);
  *  - `#frappe-assign` — assignment, likes and comments: FrappeAssignTo / AssigneeGroup / AssignPicker / CommentComposer,
- *    LikeToggle + AssignDialog (former `#record-extras`), Assign To User Group (former `#frappe-assign-user-group`).
+ *    LikeToggle + AssignDialog (former `#record-extras`), Assign To User Group (former `#frappe-assign-user-group`);
+ *  - `#frappe-form-sidebar` — the Desk form sidebar: FormSidebar / FrappeFormSidebar and its Share, likes and comments
+ *    (former `#p36b-social`; dedup inventory "Showcase: record edit / assign / sidebar demos").
  */
 import * as React from "react";
 import { Section } from "../doc/Doc";
@@ -13,9 +15,11 @@ import { ListFeaturesPage, ListStatesPage, ListViewPage } from "./data";
 import { FrappeAssignPage } from "./frappe";
 import { RecordExtrasPage } from "./p35-core";
 import { UserGroupAssignPage } from "./p36c-usergroup";
+import { FormSidebarPage } from "./p36b-sidebar";
+import { P36bSocialPage } from "./p36b-social";
 
 function Part({ id, title, children }: { id: string; title: { en: string; ar: string }; children: React.ReactNode }) {
-  return <div id={id} className="scroll-mt-32 space-y-6 lg:scroll-mt-24" data-merged-part={id}><Section title={title}>{children}</Section></div>;
+  return <div id={id} className="scroll-mt-32 space-y-6 lg:scroll-mt-24" data-merged-part={id}><Section title={title}><div id={`${id}-content`} data-compat-root="">{children}</div></Section></div>;
 }
 
 export function CoreListViewDocPage() {
@@ -34,6 +38,15 @@ export function AssignmentDocPage() {
       <FrappeAssignPage />
       <Part id="record-extras" title={l("LikeToggle and AssignDialog (no Frappe)", "LikeToggle و AssignDialog (بلا فرابيه)")}><RecordExtrasPage /></Part>
       <Part id="frappe-assign-user-group" title={l("Assign To User Group (SIMULATED)", "الإسناد إلى مجموعة مستخدمين (محاكاة)")}><UserGroupAssignPage /></Part>
+    </div>
+  );
+}
+
+export function FormSidebarDocPage() {
+  return (
+    <div className="space-y-10">
+      <FormSidebarPage />
+      <Part id="p36b-social" title={l("Share, likes & comments (SIMULATED)", "المشاركة والإعجاب والتعليقات (محاكاة)")}><P36bSocialPage /></Part>
     </div>
   );
 }

@@ -190,7 +190,7 @@ export function RefPermissionsPage() {
             "SayrRecordPage فوق محرّك صاير الوهمي: يعرض المحرّك فقط الانتقالات المسموحة لهذا المستخدم (can_act) ويحدّد إن كانت خطوات الكتيّب قابلة للتأشير (can_tick). قواعد دورة الحياة والكتيّب لصاير — تُعدّ في استوديو صاير وتُنفّذ في محرّكه — وليست من نظام التصميم.")}>
           {/* record.5: SayrRecordPage pads itself (pagePadding, the RecordPage frame's 12 / 16 / 24 px): the frame adds none,
               as on the Record Page — before, the frame's p-2 / sm:p-4 doubled it */}
-          <Example className="p-0" sticky><SayrPart p={p} /></Example>
+          <Example className="p-0" sticky><div className="[--sf-record-toolbar-top:6.75rem]"><SayrPart p={p} /></div></Example>
         </Section>
         <Section id="ref-permissions-errors" title={l("Errors, refusals and the traceback", "الأخطاء والرفض والتتبّع")}
           description={l("A server error as FrappeErrorState: Show traceback only when the site is in developer mode AND the viewer passes canSeeTraceback (tracebackRoleCheck: Administrator / System Manager). \"Send a save anyway\" (above) shows the server-side refusal for a profile that may not write.",
