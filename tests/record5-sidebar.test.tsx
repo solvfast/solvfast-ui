@@ -31,10 +31,11 @@ const META: DocTypeMeta = {
 const DOC = { doctype: "Support Case", name: "SC-1", owner: "omar@x.test", creation: T, modified: T, modified_by: "Administrator", docstatus: 0, subject: "Printer jams" } as FrappeDoc;
 const todoMeta = (todoEn as unknown as { docs: DocTypeMeta[] }).docs;
 
-function mount(ui: React.ReactElement, session: { user: string; roles?: string[] } = { user: "Administrator", roles: ["System Manager"] }) {
+function mount(ui: React.ReactElement, session: { user: string; roles?: string[] } = { user: "Administrator", roles: ["System Manager"] }, seed?: (t: ReturnType<typeof createFixtureTransport>) => void) {
   // unknown rights: no roles in the session AND no simulated permissions (the server says nothing about them)
   const t = createFixtureTransport({ meta: { "Support Case": [META], ToDo: todoMeta }, docs: { "Support Case": [DOC], ToDo: [] } },
     session.roles ? { permissions: { user: session.user, roles: session.roles } } : {});
+  seed?.(t);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ThemeProvider defaultLanguage="en" storageKeys={null}>
@@ -116,16 +117,39 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     expect(f.querySelector("time")!.getAttribute("dateTime")).toMatch(/^2026-11-10T/);
   });
 
-  it("R5.side.adapter FrappeFormSidebar draws the rail's section bodies in Desk's layout (DOM ids kept); a slot node replaces, null leaves out", async () => {
+  // 0.12.0 final: the adapter draws the canonical rail itself (not the bodies in Desk's layout) — re-pointed: a slot node
+  // is the card's body, null leaves the card out, the footer stamps, the comment box, Followed By where tracked
+  it("R5.side.adapter FrappeFormSidebar draws the record page's rail (same cards, same markup); a slot node is the card's body, null leaves it out", async () => {
     mount(<FrappeFormSidebar doctype="Support Case" name="SC-1" now={NOW} share={null} likes={<span data-testid="likes-slot">2</span>} />);
     await el("[data-sidebar-section='assign']");
-    expect(document.querySelector("[data-sidebar-slot='share']")).toBeNull();
-    expect(within(document.querySelector<HTMLElement>("[data-sidebar-section='stats']")!).getByTestId("likes-slot")).toBeTruthy();
-    expect(document.querySelector("[data-sidebar-section='meta'] [data-record-stamps] time[datetime]")).toBeTruthy();
-    expect(document.querySelector("[data-sidebar-section='comments'] [data-sf-comment-box]")).toBeTruthy();
-    // the rail's default (ledger): "Followed by" where the DocType tracks changes, drawn in Desk's slot — standalone (no docinfo given)
-    await el("[data-sidebar-slot='followers']");
-    expect(document.querySelector("[data-sidebar-slot='seenBy']")).toBeNull(); // no track_seen / track_views
+    expect(document.querySelector("[data-rail-card='shared']")).toBeNull();
+    expect(within(document.querySelector<HTMLElement>("[data-rail-card='likes']")!).getByTestId("likes-slot")).toBeTruthy();
+    expect(document.querySelector("[data-rail-footer] [data-record-stamps] time[datetime]")).toBeTruthy();
+    expect(document.querySelector("[data-rail-card='notes'] [data-rail-comments] [data-sf-comment-box]")).toBeTruthy();
+    // the rail's default (ledger): "Followed by" where the DocType tracks changes — standalone (no docinfo given)
+    await el("[data-rail-card='followers']");
+    expect(document.querySelector("[data-rail-card='seen']")).toBeNull(); // no track_seen / track_views
+    expect(document.querySelector("[data-form-sidebar], [data-sidebar-slot]")).toBeNull();
+    cleanup();
+    // the same cards as FrappeRecordPage's rail, card for card (the record page adds Tasks; the sidebar reads nothing more)
+    const strip = (h: string) => h.replace(/ (id|aria-controls|aria-labelledby|for|aria-describedby)="[^"]*"/g, "");
+    mount(<FrappeFormSidebar doctype="Support Case" name="SC-1" now={NOW} />);
+    await el("[data-rail-card='followers']");
+    await el("[data-rail-card='attachments'] [data-sidebar-section='attachments']");
+    const side = Object.fromEntries([...document.querySelectorAll("[data-rail-card]")].map((c) => [c.getAttribute("data-rail-card"), strip(c.outerHTML)]));
+    cleanup();
+    mount(<FrappeRecordPage doctype="Support Case" name="SC-1" onBack={() => {}} />);
+    await el("[data-rail-card='followers']");
+    await el("[data-rail-card='attachments'] [data-sidebar-section='attachments']");
+    const page = Object.fromEntries([...document.querySelectorAll("[data-record-rail] [data-rail-card]")].map((c) => [c.getAttribute("data-rail-card"), strip(c.outerHTML)]));
+    expect(Object.keys(side)).toEqual(Object.keys(page).filter((id) => id !== "tasks"));
+    for (const id of ["attachments", "tags", "shared", "likes", "followers"]) expect(side[id], id).toBe(page[id]);
+    cleanup();
+    // standalone (no docinfo given): the Comments card's count comes from getdoc's docinfo (Desk's stats-row count kept)
+    mount(<FrappeFormSidebar doctype="Support Case" name="SC-1" now={NOW} />, undefined, (t) => { t.store.comments.set("C-1", { doctype: "Comment", name: "C-1", comment_type: "Comment", reference_doctype: "Support Case", reference_name: "SC-1", content: "first", owner: "Administrator", creation: T } as never); });
+    const count = await el("[data-rail-card='notes'] [data-rail-comment-count]");
+    expect(count.getAttribute("aria-label")).toBe("Comments: 1");
+    expect(card("notes")!.textContent).toContain("Comments (1)");
   });
 
   it("R5.side.unknown the sidebar fails closed under unknown rights (requireKnownRoles, default true); false restores the old behaviour", async () => {

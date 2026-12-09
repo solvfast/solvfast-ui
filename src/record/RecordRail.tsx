@@ -3,7 +3,6 @@ import {
   ArrowDown, ArrowUp, BookOpen, CheckSquare, ChevronRight, ExternalLink, FileText, GripVertical, Pencil, Plus, Settings2, Sparkles, User, X, ArrowUpRight,
 } from "lucide-react";
 import { fmt } from "./format";
-import { Card } from "../primitives/card";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
@@ -19,8 +18,8 @@ import { initials } from "../lib/initials";
 /**
  * RecordRail — a record page's right rail: "Customize sections", a pinned first card (e.g. the Lifecycle), the visible
  * sections in order, the footer (Created / Last edited / Seen by) and an Articles panel after it. Built from rail cards,
- * sections, a related-record row, the section customizer and the footer. It is NOT the Frappe Desk form sidebar
- * (FormSidebar / FrappeFormSidebar), which stays as it is.
+ * sections, a related-record row, the section customizer and the footer. 0.12.0 final: the ONE visual record sidebar of the
+ * DS — FormSidebar / FrappeFormSidebar are thin adapters that draw this rail.
  *
  * Presentational only: data, stores, permissions, undo and routing stay in the app; accents are the host's border classes.
  * Literal class strings only: consumers compile the package's classes from dist (Tailwind path A).
@@ -60,30 +59,13 @@ export interface RecordRailCardProps {
   cardId?: string;
 }
 
-/** 0.12.0-record.5: the rail's look. "crm" (default) — the CRM record page's cards; "sayr" — the 0.11 Sayr rail's cards
- *  (SayrRecordPage `railStyle="sayr"`): the same sections, only the card chrome differs. */
+/** @deprecated 0.12.0 final — the rail has ONE look (the canonical CRM rail cards, as the record page renders them).
+ *  The 0.11 Sayr card chrome ("sayr") is gone; the type stays so existing code compiles, and "sayr" draws the canonical card. */
 export type RecordRailLook = "crm" | "sayr";
-const RecordRailLookContext = React.createContext<RecordRailLook>("crm");
 
 /** One rail card: a hover grip (with `dragHandle`), the icon, the uppercase title and an end action; the body is the caller's rows. */
 export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, dragLabel, gripIcon: Grip = GripVertical, className, children, cardId }: RecordRailCardProps) {
   const { t } = useLocale();
-  const look = React.useContext(RecordRailLookContext);
-  if (look === "sayr") {
-    // the 0.11 Sayr card (was lifecycleCards/rail.tsx RailCard): one implementation of each section, this chrome only
-    return (
-      <Card className={cn("space-y-3 p-4", className)} data-rail-card={cardId} data-record-rail-card="" data-rail-look="sayr">
-        <div className="flex min-h-7 items-center justify-between gap-2">
-          <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-            <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="truncate">{title}</span>
-          </h3>
-          {action}
-        </div>
-        {children}
-      </Card>
-    );
-  }
   const { className: gripClass, style: gripStyle, ...grip } = dragHandle ?? {};
   return (
     <div data-record-rail-card="" data-rail-card={cardId} className={cn(recordRailCardClass(accent), className)}>
@@ -712,7 +694,7 @@ export interface RecordRailProps {
   /** 0.12.0-record.5: with `order`, a reorder from Customize (the whole new order). With `storageKey` and neither `order`
    *  nor `hidden`, the rail keeps the order itself (`<storage name>:order`). */
   onOrderChange?: (order: string[]) => void;
-  /** 0.12.0-record.5: the cards' look ("crm" default; "sayr": the 0.11 Sayr cards). */
+  /** @deprecated 0.12.0 final — accepted and ignored: the rail has one look (the canonical cards). */
   look?: RecordRailLook;
 }
 
@@ -831,7 +813,7 @@ export function useRecordRailPreferences(storageName?: string): RecordRailPrefer
 }
 
 /** The whole rail: Customize, pinned sections, the visible sections in order, the footer, then `after`. Renders an `aside`. */
-export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, hidden: hiddenProp, onHiddenChange, customize = true, customizeLabels, customizeIcon, footer, after, before, ariaLabel, className, order: orderProp, onOrderChange, look = "crm" }: RecordRailProps) {
+export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, hidden: hiddenProp, onHiddenChange, customize = true, customizeLabels, customizeIcon, footer, after, before, ariaLabel, className, order: orderProp, onOrderChange }: RecordRailProps) {
   // 0.12.0-record.5: the viewer's order (controlled, or kept with the hidden list under `storageKey`)
   const ownOrder = useRecordRailOrder(visible || hiddenProp || orderProp || !storageKey ? undefined : storageName(storageKey));
   const ownsOrder = !orderProp && !visible && !hiddenProp && !!storageKey;
@@ -862,11 +844,10 @@ export function RecordRail({ sections, visible, onVisibleChange, defaultVisible,
     onVisibleChange?.(next);
   };
   return (
-    <RecordRailLookContext.Provider value={look}>
-    <aside data-record-rail="" data-rail-look={look === "crm" ? undefined : look} className={className} aria-label={ariaLabel}>
+    <aside data-record-rail="" className={className} aria-label={ariaLabel}>
       {customize && toggleable.length > 0 && (
         <RecordRailCustomize options={toggleable.map((s) => ({ id: s.id, label: s.label }))} visible={shown} onToggle={toggle} labels={customizeLabels} icon={customizeIcon}
-          onReorder={reorder} className={look === "sayr" ? "mb-0" : undefined} />
+          onReorder={reorder} />
       )}
       {before}
       {sections.filter((s) => s.pinned).map((s) => <React.Fragment key={s.id}>{s.render()}</React.Fragment>)}
@@ -874,7 +855,6 @@ export function RecordRail({ sections, visible, onVisibleChange, defaultVisible,
       {footer}
       {after}
     </aside>
-    </RecordRailLookContext.Provider>
   );
 }
 

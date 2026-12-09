@@ -530,3 +530,31 @@ describe("R5.comments — FrappeComments fails closed: FrappeTimeline's comment 
     expect(within(commentEl("C-ME")).queryAllByRole("button")).toHaveLength(0);
   });
 });
+
+describe("FD.share — the standalone share heading is the canonical SidebarSection (dedup: ShareDialog / FrappeSidebarShare heading row)", () => {
+  it("FD.share.1 heading drawn: a SidebarSection (h3 + labelled section + its '+' action opening the dialog); without a heading (the rail card) no second heading", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedShare(t, { user: "bob@x" });
+    const a = mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" />);
+    await screen.findByRole("button", { name: "Shared with Bob Ray" });
+    const section = a.container.querySelector("[data-sidebar-section=share]") as HTMLElement;
+    expect(section).toBeTruthy();
+    expect(section.closest("[data-sf-sidebar-share]")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Share" })).toBe(section);
+    expect(within(section).getByRole("heading", { level: 3, name: "Share" })).toBeTruthy();
+    expect(section.contains(screen.getByRole("button", { name: "Shared with Bob Ray" }))).toBe(true);
+    fireEvent.click(within(section).getByRole("button", { name: "Share this document" }));
+    expect(await screen.findByTestId("sf-share-dialog")).toBeTruthy();
+    cleanup();
+    // read-only: the heading stays, no "+"
+    const r = mount(site(as("viewer@x", ["Viewer"])), <FrappeSidebarShare doctype="Deal" name="D-1" />);
+    await waitFor(() => expect(r.container.querySelector("[data-sidebar-section=share]")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
+    cleanup();
+    // the rail card (heading={false}): no section heading of its own, the explicit open button stays
+    const b = mount(site(as("me@x", ["Sales User"])), <FrappeSidebarShare doctype="Deal" name="D-1" heading={false} />);
+    await waitFor(() => expect(b.container.querySelector("[data-share-open]")).toBeTruthy());
+    expect(b.container.querySelector("[data-sidebar-section]")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+});

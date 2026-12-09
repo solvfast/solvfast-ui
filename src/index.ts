@@ -277,7 +277,8 @@ export { EmptyState } from "./primitives/empty-state";
 export type { EmptyStateProps } from "./primitives/empty-state";
 export type { RichTextEditorHandle } from "./primitives/rich-text-editor";
 // RecordRail — the CRM record page's right rail (Customize sections, cards, Assignment / Organization / Tasks / Articles
-// modules, footer). NOT the Desk form sidebar (FormSidebar). docs/components/record.md §10
+// modules, footer). 0.12.0 final: the ONE visual record sidebar — FormSidebar / FrappeFormSidebar are thin adapters that
+// draw it. docs/components/record.md §10
 export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailCustomizeList, RecordRailCustomizeDialog, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./record";
 // 0.12.0: the rail's hidden-set (kept unknown ids, late sections visible) and the section composition of record pages
 export { useRecordRailHidden, recordRailStorageName, composeRecordSections } from "./record";

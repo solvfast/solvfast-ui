@@ -6,32 +6,31 @@
  * Seen By / Likes — plus the footer (Created by / Last edited by, `RecordRailFooter`).
  *
  * Every section is the EXISTING leaf component with its own permission logic (fail closed: the leaves decide with
- * `permitted()`, unknown rights offer no change), wired as `FrappeFormSidebar` wires them. The page passes the
+ * `permitted()`, unknown rights offer no change). The page passes the
  * document, meta and docinfo it already holds, so no section makes a request the page did not make already (the
  * leaves read the shared docinfo / meta queries).
  *
  * Configurable: which built-ins (`sections`), then `RecordSectionsOptions` — include / exclude / order / replace / extra.
  */
 import * as React from "react";
-import { BellRing, CheckSquare, Eye, GitBranch, Heart, ListChecks, MessageSquare, Paperclip, Share2, ShieldCheck, Tag, Timer } from "lucide-react";
+import { CheckSquare, GitBranch, ListChecks, Timer } from "lucide-react";
 import { Skeleton } from "../../primitives/skeleton";
-import { Button } from "../../primitives/button";
-import { fmt } from "../../record/format";
-import { Zap } from "lucide-react";
-import { RecordStamps, RecordUserActions, type FormSidebarStamp } from "../../record/FormSidebar";
+import type { FormSidebarStamp } from "../../record/FormSidebar";
+import {
+  RECORD_RAIL_CARDS, RecordRailCommentCount, RecordRailLoadError, RecordRailStampsFooter, RecordUserActions, focusRailComments, type RecordRailBuiltinCardId,
+} from "../../record/railParts";
 import { useFrappeSettings as useSettings } from "../FrappeProvider";
 import { describeError, safeErrorText } from "../feedback/FrappeErrorState";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import { frappeKeys } from "../contract";
 import { useFrappeApi } from "../FrappeProvider";
-import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
+import { RecordRailCard, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings } from "../FrappeProvider";
 import { permitted } from "../services/permissions";
-import { failClosedPermissions, usePermissions, type PermissionsResult } from "../hooks/usePermissions";
-import { useCan } from "../hooks/useCan";
+import type { PermissionsResult } from "../hooks/usePermissions";
+import { useRecordPermissions } from "../hooks/useRecordPermissions";
 import { FrappeAssignTo, type FrappeAssignToProps } from "./FrappeAssignTo";
 import { FrappeAttachments, type FrappeAttachmentsProps } from "./FrappeAttachments";
 import { FrappeComments, type FrappeCommentsProps } from "./FrappeComments";
@@ -108,6 +107,11 @@ export interface FrappeRecordSectionsOptions extends RecordSectionsOptions, Part
   /** 0.12.0-record.5: ask before a Sayr lifecycle move (the app's rule; the server's `requires_confirmation` asks anyway):
    *  `true` every move, or per action (a string is the question). */
   confirmTransitions?: UseSayrLifecycleArgs["confirm"];
+  /** 0.12.0 final: a built-in section's body replaced by the host's node — its card (title, icon, place, Customize) stays
+   *  (FrappeFormSidebar's `share` / `likes` / `comments` slots). */
+  slotBodies?: Partial<Record<FrappeRecordSectionId, React.ReactNode>>;
+  /** 0.12.0 final: replaces the Comments card's count button (FrappeFormSidebar `commentCount`). */
+  commentCount?: React.ReactNode;
   /** 0.12.0-record.5: the sections' icons (defaults: the package's). */
   icons?: Partial<Record<FrappeRecordSectionId, React.ComponentType<{ className?: string }>>>;
   /** 0.12.0-record.5: the Lifecycle diagram's title words (the record's type) and the deprecated "View full lifecycle" href. */
@@ -148,11 +152,12 @@ export interface FrappeRecordSections {
   /** 0.12.0-record.5: before the sections (a failed `record_page` read, as a line). */
   before: React.ReactNode;
   /** 0.12.0-record.5: each Frappe section's body (the leaf with its gating, no card) — the ONE implementation the rail's
-   *  cards and Desk's sidebar layout (FrappeFormSidebar) both draw. Absent: the section does not apply. */
+   *  cards draw (FrappeRecordPage's rail and FrappeFormSidebar's, the same rail). Absent: the section does not apply. */
   bodies: FrappeRecordSectionBodies;
 }
 
-/** 0.12.0-record.5: the bodies of the Frappe sections (`"rail"`: inside a rail card; `"sidebar"`: Desk's sidebar layout). */
+/** 0.12.0-record.5: the bodies of the Frappe sections. 0.12.0 final: only `"rail"` is drawn (FrappeFormSidebar draws the
+ *  rail too); `"sidebar"` is kept for the type and gives the same body as `"rail"`. */
 export type FrappeRecordSectionBodies = Partial<Record<FrappeRecordSectionId | "actions", (variant: "rail" | "sidebar") => React.ReactNode>>;
 
 /** 0.12.0-record.5: the record's created / last-edited stamps (one resolver for the rail footer and FrappeFormSidebar):
@@ -166,17 +171,6 @@ export function frappeRecordStamps(doc: FrappeDoc, docinfo: DocInfo | undefined,
     : { created: stamp(doc.owner, undefined, doc.creation), modified: stamp(doc.modified_by, undefined, doc.modified) };
 }
 
-/** Scroll to and focus a comment box on the page (the rail's or the sidebar's), or call the host's handler. */
-function focusComments(onClick?: () => void) {
-  if (onClick) { onClick(); return; }
-  if (typeof document === "undefined") return;
-  // the comment box first (a comma list would return the first match in document order — the container)
-  const box = document.querySelector<HTMLElement>("[data-rail-comments] [data-sf-comment-box]") ?? document.querySelector<HTMLElement>("[data-sf-comment-box]")
-    ?? document.querySelector<HTMLElement>("[data-rail-comments]");
-  box?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  (box?.querySelector<HTMLElement>("textarea, [contenteditable=true], input, button") ?? box)?.focus?.();
-}
-
 /**
  * The Frappe record page's rail: section definitions over the existing leaves, and its footer. Pure composition — use
  * with `<RecordRail sections={…} footer={…} />` (FrappeRecordPage does), or pick sections for an app's own rail.
@@ -185,11 +179,9 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const { doctype, name, doc, docinfo, bundle, readOnly, onChanged, onViewLifecycle, assignProps, attachmentsProps, commentsProps, tagsProps, shareProps, labels } = args;
   const { t, language } = useLocale();
   const { session } = useFrappeSettings();
-  const server = usePermissions(bundle, doc, docinfo);
   // 0.12.0-record.5: used alone (no `permissions` from a page), the rights count as known only once the session's roles
   // are — the record page's rule (`requireKnownRoles`), so every host of the sections fails closed the same way
-  const rolesKnown = useCan(doctype).known;
-  const own = React.useMemo(() => (args.requireKnownRoles !== false && !rolesKnown ? failClosedPermissions(server) : server), [args.requireKnownRoles, rolesKnown, server]);
+  const own = useRecordPermissions(doctype, bundle, doc, docinfo, args.requireKnownRoles !== false);
   const perms = args.permissions ?? own;
   const meta = bundle?.meta;
   const saved = !!doc && !doc.__islocal;
@@ -242,6 +234,12 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
     onRefused: () => void sayr.reload(),
   });
 
+  const api = useFrappeApi();
+  const infoQ = useQuery<DocInfo>({
+    queryKey: frappeKeys.docinfo(doctype, name ?? ""),
+    queryFn: () => api.getDocInfo(doctype, name),
+    enabled: false, // observes the shared docinfo query (useDoc / useDocInfo read it); never a request of its own
+  });
   const icon = (id: FrappeRecordSectionId, fallback: React.ComponentType<{ className?: string }>) => args.icons?.[id] ?? fallback;
   // with the page's own record_page (SayrRecordPage): a DocType without a deployed lifecycle has no Lifecycle / SLA /
   // Playbook; while it is read, the Lifecycle card waits (skeleton) rather than appearing late
@@ -259,23 +257,29 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         readOnly={locked || !!assignProps?.readOnly} />
     ) : given ? <Skeleton className="h-8" /> : null);
     // D9 (0.12.0-record.2): add_comment needs `read` (known): unknown rights draw no comment box (fail closed)
-    bodies.notes = (variant) => variant === "sidebar" ? (
-      <FrappeComments doctype={doctype} name={name} docinfo={docinfo} {...commentsProps} readOnly={locked || !permitted(perms, "read") || !!commentsProps?.readOnly} />
-    ) : (
+    bodies.notes = () => (
       <div className="max-h-96 overflow-y-auto pe-1" data-rail-comments="">
         <FrappeComments doctype={doctype} name={name} docinfo={docinfo} order="newest-first" {...commentsProps} readOnly={locked || !permitted(perms, "read") || !!commentsProps?.readOnly} />
       </div>
     );
     bodies.attachments = () => <FrappeAttachments doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} {...attachmentsProps} readOnly={locked || !!attachmentsProps?.readOnly} />;
     if (enabled.has("tags") && !Number(meta?.issingle ?? 0)) bodies.tags = () => <FrappeDocTags doctype={doctype} name={name} doc={doc} bundle={bundle} docinfo={docinfo} {...tagsProps} readOnly={locked} />;
-    bodies.shared = (variant) => <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} heading={variant === "sidebar"} {...shareProps} readOnly={locked} />;
+    bodies.shared = () => <FrappeSidebarShare doctype={doctype} name={name} docinfo={docinfo} heading={false} {...shareProps} readOnly={locked} />;
     if (enabled.has("followers") && canFollow(meta)) bodies.followers = () => <FrappeFollowersBody doctype={doctype} name={name} user={user || undefined} docinfo={docinfo} readOnly={locked} />;
     if (enabled.has("seen") && canSeeViews(meta)) bodies.seen = () => <FrappeSeenByBody doc={doc} meta={meta} docinfo={docinfo} />;
     bodies.likes = () => <FrappeSidebarLikes doctype={doctype} name={name} docinfo={docinfo} readOnly={locked} />;
   }
-  const card = (id: FrappeRecordSectionId, fallbackIcon: React.ComponentType<{ className?: string }>, title: string, action?: React.ReactNode): RecordRailSectionDef => ({
+  // the host's own body for a built-in (its card kept); the notes body keeps the rail's comment wrapper
+  const slot = (id: FrappeRecordSectionId) => {
+    const node = args.slotBodies?.[id];
+    if (node === undefined) return bodies[id]?.("rail");
+    return id === "notes" ? <div className="max-h-96 overflow-y-auto pe-1" data-rail-comments="" tabIndex={-1}>{node}</div> : node;
+  };
+  // the built-in cards: icon and title from the one table (RECORD_RAIL_CARDS), the host's `icons` / `labels` first
+  const builtin = (id: RecordRailBuiltinCardId) => RECORD_RAIL_CARDS[id];
+  const card = (id: FrappeRecordSectionId & RecordRailBuiltinCardId, title: string, action?: React.ReactNode): RecordRailSectionDef => ({
     id, label: label(id, title.replace(/ \(\d+\)$/, "")), render: () => (
-      <RecordRailCard cardId={id} icon={icon(id, fallbackIcon)} title={title} action={action}>{bodies[id]?.("rail")}</RecordRailCard>
+      <RecordRailCard cardId={id} icon={icon(id, builtin(id).icon)} title={title} action={action}>{slot(id)}</RecordRailCard>
     ),
   });
   const base: RecordRailSectionDef[] = [];
@@ -310,7 +314,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
         ),
       });
     }
-    if (enabled.has("assignment")) base.push(card("assignment", ShieldCheck, label("assignment", t("rpAssignment"))));
+    if (enabled.has("assignment")) base.push(card("assignment", label("assignment", t(builtin("assignment").title))));
     // SLA / Playbook: where Sayr deployed them; with `placeholders` (and the page's own record_page) a card that says so
     const placeholders = !!given && !!args.placeholders && !noLifecycle;
     if (enabled.has("sla") && !noLifecycle && (sayrData?.sla.deployed || placeholders)) {
@@ -351,27 +355,25 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
       });
     }
     if (enabled.has("notes")) {
-      const count = docinfo?.comments?.length ?? 0;
-      const title = label("notes", t("sbComments"));
+      // the page's docinfo, else the shared docinfo query this rail observes (FrappeFormSidebar standalone: getdoc's)
+      const count = (docinfo ?? infoQ.data)?.comments?.length ?? 0;
+      const title = label("notes", t(builtin("notes").title));
       // the comment count (Desk's sidebar stats): a button that takes the viewer to the comment box (or the host's
-      // `onCommentsClick`)
-      base.push(card("notes", MessageSquare, count ? `${title} (${count})` : title, count ? (
-        <Button type="button" variant="ghost" size="icon-sm" className="h-7 w-auto gap-1 px-1.5 text-xs text-muted-foreground" data-rail-comment-count=""
-          aria-label={fmt(t("sbCommentCount"), count)} title={t("sbComments")} onClick={() => focusComments(args.onCommentsClick)}>
-          <MessageSquare className="size-3.5" aria-hidden />{count}
-        </Button>
+      // `onCommentsClick`); the host's own count node replaces it
+      base.push(card("notes", count ? `${title} (${count})` : title, args.commentCount !== undefined ? args.commentCount : count ? (
+        <RecordRailCommentCount count={count} onClick={args.onCommentsClick ?? (() => focusRailComments())} />
       ) : undefined));
     }
-    if (enabled.has("attachments")) base.push(card("attachments", Paperclip, label("attachments", t("rpAttachments"))));
-    if (bodies.tags) base.push(card("tags", Tag, label("tags", t("rxTags"))));
-    if (enabled.has("shared")) base.push(card("shared", Share2, label("shared", t("rxShared"))));
-    if (bodies.followers) base.push(card("followers", BellRing, label("followers", t("rxFollowers"))));
-    if (bodies.seen) base.push(card("seen", Eye, label("seen", t("rxSeenBy"))));
-    if (enabled.has("likes")) base.push(card("likes", Heart, label("likes", t("rxLikes"))));
+    if (enabled.has("attachments")) base.push(card("attachments", label("attachments", t(builtin("attachments").title))));
+    if (bodies.tags) base.push(card("tags", label("tags", t(builtin("tags").title))));
+    if (enabled.has("shared")) base.push(card("shared", label("shared", t(builtin("shared").title))));
+    if (bodies.followers) base.push(card("followers", label("followers", t(builtin("followers").title))));
+    if (bodies.seen) base.push(card("seen", label("seen", t(builtin("seen").title))));
+    if (enabled.has("likes")) base.push(card("likes", label("likes", t(builtin("likes").title))));
     // Desk's `add_user_action` links (the sidebar's first block): a section of their own when given
     if (args.userActions?.length) base.unshift({
-      id: "actions", label: label("actions" as FrappeRecordSectionId, t("rpUserActions")), render: () => (
-        <RecordRailCard cardId="actions" icon={icon("actions" as FrappeRecordSectionId, Zap)} title={label("actions" as FrappeRecordSectionId, t("rpUserActions"))}>
+      id: "actions", label: label("actions" as FrappeRecordSectionId, t(builtin("actions").title)), render: () => (
+        <RecordRailCard cardId="actions" icon={icon("actions" as FrappeRecordSectionId, builtin("actions").icon)} title={label("actions" as FrappeRecordSectionId, t(builtin("actions").title))}>
           {bodies.actions!("rail")}
         </RecordRailCard>
       ),
@@ -387,11 +389,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
     const h = given?.data?.header;
     const stamps = frappeRecordStamps(doc, docinfo, user, h);
     footer = given && !h ? null : (
-      <div data-rail-footer="">
-        <RecordRailFooter lines={[]} className={given ? "text-[11px] text-muted-foreground" : undefined}>
-          <RecordStamps created={stamps.created} modified={stamps.modified} now={args.now} className="text-[11px]" />
-        </RecordRailFooter>
-      </div>
+      <RecordRailStampsFooter created={stamps.created} modified={stamps.modified} now={args.now} className={given ? "text-[11px] text-muted-foreground" : undefined} />
     );
   }
   // a failed read of the page's own record_page: one line before the sections (a raw text only for a developer)
@@ -401,26 +399,13 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   // before), this hook's own record_page read or the shared docinfo re-read (only when retrying can help: network / 5xx
   // / rate limit / unavailable; a refusal or an unknown DocType still shows nothing) — with ONE Retry re-running each
   // failed read (the same refetch / reload the reads use)
-  const api = useFrappeApi();
-  const infoQ = useQuery<DocInfo>({
-    queryKey: frappeKeys.docinfo(doctype, name ?? ""),
-    queryFn: () => api.getDocInfo(doctype, name),
-    enabled: false, // observes the shared docinfo query (useDoc / useDocInfo read it); never a request of its own
-  });
   const retryable = (e: unknown) => !!e && ["network", "server", "rate_limited", "unavailable"].includes(describeError(e).kind);
   const sayrFailed = given?.error ?? (wantSayr && retryable(ownSayr.error) ? ownSayr.error : undefined);
   const infoFailed = saved && !!name && infoQ.isError && retryable(infoQ.error) ? infoQ.error : undefined;
   const railError = sayrFailed ?? infoFailed;
   const retryRail = () => { if (sayrFailed) void sayr.reload(); if (infoFailed) void infoQ.refetch(); };
   const before = railError ? (
-    <div role="alert" data-rail-load-error="" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
-      <span className="min-w-0 flex-1">{safeErrorText(railError, t("rpLoadFailed"), rawOk)}</span>
-      {retryable(sayrFailed) || infoFailed ? (
-        <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={retryRail} data-rail-retry="">
-          <RefreshCw aria-hidden className="size-3.5" />{t("retry")}
-        </Button>
-      ) : null}
-    </div>
+    <RecordRailLoadError message={safeErrorText(railError, t("rpLoadFailed"), rawOk)} onRetry={retryable(sayrFailed) || infoFailed ? retryRail : undefined} />
   ) : null;
   return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null, lifecyclePending: sayrOn && sayr.pending, before, bodies };
 }

@@ -3,7 +3,7 @@
  * (`createFixtureTransport` + `withSimulatedSidebar`, src/frappe/testing/handlers/sidebar.ts). Request shapes are
  * asserted on `store.calls`; permission decisions are the simulator's approximation — SIMULATED, never a real site.
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,29 +74,43 @@ function mount(s: { t: FixtureTransport; client: ReturnType<typeof createFrappeC
 const calls = (t: FixtureTransport, method: string) => t.store.calls.filter((c) => c.method === method);
 const sectionOf = (id: string) => document.querySelector<HTMLElement>(`[data-sidebar-section="${id}"]`)!;
 
-describe("P36B.sidebar — native structure", () => {
-  it("P36B.sidebar.1 Desk's order: Assigned To → Attachments → Tags → Share → likes · comments → last edited / created → comments; slots in place", async () => {
+// 0.12.0 final (SIDEBAR stream, Task A): FrappeFormSidebar / FormSidebar are thin adapters of the canonical record rail —
+// the Desk sidebar layout (`data-form-sidebar` column, Desk order, stats row, `data-sidebar-slot` wrappers) is gone. These
+// structure tests were re-pointed at the rail (the behaviour each protected is asserted where it now lives): Desk's parts
+// → the rail's cards in the record rail's order, slots → card bodies, the stats row → the Likes card + the Comments
+// card's count, meta → the rail footer; request economy, unsaved / Single DocType, `sections`, loading / error + Retry,
+// Arabic and the core FormSidebar's count / slot / hidden states are unchanged in meaning.
+const card = (id: string) => document.querySelector<HTMLElement>(`[data-record-rail] [data-rail-card="${id}"]`);
+const cardIds = () => [...document.querySelectorAll("[data-record-rail] [data-rail-card]")].map((n) => n.getAttribute("data-rail-card"));
+describe("P36B.sidebar — native structure (0.12.0 final: the canonical rail)", () => {
+  it("P36B.sidebar.1 the record rail's cards and order: Assignment → Comments → Attachments → Tags → Shared With → Likes; slots are the cards' bodies; the footer stamps", async () => {
     const s = site();
     mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" now={NOW.getTime()}
       share={<div data-testid="share-slot">share</div>} likes={<span data-testid="likes-slot">♥ 2</span>} comments={<div data-testid="comments-slot">comments</div>} />);
-    await screen.findByRole("complementary", { name: "Document sidebar" });
+    await screen.findByRole("complementary", { name: "Visible sections" });
     await waitFor(() => expect(sectionOf("assign")).toBeTruthy());
-    const order = [...document.querySelectorAll("[data-form-sidebar] > *")].map((n) => n.getAttribute("data-sidebar-section") ?? n.getAttribute("data-sidebar-slot"));
-    expect(order).toEqual(["assign", "attachments", "tags", "share", "stats", "meta", "comments"]);
-    expect(within(document.querySelector<HTMLElement>('[data-sidebar-slot="share"]')!).getByTestId("share-slot")).toBeTruthy();
-    expect(within(sectionOf("stats")).getByTestId("likes-slot")).toBeTruthy();
-    expect(within(sectionOf("comments")).getByTestId("comments-slot")).toBeTruthy();
-    // the default count is D2's FrappeComments variant="count" (P36b integration)
-    expect(within(sectionOf("stats")).getByRole("button", { name: /^Comments: 0/ })).toBeTruthy();
-    // created / modified as Desk words them (form_sidebar.js:92-113): owner lina, modified by the session user sara
-    expect(sectionOf("meta").textContent).toContain("You last edited this");
-    expect(sectionOf("meta").textContent).toContain("lina Q created this");
+    expect(cardIds()).toEqual(["assignment", "notes", "attachments", "tags", "shared", "likes"]);
+    expect(within(card("assignment")!).getByText("Assigned To")).toBeTruthy();
+    expect(within(card("shared")!).getByTestId("share-slot")).toBeTruthy();
+    expect(within(card("likes")!).getByTestId("likes-slot")).toBeTruthy();
+    expect(within(card("notes")!).getByTestId("comments-slot")).toBeTruthy();
+    expect(within(card("notes")!).getByText(/^Comments/)).toBeTruthy();
+    // no Desk layout left: no sidebar column, no stats row, no slot wrappers
+    expect(document.querySelector("[data-form-sidebar], [data-sidebar-slot], [data-sidebar-section='stats'], [data-sidebar-section='meta']")).toBeNull();
+    // the canonical rail's look: its card, its Customize, the record page's glass scope
+    expect(card("assignment")!.className).toContain("rounded-xl");
+    expect(document.querySelector("[data-record-rail]")!.className).toContain("sf-record-page");
+    expect(screen.getByRole("button", { name: "Customize sections" })).toBeTruthy();
+    // created / modified as Desk words them (form_sidebar.js:92-113), in the rail footer: owner lina, modified by sara
+    const footer = document.querySelector<HTMLElement>("[data-rail-footer]")!;
+    expect(footer.textContent).toContain("You last edited this");
+    expect(footer.textContent).toContain("lina Q created this");
     // one getdoc, no extra get_docinfo: every section shares the seeded docinfo query
     expect(calls(s.t, "frappe.desk.form.load.getdoc")).toHaveLength(1);
     expect(calls(s.t, "frappe.desk.form.load.get_docinfo")).toHaveLength(0);
   });
 
-  it("P36B.sidebar.2 an unsaved document renders nothing; a Single DocType has no Tags; `sections` hides and reorders", async () => {
+  it("P36B.sidebar.2 an unsaved document renders nothing; a Single DocType has no Tags; `sections` hides and reorders (Desk ids → the rail's cards)", async () => {
     const s = site();
     const { container, unmount } = mount(s, <FrappeFormSidebar doctype="Site Visit" name="new-site-visit-1" doc={{ doctype: "Site Visit", name: "new-site-visit-1", __islocal: 1 }} />);
     expect(container.textContent).toBe("");
@@ -104,18 +118,21 @@ describe("P36B.sidebar — native structure", () => {
     const u2 = mount(s, <FrappeFormSidebar doctype="Visit Settings" name="Visit Settings" />);
     await waitFor(() => expect(sectionOf("attachments")).toBeTruthy());
     expect(sectionOf("tags")).toBeNull();
+    expect(card("tags")).toBeNull();
     u2.unmount();
     mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" sections={["tags", "assign"]} />);
     await waitFor(() => expect(sectionOf("tags")).toBeTruthy());
-    const ids = [...document.querySelectorAll("[data-form-sidebar] [data-sidebar-section]")].map((n) => n.getAttribute("data-sidebar-section"));
-    expect(ids).toEqual(["tags", "assign"]);
+    expect(cardIds()).toEqual(["tags", "assignment"]);
+    expect(document.querySelector("[data-rail-footer]")).toBeNull(); // no "meta"
   });
 
-  it("P36B.sidebar.3 loading skeleton, then a load failure with Retry (get_docinfo refused)", async () => {
+  it("P36B.sidebar.3 loading skeleton, then a load failure with Retry (getdoc refused)", async () => {
     const s = site({ permissions: simScenario.restrictedDoctype("omar@example.com", ["Nobody"]) });
     mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" />);
-    expect(document.querySelector("[data-form-sidebar]")?.getAttribute("aria-busy")).toBe("true");
+    expect(document.querySelector("[data-record-rail]")?.getAttribute("aria-busy")).toBe("true");
+    expect(document.querySelector("[data-record-rail] [data-rail-loading]")).toBeTruthy();
     const alert = await screen.findByRole("alert");
+    expect(alert.hasAttribute("data-rail-load-error")).toBe(true);
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
     const before = calls(s.t, "frappe.desk.form.load.getdoc").length;
     fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
@@ -125,24 +142,34 @@ describe("P36B.sidebar — native structure", () => {
   it("P36B.sidebar.4 Arabic: RTL chrome strings", async () => {
     const s = site();
     mount(s, <FrappeFormSidebar doctype="Site Visit" name="SV-1" />, "ar");
-    await screen.findByRole("complementary", { name: "الشريط الجانبي للمستند" });
-    await waitFor(() => expect(screen.getByText("المرفقات")).toBeTruthy());
-    expect(screen.getByText("الوسوم")).toBeTruthy();
+    await screen.findByRole("complementary", { name: "الأقسام المرئية" });
+    await waitFor(() => expect(within(card("attachments")!).getAllByText("المرفقات").length).toBeGreaterThan(0));
+    expect(within(card("tags")!).getAllByText("الوسوم").length).toBeGreaterThan(0);
     expect(document.documentElement.dir === "rtl" || document.querySelector("[dir=rtl]")).toBeTruthy();
   });
 
-  it("P36B.sidebar.5 Core FormSidebar: the comment count scrolls to (focuses) the comments slot; hidden / loading / error states", () => {
+  it("P36B.sidebar.5 Core FormSidebar: the comment count scrolls to (focuses) the comment box; a host count replaces it; hidden / loading / error states", () => {
     const { unmount } = render(<ThemeProvider storageKeys={null}><FormSidebar commentCount={3} comments={<textarea aria-label="Comment box" />} /></ThemeProvider>);
+    expect(within(card("notes")!).getByText("Comments (3)")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Comments: 3" }));
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Comment box");
     unmount();
-    expect(FORM_SIDEBAR_SECTIONS).toEqual(["userActions", "assign", "attachments", "tags", "share", "followers", "stats", "seenBy", "meta", "comments"]); // rc.4 R-Y9: followers / seenBy slots (drawn only when given)
+    expect(FORM_SIDEBAR_SECTIONS).toEqual(["userActions", "assign", "attachments", "tags", "share", "followers", "stats", "seenBy", "meta", "comments"]); // the Desk ids `sections` accepts
     const c = render(<ThemeProvider storageKeys={null}><FormSidebar commentCount={3} commentCountSlot={<span data-testid="count-slot">3</span>} likes={<span>♥</span>} /></ThemeProvider>);
-    expect(c.getByTestId("count-slot")).toBeTruthy(); // the host's count replaces the built-in one (D2 `FrappeComments variant="count"`)
+    expect(within(card("notes")!).getByTestId("count-slot")).toBeTruthy(); // the host's count replaces the built-in one
     expect(c.queryByRole("button", { name: "Comments: 3" })).toBeNull();
+    expect(card("likes")!.textContent).toContain("♥");
     c.unmount();
     const h = render(<ThemeProvider storageKeys={null}><FormSidebar hidden assign={<p>x</p>} /></ThemeProvider>);
     expect(h.container.textContent).toBe("");
+    h.unmount();
+    const l = render(<ThemeProvider storageKeys={null}><FormSidebar loading /></ThemeProvider>);
+    expect(l.container.querySelector("[data-record-rail][aria-busy=true] [data-rail-loading]")).toBeTruthy();
+    l.unmount();
+    const onRetry = vi.fn();
+    render(<ThemeProvider storageKeys={null}><FormSidebar error="Could not load" onRetry={onRetry} /></ThemeProvider>);
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
   });
 });
 

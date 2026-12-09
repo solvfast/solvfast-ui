@@ -126,7 +126,8 @@ describe("P36d history — Core Timeline", () => {
     expect(within(card).getByText("Quote")).toBeTruthy();
     expect(card.querySelector("b")?.textContent).toBe("there");
     expect(card.querySelector("script")).toBeNull();
-    expect(within(card).getByText("Sent").className).toContain("text-success");
+    // 0.12 final (dedup "Status pill classes"): the D-64 contrast pill of StatusBadge (tone mixed with the foreground)
+    expect(within(card).getByText("Sent").className).toContain("bg-success/15 text-[color-mix(in_oklab,hsl(var(--success))_45%,hsl(var(--foreground)))]");
     expect(within(card).getByRole("link", { name: "q.pdf" }).getAttribute("href")).toBe("/private/files/q.pdf");
     expect(within(card).getByLabelText("Private")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Open Communication" }).getAttribute("href")).toBe("/app/communication/E1");

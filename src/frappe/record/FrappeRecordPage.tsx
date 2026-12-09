@@ -23,6 +23,7 @@ import * as React from "react";
 import { FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
+import { RecordRailSkeleton } from "../../record/railParts";
 import { recordRailStorageName, type RecordRailLook, type RecordRailSectionDef } from "../../record/RecordRail";
 import { initials } from "../../record/format";
 import { Badge } from "../../primitives/badge";
@@ -221,7 +222,8 @@ export interface FrappeRecordFrameInternals {
   headerWebLink?: boolean;
   /** 0.12.0-record.5: header card values that replace the defaults (SayrRecordPage: the lifecycle's state as `status`). */
   headerOverrides?: Partial<RecordHeaderCardProps>;
-  /** 0.12.0-record.5: the rail's card look (SayrRecordPage `railStyle`). */
+  /** @deprecated 0.12.0 final — accepted and ignored: the rail has one look (the canonical cards, as the record page
+   *  renders them); SayrRecordPage `railStyle="sayr"` no longer changes it. */
   railLook?: RecordRailLook;
   /** 0.12.0-record.5: the page frame's padding (RecordPage `padding`). */
   padding?: boolean;
@@ -249,7 +251,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     sections: sectionOpts, extraSections, customize = true, customizeButton = false, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     activityTab = true, activityProps, requireKnownRoles = true,
-    formKey, formServices, rootProps, formClassName, headerWebLink = true, headerOverrides, railLook, padding, ...form
+    formKey, formServices, rootProps, formClassName, headerWebLink = true, headerOverrides, railLook: _railLook, padding, ...form
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -381,15 +383,11 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const customizeLabels = { trigger: t("rpCustomize"), heading: t("rpVisibleSections") };
   const rail = sections.length ? {
     sections, footer, before, storageKey: railStorageKey ?? recordRailStorageName(doctype), customize,
-    customizeButton: customizeButton || !menuIsOptions, customizeLabels, ariaLabel: t("rpVisibleSections"), look: railLook,
+    customizeButton: customizeButton || !menuIsOptions, customizeLabels, ariaLabel: t("rpVisibleSections"),
   } : !creating && !doc && !loaded.error ? {
     // 0.12.0-record.5 (sidebar parity): while getdoc is read the rail is a busy skeleton (no empty column, no jump)
-    sections: [{ id: "loading", label: "", pinned: true, render: () => (
-      <div aria-busy="true" data-rail-loading="" className="space-y-4">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="space-y-1.5 rounded-xl border border-border p-4"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-full" /></div>)}
-      </div>
-    ) }],
-    customize: false, ariaLabel: t("rpVisibleSections"), look: railLook,
+    sections: [{ id: "loading", label: "", pinned: true, render: () => <RecordRailSkeleton /> }],
+    customize: false, ariaLabel: t("rpVisibleSections"),
   } : undefined;
   const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };
   const menuOpts = (form.menu === undefined || form.menu === true ? {} : form.menu) as FrappeFormMenuOptions;

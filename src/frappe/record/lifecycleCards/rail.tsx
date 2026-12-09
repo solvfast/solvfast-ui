@@ -1,6 +1,6 @@
 // The Sayr record rail's card ids, order, labels and small helpers, shared by SayrRecordPage and SayrNewRecordPage.
 // 0.12.0-record.5: the 0.11 card shell (`RailCard`), "Customize sections" popover and hidden-cards store are gone — the
-// canonical RecordRail draws them (`look="sayr"` for the 0.11 card chrome; `useRecordRailPreferences` for the hidden
+// canonical RecordRail draws them (one look since 0.12.0 final; `useRecordRailPreferences` for the hidden
 // cards, same storage key and format, plus the order).
 import * as React from "react";
 import { fmt } from "../../../record/format";

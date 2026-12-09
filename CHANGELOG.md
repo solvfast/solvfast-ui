@@ -30,6 +30,25 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Found by the verdict review of the 55 non-duplicate groups (docs/final/dedup-verdict-review.tsv), core domain: one positional `{0}` filler `src/lib/positional.ts` (record `fmt`, docstatus `fillArgs`, import-labels `fmt`; missing-argument rule kept per site), `toTimeString(p, false)` reuses `lib/datetime` `toTimeValue`, the global search bar and dialog use `handleListKey`, NotificationPanel and AssistantLauncher share `useEscapeToClose`.
 - Evidence: Chromium before (record.5 Showcase) / after (this build), Arabic and English, light and dark — the only visible change is the phone ⋯ theme choice (docs/final/evidence/core/theme-menu-phone-*.png); page text identical on 12 Showcase pages × 2 languages × 2 themes (docs/final/evidence/core/visible-text-diff-before-after.tsv).
 
+### Sidebar (record rail)
+
+- **Visual:** `FormSidebar` and `FrappeFormSidebar` are now thin adapters that render the canonical `RecordRail`, so the Desk sidebar look is gone. The `#/desk-form` aside and `#/frappe-form-sidebar` show the rail's cards, footer, Customize button and skeleton.
+  - Every prop is kept.
+  - Layout-only props are `@deprecated`, listed in `docs/final/sidebar-adapter-props.md`.
+  - Additive props: `storageKey`, `customize` and `surface`.
+  - The sidebar's aria-label is the rail's "Visible sections".
+  - Parity: `docs/final/sidebar-removal-parity.tsv` covers 68 atoms: 63 pass and 5 never existed in either. The 11 atoms that live outside the rail have functional tests in `tests/final-sidebar-outside-rail.test.tsx`.
+- **Visual:** there is now one rail look, crm (Appliance).
+  - `railStyle="sayr"` (on `SayrRecordPage` and `SayrNewRecordPage`), `RecordRail look`, `RecordPage rail.look` and `FrappeRecordPage railLook` are still accepted but `@deprecated` and ignored.
+  - `sf-sayr-record-glass` is kept as an alias of the record-page glass, generated in `styles/glass.css`, and `styles/src/sf-sayr-record-page.css` is removed.
+  - For apps that set that class, the header loses the Sayr brand gradient, card borders are visible, and the light-mode blur is back.
+- **Visual:** `FrappeComments` lists through `FrappeTimeline` with the new additive `kinds={["comment"]}`. A load error is now the canonical `FrappeErrorState` (safe sentence + Retry).
+- **Visual:** delivery-status pills in the timeline use `StatusBadge`'s tone map (the D-64 contrast of 4.5:1 or more; tint 10% → 15%) and keep their compact size. The brand pill keeps its tint.
+- **Visual:** the heading row of a standalone `FrappeSidebarShare` is the canonical `SidebarSection` (h3 + labelled section, text-xs). The rail card is unchanged.
+- **Internal:** `AssignDialog` and `AssignPicker` (including the List View bulk popover) render one `AssignDetailFields`. The markup is unchanged and pinned by DOM snapshots.
+- **Internal:** `useRecordPermissions`, the fail-closed record rights, is shared by the rail, the sidebar adapters and the comment right.
+- Ledger: `docs/final/ledger-sidebar.tsv`. Evidence: `docs/final/evidence/sidebar/`.
+
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
 ### Visual (styles, shell)

@@ -6,7 +6,7 @@
  *
  * - Reads `docinfo.comments` through the package's shared docinfo query (`useRecordDocInfo` → `frappeKeys.docinfo`).
  *   Every comment is listed — docinfo is not paged for comments (load.py:156-160); there is no "load more" here.
- * - Add / edit / delete go through `useDocAction` (add_comment, update_comment, frappe.client.delete Comment), which
+ * - 0.12.0 final: the list is `FrappeTimeline kinds={["comment"]}` (one comment wiring). Add / edit / delete go through `useDocAction` (add_comment, update_comment, frappe.client.delete Comment), which
  *   invalidates docinfo; Publish / Unpublish calls `update_comment_publicity` and invalidates docinfo too.
  *   Nothing changes on screen before the server answered (Desk's edit shows the new text first, form_timeline.js:637-650
  *   — not reproduced: a refusal would leave wrong text on screen).
@@ -15,26 +15,22 @@
  * - variant "count": the number of comments (`docinfo.comments.length`); a click goes to the comment box (Desk scrolls
  *   to `.comment-box`, form_sidebar.js:51-55) — `onCountClick`, else the nearest `[data-sf-comment-box]` on the page.
  */
-import { safeErrorText } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
 import { MessageSquare } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/cn";
 import { Skeleton } from "../../primitives/skeleton";
-import { CommentComposer, type CommentComposerLabels } from "../../record/CommentComposer";
-import { Timeline, type TimelineEntry, type TimelineLabels, type TimelineTimeFormat } from "../../record/Timeline";
+import type { CommentComposerLabels } from "../../record/CommentComposer";
+import type { TimelineLabels, TimelineTimeFormat } from "../../record/Timeline";
 import type { MentionOption } from "../../record/types";
 import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
-import { useDocAction } from "../hooks";
-import { applyDocInfoChange } from "../services/cache";
-import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
+import { useRecordDocInfo, useRecordMeta } from "./data";
 import { useCommentRight } from "./useCommentRight";
-import { buildTimelineItems } from "./timeline";
-import { COMMENT_PUBLICITY_METHOD, canPublishComment, commentRights, mentionSearchWith } from "./comments";
+import { commentRights } from "./comments";
+import { FrappeTimeline } from "./FrappeTimeline";
 
 export interface FrappeCommentsProps {
   doctype: string;
@@ -76,28 +72,16 @@ export function FrappeComments({
   doctype, name, readOnly, docinfo, variant = "list", onCountClick, order = "newest-first", searchMentions, canDeleteComment, isSystemManager, labels, composerLabels, className,
   timeFormat, showAvatars,
 }: FrappeCommentsProps) {
-  const { t, isRTL } = useLocale();
-  const api = useRecordApi();
-  const qc = useQueryClient();
-  const actions = useDocAction();
+  const { t } = useLocale();
   const { session } = useFrappeSettings();
   const unsaved = isNewName(name);
   const q = useRecordDocInfo(unsaved ? undefined : doctype, name, docinfo);
   const info = q.data;
   const user = session?.user ?? "";
   const meta = useRecordMeta(unsaved ? undefined : doctype);
-  const { canComment } = useCommentRight(meta.data, React.useMemo(() => ({ doctype, name } as FrappeDoc), [doctype, name]), info);
+  const ref = React.useMemo(() => ({ doctype, name } as FrappeDoc), [doctype, name]);
+  const { canComment } = useCommentRight(meta.data, ref, info);
   const rights = React.useMemo(() => commentRights(session, { canDeleteComment, isSystemManager }), [session, canDeleteComment, isSystemManager]);
-
-  const items: TimelineEntry[] = React.useMemo(() => {
-    if (!info) return [];
-    const doc = { doctype, name } as FrappeDoc;
-    return buildTimelineItems(doc, { ...info, communications: [], automated_messages: [] }, {
-      user, t, isSystemManager: rights.isSystemManager, canDeleteComment: rights.canDeleteComment, fieldLabel: () => null, activity: "communications", isolate: isRTL,
-    }).filter((i) => i.kind === "comment");
-  }, [info, doctype, name, user, t, rights, isRTL]);
-  const comments = React.useMemo(() => new Map((info?.comments ?? []).map((c) => [c.name, c as typeof c & { published?: unknown }])), [info]);
-  const mentionSearch = React.useMemo(() => searchMentions ?? mentionSearchWith(api), [api, searchMentions]);
 
   if (unsaved) return null; // Desk hides the footer (comment box + timeline) of a new document (footer.js:65-72)
 
@@ -113,30 +97,18 @@ export function FrappeComments({
     );
   }
 
-  // 0.12.0-record.5 (SECURITY): FrappeTimeline's rule — the box, Edit / Delete and Publish only with `read` KNOWN (roles
-  // known too); an explicit `readOnly` still wins
+  // 0.12.0 final (dedup "FrappeComments re-implements FrappeTimeline wiring"): the list IS FrappeTimeline, filtered to the
+  // comments (`kinds`) — its comment box, add / edit / delete / publish wiring and its load error (FrappeErrorState with
+  // Retry). This component keeps its props, the count variant and the rule below.
+  // 0.12.0-record.5 (SECURITY): the box, Edit / Delete and Publish only with `read` KNOWN (roles known too); an explicit
+  // `readOnly` still wins
   const editable = !readOnly && canComment;
   return (
-    <div className={cn("space-y-3", className)} data-sf-comments="">
-      {editable ? (
-        <div data-sf-comment-box="">
-          <CommentComposer searchMentions={mentionSearch} labels={composerLabels}
-            onSubmit={async (html) => { await actions.addComment.mutateAsync({ doctype, name, content: html }); }} />
-        </div>
-      ) : null}
-      <Timeline
-        items={items} order={order} loading={q.isLoading} timeFormat={timeFormat} showAvatars={showAvatars} labels={{ empty: t("socNoComments"), heading: t("socComments"), ...labels }} composerLabels={composerLabels}
-        error={q.error ? <p role="alert" className="text-sm text-destructive">{safeErrorText(q.error, t("sbLoadFailed"))}</p> : undefined}
-        searchMentions={mentionSearch}
-        onEditComment={editable ? async (item, html) => { await actions.updateComment.mutateAsync({ doctype, name, commentName: item.id, content: html }); } : undefined}
-        onDeleteComment={editable ? async (item) => { await actions.deleteComment.mutateAsync({ doctype, name, commentName: item.id }); } : undefined}
-        canPublish={(item) => editable && canPublishComment(item.actorId, user, rights)}
-        isPublished={(item) => { const p = comments.get(item.id)?.published; return p === 1 || p === true || p === "1"; }}
-        onTogglePublish={editable ? async (item, publish) => {
-          await api.call(COMMENT_PUBLICITY_METHOD, { name: item.id, publish });
-          await applyDocInfoChange(qc, doctype, name);
-        } : undefined}
-      />
-    </div>
+    <FrappeTimeline doc={ref} user={user} docinfo={docinfo} kinds={COMMENT_KINDS} rootProps={{ className, "data-sf-comments": "" }}
+      canComment={editable} commentActions={editable} allowPublish={editable} isSystemManager={rights.isSystemManager} canDeleteComment={rights.canDeleteComment}
+      activity="communications" showDocumentEmail={false} order={order} timeFormat={timeFormat} showAvatars={showAvatars}
+      labels={{ empty: t("socNoComments"), heading: t("socComments"), ...labels }} composerLabels={composerLabels} searchMentions={searchMentions} />
   );
 }
+
+const COMMENT_KINDS = ["comment"] as const;

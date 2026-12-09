@@ -14,6 +14,7 @@ import { CommentRichEditor } from "./CommentRichEditor";
 import { errorText, fmt, stripIsolates } from "./format";
 import { initials } from "../lib/initials";
 import { sanitizeCommentHtml } from "./sanitize";
+import { PILL } from "./StatusBadge";
 import type { MentionOption, TimelineItem, TimelineKind, Tone } from "./types";
 import { intlLocale } from "../lib/intlLocale";
 
@@ -169,10 +170,12 @@ function CopyLinkButton({ link, label, copiedLabel }: { link: string; label: str
   );
 }
 
-const STATUS_PILL: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning", danger: "bg-destructive/10 text-destructive",
-  info: "bg-info/10 text-info", brand: "bg-primary/10 text-primary",
-};
+/**
+ * A status entry's pill: StatusBadge's tone map (the D-64 ≥ 4.5:1 contrast fix), with the timeline's own compact geometry.
+ * Brand keeps the timeline's working tint: StatusBadge's `bg-primary/12` is not on Tailwind's opacity scale and generates no
+ * rule (its brand pill has no tint; left as is so StatusBadge's look does not change — ledger-sidebar "Status pill classes").
+ */
+const STATUS_PILL: Record<Tone, string> = { ...(PILL as Record<Tone, string>), brand: PILL.brand.replace("bg-primary/12", "bg-primary/10") };
 
 /**
  * Summaries carry U+2068 ... U+2069 around interpolated tokens (RTL word order). Rendered text turns each isolated span into a `<bdi>`

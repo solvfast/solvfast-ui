@@ -41,23 +41,22 @@ export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps,
   decisionTree?: string | null;
   /** The app's own rail cards, as on SayrRecordPage; here they wait for the record. */
   extraCards?: readonly RecordRailExtraCard[];
-  /** 0.12.0 (D3): the rail's look, as SayrRecordPage — `"crm"` (default, the canonical rail cards and Customize) or
-   *  `"sayr"` (the 0.11 Sayr cards, kept for one release). Same cards, ids and saved hidden cards either way. */
+  /** @deprecated 0.12.0 final — accepted and ignored: the rail has one look (the canonical rail cards). */
   railStyle?: "crm" | "sayr";
 }
 
-export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, railStyle = "crm", ...props }: SayrNewRecordPageProps) {
+export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, railStyle: _railStyle, ...props }: SayrNewRecordPageProps) {
   return (
     <FrappeNewFamilyRecord {...props} layout="record"
       typeHelp={decisionTree ? ({ types, choose }) => (
         <SayrTypeFinder tree={decisionTree} registry={props.family.registry} types={types} onChoose={choose} />
       ) : undefined}
-      aside={(type) => <TypePreviewRail key={type?.doctype ?? ""} type={type} lifecycleHref={lifecycleHref} extraCards={extraCards} legacy={railStyle === "sayr"} />} />
+      aside={(type) => <TypePreviewRail key={type?.doctype ?? ""} type={type} lifecycleHref={lifecycleHref} extraCards={extraCards} />} />
   );
 }
 
-function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
-  type?: FamilyType; lifecycleHref?: (lifecycle: string) => string; extraCards?: readonly RecordRailExtraCard[]; legacy?: boolean;
+function TypePreviewRail({ type, lifecycleHref, extraCards }: {
+  type?: FamilyType; lifecycleHref?: (lifecycle: string) => string; extraCards?: readonly RecordRailExtraCard[];
 }) {
   const [diagram, setDiagram] = React.useState(false);
   const { t, isRTL } = useLocale();
@@ -124,7 +123,7 @@ function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
   );
   const labelOf = (id: string) => extraCards?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
   return (
-    <RecordRail look={legacy ? "sayr" : "crm"} className="contents"
+    <RecordRail className="contents"
       sections={[
         { id: "lifecycle", label: t("rpLifecycle"), pinned: true, render: () => lifecycleCard },
         ...railOrder(extraCards).map((id) => ({ id, label: labelOf(id), render: () => <div>{cards[id]}</div> })),
