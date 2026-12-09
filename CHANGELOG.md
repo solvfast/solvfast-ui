@@ -40,7 +40,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   - Parity: `docs/final/sidebar-removal-parity.tsv` covers 68 atoms: 63 pass and 5 never existed in either. The 11 atoms that live outside the rail have functional tests in `tests/final-sidebar-outside-rail.test.tsx`.
 - **Visual:** there is now one rail look, crm (Appliance).
   - `railStyle="sayr"` (on `SayrRecordPage` and `SayrNewRecordPage`), `RecordRail look`, `RecordPage rail.look` and `FrappeRecordPage railLook` are still accepted but `@deprecated` and ignored.
-  - `sf-sayr-record-glass` is kept as an alias of the record-page glass, generated in `styles/glass.css`, and `styles/src/sf-sayr-record-page.css` is removed.
+  - `sf-sayr-record-glass` gets the record-page glass twins in `styles/glass.css`, and its 0.10 pane rules (`styles/src/sf-sayr-record-page.css`) are KEPT unchanged for consumer compatibility (sear_product puts the class on its own record page; SayrRecordPage legacy `surface="glass"`): those pages look exactly as in record.5.
   - For apps that set that class, the header loses the Sayr brand gradient, card borders are visible, and the light-mode blur is back.
 - **Visual:** `FrappeComments` lists through `FrappeTimeline` with the new additive `kinds={["comment"]}`. A load error is now the canonical `FrappeErrorState` (safe sentence + Retry).
 - **Visual:** delivery-status pills in the timeline use `StatusBadge`'s tone map (the D-64 contrast of 4.5:1 or more; tint 10% → 15%) and keep their compact size. The brand pill keeps its tint.

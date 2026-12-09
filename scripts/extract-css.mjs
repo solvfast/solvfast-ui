@@ -156,6 +156,10 @@ const glass = shake(postcss.root()
   // 0.8.0-dev.2: the record page's surfaces (RecordPage → `sf-record-page`), the CRM record page look — opt-in, LAST.
   // 0.12.0 final: `sf-sayr-record-glass` is an alias of these rules (withSayrGlassAlias), not a second pane implementation.
   .append(withSayrGlassAlias(withAsideSheetScope(postcss.parse(read(path.join(root, "styles/src/sf-record-page.css"))))))
+  // 0.12.0 final (lead): the 0.10 Sayr pane rules stay for consumer compatibility — apps (sear_product StudioRecordPage) and
+  // SayrRecordPage's legacy surface="glass" put `sf-sayr-record-glass` on their own page root; removing them changed those
+  // pages' header gradient and borders. This is a page surface opt-in, not a second rail/sidebar presentation.
+  .append(postcss.parse(read(path.join(root, "styles/src/sf-sayr-record-page.css"))))
   // 0.12.0-record.3: the compact phone density (tokens in sf-components.css; these rules fight the glass engine, so LAST).
   .append(postcss.parse(read(path.join(root, "styles/src/sf-mobile.css")))));
 const base = postcss.root().append(postcss.parse("@layer base {}"));

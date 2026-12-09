@@ -608,22 +608,29 @@ describe("RP.surface — glass surfaces (0.10.0 opt-in; 0.12.0: the default)", (
   // producing the glass surface (an app puts it on its own root, sear_product StudioRecordPage), from the same rules.
   // Before: its own pane rules (styles/src/sf-sayr-record-page.css, scoped to the class) — the scoping this test pinned
   // still holds (nothing for a page that does not opt in): every selector naming the class is under it.
-  it("RP.surface.3 glass.css: sf-sayr-record-glass is an alias of the record page's glass (every .sf-record-page rule has its twin, nothing else)", async () => {
+  it("RP.surface.3 glass.css: every .sf-record-page rule has its sf-sayr-record-glass twin, and the 0.10 Sayr pane rules stay (consumer compatibility)", async () => {
     const fs = await import("node:fs"); const path = await import("node:path"); const postcss = (await import("postcss")).default;
     const css = postcss.parse(fs.readFileSync(path.join(__dirname, "..", "styles", "glass.css"), "utf8"));
-    expect(fs.existsSync(path.join(__dirname, "..", "styles", "src", "sf-sayr-record-page.css"))).toBe(false);
+    const srcFile = path.join(__dirname, "..", "styles", "src", "sf-sayr-record-page.css");
+    // final (lead): the pane rules are kept for apps that put the class on their own page root (sear_product) and for
+    // SayrRecordPage's legacy surface="glass" — they must still be in the built glass.css, unchanged
+    expect(fs.existsSync(srcFile)).toBe(true);
+    const legacy: string[] = [];
+    postcss.parse(fs.readFileSync(srcFile, "utf8")).walkRules((r) => { legacy.push(r.selector); });
+    expect(legacy.length).toBeGreaterThanOrEqual(3);
+    const built: string[] = [];
     let rules = 0;
-    const aliasSelectors: string[] = [];
     css.walkRules((r) => {
+      built.push(r.selector);
       const page = r.selectors.filter((x) => x.startsWith(".sf-record-page "));
-      const alias = r.selectors.filter((x) => x.includes("sf-sayr-record-glass"));
-      aliasSelectors.push(...alias);
-      if (!page.length) { expect(alias, r.selector).toEqual([]); return; }
+      if (!page.length) return;
       rules++;
+      const alias = r.selectors.filter((x) => x.includes("sf-sayr-record-glass"));
       expect(alias.sort()).toEqual(page.map((x) => ".sf-sayr-record-glass" + x.slice(".sf-record-page".length)).sort());
     });
     expect(rules).toBeGreaterThanOrEqual(7);
-    for (const sel of aliasSelectors) expect(sel.startsWith(".sf-sayr-record-glass "), sel).toBe(true);
+    const norm = (x: string) => x.replace(/\s+/g, " ").trim();
+    for (const sel of legacy) expect(built.map(norm), sel).toContain(norm(sel));
   });
 });
 
