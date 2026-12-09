@@ -32,16 +32,24 @@ export function createLocalStorageAdapter(opts: { prefix?: string; userKey?: str
   const write = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ } };
   return {
     prefs: { load: (v) => read<ListPrefs>(k(v, "prefs"), {}), save: (v, p) => write(k(v, "prefs"), p) },
-    saved: {
-      list: (v) => read<SavedFilter[]>(k(v, "saved"), []),
-      // P35: a duplicate name is rejected (it used to replace the old filter silently), as the Frappe adapter and Desk do
-      save: (v, label, query, o) => {
-        const prev = read<SavedFilter[]>(k(v, "saved"), []);
-        if (prev.some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`);
-        const next = [...prev, { id: `f${Date.now()}`, label, query, ...(o?.global ? { global: true } : {}) }];
-        write(k(v, "saved"), next); return next;
-      },
-      remove: (v, id) => { const next = read<SavedFilter[]>(k(v, "saved"), []).filter((f) => f.id !== id); write(k(v, "saved"), next); return next; },
+    saved: createLocalSavedFilters((v) => k(v, "saved")),
+  };
+}
+
+/** Saved filters kept in this browser under `keyOf(viewKey)` — the core local store, also the Frappe adapter's
+ *  browser copy (record.5 dedup). An unreadable or non-array value lists nothing; a full or blocked storage is ignored. */
+export function createLocalSavedFilters(keyOf: (viewKey: string) => string): { list(viewKey: string): SavedFilter[]; save(viewKey: string, label: string, query: FilterQuery, opts?: SaveFilterOptions): SavedFilter[]; remove(viewKey: string, id: string): SavedFilter[] } {
+  const read = (v: string): SavedFilter[] => { try { const x = JSON.parse(localStorage.getItem(keyOf(v)) ?? "[]"); return Array.isArray(x) ? (x as SavedFilter[]) : []; } catch { return []; } };
+  const write = (v: string, rows: SavedFilter[]) => { try { localStorage.setItem(keyOf(v), JSON.stringify(rows)); } catch { /* storage unavailable */ } };
+  return {
+    list: read,
+    // P35: a duplicate name is rejected (it used to replace the old filter silently), as the Frappe adapter and Desk do
+    save: (v, label, query, o) => {
+      const prev = read(v);
+      if (prev.some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`);
+      const next = [...prev, { id: `f${Date.now()}`, label, query, ...(o?.global ? { global: true } : {}) }];
+      write(v, next); return next;
     },
+    remove: (v, id) => { const next = read(v).filter((f) => f.id !== id); write(v, next); return next; },
   };
 }

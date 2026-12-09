@@ -523,10 +523,11 @@ describe("Phase 27 list actions on the simulated server (handlers + permission c
     const reader = site(SCENARIOS.readOnly);
     expect((await refused(reader("frappe.model.workflow.get_common_transition_actions", { doctype: "Approval Memo", docs: JSON.stringify([{ name: "AM-1", owner: "x" }]) }))).status).toBe(403);
   });
-  // record.5 (§7.4): the answer is now a SIMULATED PDF (one page per printable document) instead of a "not a PDF" text
-  // file; the protected behaviour stays: refused documents are left out silently, no values, the async job publishes
-  // task_complete:<id> (now with the file_url of a private File).
-  it("download_multi_pdf: unprintable documents are left out silently; the file is a SIMULATED PDF and carries no values", async () => {
+  // record.5 (§7.4): the answer is a SIMULATED PDF (one page per printable document) with the documents' printable
+  // VALUES (coordinator follow-up; before: labels only, earlier still a "not a PDF" text file); the protected behaviour
+  // stays: refused documents are left out silently, fields at permlevels the user cannot read are not printed, the async
+  // job publishes task_complete:<id> (with the file_url of a private File).
+  it("download_multi_pdf: unprintable documents are left out silently; the SIMULATED PDF prints the readable values only", async () => {
     const args = { doctype: "Travel Request", name: JSON.stringify(["TR-0001", "TR-0002"]), format: "Standard", no_letterhead: "1" };
     const ok = await site(SCENARIOS.readOnly).files.download("frappe.utils.print_format.download_multi_pdf", args);
     const text = await readText(ok.blob);
@@ -535,10 +536,15 @@ describe("Phase 27 list actions on the simulated server (handlers + permission c
     expect(text.startsWith("%PDF-")).toBe(true);
     expect(text).toMatch(/SIMULATED PDF/);
     expect(text).toMatch(/\/Count 2 /);
-    expect(text).not.toContain("Riyadh offsite");
+    expect(text).toContain("(Riyadh offsite \\(TR-0001\\)) Tj"); // title (name) heading
+    expect(text).toContain("(Purpose: Riyadh offsite) Tj");
+    expect(text).toContain("(Budget: 4200) Tj");
+    expect(text).toContain("(  1. User: khaled@example.com) Tj"); // the child row, its readable column only
+    expect(text).not.toContain("Approved by finance"); // permlevel 1: Sales User cannot read it
+    expect(text).not.toContain("needs a visa");
     const none = await readText((await site(SCENARIOS.restrictedDoctype).files.download("frappe.utils.print_format.download_multi_pdf", args)).blob);
     expect(none).toContain("SIMULATED Travel Request \\(0 of 2\\)"); // a PDF literal string escapes ( )
-    expect(none).not.toContain("TR-0001");
+    expect(none).not.toContain("Riyadh offsite");
     const t = site(SCENARIOS.readOnly);
     const task = (await t("frappe.utils.print_format.download_multi_pdf_async", args)).message as { task_id: string };
     expect(t.store.published.at(-1)!.event).toBe(`task_complete:${task.task_id}`);

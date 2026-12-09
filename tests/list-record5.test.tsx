@@ -13,7 +13,7 @@ import { createFrappeClient } from "../src/frappe/client";
 import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import { FrappeListView } from "../src/frappe/FrappeListView";
 import { createFixtureTransport, KANBAN_BOARD_FIXTURE_META, withSimulatedSidebar, withSubmitRules } from "../src/frappe/testing";
-import { buildSimulatedPdf, pdfText } from "../src/frappe/testing/simPdf";
+import { ARABIC_MARKER, buildSimulatedPdf, latinText, NON_LATIN_MARKER, pdfText } from "../src/frappe/testing/simPdf";
 import type { FixtureBackend } from "../src/frappe/contract";
 
 // whole-list UI flows (several renders of a 3–4 row list per step): a budget for a loaded machine, as other list suites use
@@ -106,9 +106,22 @@ describe("record.5 §7.4 — simulated PDF builder", () => {
     const s = latin1(u);
     expect((s.match(/SIMULATED PDF - in-browser Frappe simulator/g) ?? []).length).toBe(2);
     expect(s).toContain("(A \\(x\\) \\\\ y) Tj");
-    expect(s).toContain("(??? B) Tj");
+    expect(s).toContain(`(${ARABIC_MARKER} B) Tj`);
     expect(pdfText("a(b)c\\")).toBe("a\\(b\\)c\\\\");
     expect(checkPdf(buildSimulatedPdf({ title: "none", pages: [] }))).toBe(1);
+  });
+  it("non-Latin runs become a clear marker (no embedded font); Latin-1 is kept as WinAnsi octal escapes; long lines wrap; long documents continue on more pages", () => {
+    expect(latinText("Customer: شركة الأفق للتجارة (KSA)")).toBe(`Customer: ${ARABIC_MARKER} (KSA)`);
+    expect(latinText("名前 Tokyo")).toBe(`${NON_LATIN_MARKER} Tokyo`);
+    expect(pdfText("Café")).toBe("Caf\\351");
+    const lines = Array.from({ length: 80 }, (_, i) => `Line ${i + 1}: ${"x".repeat(i === 0 ? 300 : 5)}`);
+    const u = buildSimulatedPdf({ title: "long", pages: [{ heading: "Doc", lines }] });
+    const pages = checkPdf(u);
+    expect(pages).toBeGreaterThan(1);
+    const s = latin1(u);
+    expect(s).toContain("(Doc \\(continued\\)) Tj");
+    expect(s).toContain("(Line 80: xxxxx) Tj");
+    expect((s.match(/SIMULATED PDF - in-browser Frappe simulator/g) ?? []).length).toBe(pages);
   });
 });
 
@@ -139,9 +152,12 @@ describe("record.5 §7.4 — bulk PDF end to end: FrappePrintDialog → simulato
     const s = latin1(u);
     expect(s).toContain("(Demo Order O-2) Tj"); expect(s).toContain("(Demo Order O-3) Tj");
     expect(s).toContain("Print Format: Order Sheet | Letter Head: Main LH | Page: A4");
-    expect(s).toContain("(Title: ***) Tj");
+    // record.5 follow-up: the documents' printable VALUES, in field order; print_hide left out
+    expect(s).toContain("(Title: Jeddah visit) Tj");
+    expect(s).toContain("(Status: Open) Tj");
+    expect(s).toContain("(Title: Dammam fair) Tj");
+    expect(s.indexOf("(Title: Jeddah visit) Tj")).toBeLessThan(s.indexOf("(Status: Open) Tj"));
     expect(s).not.toContain("Internal"); // print_hide
-    expect(s).not.toContain("Jeddah visit"); // the simulator never reproduces values
     expect(s).toContain("/MediaBox [0 0 595.28 841.89]");
     keep("sync.pdf", u);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -152,8 +168,8 @@ describe("record.5 §7.4 — bulk PDF end to end: FrappePrintDialog → simulato
     const file = await transport.files.download("frappe.utils.print_format.download_multi_pdf", { doctype: "Demo Order", name: JSON.stringify(["O-1", "O-2"]), format: "Plain", no_letterhead: "1", letterhead: "No Letterhead", options: JSON.stringify({ "page-height": 100, "page-width": 50 }) });
     expect(file.filename).toBe("Demo-Order.pdf"); // print_format.py:161-163
     const u = await bytesOf(file.blob);
-    expect(checkPdf(u)).toBe(1);
-    expect(latin1(u)).toContain("(Demo Order O-2) Tj");
+    expect(checkPdf(u)).toBeGreaterThanOrEqual(1); // a 50 × 100 mm page: the values continue on more pages
+    expect(latin1(u)).toContain("(Title: Jeddah visit) Tj"); // O-2 (the heading is shortened on so narrow a page)
     expect(latin1(u)).not.toContain("O-1");
     expect(latin1(u)).toContain("/MediaBox [0 0 141.73 283.46]");
     keep("custom.pdf", u);

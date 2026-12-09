@@ -9,7 +9,7 @@
  */
 import type { FrappeClient } from "../client";
 import type { FilterQuery } from "../../list/model/filters";
-import type { ListPrefs, ListPrefsStorage, SavedFilter, SavedFiltersStorage } from "../../list/model/storage";
+import { createLocalSavedFilters, type ListPrefs, type ListPrefsStorage, type SavedFilter, type SavedFiltersStorage } from "../../list/model/storage";
 import type { FrappeListMeta } from "../meta";
 import { queryToTuples, tuplesToQuery } from "./tuples";
 
@@ -52,18 +52,14 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
   const legacyKey = (viewKey: string) => (typeof o.legacyLocal === "string" ? o.legacyLocal : `sf:list:${viewKey}:saved`);
   const userOf = () => (typeof o.user === "function" ? o.user() : o.user) || undefined;
   const local = o.fallback === "local";
-  const readRaw = (viewKey: string): SavedFilter[] => {
-    try { const v = JSON.parse(localStorage.getItem(legacyKey(viewKey)) ?? "[]"); return Array.isArray(v) ? (v as SavedFilter[]) : []; } catch { return []; }
-  };
+  // record.5 dedup: the browser copy is the core local store (same key, rows, ids and duplicate error)
+  const browser = createLocalSavedFilters(legacyKey);
+  const readRaw = browser.list;
   const readLegacy = (viewKey: string): SavedFilter[] => {
     if (!o.legacyLocal && !local) return [];
     return readRaw(viewKey).map((f) => ({ ...f, id: `legacy:${f.id}`, label: o.localLabel ? `${f.label} ${o.localLabel}` : f.label, legacy: true }) as SavedFilter);
   };
-  const saveLocal = (viewKey: string, label: string, query: FilterQuery, global?: boolean) => {
-    const prev = readRaw(viewKey);
-    if (prev.some((f) => f.label === label)) throw new Error(`A filter named "${label}" already exists.`);
-    try { localStorage.setItem(legacyKey(viewKey), JSON.stringify([...prev, { id: `f${Date.now()}`, label, query, ...(global ? { global: true } : {}) }])); } catch { /* storage unavailable */ }
-  };
+  const saveLocal = (viewKey: string, label: string, query: FilterQuery, global?: boolean) => { browser.save(viewKey, label, query, { global }); };
   const refused = (e: unknown) => { const x = e as { status?: number; kind?: string }; return x?.status === 403 || x?.kind === "permission"; };
   const listedOwner = new Map<string, string>();
   const serverList = async (doctype: string): Promise<SavedFilter[]> => {
@@ -120,14 +116,7 @@ export function createFrappeSavedFilters(client: FrappeClient, o: FrappeSavedFil
       return list(viewKey);
     },
     async remove(viewKey, id) {
-      if (id.startsWith("legacy:")) {
-        try {
-          const key = legacyKey(viewKey);
-          const rows = JSON.parse(localStorage.getItem(key) ?? "[]") as SavedFilter[];
-          localStorage.setItem(key, JSON.stringify(rows.filter((f) => `legacy:${f.id}` !== id)));
-        } catch { /* storage unavailable */ }
-        return list(viewKey);
-      }
+      if (id.startsWith("legacy:")) { browser.remove(viewKey, id.slice("legacy:".length)); return list(viewKey); }
       // rc.3 (P36 F3): only a filter this user was shown (their own or a global one) is deleted — never another
       // user's personal filter, whatever the server would allow
       if (!listedOwner.has(id)) await serverList(dt(viewKey));

@@ -25,7 +25,7 @@ import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
 import { datetimeEpoch, formatValue, type FormatContext } from "./services/format";
 import { useFormatContext } from "./FrappeProvider";
-import type { DocPerm, MetaBundle, RealtimePort } from "./contract";
+import { frappeKeys, type DocPerm, type MetaBundle, type RealtimePort } from "./contract";
 import { useListRealtime } from "./list/realtime";
 import { rolePermissions } from "./services/permissions";
 import { getIndicator as indicatorOf, hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
@@ -251,6 +251,25 @@ const USER_NAMES_KEY = ["sf-frappe", "user-full-names"];
 /** A row-metadata column's key → its `rowMeta` option. */
 const META_KEY: Record<string, string> = { __indicator: "indicator", _assign: "assignees", _comments: "comments", _liked_by: "likes", _user_tags: "tags" };
 
+/**
+ * record.5 (dedup "List View Settings query x3"): the one List View Settings query (`get_list_settings`, base_list.js:72-78)
+ * under `["sf-frappe", "list-settings", doctype]` — the List, Report and Image views share the entry. `metaCache`
+ * (the List view, rc.4 R3): the answer is kept with the meta (localStorage) and a repeat visit starts from it.
+ */
+export function useListViewSettings(client: FrappeClient, doctype: string, o: { enabled?: boolean; metaCache?: boolean } = {}) {
+  const { language } = useLocale();
+  const providerSettings = useFrappeSettings();
+  const enabled = o.enabled !== false;
+  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, doctype)}:list-settings`;
+  const storedSettings = React.useMemo(() => (o.metaCache && enabled ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ["sf-frappe", "list-settings", doctype],
+    queryFn: async () => { const v = await fetchListSettings(client, doctype); if (o.metaCache) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
+    enabled, staleTime: 5 * 60_000,
+    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
+  });
+}
+
 export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const fallback = useFrappeClient();
   const client = o.client ?? fallback;
@@ -259,15 +278,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const meta = m.meta;
   // rc.4 (R3 loading, cause 3 — measured on a repeat visit): List View Settings are kept with the meta and revalidated,
   // so a repeat visit does not wait one more round trip for them before asking for the rows
-  const providerSettings = useFrappeSettings();
-  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, o.doctype)}:list-settings`;
-  const storedSettings = React.useMemo(() => (o.metaCache !== false && o.listSettings !== false ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settingsQ = useQuery({
-    queryKey: ["sf-frappe", "list-settings", o.doctype],
-    queryFn: async () => { const v = await fetchListSettings(client, o.doctype); if (o.metaCache !== false) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
-    enabled: o.listSettings !== false, staleTime: 5 * 60_000,
-    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
-  });
+  const settingsQ = useListViewSettings(client, o.doctype, { enabled: o.listSettings !== false, metaCache: o.metaCache !== false });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
   useListRealtime({ port: o.realtime, doctype: o.doctype, enabled: !settings?.disable_auto_refresh, isLargeTable: meta?.isLargeTable, suppressed: o.realtimePaused, debounceMs: o.realtimeDebounceMs });
@@ -502,7 +513,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   );
 
   const list = useInfiniteQuery({
-    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
+    queryKey: [...frappeKeys.list(o.doctype), req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
     enabled: !!req,
     initialPageParam: req?.limit_start ?? 0,
     // Desk's own row source (`reportview.get`): comment counts and assignee profiles exist only there (docs 13 §1.3)
@@ -516,7 +527,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   });
   const countOff = !!settings?.disable_count;
   const count = useQuery({
-    queryKey: ["sf-frappe", "count", o.doctype, req && [req.filters, req.or_filters, exactCount]],
+    queryKey: [...frappeKeys.count(o.doctype), req && [req.filters, req.or_filters, exactCount]],
     enabled: !!req && !countOff,
     queryFn: () => reportviewCount(client, o.doctype, { filters: req!.filters, or_filters: req!.or_filters, distinct: req!.joinsChild, limit: exactCount ? undefined : COUNT_UPPER_BOUND }),
     placeholderData: keepPreviousData,
@@ -580,8 +591,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const retryRef = React.useRef<() => void>(() => {});
   retryRef.current = () => {
     // A first load's refetch() would join the unanswered request: cancel what is still fetching, then ask again.
-    const keys = [["sf-frappe", "list-meta", o.doctype], ["sf-frappe", "list-settings", o.doctype], ["sf-frappe", "list", o.doctype],
-      ["sf-frappe", "count", o.doctype]];
+    const keys = [["sf-frappe", "list-meta", o.doctype], ["sf-frappe", "list-settings", o.doctype], frappeKeys.list(o.doctype),
+      frappeKeys.count(o.doctype)];
     void Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey, fetchStatus: "fetching" }))).then(() => {
       if (m.loading) void m.refetch();
       if (o.listSettings !== false && settingsQ.isPending) void settingsQ.refetch();
@@ -600,8 +611,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     return () => { clearTimeout(retry); clearTimeout(notice); };
   }, [loadingNow, reloads, phase]);
   const reload = React.useCallback(() => {
-    void qc.resetQueries({ queryKey: ["sf-frappe", "list", o.doctype] });
-    void qc.resetQueries({ queryKey: ["sf-frappe", "count", o.doctype] });
+    void qc.resetQueries({ queryKey: frappeKeys.list(o.doctype) });
+    void qc.resetQueries({ queryKey: frappeKeys.count(o.doctype) });
     // Settings and meta that did load are kept: only what is still waiting is asked again.
     if (o.listSettings !== false && settingsQ.isPending) void qc.resetQueries({ queryKey: ["sf-frappe", "list-settings", o.doctype] });
     if (m.loading || m.error) void qc.resetQueries({ queryKey: ["sf-frappe", "list-meta", o.doctype] });

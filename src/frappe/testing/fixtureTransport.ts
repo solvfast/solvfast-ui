@@ -129,9 +129,11 @@ export interface FixtureStore {
 
 export type FixtureTransport = FrappeTransport & {
   store: FixtureStore;
-  /** The SIMULATED file server for `createFrappeClient({ files })`: `download_template` answers a small text file that
-   *  says it is simulated (labels and the request echo — never data); uploads are refused (417). With
-   *  `options.permissions` the download is permission-checked first (data_import.py:188, exporter.py:116-126). */
+  /** The SIMULATED file server. `createFrappeClient` does NOT pick it up from the transport — pass it:
+   *  `createFrappeClient({ transport, files: transport.files })`. `download_template` answers a small text file that
+   *  says it is simulated (labels and the request echo — never data); `download_multi_pdf` answers a SIMULATED PDF with
+   *  the documents' printable values (record.5); uploads are refused (417). With `options.permissions` the download is
+   *  permission-checked first (data_import.py:188, exporter.py:116-126). */
   files: FrappeFilesTransport;
   /** The permission evaluator when `options.permissions` is given (tests / tooling), else null. */
   permissions: PermissionEngine | null;
@@ -141,6 +143,11 @@ export type FixtureTransport = FrappeTransport & {
    * `{ file_url }` of a background print (`download_multi_pdf_async`, print_format.py:206-222). An event nobody listens
    * to yet is kept and delivered when its listener subscribes (the dialog subscribes once the task id has arrived).
    * Nothing else is pushed (no list_update / doc_update): realtime list refreshes stay off as before.
+   *
+   * Wiring a demo app so bulk Print → PDF works on the simulator (sync download and background "Download PDF"):
+   *   const transport = createFixtureTransport(backend, options);
+   *   const client = createFrappeClient({ transport, files: transport.files }); // files: NOT picked up automatically
+   *   <FrappeProvider client={client} realtime={transport.realtime}>…</FrappeProvider>
    */
   realtime: RealtimeHub;
   /** record.5: the file a simulated `file_url` points to (a background print's PDF), for tests and app tooling. */
@@ -1631,10 +1638,44 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   /**
    * record.5 (§7.4): the merged PDF of `_download_multi_pdf` (print_format.py:72-225), SIMULATED. Documents `get_print`
    * refuses are LEFT OUT silently (the sync path swallows every exception, :145-147). Each printable document is one
-   * page: a SIMULATED banner, "<DocType> <name>", the Print Format, Letter Head and page size asked for, and the LABELS of
-   * the printable fields with "***" — the same content as the simulated preview (`get_html_and_style`): never document
-   * values. The page size follows `options` (`{"page-size"}` or `{"page-height","page-width"}` in mm).
+   * page (continued on more pages when long): a SIMULATED banner, the document's title and name, the Print Format, Letter
+   * Head and page size asked for, then `Label: value` per printable field in field order, child tables as one line per
+   * row (`printLines`). Fields at permlevels the user cannot read are left out (`stripDoc`). Arabic / non-Latin text is
+   * replaced by a marker (no embedded font, see simPdf.ts). The page size follows `options` (`{"page-size"}` or
+   * `{"page-height","page-width"}` in mm).
    */
+  /** The printable fields of a document in the DocType's field order (the Standard print format's order): `Label: value`
+   *  for each field with a value (not print_hide / hidden, no layout fields); a child table as its label and one line per
+   *  row with its first columns (`in_list_view` ones, else the first four printable ones). */
+  function printLines(meta: DocTypeMeta, doc: Row): string[] {
+    const shown = (f: FrappeDocField) => !LAYOUT.has(f.fieldtype) && !Number(f.print_hide) && !Number(f.hidden);
+    const out: string[] = [];
+    for (const f of meta.fields.filter(shown)) {
+      const v = doc[f.fieldname];
+      if (TABLES.has(f.fieldtype)) {
+        const rows = Array.isArray(v) ? (v as Row[]) : [];
+        if (!rows.length) continue;
+        const cm = f.options ? metaOf(String(f.options)) : undefined;
+        const cf = (cm?.fields ?? []).filter((c) => shown(c) && !TABLES.has(c.fieldtype));
+        // a column at a permlevel the user cannot read was stripped from every row (stripDoc): not printed
+        const readable = cf.filter((c) => !Number(c.permlevel) || rows.some((r) => c.fieldname in r));
+        const cols = (readable.some((c) => Number(c.in_list_view)) ? readable.filter((c) => Number(c.in_list_view)) : readable).slice(0, 4);
+        out.push(`${f.label || f.fieldname}:`);
+        rows.forEach((r, i) => out.push(`  ${i + 1}. ${cols.map((c) => `${c.label || c.fieldname}: ${printValue(c, r[c.fieldname])}`).join(" | ")}`));
+        continue;
+      }
+      if (v === null || v === undefined || v === "") continue;
+      out.push(`${f.label || f.fieldname}: ${printValue(f, v)}`);
+    }
+    return out;
+  }
+  const printValue = (f: FrappeDocField, v: unknown): string => {
+    if (v === null || v === undefined || v === "") return "-";
+    if (f.fieldtype === "Check") return Number(v) ? "Yes" : "No";
+    if (["Text Editor", "HTML Editor", "Markdown Editor", "Small Text", "Text", "Long Text"].includes(f.fieldtype)) return String(v).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  };
   function simulatedMultiPdf(args: Record<string, unknown>): { file: DownloadedFile; printable: number; total: number } {
     const doctype = String(args.doctype ?? "");
     const meta = requireMeta(doctype);
@@ -1646,16 +1687,15 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     let size = "A4", w = mmToPt(210), h = mmToPt(297);
     if (Number(opts["page-height"]) > 0 && Number(opts["page-width"]) > 0) { size = `${Number(opts["page-width"])} x ${Number(opts["page-height"])} mm`; w = mmToPt(Number(opts["page-width"])); h = mmToPt(Number(opts["page-height"])); }
     else if (typeof opts["page-size"] === "string" && PRINT_PAGE_SIZE_MM[opts["page-size"]]) { size = opts["page-size"]; [w, h] = PRINT_PAGE_SIZE_MM[size].map(mmToPt) as [number, number]; }
-    const labels = meta.fields.filter((f) => !LAYOUT.has(f.fieldtype) && !Number(f.print_hide) && !Number(f.hidden)).map((f) => f.label || f.fieldname);
-    const pages: SimPdfPage[] = ok.map((n) => ({
-      heading: `${doctype} ${n}`,
-      lines: [
-        `Print Format: ${format} | Letter Head: ${letterhead} | Page: ${size}`,
-        "No print format was rendered; on a site the server renders it with Jinja. Field values are not reproduced.",
-        "",
-        ...labels.map((l) => `${l}: ***`),
-      ],
-    }));
+    const pages: SimPdfPage[] = ok.map((n) => {
+      const stored = store.docs.get(doctype)!.get(n)!;
+      const doc = (P ? P.stripDoc(stored as Row) : stored) as Row; // permlevels the user cannot read are left out
+      const title = meta.title_field && doc[meta.title_field] != null && String(doc[meta.title_field]) !== n ? String(doc[meta.title_field]) : "";
+      return {
+        heading: title ? `${title} (${n})` : `${doctype} ${n}`,
+        lines: [`${doctype} | Print Format: ${format} | Letter Head: ${letterhead} | Page: ${size}`, "", ...printLines(meta, doc)],
+      };
+    });
     const bytes = buildSimulatedPdf({ title: `SIMULATED ${doctype} (${ok.length} of ${names.length})`, pages, width: w, height: h });
     const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
     // print_format.py:161-163: `<doctype>.pdf`, spaces and "/" as "-"
