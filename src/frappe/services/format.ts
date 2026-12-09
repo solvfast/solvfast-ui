@@ -26,6 +26,7 @@
 import type { FrappeDoc, FrappeDocField } from "../contract";
 
 import { frappeRound, type RoundingMethod } from "../../lib/rounding";
+import { numberPatternInfo } from "../../lib/numberFormat";
 export type { RoundingMethod };
 
 export interface CurrencyInfo {
@@ -133,14 +134,10 @@ const cint = (v: unknown): number => {
   return Number.isNaN(n) ? 0 : n;
 };
 
-/** Decimal and group separators of Frappe's known number formats (unknown → "." and ","). */
-const SEPARATORS: Record<string, [decimal: string, group: string]> = {
-  "#,###.##": [".", ","], "#.###,##": [",", "."], "# ###.##": [".", " "], "# ###,##": [",", " "], "#'###.##": [".", "'"],
-  "#, ###.##": [".", ", "], "#,##,###.##": [".", ","], "#,###.###": [".", ","], "#.###": ["", "."], "#,###": ["", ","],
-};
+/** Decimal / group separators and precision of a number format — 0.12.0 final: the one lib table
+ *  (src/lib/numberFormat.ts); an unknown pattern uses "." and "," and the digits after its "." (Desk). */
 function formatInfo(format: string) {
-  const [dec, group] = SEPARATORS[format] ?? [".", ","];
-  const precision = dec === "" ? 0 : (format.split(dec)[1] ?? "").length;
+  const { decimal: dec, group, precision } = numberPatternInfo(format);
   return { dec, group, precision };
 }
 

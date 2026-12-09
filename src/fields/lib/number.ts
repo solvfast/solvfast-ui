@@ -16,6 +16,7 @@
  */
 
 import { frappeRound, type RoundingMethod } from "../../lib/rounding";
+import { DEFAULT_NUMBER_FORMAT, numberPatternInfo } from "../../lib/numberFormat";
 export type { RoundingMethod };
 
 export interface NumberFormatInfo {
@@ -28,26 +29,13 @@ export interface NumberFormatInfo {
   indian: boolean;
 }
 
-const KNOWN: Record<string, { decimal: string; group: string }> = {
-  "#,###.##": { decimal: ".", group: "," },
-  "#.###,##": { decimal: ",", group: "." },
-  "# ###.##": { decimal: ".", group: " " },
-  "# ###,##": { decimal: ",", group: " " },
-  "#'###.##": { decimal: ".", group: "'" },
-  "#, ###.##": { decimal: ".", group: ", " },
-  "#,##,###.##": { decimal: ".", group: "," },
-  "#,###.###": { decimal: ".", group: "," },
-  "#.###": { decimal: "", group: "." },
-  "#,###": { decimal: "", group: "," },
-};
+export { DEFAULT_NUMBER_FORMAT };
 
-export const DEFAULT_NUMBER_FORMAT = "#,###.##";
-
+/** 0.12.0 final: reads the one lib table (src/lib/numberFormat.ts); an empty pattern is the default one, an unknown
+ *  pattern keeps the default's precision (2) — the number inputs' rule. */
 export function numberFormatInfo(format?: string | null): NumberFormatInfo {
-  const f = format || DEFAULT_NUMBER_FORMAT;
-  const known = KNOWN[f] ?? KNOWN[DEFAULT_NUMBER_FORMAT];
-  const precision = known.decimal ? (f.split(known.decimal)[1] ?? "").length : 0;
-  return { ...known, precision: KNOWN[f] ? precision : 2, indian: f === "#,##,###.##" };
+  const { decimal, group, precision, indian } = numberPatternInfo(format || DEFAULT_NUMBER_FORMAT, { unknownPrecision: "default" });
+  return { decimal, group, precision, indian };
 }
 
 /** Eastern Arabic (٠-٩) and Persian (۰-۹) digits → ASCII, so Arabic keyboards type numbers. Arabic decimal and group
