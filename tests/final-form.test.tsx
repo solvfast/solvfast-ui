@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useLocale } from "../src/theme/ThemeProvider";
 import { FrappeProvider, createFrappeClient } from "../src/frappe";
@@ -168,5 +168,64 @@ describe("FINAL.form — isNewName x5 (the last two inline copies)", () => {
       // frozen: FrappeAttachField.tsx:111 @1c8364e (a target always has a docname)
       expect(!isNewName(docname)).toBe(!docname.startsWith("new-"));
     }
+  });
+});
+
+describe("FINAL.form — RenameDialog two entry points (one Rename controller, title-update policy)", () => {
+  const PERM = { role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1 } as const;
+  const DEAL: DocTypeMeta = {
+    name: "Deal", autoname: "field:code", title_field: "title", allow_rename: 1, permissions: [PERM as never],
+    fields: [{ fieldname: "title", fieldtype: "Data", label: "Title" }, { fieldname: "code", fieldtype: "Data", label: "Code" }],
+  };
+  const T0 = "2026-11-02 09:00:00.000000";
+  async function site() {
+    const { createFixtureTransport } = await import("../src/frappe/testing");
+    return createFixtureTransport({ meta: { Deal: [DEAL] }, docs: { Deal: [{ doctype: "Deal", name: "D-1", title: "Big order", code: "D-1", docstatus: 0, owner: "Administrator", modified: T0, creation: T0 }] as FrappeDoc[] } },
+      { permissions: { user: "sara@x.org", roles: ["System Manager"] } });
+  }
+  async function mountT(t: Awaited<ReturnType<typeof site>>, ui: React.ReactElement) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<QueryClientProvider client={qc}><FrappeProvider client={createFrappeClient({ transport: t, files: t.files })} queryClient={qc} session={t.store.session ?? { user: "sara@x.org", roles: ["System Manager"] }} serverMessages={false}><ThemeProvider>{ui}</ThemeProvider></FrappeProvider></QueryClientProvider>);
+  }
+  const dialogShape = (dlg: HTMLElement) => ({
+    title: dlg.querySelector("h2")?.textContent,
+    labels: [...dlg.querySelectorAll("label")].map((l) => l.textContent),
+    inputs: [...dlg.querySelectorAll("input")].filter((i) => i.type !== "checkbox").map((i) => i.value),
+    merge: !!dlg.querySelector("[role=checkbox]"),
+  });
+  const calls = (t: Awaited<ReturnType<typeof site>>, m: string) => t.store.calls.filter((c) => c.method === m);
+
+  it("FINAL.form.rename.1 ⋯ Rename (default policy: never update the title): New {autoname label} + Merge, sent to frappe.rename_doc; the menu says Renamed and calls onRenamed", async () => {
+    const { FrappeRecordMenu } = await import("../src/frappe/record");
+    const t = await site();
+    const renamed: string[] = [];
+    await mountT(t, <FrappeRecordMenu bundle={{ doctype: "Deal", meta: DEAL, children: {} }} doc={t.store.docs.get("Deal")!.get("D-1")!} onRenamed={(n) => renamed.push(n)} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(dialogShape(dlg)).toEqual({ title: "Rename D-1", labels: ["New Code", "Merge with existing (This cannot be undone)"], inputs: ["D-1"], merge: true });
+    fireEvent.change(dlg.querySelector("input")!, { target: { value: "D-7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await screen.findByText("Renamed to D-7");
+    expect(renamed).toEqual(["D-7"]);
+    expect(calls(t, "frappe.rename_doc").map((c) => c.args)).toEqual([expect.objectContaining({ doctype: "Deal", old: "D-1", new: "D-7" })]);
+    expect(calls(t, "frappe.model.rename_doc.update_document_title")).toHaveLength(0);
+  });
+
+  it("FINAL.form.rename.2 the form's title (policy: update the title when editable): Title + New Name + Merge, sent to onRenameTitle (update_document_title in FrappeForm)", async () => {
+    const got: unknown[] = [];
+    render(view({ doctype: "Deal", name: "D-1", title: "Big order", code: "D-1", docstatus: 0, modified: T0 }, { onRenameTitle: async (a) => { got.push(a); } }, DEAL));
+    fireEvent.click(document.querySelector("[data-title-edit]") as HTMLElement);
+    const dlg = await screen.findByRole("dialog");
+    expect(dialogShape(dlg)).toEqual({ title: "Rename D-1", labels: ["Title", "New Name", "Merge with existing (This cannot be undone)"], inputs: ["Big order", "D-1"], merge: true });
+    fireEvent.change(dlg.querySelectorAll("input")[0]!, { target: { value: "Bigger" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(got).toEqual([{ docname: "D-1", name: "D-1", title: "Bigger", merge: false }]));
+  });
+
+  it("FINAL.form.rename.3 the form's title without allow_rename: Title only (no name, no merge)", async () => {
+    render(view({ doctype: "Deal", name: "D-1", title: "Big order", code: "D-1", docstatus: 0, modified: T0 }, { onRenameTitle: async () => {} }, { ...DEAL, autoname: "hash", allow_rename: 0 }));
+    fireEvent.click(document.querySelector("[data-title-edit]") as HTMLElement);
+    expect(dialogShape(await screen.findByRole("dialog"))).toEqual({ title: "Rename D-1", labels: ["Title"], inputs: ["Big order"], merge: false });
   });
 });

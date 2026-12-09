@@ -84,7 +84,7 @@ import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 import type { TableController } from "./FrappeChildTable";
 import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
-import { RenameDialog } from "../../record/RenameDialog";
+import { FrappeRenameDialog } from "../record/FrappeRenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
 import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
@@ -1397,11 +1397,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       </>}
 
       {(titleEditable || nameRenamable) && props.onRenameTitle && (
-        <RenameDialog open={titleDialog} onOpenChange={setTitleDialog} name={doc.name} allowNameChange={nameRenamable}
-          title={titleEditable ? { value: String(doc[meta.title_field!] ?? ""), label: s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) } : undefined}
-          onRename={async ({ newName, merge, title: nextTitle }) => {
-            await props.onRenameTitle!({ docname: doc.name, name: nameRenamable ? newName : doc.name, title: nextTitle, merge });
-          }} />
+        // 0.12.0 final: the one Rename controller (title-update policy "when-editable": title + name + merge → onRenameTitle)
+        <FrappeRenameDialog open={titleDialog} onOpenChange={setTitleDialog} doc={doc} meta={meta} titleUpdate="when-editable"
+          titleEditable={titleEditable} allowNameChange={nameRenamable}
+          titleLabel={titleEditable ? s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) : undefined}
+          onRenameTitle={props.onRenameTitle} />
       )}
       <MissingFieldsDialog lines={missing?.lines} onClose={() => setMissing(null)} />
 
