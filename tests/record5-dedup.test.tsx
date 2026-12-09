@@ -241,7 +241,7 @@ describe("DEDUP.round one rounding (Frappe's number_format.js _round / utils/dat
     }
   });
 
-  it.skip("DEDUP.round.3 (fix, Desk parity) legacy method at precision > 0 rounds an exact half UP like Frappe (2.345 → 2.35), so NumberInput stores what the server's flt() keeps", () => {
+  it("DEDUP.round.3 (fix, Desk parity) legacy method at precision > 0 rounds an exact half UP like Frappe (2.345 → 2.35), so NumberInput stores what the server's flt() keeps", () => {
     expect(frappeRound(2.345, 2)).toBe(2.35);
     expect(frappeRound(1.005, 2)).toBe(1.01);
     expect(frappeRound(0.125, 2)).toBe(0.13);
