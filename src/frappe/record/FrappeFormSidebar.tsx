@@ -1,38 +1,34 @@
 /**
- * FrappeFormSidebar — Desk's form sidebar for any DocType (Frappe 15.110 `form/sidebar/form_sidebar.js`,
- * `form/templates/form_sidebar.html`) over the package client, laid out by the Core `FormSidebar` in Desk's order:
- * Assigned To → Attachments → Tags → Share → likes · comment count → "… last edited this" / "… created this" → comments.
+ * FrappeFormSidebar — Desk's form sidebar for any DocType (Frappe 15.110 `form/sidebar/form_sidebar.js`), over the
+ * package client. 0.12.0 final: a THIN ADAPTER of the canonical record rail — it draws exactly the record page's rail
+ * (`useFrappeRecordSections` → `RecordRail`: the same cards, glass, order, Customize and saved choice per DocType as
+ * FrappeRecordPage, key `sf-record-rail:<doctype>`), never a Desk sidebar layout of its own.
  *
- * ONE docinfo: every section reads the shared `useRecordDocInfo` → `useDocInfo(doctype, name)` query (key `frappeKeys.docinfo`, seeded by
- * getdoc through `useDoc`) and every write ends in `applyDocInfoChange` — the sidebar, the timeline and any other
- * docinfo reader refresh together, as Desk's `frm.sidebar.reload_docinfo` / realtime `docinfo_update` do. The Share,
- * Likes and Comments parts are slots (`share`, `likes`, `comments`), drawn at Desk's positions.
+ * ONE docinfo: every section reads the shared docinfo query (`useRecordDocInfo` → `frappeKeys.docinfo`, seeded by getdoc
+ * through `useDoc`) and every write ends in `applyDocInfoChange`. Request economy: the rail's sections that would read
+ * more (Sayr's Lifecycle / SLA / Playbook, Tasks' ToDo list) and the Frappe Workflow card are left out, as before.
  *
- * Desk hides the sidebar of an unsaved document (form_sidebar.js:71-74): nothing is rendered for one.
- *
- * 0.12.0-record.5: an ADAPTER. Every section's content is the record rail's own implementation
- * (`useFrappeRecordSections(...).bodies`, the same leaves with the same gating as FrappeRecordPage's rail), drawn in
- * Desk's sidebar layout (Core `FormSidebar`, which keeps the `data-form-sidebar` / `data-sidebar-section` /
- * `data-sidebar-slot` DOM and the public section ids). Mapping to the rail's ids: assign → assignment, share → shared,
- * comments → notes, seenBy → seen, stats → likes + the comment count, meta → the footer stamps (`RecordStamps`),
- * userActions → the rail's "actions" section. A slot given a node replaces the section; `null` leaves it out.
- * Behaviour changes (the rail's rules): unknown rights → nothing can be changed (`requireKnownRoles`, default true);
- * `readOnly` also hides the assignment's Done / Remove; "Followed by" and "Seen by" are drawn where the DocType has them.
+ * Desk's parts → the rail: assign → Assignment, attachments, tags, share → Shared With, followers, seenBy → Seen By,
+ * stats → Likes (+ the Comments card's count), meta → the rail footer, comments → Comments, userActions → Actions.
+ * The slots (`share`, `likes`, `comments`, `commentCount`): a node replaces that card's body (its card stays), `null`
+ * leaves the card out. Desk hides the sidebar of an unsaved document (form_sidebar.js:71-74): nothing is rendered.
+ * Unknown rights → nothing can be changed (`requireKnownRoles`, default true). docs/final/sidebar-adapter-props.md.
  */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FormSidebar, type FormSidebarSectionId, type FormSidebarUserAction } from "../../record/FormSidebar";
+import { FormSidebarRail, FormSidebarState, formSidebarRailPlan, type FormSidebarSectionId, type FormSidebarUserAction } from "../../record/FormSidebar";
+import { RecordRailLoadError, RecordRailSkeleton, RecordRailStampsFooter } from "../../record/railParts";
+import { useFrappeSettings } from "../FrappeProvider";
+import { recordRailStorageName } from "../../record/RecordRail";
+import { safeErrorText } from "../feedback/FrappeErrorState";
 import { useLocale } from "../../theme/ThemeProvider";
 import { frappeKeys, type DocInfo, type FrappeDoc, type MetaBundle } from "../contract";
-import { useFrappeSettings } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks";
 import { useRecordDocInfo } from "./data";
-import { failClosedPermissions, usePermissions } from "../hooks/usePermissions";
-import { useCan } from "../hooks/useCan";
+import { useRecordPermissions } from "../hooks/useRecordPermissions";
 import { type FrappeAssignToProps } from "./FrappeAssignTo";
 import { type FrappeAttachmentsProps } from "./FrappeAttachments";
-import { FrappeComments } from "./FrappeComments";
-import { frappeRecordStamps, useFrappeRecordSections } from "./recordSections";
+import { frappeRecordStamps, useFrappeRecordSections, type FrappeRecordSectionId } from "./recordSections";
 
 export interface FrappeFormSidebarProps {
   doctype: string;
@@ -44,17 +40,18 @@ export interface FrappeFormSidebarProps {
   docinfo?: DocInfo;
   /** No changes from the sidebar (every add / remove hidden); passed on to the slots' owners by the host. */
   readOnly?: boolean;
-  /** Slots at Desk's positions: Share (after Tags), Likes (stats row), Comments (last). */
+  /** Slots: a node replaces the Shared With / Likes / Comments card's body (the card stays); `null` leaves the card out. */
   share?: React.ReactNode;
   likes?: React.ReactNode;
   comments?: React.ReactNode;
-  /** Replaces the built-in comment count of the stats row (e.g. `<FrappeComments variant="count" />`). */
+  /** Replaces the Comments card's count button (e.g. `<FrappeComments variant="count" />`); `null`: no count. */
   commentCount?: React.ReactNode;
-  /** Which sections, in which order (Core `FORM_SIDEBAR_SECTIONS` by default). Desk's own rules still apply. */
+  /** Which parts, in which order (Desk ids, mapped to the rail's cards — `FORM_SIDEBAR_RAIL_IDS`). Default: every card, in
+   *  the record rail's order. Desk's own rules still apply. */
   sections?: readonly FormSidebarSectionId[];
-  /** Desk's `frm.sidebar.add_user_action` links (form_sidebar.js:186-193). */
+  /** Desk's `frm.sidebar.add_user_action` links (form_sidebar.js:186-193): the rail's Actions card. */
   userActions?: FormSidebarUserAction[];
-  /** The stats row's comment count click (default: scroll to the comments slot). */
+  /** The Comments card's count click (default: scroll to and focus the comment box). */
   onCommentsClick?: () => void;
   onOpenFileList?: FrappeAttachmentsProps["onOpenFileList"];
   fileRecordHref?: FrappeAttachmentsProps["fileRecordHref"];
@@ -65,12 +62,20 @@ export interface FrappeFormSidebarProps {
   /** 0.12.0-record.5: unknown rights (roles / permissions not loaded) → nothing can be changed (fail closed, as the
    *  record rail). `false` restores the pre-record.5 behaviour (changes offered until the server refuses them). */
   requireKnownRoles?: boolean;
+  /** Classes of the rail's `aside`. */
   className?: string;
+  /** 0.12.0 final: where Customize keeps the choice (the FULL localStorage name). Default `sf-record-rail:<doctype>` —
+   *  FrappeRecordPage's key, so the sidebar and the record page share the viewer's choice. */
+  storageKey?: string;
+  /** 0.12.0 final: offer "Customize sections" above the cards (default true). */
+  customize?: boolean;
+  /** 0.12.0 final: "glass" (default, the record page's glass cards) or "plain". */
+  surface?: "glass" | "plain";
 }
 
 export function FrappeFormSidebar({
   doctype, name, doc: givenDoc, bundle: givenBundle, docinfo: givenInfo, readOnly, share, likes, comments, commentCount, sections, userActions, onCommentsClick, onOpenFileList, fileRecordHref,
-  assignProps, now, requireKnownRoles = true, className,
+  assignProps, now, requireKnownRoles = true, className, storageKey, customize, surface,
 }: FrappeFormSidebarProps) {
   const { t } = useLocale();
   const { session } = useFrappeSettings();
@@ -83,48 +88,38 @@ export function FrappeFormSidebar({
   const infoQ = useRecordDocInfo(givenDoc && !unsaved ? doctype : undefined, givenDoc ? name : undefined, givenInfo);
   const info = givenInfo ?? (givenDoc ? infoQ.data : docQ.data?.docinfo);
   const qc = useQueryClient();
-  const server = usePermissions(bundle, doc, info);
-  // the record page's rule: rights count as known only once the session's roles are; `requireKnownRoles={false}` is the
-  // legacy opt-out (the server's answer alone — it still refuses what the user may not do)
-  const rolesKnown = useCan(doctype).known;
-  const perms = React.useMemo(() => (requireKnownRoles && !rolesKnown ? failClosedPermissions(server) : server), [requireKnownRoles, rolesKnown, server]);
-  const user = session?.user ?? "";
-  // the record rail's sections — their bodies are the content of Desk's sidebar parts (no Sayr / Tasks: no extra request)
+  // the record page's permission frame (unknown session roles fail closed unless `requireKnownRoles={false}`)
+  const perms = useRecordPermissions(doctype, bundle, doc, info, requireKnownRoles);
+  // Desk's ids → the rail's (the host's order when `sections` is given)
+  const plan = formSidebarRailPlan(sections);
+  const exclude = [share === null && "shared", likes === null && "likes", comments === null && "notes"].filter(Boolean) as FrappeRecordSectionId[];
+  const slotBodies: Partial<Record<FrappeRecordSectionId, React.ReactNode>> = {};
+  if (share != null) slotBodies.shared = share;
+  if (likes != null) slotBodies.likes = likes;
+  if (comments != null) slotBodies.notes = comments;
+  // the record rail's sections (no Sayr / Tasks / Workflow card: no extra request)
   const rail = useFrappeRecordSections({
     doctype, name: doc?.name ?? name, doc: info ? doc : undefined, bundle, docinfo: givenInfo, permissions: perms, readOnly,
     lifecycle: false, sla: false, playbook: false, tasks: false,
     assignProps, attachmentsProps: { onOpenFileList, fileRecordHref },
+    userActions, onCommentsClick, now, slotBodies,
+    commentCount: !plan.count ? null : commentCount,
+    exclude, ...(plan.ids ? { include: plan.ids, order: plan.ids } : {}),
   });
 
-  if (unsaved || doc?.__islocal) return <FormSidebar hidden />;
+  if (unsaved || doc?.__islocal) return null;
   if (!doc || !bundle || !info) {
     const error = (givenDoc ? infoQ.error : docQ.error) ?? metaQ.error;
     if (error) {
       const retry = () => { void (givenDoc ? qc.invalidateQueries({ queryKey: frappeKeys.docinfo(doctype, name), exact: true }) : docQ.refetch()); if (metaQ.error) void metaQ.refetch(); };
-      return <FormSidebar error={error.message || t("sbLoadFailed")} onRetry={retry} className={className} />;
+      return <FormSidebarState surface={surface} className={className}><RecordRailLoadError message={safeErrorText(error, t("sbLoadFailed"))} onRetry={retry} /></FormSidebarState>;
     }
-    return <FormSidebar loading className={className} />;
+    return <FormSidebarState busy surface={surface} className={className}><RecordRailSkeleton /></FormSidebarState>;
   }
-
-  const locked = !!readOnly || !perms.known;
-  const part = (body: ((v: "rail" | "sidebar") => React.ReactNode) | undefined) => body?.("sidebar") ?? null;
-  const stamps = frappeRecordStamps(doc, info, user);
+  // the footer's names from the docinfo this sidebar holds (its `user_info`; the rail's own reads the given docinfo only)
+  const stamps = frappeRecordStamps(doc, info, session?.user ?? "");
   return (
-    <FormSidebar
-      className={className} sections={sections} userActions={userActions} now={now}
-      assign={part(rail.bodies.assignment)}
-      attachments={part(rail.bodies.attachments)}
-      tags={part(rail.bodies.tags)}
-      // a host passes its own node, or `null` to leave a slot empty
-      share={share === undefined ? part(rail.bodies.shared) : share}
-      followers={part(rail.bodies.followers)}
-      seenBy={part(rail.bodies.seen)}
-      likes={likes === undefined ? part(rail.bodies.likes) : likes}
-      comments={comments === undefined ? part(rail.bodies.notes) : comments}
-      commentCount={(info.comments ?? []).length}
-      commentCountSlot={commentCount === undefined ? <FrappeComments doctype={doctype} name={doc.name} variant="count" readOnly={locked} docinfo={givenInfo} onCountClick={onCommentsClick} /> : commentCount}
-      onCommentsClick={onCommentsClick}
-      modified={stamps.modified} created={stamps.created}
-    />
+    <FormSidebarRail sections={rail.sections} footer={plan.footer ? <RecordRailStampsFooter created={stamps.created} modified={stamps.modified} now={now} /> : null} before={rail.before}
+      storageKey={storageKey ?? recordRailStorageName(doctype)} customize={customize} surface={surface} className={className} />
   );
 }

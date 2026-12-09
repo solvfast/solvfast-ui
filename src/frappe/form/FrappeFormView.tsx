@@ -244,8 +244,8 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  upload or a Clear the form saves (`Update` on a submitted document). Default true; false (Quick Entry: Desk's
    *  dialog controls have no `frm`) makes them only set their value. */
   attachHost?: boolean;
-  /** A record rail next to the form — e.g. @solvfast/ui's `RecordRail` (the CRM record page's right rail) or the Desk
-   *  `FrappeFormSidebar`. From `lg` up the form takes 3 of 4 columns and the rail the 4th (the CRM record page's grid);
+  /** A record rail next to the form — e.g. @solvfast/ui's `RecordRail` (the CRM record page's right rail) or
+   *  `FrappeFormSidebar` (0.12.0 final: an adapter that draws that same canonical rail for the DocType). From `lg` up the form takes 3 of 4 columns and the rail the 4th (the CRM record page's grid);
    *  below `lg` the rail follows the form. A function receives the same live context as `menu`. Absent → the form's
    *  layout is unchanged. */
   aside?: React.ReactNode | ((ctx: FrappeFormMenuContext) => React.ReactNode);

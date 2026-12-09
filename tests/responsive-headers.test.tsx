@@ -132,11 +132,12 @@ describe("RecordPage on a phone", () => {
 });
 
 describe("R-Y9 FormSidebar followers / seen-by slots", () => {
-  it("drawn in Desk's order only when given", async () => {
+  // 0.12.0 final: FormSidebar draws the canonical rail — the slots are its cards, in the record rail's order
+  it("drawn in the record rail's order only when given", async () => {
     const { FormSidebar } = await import("../src/record");
     render(wrap(<FormSidebar share={<p>S</p>} followers={<p>F</p>} seenBy={<p>V</p>} likes={<span>L</span>} />));
-    const order = [...document.querySelectorAll("[data-sidebar-slot], [data-sidebar-section]")].map((e) => e.getAttribute("data-sidebar-slot") ?? e.getAttribute("data-sidebar-section"));
-    expect(order).toEqual(["share", "followers", "stats", "seenBy"]);
+    const order = [...document.querySelectorAll("[data-record-rail] [data-rail-card]")].map((e) => e.getAttribute("data-rail-card"));
+    expect(order).toEqual(["shared", "followers", "seen", "likes"]);
   });
 });
 

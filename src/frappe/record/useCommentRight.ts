@@ -1,8 +1,5 @@
-import * as React from "react";
 import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
-import { usePermissions } from "../hooks";
-import { useCan } from "../hooks/useCan";
-import { failClosedPermissions } from "../hooks/usePermissions";
+import { useRecordPermissions } from "../hooks/useRecordPermissions";
 import { permitted } from "../services/permissions";
 
 /**
@@ -11,8 +8,6 @@ import { permitted } from "../services/permissions";
  * unknown rights grant nothing (fail closed). `perms` is the same fail-closed result for the caller's other checks.
  */
 export function useCommentRight(meta: MetaBundle | undefined, doc: FrappeDoc, info: DocInfo | undefined) {
-  const serverPerms = usePermissions(meta, doc, info);
-  const rolesKnown = useCan(doc.doctype).known;
-  const perms = React.useMemo(() => (rolesKnown ? serverPerms : failClosedPermissions(serverPerms)), [rolesKnown, serverPerms]);
+  const perms = useRecordPermissions(doc.doctype, meta, doc, info);
   return { perms, canComment: permitted(perms, "read") };
 }

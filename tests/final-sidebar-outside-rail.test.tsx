@@ -250,3 +250,15 @@ describe("OR.67 See on Website — the record header", () => {
     expect(document.querySelector("a[data-web-link]")).toBeNull();
   });
 });
+
+describe("OR.absent atoms #21, 22, 59, 60, 61 — never implemented (legacy sidebar at freeze/record5 nor the rail)", () => {
+  // the legacy adapter (src/frappe/record/FrappeFormSidebar.tsx @1c8364e) drew only assign / attachments / tags / share /
+  // followers / stats / seenBy / meta / comments / userActions: no assign shortcut, no Apply Assignment Rule, no web page
+  // views, no auto-repeat, no reviews / energy points — the record page (canonical location) offers none either
+  it("the record page shows no auto-repeat, reviews / energy points, web page views or Apply Assignment Rule", async () => {
+    mount();
+    await ready();
+    const text = document.body.textContent ?? "";
+    for (const w of [/Repeats /, /Energy Point/i, /Review/i, /page view/i, /Assignment Rule/i]) expect(text).not.toMatch(w);
+  });
+});

@@ -23,6 +23,7 @@ import * as React from "react";
 import { FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
+import { RecordRailSkeleton } from "../../record/railParts";
 import { recordRailStorageName, type RecordRailLook, type RecordRailSectionDef } from "../../record/RecordRail";
 import { initials } from "../../record/format";
 import { Badge } from "../../primitives/badge";
@@ -385,11 +386,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     customizeButton: customizeButton || !menuIsOptions, customizeLabels, ariaLabel: t("rpVisibleSections"),
   } : !creating && !doc && !loaded.error ? {
     // 0.12.0-record.5 (sidebar parity): while getdoc is read the rail is a busy skeleton (no empty column, no jump)
-    sections: [{ id: "loading", label: "", pinned: true, render: () => (
-      <div aria-busy="true" data-rail-loading="" className="space-y-4">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="space-y-1.5 rounded-xl border border-border p-4"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-full" /></div>)}
-      </div>
-    ) }],
+    sections: [{ id: "loading", label: "", pinned: true, render: () => <RecordRailSkeleton /> }],
     customize: false, ariaLabel: t("rpVisibleSections"),
   } : undefined;
   const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };

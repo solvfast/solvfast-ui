@@ -173,14 +173,16 @@ describe("R5.char.frappe — FrappeRecordPage's rail (record.4 behaviour, kept)"
   });
 });
 
-describe("R5.char.sidebar — the Desk FrappeFormSidebar (kept)", () => {
-  it("R5.char.sidebar.1 Desk's order and parts: assign, attachments, tags, share, stats (likes · count), meta stamps, comments", async () => {
+describe("R5.char.sidebar — FrappeFormSidebar (0.12.0 final: an adapter of the canonical rail)", () => {
+  // 0.12.0 final: re-pointed at the canonical rail (the sidebar is an adapter of it; Desk's layout is gone) — the same
+  // parts: assign → Assignment, attachments, tags, share → Shared With, stats → Likes + the Comments count, meta → the
+  // rail footer stamps, comments → Comments
+  it("R5.char.sidebar.1 the rail's parts: Assignment, Comments, Attachments, Tags, Shared With, Likes, the footer stamps", async () => {
     const { container } = mountFrappe(<FrappeFormSidebar doctype="Ticket Bug" name="TKT-1" />);
-    await waitFor(() => expect(container.querySelector("[data-sidebar-section='meta']")).toBeTruthy());
-    const aside = container.querySelector("[data-form-sidebar]") as HTMLElement;
-    expect(aside.querySelector("[data-sidebar-slot='share']")).toBeTruthy();
-    expect(aside.querySelector("[data-sidebar-section='stats']")).toBeTruthy();
-    expect(aside.querySelector("[data-sidebar-section='comments']")).toBeTruthy();
+    await waitFor(() => expect(container.querySelector("[data-rail-footer]")).toBeTruthy());
+    const aside = container.querySelector("[data-record-rail]") as HTMLElement;
+    for (const id of ["assignment", "notes", "attachments", "tags", "shared", "likes"]) expect(aside.querySelector(`[data-rail-card='${id}']`), id).toBeTruthy();
+    expect(aside.querySelector("[data-form-sidebar], [data-sidebar-slot]")).toBeNull();
     expect(within(aside).getByText(/You last edited this|Administrator last edited this/)).toBeTruthy();
     expect(within(aside).getByText(/omar@x.test created this|created this/)).toBeTruthy();
   });
