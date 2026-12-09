@@ -18,9 +18,10 @@ import { cn } from "../lib/cn";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
 import type { Language } from "../theme/messages";
+import { intlLocale } from "../lib/intlLocale";
 
 const fmt = (v: number | string, language: Language) =>
-  typeof v === "number" ? v.toLocaleString(language === "ar" ? "ar-EG" : "en-US") : v;
+  typeof v === "number" ? v.toLocaleString(intlLocale(language)) : v;
 
 interface CardAction {
   /** Render the card as a link. */
@@ -74,7 +75,7 @@ function useCardValue(value: number | string, x: StatCardExtras): React.ReactNod
   if (x.state === "error") return <span className="text-muted-foreground">—</span>;
   if (typeof value === "number" && x.format) return x.format(value);
   if (typeof value === "number" && x.compact) {
-    return new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+    return new Intl.NumberFormat(intlLocale(language), { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   return fmt(value, language);
 }

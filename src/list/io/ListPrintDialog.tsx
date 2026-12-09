@@ -25,6 +25,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { fieldOf, type ColumnDef } from "../model/columns";
 import { RadioGroup, RadioGroupItem } from "../../primitives/radio-group";
 import { Loader2 } from "lucide-react";
+import { intlLocale } from "../../lib/intlLocale";
 
 const NUMERIC = new Set(["Int", "Float", "Currency", "Percent"]);
 
@@ -32,7 +33,7 @@ const NUMERIC = new Set(["Int", "Float", "Currency", "Percent"]);
 export function listCellText<T>(value: unknown, col: ColumnDef<T>, language: "en" | "ar", yesNo: [string, string] = ["Yes", "No"]): string {
   if (value === null || value === undefined || value === "") return "";
   const ft = col.fieldtype ?? ({ number: "Float", date: "Date", boolean: "Check" } as Record<string, string>)[col.type ?? ""];
-  const locale = language === "ar" ? "ar-EG" : "en-GB";
+  const locale = intlLocale(language, { english: "en-GB" });
   if (ft === "Check") return value === true || value === 1 || value === "1" || value === "true" ? yesNo[0] : yesNo[1];
   if (ft === "Date" || ft === "Datetime") {
     const d = new Date(String(value));
@@ -41,7 +42,7 @@ export function listCellText<T>(value: unknown, col: ColumnDef<T>, language: "en
   if (ft && NUMERIC.has(ft)) {
     const n = Number(value);
     if (Number.isNaN(n)) return String(value);
-    return n.toLocaleString(language === "ar" ? "ar-EG" : "en-US", ft === "Currency" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}) + (ft === "Percent" ? "%" : "");
+    return n.toLocaleString(intlLocale(language), ft === "Currency" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}) + (ft === "Percent" ? "%" : "");
   }
   if (typeof value === "string" && /<[a-z][\s\S]*>/i.test(value)) return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   if (Array.isArray(value)) return value.map(String).join(", ");
@@ -121,7 +122,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
   const ready = kind === "page" || (!loading && loaded?.kind === kind);
   const capped = kind !== "page" && !!loaded?.capped;
   const srcCount = kind === "selected" ? scope?.selected?.count : kind === "all" ? scope?.all?.count : rows.length;
-  const fmtN = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const fmtN = (n: number) => n.toLocaleString(intlLocale(language));
   const fill = (k: string, v: Record<string, number | string>) => Object.entries(v).reduce((s, [a, b]) => s.split(`{${a}}`).join(typeof b === "number" ? fmtN(b) : b), tx(k));
   // the printout says its scope too (under the title), so a capped printout can never pass for the whole list
   const scopeLine = !scope ? undefined

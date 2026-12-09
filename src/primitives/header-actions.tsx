@@ -91,11 +91,12 @@ export const HeaderIconButton = React.forwardRef<HTMLButtonElement, Omit<ButtonP
 );
 
 /** The ⋯ overflow menu of a header: its visible actions as menu items (`visibleActions`: hidden / unpermitted ones
- *  dropped) — nothing at all, not even the trigger, when none is visible. */
-export function HeaderOverflowMenu({ actions: given, label, className, align = "end" }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end" }) {
+ *  dropped) — nothing at all, not even the trigger, when none is visible. 0.12.0 final (additive): `children` — more
+ *  menu content after the actions (e.g. the shell's theme radio items, ThemeChoiceItems); the menu shows with it. */
+export function HeaderOverflowMenu({ actions: given, label, className, align = "end", children }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end"; children?: React.ReactNode }) {
   const { t } = useLocale();
   const actions = visibleActions(given);
-  if (!actions.length) return null;
+  if (!actions.length && !children) return null;
   const name = label ?? t("rlMoreActions");
   return (
     <DropdownMenu>
@@ -113,6 +114,7 @@ export function HeaderOverflowMenu({ actions: given, label, className, align = "
             </DropdownMenuItem>
           </React.Fragment>
         ))}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

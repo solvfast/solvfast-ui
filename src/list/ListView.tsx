@@ -26,6 +26,7 @@ import { useListState, type UseListStateOptions } from "./useListState";
 import type { FiscalYear, Operator } from "./model/filters";
 import { ListActionsContext } from "./ListActionsContext";
 import { EMPTY_QUERY } from "./model/filters";
+import { intlLocale } from "../lib/intlLocale";
 
 export interface RowAction<T> {
   key: string;
@@ -261,7 +262,7 @@ export function ListView<T>(props: ListViewProps<T>) {
     : s.visibleColumns, [s.visibleColumns, rowActions, anyRowAction, t]);
 
   const filtered = s.activeCount > 0 || !!s.search.trim();
-  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const countNumber = (n: number) => n.toLocaleString(intlLocale(language));
   const activity = count && !activityProp?.header && !loading
     ? { ...activityProp, header: <span className="whitespace-nowrap text-xs font-normal normal-case tracking-normal tabular-nums" data-list-count={s.total}>{t("listCountOf").replace("{shown}", countNumber(s.rows.length)).replace("{total}", countNumber(s.total))}</span> }
     : activityProp;

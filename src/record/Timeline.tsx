@@ -12,8 +12,10 @@ import { useLocale } from "../theme/ThemeProvider";
 import { CommentComposer, type CommentComposerLabels } from "./CommentComposer";
 import { CommentRichEditor } from "./CommentRichEditor";
 import { errorText, fmt, stripIsolates } from "./format";
+import { initials } from "../lib/initials";
 import { sanitizeCommentHtml } from "./sanitize";
 import type { MentionOption, TimelineItem, TimelineKind, Tone } from "./types";
+import { intlLocale } from "../lib/intlLocale";
 
 export type TimelineFilter = "all" | "comments" | "changes";
 
@@ -140,16 +142,15 @@ export function deskRelativeTime(at: number, t: (key: "hisJustNow" | "hisMinuteA
 /** The absolute date and time in the active language (Latin digits, like the CRM's other dates). */
 export function absoluteTime(at: number, language?: string): string {
   try {
-    return new Intl.DateTimeFormat(language === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
+    return new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
   } catch { return new Date(at).toLocaleString(); }
 }
 
-const initialsOf = (name?: string) => (name ?? "").replace(/[\u2068\u2069]/g, "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 function ActorAvatar({ item }: { item: TimelineEntry }) {
   return (
     <Avatar className="h-6 w-6 text-[10px] font-medium" data-avatar="" aria-hidden>
       {item.actorImage ? <AvatarImage src={item.actorImage} alt="" /> : null}
-      <AvatarFallback className="bg-primary/10 text-primary">{initialsOf(item.actor)}</AvatarFallback>
+      <AvatarFallback className="bg-primary/10 text-primary">{initials(item.actor)}</AvatarFallback>
     </Avatar>
   );
 }

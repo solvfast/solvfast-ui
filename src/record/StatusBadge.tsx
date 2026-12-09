@@ -1,9 +1,11 @@
 import * as React from "react";
 import { cn } from "../lib/cn";
-import { resolveStatusColor, statusColorStyles } from "../primitives/status-dot";
+import { STATUS_DOT_TONE, resolveStatusColor, statusColorStyles } from "../primitives/status-dot";
 
+/** Dot classes: the status-dot tones (STATUS_DOT_TONE) in the record's vocabulary, plus brand. 0.12.0 final (dedup). */
 const DOT: Record<string, string> = {
-  neutral: "bg-muted-foreground", success: "bg-success", warning: "bg-warning", danger: "bg-destructive", info: "bg-info", brand: "bg-primary",
+  neutral: STATUS_DOT_TONE.default, success: STATUS_DOT_TONE.success, warning: STATUS_DOT_TONE.warning,
+  danger: STATUS_DOT_TONE.destructive, info: STATUS_DOT_TONE.info, brand: "bg-primary",
 };
 /** Run 1 (D-64): the tinted pills' text is the tone mixed with the foreground (as a configured colour's), so it reads at
  *  ≥ 4.5:1 on its tint in light and dark (was 1.7–3.4:1 for success / warning / info / danger in light). */

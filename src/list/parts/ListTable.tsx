@@ -25,16 +25,17 @@ import { LikeToggle } from "../../record/LikeToggle";
 import { fieldOf, type ColumnDef } from "../model/columns";
 import type { SortState } from "../model/sort";
 import type { RowGroup } from "../model/group";
+import { intlLocale } from "../../lib/intlLocale";
 
 const fmtDate = (v: unknown, lang: string, withTime = false) => {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v ?? "");
-  return d.toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { year: "numeric", month: "short", day: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) });
+  return d.toLocaleDateString(intlLocale(lang, { english: "en-GB" }), { year: "numeric", month: "short", day: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) });
 };
 const fmtNumber = (v: unknown, lang: string, currency = false) => {
   const n = Number(v);
   if (Number.isNaN(n)) return String(v ?? "");
-  return n.toLocaleString(lang === "ar" ? "ar-EG" : "en-US", currency ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+  return n.toLocaleString(intlLocale(lang), currency ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 };
 
 /** record.3: the tooltip of a one-line cell — the full text of a text-like value (not of numbers, dates or checks, whose

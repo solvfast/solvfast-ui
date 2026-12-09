@@ -23,6 +23,7 @@ import { Button } from "../../primitives/button";
 import { Popover, PopoverAnchor, PopoverContent } from "../../primitives/popover";
 import { GlobalSearchDialog } from "./GlobalSearchDialog";
 import { ItemDescription, Marked, isEditableTarget, isMac, wantsNewTab } from "./parts";
+import { handleListKey } from "../../fields/autocomplete";
 import type { GlobalSearchSource, SearchItem, SelectOptions } from "./types";
 
 export interface GlobalSearchBarProps {
@@ -146,9 +147,8 @@ export function GlobalSearchBar({
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); inputRef.current?.blur(); return; } // AB:139-143
     if (!open || !items.length) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => (c < items.length - 1 ? c + 1 : 0)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => (c > 0 ? c - 1 : items.length - 1)); }
-    else if (e.key === "Enter" && items[cursor]) { e.preventDefault(); choose(items[cursor], { newTab: wantsNewTab(e) }); }
+    // 0.12.0 final: the one list-key handler (arrows wrap at both ends, Enter picks; fields/autocomplete handleListKey)
+    handleListKey(e, { open: true, count: items.length, active: cursor, setActive: setCursor, onEnter: (i) => choose(items[i]!, { newTab: wantsNewTab(e) }), onOpen: () => {}, onClose: () => {} });
   };
 
   React.useEffect(() => {

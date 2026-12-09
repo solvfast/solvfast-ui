@@ -2,6 +2,7 @@
  * The strings of the Data Import tool (Desk's `data_import.js` / `import_preview.js` wording) — en / ar — shared by the
  * Core `DataImportDialog` and the Frappe `FrappeDataImport`. `{0}`, `{1}` are filled in order by `fmt`.
  */
+import { fillPositional } from "../../lib/positional";
 
 /** Every string of the Data Import components. `{0}`, `{1}` are filled in order (Desk's `__("…{0}…", [a])`). */
 export interface DataImportLabels {
@@ -94,7 +95,7 @@ export const DATA_IMPORT_LABELS_AR: DataImportLabels = {
 };
 
 /** `__("…{0}…", [a, b])`: positional placeholders. */
-export const fmt = (template: string, ...args: (string | number)[]): string => template.replace(/\{(\d+)\}/g, (m, i: string) => (args[Number(i)] !== undefined ? String(args[Number(i)]) : m));
+export const fmt = (template: string, ...args: (string | number)[]): string => fillPositional(template, args, { missing: "keep" }); // 0.12.0 final: lib/positional.ts
 
 /**
  * Strings only the Core dialog uses (a client-side import: its own file reading, mapping, validation and duplicate

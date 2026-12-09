@@ -10,6 +10,7 @@ import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../primitives/dropdown-menu";
 import { cn } from "../lib/cn";
+import { initials } from "../lib/initials";
 import { useLocale } from "../theme/ThemeProvider";
 import { loc, type Localized } from "../lib/localized";
 
@@ -48,7 +49,7 @@ export interface UserMenuProps {
 
 /** Frappe's avatar initials: the first letter of the first two words. */
 export function userInitials(fullName: string): string {
-  return fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  return initials(fullName, { fallback: "" }); // 0.12.0 final: the one lib/initials.ts
 }
 
 export function UserMenu({ user, className }: UserMenuProps) {

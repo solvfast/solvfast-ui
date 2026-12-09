@@ -14,13 +14,13 @@ import { Card } from "../../primitives/card";
 import { Checkbox } from "../../primitives/checkbox";
 import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
+import { initials } from "../../lib/initials";
 import { useLocale } from "../../theme/ThemeProvider";
 
 /** Desk's `frappe.get_abbr` (utils/utils.js): the first letters of the first two words, upper-cased. */
 export function initialsOf(title: string, max = 2): string {
-  const words = title.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return "?";
-  return words.slice(0, max).map((w) => [...w][0]!.toUpperCase()).join("");
+  // 0.12.0 final: the one lib/initials.ts; punctuation counts as a space here
+  return initials(title, { max, stripSymbols: true });
 }
 
 export interface ImageGridProps<T> {

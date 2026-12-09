@@ -387,6 +387,9 @@ export { parseShortcut, shortcutMatches } from "./record";
 export type { ParsedShortcut } from "./record";
 // S-07: Desk's fuzzy ranking and a framework-free route history (the Frappe entry re-exports the same fuzzy functions)
 export { fuzzyMatch, fuzzySearch, fillTemplate } from "./lib/fuzzy";
+/** 0.12.0 final: the UI language → an Intl locale tag (numerals "arab" | "latn"). */
+export { intlLocale } from "./lib/intlLocale";
+export type { IntlLocaleOptions, NumeralSystem } from "./lib/intlLocale";
 export type { FuzzyHit } from "./lib/fuzzy";
 export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";

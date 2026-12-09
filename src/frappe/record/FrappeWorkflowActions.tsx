@@ -27,6 +27,7 @@ import { useFormServices } from "../form/services";
 import { checkMandatory, type MandatoryLine } from "../form/model/mandatory";
 import { MissingFieldsDialog } from "../form/MissingFieldsDialog";
 import type { FormController } from "../form/events";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface FrappeWorkflowActionsProps {
   /** `compact` (default) = state badge + Actions menu (StatusBadge + ActionBar: Desk's form toolbar); `actions` = the
@@ -187,8 +188,8 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   if (variant === "rail") {
     // The record's path: the states it entered, oldest first (workflow logs / versions), ending with the current state.
     const pathIds = visitedLifecyclePath(entries ?? new Map(), w.state);
-    const day = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
-    const full = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
+    const day = new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { month: "short", day: "numeric" });
+    const full = new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" });
     const path: LifecycleRailStep[] = pathIds.map((id) => {
       const e = entries?.get(id);
       return { id, label: base.find((b) => b.id === id)?.label ?? translate(id), meta: e ? `${e.by} · ${day.format(e.at)}` : undefined, metaTitle: e ? `${e.by} · ${full.format(e.at)}` : undefined };

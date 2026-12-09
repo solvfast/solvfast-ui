@@ -15,7 +15,7 @@ import { Button } from "../primitives/button";
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider";
 import { relativeTime, timeGroup, type TimeGroup } from "../lib/relative-time";
 import { loc, type Localized } from "./nav";
-import { useFocusTrap } from "./focusTrap";
+import { useEscapeToClose, useFocusTrap } from "./focusTrap";
 
 export interface NotificationItem {
   id: string;
@@ -61,13 +61,9 @@ export function NotificationPanel({ items, onItemClick, onMarkAllRead, top = 56,
       return v;
     });
   }, []);
-  React.useEffect(() => {
-    if (!open) return;
-    panelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, setOpen]);
+  React.useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
+  const closePanel = React.useCallback(() => setOpen(false), [setOpen]);
+  useEscapeToClose(open, closePanel);
   // 0.11.0 final acceptance (L7): Tab stays inside the open panel
   useFocusTrap(panelRef, open);
   const [filter, setFilter] = React.useState<"all" | "unread">("all");

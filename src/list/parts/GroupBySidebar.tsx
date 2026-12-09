@@ -10,6 +10,7 @@ import { Input } from "../../primitives/input";
 import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface GroupBySidebarItem {
   /** The value a selection applies ("" = not set). */
@@ -79,7 +80,7 @@ function Section({ section: s, active, onSelect, searchFrom, language }: { secti
                       on && "bg-accent font-medium text-foreground")}>
                     <Check className={cn("h-3.5 w-3.5 shrink-0", on ? "opacity-100" : "opacity-0")} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">{i.count.toLocaleString(language === "ar" ? "ar-EG" : "en-US")}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">{i.count.toLocaleString(intlLocale(language))}</span>
                   </button>
                 </li>
               );

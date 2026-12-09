@@ -5,6 +5,7 @@ import * as React from "react";
 import { Pencil } from "lucide-react";
 import { useLocale } from "../theme/ThemeProvider";
 import { cn } from "../lib/cn";
+import { errorText } from "../lib/errorText";
 
 export interface EditableTitleProps {
   value: string;
@@ -38,7 +39,7 @@ export function EditableTitle({ value, canEdit, onSave, ariaLabel, className }: 
     const r = onSave(v);
     if (r && typeof (r as Promise<unknown>).then === "function") {
       setPending(v);
-      (r as Promise<unknown>).then(() => setPending(null), (e: unknown) => { setPending(null); setError(e instanceof Error ? e.message : String(e) || t("titleSaveFailed")); });
+      (r as Promise<unknown>).then(() => setPending(null), (e: unknown) => { setPending(null); setError(errorText(e, { stringify: true }) || (e instanceof Error ? "" : t("titleSaveFailed"))); });
     }
   };
   const errorEl = error ? <span role="alert" className="ms-2 text-xs font-normal text-destructive">{error}</span> : null;

@@ -26,6 +26,8 @@
 import type { FrappeDoc, FrappeDocField } from "../contract";
 
 import { frappeRound, type RoundingMethod } from "../../lib/rounding";
+import { numberPatternInfo } from "../../lib/numberFormat";
+import { durationParts, durationText } from "../../lib/duration";
 export type { RoundingMethod };
 
 export interface CurrencyInfo {
@@ -133,14 +135,10 @@ const cint = (v: unknown): number => {
   return Number.isNaN(n) ? 0 : n;
 };
 
-/** Decimal and group separators of Frappe's known number formats (unknown → "." and ","). */
-const SEPARATORS: Record<string, [decimal: string, group: string]> = {
-  "#,###.##": [".", ","], "#.###,##": [",", "."], "# ###.##": [".", " "], "# ###,##": [",", " "], "#'###.##": [".", "'"],
-  "#, ###.##": [".", ", "], "#,##,###.##": [".", ","], "#,###.###": [".", ","], "#.###": ["", "."], "#,###": ["", ","],
-};
+/** Decimal / group separators and precision of a number format — 0.12.0 final: the one lib table
+ *  (src/lib/numberFormat.ts); an unknown pattern uses "." and "," and the digits after its "." (Desk). */
 function formatInfo(format: string) {
-  const [dec, group] = SEPARATORS[format] ?? [".", ","];
-  const precision = dec === "" ? 0 : (format.split(dec)[1] ?? "").length;
+  const { decimal: dec, group, precision } = numberPatternInfo(format);
   return { dec, group, precision };
 }
 
@@ -378,25 +376,13 @@ export function formatTime(value: unknown, ctx: FormatContext = {}): string {
 /** `seconds_to_duration`: floor toward zero (ceil for negatives); `hide_days` puts everything in hours; `hide_seconds`
  *  adds round(seconds / 60) to the minutes (which can reach 60 — native does not carry). */
 export function secondsToDuration(seconds: number, opts: { hideDays?: boolean; hideSeconds?: boolean } = {}) {
-  const floor = seconds > 0 ? Math.floor : Math.ceil;
-  const out = { days: floor(seconds / 86400), hours: floor((seconds % 86400) / 3600), minutes: floor((seconds % 3600) / 60), seconds: floor(seconds % 60) };
-  if (opts.hideDays) { out.hours = floor(seconds / 3600); out.days = 0; }
-  if (opts.hideSeconds) { out.minutes += Math.round(out.seconds / 60); out.seconds = 0; }
-  return out;
+  return durationParts(seconds, { hideDays: opts.hideDays, hideSeconds: opts.hideSeconds, mode: "display" }); // 0.12.0 final: lib/duration.ts
 }
 
 /** Desk's Duration formatter: "1d 2h 3m 4s"; zero parts omitted; nothing to show → "0s". */
 export function formatDuration(value: unknown, df: Record<string, unknown> = {}, ctx: FormatContext = {}): string {
-  const u = ctx.durationUnits ?? { d: "d", h: "h", m: "m", s: "s" };
-  const n = Number(value);
-  if (!value || Number.isNaN(n) || !n) return `0${u.s}`;
-  const d = secondsToDuration(n, { hideDays: !!cint(df.hide_days), hideSeconds: !!cint(df.hide_seconds) });
-  const parts: string[] = [];
-  if (d.days && cint(df.hide_days) !== 1) parts.push(`${d.days}${u.d}`);
-  if (d.hours) parts.push(`${d.hours}${u.h}`);
-  if (d.minutes) parts.push(`${d.minutes}${u.m}`);
-  if (d.seconds && cint(df.hide_seconds) !== 1) parts.push(`${d.seconds}${u.s}`);
-  return parts.join(" ") || `0${u.s}`;
+  // 0.12.0 final: the one formatter (lib/duration.ts), Desk's display mode
+  return durationText(value, { hideDays: !!cint(df.hide_days), hideSeconds: !!cint(df.hide_seconds), units: ctx.durationUnits, mode: "display" });
 }
 
 // ---- formatValue -------------------------------------------------------------------------------------------------------

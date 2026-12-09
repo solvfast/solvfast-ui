@@ -11,6 +11,7 @@ import { FileText, Upload, X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { FIELD_INVALID, interpolate } from "./FieldShell";
+import { intlLocale } from "../lib/intlLocale";
 
 export type FileRejectionReason = "type" | "size" | "count";
 export interface FileRejection { file: File; reason: FileRejectionReason; message: string }
@@ -73,7 +74,7 @@ const UNITS = ["B", "KB", "MB", "GB"] as const;
 export function formatFileSize(bytes: number, language: "en" | "ar" = "en"): string {
   let v = Math.max(0, bytes); let u = 0;
   while (v >= 1024 && u < UNITS.length - 1) { v /= 1024; u++; }
-  const n = new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: u === 0 ? 0 : 1 }).format(v);
+  const n = new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: u === 0 ? 0 : 1 }).format(v);
   const unit = language === "ar" ? (["بايت", "ك.ب", "م.ب", "ج.ب"] as const)[u] : UNITS[u];
   return `${n} ${unit}`;
 }
