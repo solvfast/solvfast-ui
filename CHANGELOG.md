@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.12.0-rc.1 — final consolidation (local release candidate of 0.12.0, not published)
 
+### Fix found by the Appliance acceptance (lead)
+- **Bulk Submit / Cancel outcome is now visible.** The list's outcome line ("2 succeeded, 0 failed", the server's refused names,
+  "queued") is drawn under the rows (`role="status"`), off-screen on a long list (measured: y=1091 on a 900 px viewport), so the
+  Appliance app had added its own toast. The Submit / Cancel outcome is now ALSO raised as a Desk alert (`useFrappeMessages().alert`,
+  i.e. the host's `onAlert` toast or the built-in alert region), orange when a document was refused, never a plain success.
+  The status line stays. Other bulk actions are unchanged. Tests: `tests/final-bulk-alert.test.tsx` (FINAL.bulk.alert.1-3); LV.F9
+  now tells the status line from the alert.
+
 ### Feature preservation (stream "fp"; tests and evidence only, no src change)
 - `docs/final/feature-preservation-final.tsv`: the record.5 inventory (801 rows) plus 4 capabilities added after it, each with a final category (preserved-verified 749, moved-verified 23, previously-incomplete 14, existing-backlog 3, blocked-external 16, existing-unverified 0, missing-or-regressed 0), the named evidence tests and their result. `node scripts/final-fp-check.mjs` re-runs exactly those tests and prints the totals per category (exit 1 when a verified row does not pass).
 - New behaviour tests `tests/final-fp-*.test.tsx` for the 32 formerly unverified rows, the moved Sayr rows whose cited test did not assert them (Playbook tick, Pinned Notes), the record.5 simulator-compatibility change and the 0.11.0 runtime exports (none removed).

@@ -37,6 +37,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { withFrappeApi, type FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
+import { useFrappeMessages } from "../feedback/messages";
 import type { FrappeListMeta } from "../meta";
 import { invalidateFrappeList } from "../useFrappeList";
 import {
@@ -191,6 +192,9 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
   const { session, bulkDefaults } = useFrappeSettings();
+  // 0.12.0-rc.1: a bulk Submit / Cancel outcome line is ALSO a Desk alert (show_alert) — the list's own status line sits under the rows and is
+  // off-screen on a long list, so the outcome went unseen (apps added their own toasts). The status line stays (a11y, tests).
+  const messages = useFrappeMessages();
   // record.3: `docstatusAware` defaults on (the selection's docstatus decides Submit / Cancel eligibility)
   const options = React.useMemo(() => { const o = withBulkDefaults(bulkDefaults, ownOptions); return { ...o, docstatusAware: o.docstatusAware !== false }; }, [bulkDefaults, ownOptions]);
   const api = React.useMemo(() => withFrappeApi(client), [client]);
@@ -278,7 +282,9 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       // Submit / Cancel with failures: Desk's own sentence too — "Cannot submit {comma_and(names)}." (bulk_operations.js:286-298)
       const cannot = kind === "submit" || kind === "cancel" ? ` ${t(kind === "submit" ? "listBulkCannotSubmit" : "listBulkCannotCancel").replace("{names}", commaAnd(out.failed, t("recAnd")))}` : "";
       const line = out.queued ? t("listBulkQueued") : out.silent || (kind === "delete" && !out.checked) ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result;
-      setMessage(skipped.length ? `${line} ${skippedLine(skipped)}` : line);
+      const shownLine = skipped.length ? `${line} ${skippedLine(skipped)}` : line;
+      setMessage(shownLine);
+      if (kind === "submit" || kind === "cancel") messages.alert?.(shownLine, out.failed.length ? "orange" : out.queued || out.silent ? "blue" : "green");
       // Desk's selection outcome per action (`selectionAfterBulk`): Edit / Workflow keep the selection; Submit / Cancel clear
       // it only when every document went through; the others clear once the server answered
       const after = selectionAfterBulk(kind, out, keys.length);

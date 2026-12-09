@@ -263,7 +263,9 @@ describe("LV.F per action: what happens to the selection and the list (Desk's do
     await runAction(en("listBulkCancel"));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en("confirm") }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(en("listBulkQueued")));
+    // 0.12.0-rc.1: the list's own status line says it, and the Submit / Cancel outcome is also an alert (show_alert)
+    await waitFor(() => expect(screen.getAllByRole("status").filter((e) => !e.closest("[aria-live]")).map((e) => e.textContent)).toEqual([en("listBulkQueued")]));
+    expect(document.querySelector("[aria-live=polite] [role=status]")?.textContent).toContain(en("listBulkQueued"));
     await settle();
     expect(isSelected(1)).toBe(true);
     expect(gets()).toBe(before);
