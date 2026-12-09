@@ -1,8 +1,8 @@
 import { initials as initialsOf } from "../lib/initials";
+import { fillPositional } from "../lib/positional";
 
 /** `fmt("{0} changed {1}", a, b)` — positional placeholders for the message catalogue. */
-export const fmt = (template: string, ...args: Array<string | number>): string =>
-  template.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ""));
+export const fmt = (template: string, ...args: Array<string | number>): string => fillPositional(template, args); // lib/positional.ts
 
 /** Record avatars / header tile: one word → its first two letters ("Ali" → "AL"), several → first + last word's first
  *  letters; "?" for none. 0.12.0 final: delegates to the one lib/initials.ts (`pick: "first-last"`). */

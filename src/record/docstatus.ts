@@ -16,6 +16,7 @@
  * Messages are returned as `{ key, args }` of the package catalogue (`messages-ws/submit.ts`, en + ar from Frappe's
  * frappe/locale/ar.po) plus the English server text, so a host shows them in the UI language.
  */
+import { fillPositional } from "../lib/positional";
 
 /** `frappe.model.docstatus.DocStatus`: 0 Draft, 1 Submitted, 2 Cancelled. */
 export type DocStatus = 0 | 1 | 2;
@@ -56,7 +57,7 @@ export const SUBMIT_MESSAGE_TEXT: Record<SubmitMessageKey, string> = {
 
 /** Fill `{0}`, `{1}`, … (Frappe's `str.format` / `__(text, [args])`). */
 export function fillArgs(template: string, args: readonly string[]): string {
-  return template.replace(/\{(\d+)\}/g, (m, i: string) => (args[Number(i)] !== undefined ? args[Number(i)] : m));
+  return fillPositional(template, args, { missing: "keep" }); // 0.12.0 final: lib/positional.ts
 }
 
 export function docMessage(key: SubmitMessageKey, ...args: Array<string | number>): DocMessage {
