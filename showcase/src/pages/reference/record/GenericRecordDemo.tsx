@@ -6,10 +6,10 @@
  * are what a host passes (from the page's profile; unknown rights → nothing that changes the record).
  */
 import * as React from "react";
-import { Building2, Calendar, CalendarPlus, ClipboardList, GitBranch, Handshake, Info, PhoneCall, RefreshCw, ShieldCheck, StickyNote, TrendingUp, User } from "lucide-react";
+import { Building2, Calendar, CalendarPlus, ClipboardList, GitBranch, Handshake, Info, Lock, Mail, Paperclip, Percent, PhoneCall, RefreshCw, ShieldCheck, StickyNote, TrendingUp, User } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, Button, Input, LifecycleActions, LifecycleRail, RecordEditSession, RecordEditableCard, RecordField, RecordFieldGrid,
-  RecordHeaderCard, RecordHeaderIcon, RecordInfoRow, RecordMenu, RecordNotSavedPill, RecordPage, RecordQuickAction, RecordRail, RecordRailAssignment,
+  RecordHeaderCard, RecordHeaderIcon, RecordInfoRow, RecordInfoTile, RecordInteractions, RecordMenu, RecordNotSavedPill, RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordRail, RecordRailArticles, RecordRailAssignment, RecordScoreRing,
   RecordRailFooter, RecordRailLinkedRecord, RecordRailSection, RecordRailTasks, RecordSaveButton, RecordSectionCard, RecordTabs, Skeleton, StatusBadge,
   TabsContent, composeRecordSections, useIsPhone, lifecycleNext, lifecyclePath, lifecycleTone, lifecycleTransitionsFrom, useRecordEditSession,
   type LifecycleDefinition, type RecordRailSectionDef,
@@ -25,7 +25,9 @@ export const GENERIC_SECTIONS: GenericSectionId[] = ["assignment", "organization
 export const GENERIC_RAIL_KEY = "sfui-showcase-generic-rail";
 
 /** What a host knows about the user's rights on this record (generic data: the host decides; unknown → read only). */
-export interface GenericRights { known: boolean; write: boolean; transitions: boolean | "limited" }
+export interface GenericRights { known: boolean; write: boolean; transitions: boolean | "limited";
+  /** record.5: the host was told the user may not open this record (Rights: Denied). */
+  denied?: boolean }
 
 export interface GenericRecordOptions {
   record: "new" | "saved";
@@ -35,6 +37,11 @@ export interface GenericRecordOptions {
   /** RecordRail "Customize sections". */
   customize: boolean;
   editMode: EditMode;
+  /** record.5: a LifecycleDefinition is passed (default true); false = a record without a lifecycle (no Lifecycle card,
+   *  no lifecycle Actions; the status badge is the host's own). */
+  lifecycle?: boolean;
+  /** record.5 (from the former `#record-page-crm`): RecordPage `surface`. */
+  surface?: "glass" | "plain";
 }
 
 interface Deal { title: string; org?: string; contact?: string; value: number; close: string; tasks: { id: string; title: string; who: string }[] }
@@ -62,8 +69,8 @@ function useDef(tr: (x: L) => string): LifecycleDefinition {
 }
 
 /** The lifecycle action names a profile gets in a stage (the permission harness's `present` list). */
-export function genericPresent(rights: GenericRights, stage: GenericStage, record: "new" | "saved"): string[] {
-  if (!rights.known || record === "new" || !rights.transitions) return [];
+export function genericPresent(rights: GenericRights, stage: GenericStage, record: "new" | "saved", lifecycle = true): string[] {
+  if (!rights.known || rights.denied || !lifecycle || record === "new" || !rights.transitions) return [];
   if (stage === "qualification") return ["Start negotiation", "بدء التفاوض"];
   if (stage === "negotiation") return rights.transitions === "limited" ? ["Back to qualification", "العودة للتأهيل"] : ["Mark as won", "تعليم كرابحة", "Back to qualification", "العودة للتأهيل"];
   return [];
@@ -97,8 +104,20 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
   const isNew = options.record === "new";
   const write = rights.known && rights.write;
   const back = { label: L("Back to Deals", "العودة للصفقات"), onClick: () => push("onBack → the deals list") };
-  const wrap = (node: React.ReactNode) => <div data-testid="ref-record-generic" data-record-variant="generic" data-stage={stage}>{node}</div>;
+  const wrap = (node: React.ReactNode) => <div data-testid="ref-record-generic" data-record-variant="generic" data-stage={stage} data-lifecycle={options.lifecycle === false ? "off" : "on"} data-surface={options.surface ?? "glass"}>{node}</div>;
 
+  const lifecycleOn = options.lifecycle !== false;
+  if (rights.denied) {
+    return wrap(
+      <RecordPage back={back} surface={options.surface} header={<RecordHeaderCard variant="page" avatar={<RecordHeaderIcon icon={Handshake} />} title={L("Deal", "صفقة")} />}>
+        <Alert data-kind="denied" data-testid="record-denied">
+          <Lock className="size-4" aria-hidden />
+          <AlertTitle>{L("You do not have access to this deal", "ليست لديك صلاحية على هذه الصفقة")}</AlertTitle>
+          <AlertDescription>{L("The host's permission source said no: nothing of the record is loaded or shown.", "قال مصدر صلاحيات المضيف لا: لا يُحمَّل شيء من السجل ولا يُعرض.")}</AlertDescription>
+        </Alert>
+      </RecordPage>,
+    );
+  }
   if (failed) {
     return wrap(
       <RecordPage back={back} header={<RecordHeaderCard variant="page" avatar={<RecordHeaderIcon icon={Handshake} />} title={L("Deal", "صفقة")} />}>
@@ -123,7 +142,7 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
 
   const current = def.states.find((s) => s.id === stage);
   const path = lifecyclePath(def, stage);
-  const transitions = !rights.known || isNew || !rights.transitions ? [] : lifecycleTransitionsFrom(def, stage)
+  const transitions = !lifecycleOn || !rights.known || isNew || !rights.transitions ? [] : lifecycleTransitionsFrom(def, stage)
     .filter((t) => rights.transitions === true || t.id === "requalify" || t.id === "negotiate");
   const ended = lifecycleNext(def, stage).length === 0;
   const empty = (label: L) => <p className="text-xs text-muted-foreground">{tr(label)}</p>;
@@ -151,7 +170,7 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
           tasks={deal.tasks.map((t) => ({ id: t.id, title: t.title, subline: `${L("Assignee", "المُكلَّف")}: ${t.who}`, status: "To Do", onOpen: () => push(`open task ${t.id}`) }))} />
       </div>) },
   ];
-  const sections = composeRecordSections(base, { exclude: GENERIC_SECTIONS.filter((id) => !options.sections.includes(id)) });
+  const sections = composeRecordSections(lifecycleOn ? base : base.filter((x) => x.id !== "lifecycle"), { exclude: GENERIC_SECTIONS.filter((id) => !options.sections.includes(id)) });
 
   const editCard = (
     write ? (
@@ -180,6 +199,7 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
       <Dirty>{(dirty) => (
         <RecordPage
           back={back}
+          surface={options.surface}
           // phones: one row — Back · Details · Actions · ⋯ while clean, Back · Details · Save · ⋯ with unsaved edits (the
           // Actions cannot run then), as FrappeRecordPage does; desktop keeps Save (disabled until a change) and Actions
           actions={<>
@@ -199,24 +219,41 @@ export function GenericRecordDemo({ state, rights, options, push }: { state: Dat
           </>}
           header={
             <RecordHeaderCard variant="page" avatar={<RecordHeaderIcon icon={Handshake} />} title={isNew ? L("New deal", "صفقة جديدة") : L("Annual Corporate Travel Contract", "عقد السفر المؤسسي السنوي")}
-              name={isNew ? undefined : "DEAL-0001"} statusNode={<StatusBadge label={current?.label ?? stage} tone={lifecycleTone(current)} />} titleExtra={<RecordNotSavedPill />}
+              name={isNew ? undefined : "DEAL-0001"} statusNode={lifecycleOn ? <StatusBadge label={current?.label ?? stage} tone={lifecycleTone(current)} /> : <StatusBadge label={L("Open", "مفتوحة")} tone="info" />} titleExtra={<RecordNotSavedPill />}
               facts={isNew ? [] : [...(deal.org ? [{ icon: Building2, text: deal.org }] : []), ...(deal.contact ? [{ icon: User, text: deal.contact }] : []), { icon: Calendar, text: deal.close }]}
               value={isNew ? undefined : `${deal.value.toLocaleString()} USD`}
               actions={write && !isNew ? <>
                 <RecordQuickAction icon={PhoneCall} label={L("Log Call", "تسجيل مكالمة")} onClick={() => push("quick → log call")} />
-                <RecordQuickAction icon={CalendarPlus} label={L("Meeting", "اجتماع")} onClick={() => push("quick → meeting")} />
+                <RecordQuickActionMenu variant="split" icon={CalendarPlus} label={L("Meeting", "اجتماع")} items={[
+                  { label: L("Schedule meeting", "جدولة اجتماع"), icon: CalendarPlus, iconClassName: "text-brand-violet", onSelect: () => push("quick → schedule meeting") },
+                  { label: L("Log meeting", "تسجيل اجتماع"), icon: ClipboardList, onSelect: () => push("quick → log meeting") },
+                ]} />
                 <RecordQuickAction icon={StickyNote} label={L("Note", "ملاحظة")} onClick={() => push("quick → note")} />
+                <RecordQuickActionMenu variant="more" label={L("More", "المزيد")} items={[{ label: L("Attachment", "رفع ملف"), icon: Paperclip, onSelect: () => push("quick → attachment") }]} />
               </> : undefined} />
           }
           aside={
             <RecordRail className="space-y-4" sections={sections} customize={options.customize} storageKey={GENERIC_RAIL_KEY}
-              footer={isNew ? undefined : <RecordRailFooter lines={[{ label: L("Created by", "أنشئ بواسطة"), who: "Sara Al-Otaibi", when: "212d" }]} />} />
+              footer={isNew ? undefined : <RecordRailFooter lines={[{ label: L("Created by", "أنشئ بواسطة"), who: "Sara Al-Otaibi", when: "212d" }]} />}
+              after={isNew || state === "empty" ? undefined : <RecordRailArticles articles={[{ id: "a1", title: "When will my refund reach my card", meta: "FAQ · from Senaiy-Pedia" }]} onOpen={() => push("open article a1")} />} />
           }>
           {!rights.known && (
             <p role="status" data-permissions="unknown" className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Info className="size-4" aria-hidden />{L("Read only — your rights on this record are not known yet.", "للقراءة فقط — صلاحياتك على هذا السجل غير معروفة بعد.")}</p>
           )}
           <RecordTabs value={tab} onValueChange={setTab} tabs={[{ value: "about", label: L("About", "النبذة"), icon: Handshake }, { value: "history", label: L("History", "السجل"), icon: ClipboardList }]}>
-            <TabsContent value="about" className="mt-4 space-y-4">{editCard}</TabsContent>
+            <TabsContent value="about" className="mt-4 space-y-4">
+              {editCard}
+              {!isNew && state !== "empty" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="generic-info-tiles">
+                    <RecordInfoTile label={L("Assignee", "المُكلَّف")} icon={ShieldCheck}><p className="text-sm font-medium">{deal.contact}</p></RecordInfoTile>
+                    <RecordInfoTile label={L("Probability", "الاحتمالية")} icon={Percent}><RecordScoreRing value={75} color="hsl(var(--primary))" size={64} /></RecordInfoTile>
+                  </div>
+                  <RecordInteractions inbound={[{ id: "i1", title: "Call from Abdullah", when: "Apr 24, 10:00 AM", channel: "Phone", preview: "Asked for the revised proposal", icon: PhoneCall, iconClassName: "bg-info/10 text-info" }]}
+                    outbound={[{ id: "o1", title: "Proposal v2 sent", when: "Apr 24, 11:30 AM", channel: "Email", preview: "Revised rates attached", icon: Mail, iconClassName: "bg-primary/10 text-primary" }]} />
+                </>
+              )}
+            </TabsContent>
             <TabsContent value="history" className="mt-4">
               <RecordSectionCard cardId="history" label={L("History", "السجل")}>{state === "empty" || isNew ? empty(l("No activity yet", "لا يوجد نشاط بعد")) : <p className="text-sm">{L("Sara moved the deal to Negotiation · Apr 17", "نقلت سارة الصفقة إلى التفاوض · 17 أبريل")}</p>}</RecordSectionCard>
             </TabsContent>

@@ -23,7 +23,6 @@ fs.mkdirSync(OUT, { recursive: true });
 export const TARGETS = [
   { id: "app-shell-demo", kind: "route", hash: "#/demo/app-shell", area: "navigation + global header" },
   { id: "page-header", kind: "section", area: "page and record headers" },
-  { id: "record-page-crm", kind: "section", area: "form view + record page" },
   { id: "frappe-forms", kind: "section", area: "form view + record page" },
   { id: "frappe-form-sidebar", kind: "section", area: "record sidebars/timeline" },
   { id: "frappe-record", kind: "section", area: "record sidebars/timeline" },

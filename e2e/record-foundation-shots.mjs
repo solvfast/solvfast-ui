@@ -12,8 +12,7 @@ const SHOTS = process.argv[3] ?? "shots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const PAGES = [
-  { id: "record-page-crm", hash: "record-page-crm" },
-  { id: "ref-sayr", hash: "ref-sayr" },
+  // record.5: #record-page-crm and #ref-sayr redirect to the Record Page (generic / sayr binding), listed below
   { id: "ref-record-generic", hash: "ref-record", variant: "generic" },
   { id: "ref-record-frappe-page", hash: "ref-record", variant: "frappe" }, // 0.12.0 P2: the Frappe binding is FrappeRecordPage
   { id: "ref-record-sayr", hash: "ref-record", variant: "sayr" },

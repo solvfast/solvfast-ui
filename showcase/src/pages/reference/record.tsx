@@ -9,6 +9,10 @@
  * Sayr engine's can_act / can_tick; for Generic the rights a host would pass), Rights: Unknown removes what the server
  * says the user may do, the data state is transport behaviour, the scenarios are server data (record, lifecycle state,
  * SLA clock, Frappe Workflow) and every toggle is a prop of the binding's component, printed in the Recipe.
+ * record.5 (§5): THE only record-page demonstration. The configuration (binding, rights known / unknown / denied, lifecycle
+ * on / off, SLA clock and playbook, submittable, records) is one stored object (record/config.ts), preset by the former
+ * addresses (#ref-sayr, #ref-sayr-create, #record-page-crm → doc/compat.json); RecordCapabilities says which component to
+ * use and which capabilities this configuration has.
  * The Desk-style form (FrappeForm + FrappeFormSidebar + FrappeTimeline) moved to `#desk-form` (Component Library).
  * Inner ids kept: `ref-record-page`, `ref-record-recipe`, `ref-record-supplied`, `ref-record-advanced`; test ids
  * `ref-record` (Frappe binding), `ref-record-sayr`, `ref-record-generic`, `record-variant` (the Binding switch).
@@ -24,7 +28,9 @@ import {
 } from "../../demos/canonical";
 import { Covers, RequestLog, SimulatedBackend, useLog } from "./shared";
 import { SAYR_ENGINE } from "./record/SayrRecordDemo";
-import { Choice, MultiChoice, useStoredChoice } from "./record/Choice";
+import { Choice, MultiChoice } from "./record/Choice";
+import { useRecordConfig, type RecordRights } from "./record/config";
+import { RecordCapabilities } from "./record/Capabilities";
 import { FrappeRecordPageDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
 import { SayrRecordVariant, type SayrRecordOptions } from "./record/SayrRecordVariant";
 import { GENERIC_SECTIONS, GENERIC_STAGES, GenericRecordDemo, genericPresent, type GenericRecordOptions, type GenericRights, type GenericSectionId, type GenericStage } from "./record/GenericRecordDemo";
@@ -32,7 +38,7 @@ import { ADVANCED, IMPORT_CORE, IMPORT_FRAPPE, IMPORT_SAYR, MINIMAL, PROVIDER, S
 import {
   SAYR_STATES, WORKFLOW_STATES, frappeRecordSite, presentFor, sayrRecordSite, type ErrorKind, type FrappeRecordChoice, type SayrStateKey, type SlaScenario, type WorkflowStateKey,
 } from "./record/sites";
-import { VARIANTS, VARIANT_STORAGE_KEY, type RecordVariant } from "./record/sites";
+import { VARIANTS, type RecordVariant } from "./record/sites";
 
 const SAYR_STATE_LABEL: Record<SayrStateKey, L> = {
   New: l("New (no playbook)", "جديدة (بلا كتيّب)"),
@@ -76,25 +82,39 @@ export function RefRecordPage() {
   const [profile, setProfile] = useCanonicalProfile();
   const [state, setState] = React.useState<DataState>("normal");
   const [errorKind, setErrorKind] = React.useState<ErrorKind>(500);
-  const [variant, setVariant] = useStoredChoice<RecordVariant>(VARIANT_STORAGE_KEY, VARIANTS, "frappe");
-  const [rights, setRights] = React.useState<"known" | "unknown">("known");
+  // record.5: one stored configuration (deep links preset it; the Tablet / Phone frames read the same one)
+  const [cfg, setCfg] = useRecordConfig();
+  const variant = cfg.binding;
+  const setVariant = (binding: RecordVariant) => setCfg({ binding });
+  const rights = cfg.rights;
+  const setRights = (r: RecordRights) => setCfg({ rights: r });
   // 0.12.0-record.2: read first per section by default — the canonical record (D5; FrappeRecordPage's default)
   const [editMode, setEditMode] = React.useState<EditMode>("section");
   // Generic: the record state, the lifecycle stage and the rail (host data and RecordRail props)
-  const [genRecord, setGenRecord] = React.useState<"new" | "saved">("saved");
-  const [stage, setStage] = React.useState<GenericStage>("negotiation");
+  const genRecord = cfg.genRecord;
+  const setGenRecord = (genRecord: "new" | "saved") => setCfg({ genRecord });
+  const stage = cfg.stage;
+  const setStage = (stage: GenericStage) => setCfg({ stage });
   const [genSections, setGenSections] = React.useState<GenericSectionId[]>(GENERIC_SECTIONS);
   const [customize, setCustomize] = React.useState<OnOff>("on");
   // Frappe: scenario (server data) and props
-  const [record, setRecord] = React.useState<FrappeRecordChoice>("SR-0001");
-  const [workflow, setWorkflow] = React.useState<OnOff>("off");
-  const [wfState, setWfState] = React.useState<WorkflowStateKey>("Draft");
+  const submittable = cfg.submittable === "yes";
+  // a non-submittable DocType has no submitted / cancelled records and no Workflow with submit states
+  const record: FrappeRecordChoice = !submittable && (cfg.frappeRecord === "SR-0002" || cfg.frappeRecord === "SR-0003") ? "SR-0001" : cfg.frappeRecord;
+  const setRecord = (frappeRecord: FrappeRecordChoice) => setCfg({ frappeRecord });
+  const workflow: OnOff = submittable ? cfg.workflow : "off";
+  const setWorkflow = (w: OnOff) => setCfg({ workflow: w });
+  const wfState = cfg.wfState;
+  const setWfState = (wfState: WorkflowStateKey) => setCfg({ wfState });
   const [connections, setConnections] = React.useState<ConnectionsMode>("off");
   const [frappeSections, setFrappeSections] = React.useState<FrappeRecordSectionId[]>([...FRAPPE_RECORD_SECTIONS]);
   // Sayr: scenario (fake engine data) and props
-  const [sayrRecord, setSayrRecord] = React.useState<"new" | "saved">("saved");
-  const [lifecycle, setLifecycle] = React.useState<SayrStateKey>("In Progress");
-  const [sla, setSla] = React.useState<SlaScenario>("at-risk");
+  const sayrRecord = cfg.sayrRecord;
+  const setSayrRecord = (sayrRecord: "new" | "saved") => setCfg({ sayrRecord });
+  const lifecycle = cfg.sayrStatus;
+  const setLifecycle = (sayrStatus: SayrStateKey) => setCfg({ sayrStatus });
+  const sla = cfg.sla;
+  const setSla = (s: SlaScenario) => setCfg({ sla: s });
   const [railExtras, setRailExtras] = React.useState<OnOff>("on");
   const [pageTabs, setPageTabs] = React.useState<OnOff>("off");
   const [extraCards, setExtraCards] = React.useState<OnOff>("off");
@@ -103,15 +123,17 @@ export function RefRecordPage() {
   const [surface, setSurface] = React.useState<"plain" | "glass">("glass");
   const { log, push } = useLog();
   const unknown = rights === "unknown";
+  const denied = rights === "denied";
 
   const frappeSite = React.useMemo(() => (variant === "frappe" ? frappeRecordSite({
     profile, state, errorKind, workflow: workflow === "on", record: record === "new" ? "SR-0001" : record, workflowState: workflow === "on" && record === "SR-0001" ? wfState : undefined, unknownRights: unknown,
-  }) : null), [variant, profile, state, errorKind, workflow, record, wfState, unknown]);
-  const sayrSite = React.useMemo(() => (variant === "sayr" ? sayrRecordSite({ profile, state, errorKind, sla, lifecycle, unknownRights: unknown }) : null), [variant, profile, state, errorKind, sla, lifecycle, unknown]);
+    denied, submittable,
+  }) : null), [variant, profile, state, errorKind, workflow, record, wfState, unknown, denied, submittable]);
+  const sayrSite = React.useMemo(() => (variant === "sayr" ? sayrRecordSite({ profile, state, errorKind, sla, lifecycle, unknownRights: unknown, denied }) : null), [variant, profile, state, errorKind, sla, lifecycle, unknown, denied]);
 
   const p = PROFILES[profile];
-  const genericRights: GenericRights = { known: !unknown, write: p.sayr.canTick, transitions: p.sayr.canAct };
-  const genericOptions: GenericRecordOptions = { record: genRecord, stage, sections: genSections, customize: customize === "on", editMode };
+  const genericRights: GenericRights = { known: !unknown, write: p.sayr.canTick, transitions: p.sayr.canAct, denied };
+  const genericOptions: GenericRecordOptions = { record: genRecord, stage, sections: genSections, customize: customize === "on", editMode, lifecycle: cfg.genLifecycle === "on", surface: cfg.surface };
   const frappeOptions: FrappeRecordOptions = {
     record, editMode, timelineFilters: true, connections, customize: customize === "on",
     railSections: frappeSections.length === FRAPPE_RECORD_SECTIONS.length ? undefined : frappeSections,
@@ -121,8 +143,8 @@ export function RefRecordPage() {
     oneForm: oneForm === "on", surface,
   };
   const code = variant === "generic" ? genericCode(genericOptions) : variant === "frappe" ? frappePageCode(frappeOptions, workflow === "on") : sayrCode(sayrOptions);
-  const present = variant === "generic" ? genericPresent(genericRights, stage, genRecord)
-    : presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle, unknownRights: unknown });
+  const present = variant === "generic" ? genericPresent(genericRights, stage, genRecord, cfg.genLifecycle === "on")
+    : presentFor(variant, profile, { record, workflow: workflow === "on", lifecycle, unknownRights: unknown, denied, submittable });
 
   return (
     <div className="space-y-10">
@@ -133,7 +155,19 @@ export function RefRecordPage() {
         <Choice testId="record-variant" legend={l("Binding", "الربط")} value={variant} onChange={setVariant}
           options={VARIANTS.map((v) => ({ value: v, label: BINDING_LABEL[v] }))} />
         <Choice testId="record-rights" legend={l("Rights", "الحقوق")} value={rights} onChange={setRights}
-          options={[{ value: "known", label: l("From the profile", "من الملف") }, { value: "unknown", label: l("Unknown (not reported)", "غير معروفة") }]} />
+          options={[{ value: "known", label: l("From the profile", "من الملف") }, { value: "unknown", label: l("Unknown (not reported)", "غير معروفة") }, { value: "denied", label: l("Denied (no access)", "مرفوضة (بلا وصول)") }]} />
+        {variant === "generic" ? (
+          <Choice testId="record-lifecycle-onoff" legend={l("Lifecycle", "دورة الحياة")} value={cfg.genLifecycle} onChange={(v) => setCfg({ genLifecycle: v })} options={ON_OFF} />
+        ) : variant === "frappe" ? (
+          <Choice testId="record-workflow" legend={l("Lifecycle (Frappe Workflow)", "دورة الحياة (سير عمل فرابيه)")} value={workflow} onChange={setWorkflow}
+            options={submittable ? [{ value: "off", label: l("None", "بلا") }, { value: "on", label: l("Approval workflow", "سير موافقة") }] : [{ value: "off", label: l("None", "بلا") }]} />
+        ) : (
+          <span className="text-xs text-muted-foreground" data-testid="record-lifecycle-onoff">{tr(l("Lifecycle: always on (a Sayr record has one)", "دورة الحياة: دائماً (لسجل صاير دورة حياة)"))}</span>
+        )}
+        {variant === "frappe" && (
+          <Choice testId="record-submittable" legend={l("DocType", "نوع المستند")} value={cfg.submittable} onChange={(v) => setCfg({ submittable: v })}
+            options={[{ value: "yes", label: l("Submittable", "قابل للاعتماد") }, { value: "no", label: l("Not submittable", "غير قابل للاعتماد") }]} />
+        )}
         <Choice testId="record-edit-mode" legend={l("Editing", "التحرير")} value={editMode} onChange={setEditMode}
           options={[{ value: "always", label: l("Always editable", "قابل للتحرير دائماً") }, { value: "section", label: l("Read first · per section", "القراءة أولاً · لكل قسم") }, { value: "record", label: l("Read first · whole record", "القراءة أولاً · السجل كله") }]} />
         {state === "error" && (
@@ -141,6 +175,8 @@ export function RefRecordPage() {
             options={[{ value: "500", label: l("500 server error", "500 خطأ خادم") }, { value: "403", label: l("403 not permitted", "403 غير مسموح") }]} />
         )}
       </CanonicalControls>
+
+      <RecordCapabilities config={{ ...cfg, workflow }} />
 
       <div role="note" data-testid="record-honest-note" className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -184,13 +220,14 @@ export function RefRecordPage() {
                   options={GENERIC_STAGES.map((s) => ({ value: s, label: GENERIC_STAGE_LABEL[s] }))} />
                 <MultiChoice testId="record-rail-sections" legend={l("Rail sections", "أقسام الشريط")} value={genSections} onChange={setGenSections} options={GENERIC_SECTION_OPTIONS} />
                 <Choice testId="record-rail-customize" legend={l("Customize sections", "تخصيص الأقسام")} value={customize} onChange={setCustomize} options={ON_OFF} />
+                <Choice testId="record-generic-surface" legend={l("surface", "surface")} value={cfg.surface} onChange={(v) => setCfg({ surface: v })}
+                  options={[{ value: "glass", label: l("glass (default)", "glass (الافتراضي)") }, { value: "plain", label: l("plain", "plain") }]} />
               </div>
             ) : variant === "frappe" ? (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Choice testId="record-docstatus" legend={l("Record", "السجل")} value={record} onChange={setRecord}
-                  options={[{ value: "new", label: l("New", "جديد") }, { value: "SR-0001", label: l("SR-0001 draft", "SR-0001 مسودة") }, { value: "SR-0002", label: l("SR-0002 submitted", "SR-0002 معتمد") }, { value: "SR-0003", label: l("SR-0003 cancelled", "SR-0003 ملغى") }]} />
-                <Choice testId="record-workflow" legend={l("Frappe Workflow", "سير عمل فرابيه")} value={workflow} onChange={setWorkflow}
-                  options={[{ value: "off", label: l("None", "بلا") }, { value: "on", label: l("Approval workflow", "سير موافقة") }]} />
+                  options={submittable ? [{ value: "new", label: l("New", "جديد") }, { value: "SR-0001", label: l("SR-0001 draft", "SR-0001 مسودة") }, { value: "SR-0002", label: l("SR-0002 submitted", "SR-0002 معتمد") }, { value: "SR-0003", label: l("SR-0003 cancelled", "SR-0003 ملغى") }]
+                    : [{ value: "new", label: l("New", "جديد") }, { value: "SR-0001", label: l("SR-0001 saved", "SR-0001 محفوظ") }]} />
                 {workflow === "on" && record === "SR-0001" && (
                   <Choice testId="record-workflow-state" legend={l("Workflow state (server)", "حالة سير العمل (الخادم)")} value={wfState} onChange={setWfState}
                     options={WORKFLOW_STATES.map((s) => ({ value: s, label: WORKFLOW_STATE_LABEL[s] }))} />
@@ -206,6 +243,9 @@ export function RefRecordPage() {
                   options={[{ value: "new", label: l("New", "جديد") }, { value: "saved", label: l("Saved", "محفوظ") }]} />
                 <Choice testId="record-lifecycle" legend={l("Status", "الحالة")} value={lifecycle} onChange={setLifecycle}
                   options={SAYR_STATES.map((s) => ({ value: s, label: SAYR_STATE_LABEL[s] }))} />
+                <Choice testId="record-playbook" legend={l("Playbook", "الكتيّب")} value={lifecycle === "Triage" || lifecycle === "In Progress" ? "on" : "off"}
+                  onChange={(v) => setLifecycle(v === "on" ? "In Progress" : "Waiting on Customer")}
+                  options={[{ value: "on", label: l("Status with a playbook", "حالة لها كتيّب") }, { value: "off", label: l("Status without one", "حالة بلا كتيّب") }]} />
                 <Choice testId="record-sla" legend={l("SLA clock", "ساعة SLA")} value={sla} onChange={setSla} options={[
                   { value: "running", label: l("Before due", "قبل الموعد") }, { value: "at-risk", label: l("At risk (88 %)", "معرّضة للخطر (88٪)") },
                   { value: "breached", label: l("Overdue", "متأخرة") }, { value: "fulfilled", label: l("Met", "مستوفاة") },
@@ -226,11 +266,13 @@ export function RefRecordPage() {
           {/* record.4: the frame doesn't clip as a scroller (Example `sticky`), so on a phone the record page's toolbar sticks
               under the Showcase's own sticky bars (its offset: --sf-record-toolbar-top) while the page scrolls */}
           <Example title={l(COMPONENT_OF[variant], COMPONENT_OF[variant])} code={code} className="p-0" sticky>
-            <div data-testid="record-binding" data-binding={variant} data-rights={rights} className="[--sf-record-toolbar-top:6.75rem]">
+            <div data-testid="record-binding" data-binding={variant} data-rights={rights} data-lifecycle={variant === "generic" ? cfg.genLifecycle : variant === "frappe" ? workflow : "on"}
+              data-submittable={variant === "frappe" ? cfg.submittable : undefined} data-record-choice={variant === "generic" ? genRecord : variant === "frappe" ? record : sayrRecord}
+              data-sla={variant === "sayr" ? sla : undefined} data-status={variant === "sayr" ? lifecycle : undefined} className="[--sf-record-toolbar-top:6.75rem]">
               {variant === "generic" ? (
-                <GenericRecordDemo key={`${profile}-${rights}-${state}-${genRecord}`} state={state} rights={genericRights} options={genericOptions} push={push} />
+                <GenericRecordDemo key={`${profile}-${rights}-${state}-${genRecord}-${cfg.genLifecycle}`} state={state} rights={genericRights} options={genericOptions} push={push} />
               ) : variant === "frappe" && frappeSite ? (
-                <FrappeRecordPageDemo key={`${profile}-${rights}-${state}-${errorKind}-${workflow}-${wfState}-${record}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
+                <FrappeRecordPageDemo key={`${profile}-${rights}-${state}-${errorKind}-${workflow}-${wfState}-${record}-${cfg.submittable}`} site={frappeSite} state={state} options={frappeOptions} push={push} />
               ) : sayrSite ? (
                 <SayrRecordVariant key={`${profile}-${rights}-${state}-${errorKind}-${sla}-${lifecycle}-${sayrRecord}`} site={sayrSite} options={sayrOptions} push={push} />
               ) : null}
@@ -259,7 +301,8 @@ export function RefRecordPage() {
         </dl>
         <CodeBlock label={l("The current binding's props (follow the toggles above)", "خصائص الربط الحالي (تتبع المفاتيح أعلاه)")} code={code} />
       </Section>
-      <AdvancedExamples id="ref-record-advanced" items={ADVANCED} />
+      <AdvancedExamples id="ref-record-advanced" items={ADVANCED} title={l("Related components and specialised screens", "مكوّنات ذات صلة وشاشات متخصّصة")}
+        description={l("Everything about the record page itself is configured above. These are the parts on their own and the specialised screens (Desk-style form, lifecycle diagram, type configuration).", "كل ما يخصّ صفحة السجل مهيّأ أعلاه. هذه هي الأجزاء منفردة والشاشات المتخصّصة.")} />
     </div>
   );
 }

@@ -188,7 +188,9 @@ export function RefPermissionsPage() {
         <Section id="ref-permissions-sayr" title={l("Sayr record: Lifecycle Actions, state rail, playbook", "سجل صاير: إجراءات دورة الحياة ومسار الحالات والكتيّب")}
           description={l("SayrRecordPage over the FAKE Sayr engine: the engine lists only the transitions this user may take (can_act) and says whether playbook steps can be ticked (can_tick). Lifecycle and playbook rules are Sayr's — configured in Sayr Studio, executed by Sayr's engine — not the DS's.",
             "SayrRecordPage فوق محرّك صاير الوهمي: يعرض المحرّك فقط الانتقالات المسموحة لهذا المستخدم (can_act) ويحدّد إن كانت خطوات الكتيّب قابلة للتأشير (can_tick). قواعد دورة الحياة والكتيّب لصاير — تُعدّ في استوديو صاير وتُنفّذ في محرّكه — وليست من نظام التصميم.")}>
-          <Example className="p-2 sm:p-4"><SayrPart p={p} /></Example>
+          {/* record.5: SayrRecordPage pads itself (pagePadding, the RecordPage frame's 12 / 16 / 24 px): the frame adds none,
+              as on the Record Page — before, the frame's p-2 / sm:p-4 doubled it */}
+          <Example className="p-0" sticky><div className="[--sf-record-toolbar-top:6.75rem]"><SayrPart p={p} /></div></Example>
         </Section>
         <Section id="ref-permissions-errors" title={l("Errors, refusals and the traceback", "الأخطاء والرفض والتتبّع")}
           description={l("A server error as FrappeErrorState: Show traceback only when the site is in developer mode AND the viewer passes canSeeTraceback (tracebackRoleCheck: Administrator / System Manager). \"Send a save anyway\" (above) shows the server-side refusal for a profile that may not write.",

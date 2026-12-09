@@ -6,6 +6,7 @@ import { Section } from "../../doc/Doc";
 import { l, useTr, type L } from "../../i18n";
 import { Picker } from "../frappe/shared";
 import { PAGES } from "../../routes";
+import { COMPAT } from "../../doc/compat";
 
 interface Row { id: string; item: string; kind: string; ds: string[]; demo: string[]; docs: string[]; app?: string; sayr?: string; gap?: string }
 const ROWS = (data as { rows: Row[] }).rows;
@@ -22,7 +23,8 @@ const entryOf = (file: string) =>
 
 export function RefCoveragePage() {
   const tr = useTr();
-  const ids = React.useMemo(() => new Set(PAGES.map((p) => p.id)), []);
+  // record.5: a former page merged into another (doc/compat.json) still links — its address opens the configuration it showed
+  const ids = React.useMemo(() => new Set([...PAGES.map((p) => p.id), ...Object.keys(COMPAT)]), []);
   const [kind, setKind] = React.useState<"all" | "ds" | "sayr-business" | "gap">("all");
   const [q, setQ] = React.useState("");
   const rows = ROWS.filter((r) => (kind === "all" || (kind === "ds" ? r.kind.startsWith("ds") : kind === "gap" ? !!r.gap : r.kind === kind))
