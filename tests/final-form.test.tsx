@@ -229,3 +229,46 @@ describe("FINAL.form — RenameDialog two entry points (one Rename controller, t
     expect(dialogShape(await screen.findByRole("dialog"))).toEqual({ title: "Rename D-1", labels: ["Title"], inputs: ["Big order"], merge: false });
   });
 });
+
+describe("FINAL.form — designer wizard rows and property inspectors (one shared implementation: record/designer-parts)", () => {
+  // the shared parts must draw the former copies byte for byte (same classes, same attributes) — so no visual change
+  const html = async (n: React.ReactElement) => (await import("react-dom/server")).renderToStaticMarkup(<ThemeProvider defaultLanguage="en" storageKeys={null}>{n}</ThemeProvider>);
+  it("FINAL.form.designer.1 the wizard rows: TypeConfig/FormBuilder WizardToggle and FieldDesigner's wizard switch are one row (DesignerSwitchRow)", async () => {
+    const { Label } = await import("../src/primitives/label");
+    const { Switch } = await import("../src/primitives/switch");
+    const { WizardToggle } = await import("../src/record/form-builder/WizardToggle");
+    const parts = await import("../src/record/designer-parts") as Record<string, unknown>;
+    const noop = () => {};
+    for (const checked of [true, false]) {
+      // frozen: WizardToggle.tsx:20-28 @1c8364e (id from useId → given here)
+      const oldWizard = <div className="flex items-center justify-between rounded-lg border border-border p-2.5" data-fb-wizard-toggle=""><div><Label htmlFor="w" className="text-xs">Wizard mode</Label><p id="w-desc" className="text-[11px] text-muted-foreground">Hint</p></div><Switch id="w" aria-describedby="w-desc" checked={checked} onCheckedChange={noop} /></div>;
+      expect(await html(<WizardToggle id="w" checked={checked} onCheckedChange={noop} label="Wizard mode" description="Hint" />)).toBe(await html(oldWizard));
+      // frozen: FieldDesigner.tsx:444-462 @1c8364e
+      const oldDesigner = <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"><div className="space-y-0.5"><Label htmlFor="sf-designer-wizard" className="text-xs">Wizard</Label><p id="sf-designer-wizard-hint" className="text-[11px] text-muted-foreground">Steps</p></div><Switch id="sf-designer-wizard" aria-describedby="sf-designer-wizard-hint" checked={checked} onCheckedChange={noop} /></div>;
+      const Row = parts.DesignerSwitchRow as React.FC<Record<string, unknown>>;
+      expect(await html(<Row id="sf-designer-wizard" descriptionId="sf-designer-wizard-hint" spaced label="Wizard" description="Steps" checked={checked} onCheckedChange={noop} />)).toBe(await html(oldDesigner));
+      // frozen: FormBuilder.tsx:507-514 SwitchRow @1c8364e
+      const oldSwitchRow = <div className="flex items-center justify-between rounded-lg border border-border p-2.5 mb-3 last:mb-0"><Label htmlFor="s" className="text-xs">Full width</Label><Switch id="s" checked={checked} onCheckedChange={noop} /></div>;
+      expect(await html(<Row id="s" className="mb-3 last:mb-0" label="Full width" checked={checked} onCheckedChange={noop} />)).toBe(await html(oldSwitchRow));
+    }
+  });
+
+  it("FINAL.form.designer.2 the labelled panel controls (FormBuilder TitleInput / TextArea / step condition, FieldDesigner section / tab / field-set rows) and FormFieldInspector's condition are DesignerField", async () => {
+    const { Label } = await import("../src/primitives/label");
+    const { Input } = await import("../src/primitives/input");
+    const { Textarea } = await import("../src/primitives/textarea");
+    const { DesignerField } = await import("../src/record/designer-parts") as unknown as { DesignerField: React.FC<Record<string, unknown>> };
+    const kid = <Input id="i" value="x" onChange={() => {}} />;
+    // frozen: FormBuilder.tsx:516-523 TitleInput (required and not), :525-532 TextArea; FieldDesigner.tsx:364-367 / 391-394 / 668-669
+    for (const required of [true, false]) {
+      const old = <div className="space-y-1.5"><Label htmlFor="i" className="text-xs">Title{required ? <span className="text-destructive" aria-hidden> *</span> : null}</Label>{kid}</div>;
+      expect(await html(<DesignerField tone="panel" id="i" label="Title" required={required}>{kid}</DesignerField>)).toBe(await html(old));
+    }
+    // frozen: FormBuilder.tsx:534-542 DefaultStepCondition (panel) and FormFieldInspector.tsx:327-337 DefaultCondition (property)
+    const ta = (cls: string) => <Textarea id="c" value="" onChange={() => {}} dir="ltr" className={cls} aria-describedby="c-h" />;
+    const oldStep = <div className="space-y-1.5"><Label htmlFor="c" className="text-xs">Show when</Label>{ta("font-mono text-xs")}<p id="c-h" className="text-[11px] text-muted-foreground">Help</p></div>;
+    expect(await html(<DesignerField tone="panel" id="c" label="Show when" hint="Help" hintId="c-h">{ta("font-mono text-xs")}</DesignerField>)).toBe(await html(oldStep));
+    const oldProp = <div className="space-y-1.5"><Label htmlFor="c" className="text-[11px] text-muted-foreground">Show when</Label>{ta("min-h-[52px] font-mono text-xs")}<p id="c-h" className="text-[11px] text-muted-foreground">Help</p></div>;
+    expect(await html(<DesignerField id="c" label="Show when" hint="Help" hintId="c-h">{ta("min-h-[52px] font-mono text-xs")}</DesignerField>)).toBe(await html(oldProp));
+  });
+});

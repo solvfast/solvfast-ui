@@ -1,6 +1,5 @@
 import * as React from "react";
-import { Label } from "../../primitives/label";
-import { Switch } from "../../primitives/switch";
+import { DesignerSwitchRow } from "../designer-parts";
 import { useLocale } from "../../theme/ThemeProvider";
 import { loc, type Localized } from "../../lib/localized";
 
@@ -11,19 +10,17 @@ export interface WizardToggleProps {
   description?: React.ReactNode;
   /** Reword the default label / hint (`tcWizard`, `tcWizardHint`). */
   labels?: Partial<Record<"tcWizard" | "tcWizardHint", Localized>>;
+  /** The switch's id (default: generated); the hint is `${id}-desc`. */
+  id?: string;
 }
 
 /** Wizard mode: a new record walks the form's steps in order. (Exported as `TypeWizardToggle` too.) */
-export function WizardToggle({ checked, onCheckedChange, label, description, labels }: WizardToggleProps) {
+export function WizardToggle({ checked, onCheckedChange, label, description, labels, id }: WizardToggleProps) {
   const { t, language } = useLocale();
-  const id = React.useId();
+  // 0.12.0 final: the one designer switch row (designer-parts DesignerSwitchRow)
   return (
-    <div className="flex items-center justify-between rounded-lg border border-border p-2.5" data-fb-wizard-toggle="">
-      <div>
-        <Label htmlFor={id} className="text-xs">{label ?? (loc(labels?.tcWizard, language) || t("tcWizard"))}</Label>
-        <p id={`${id}-desc`} className="text-[11px] text-muted-foreground">{description ?? (loc(labels?.tcWizardHint, language) || t("tcWizardHint"))}</p>
-      </div>
-      <Switch id={id} aria-describedby={`${id}-desc`} checked={checked} onCheckedChange={onCheckedChange} />
-    </div>
+    <DesignerSwitchRow id={id} label={label ?? (loc(labels?.tcWizard, language) || t("tcWizard"))}
+      description={description ?? (loc(labels?.tcWizardHint, language) || t("tcWizardHint"))}
+      checked={checked} onCheckedChange={onCheckedChange} data-fb-wizard-toggle="" />
   );
 }

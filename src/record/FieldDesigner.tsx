@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DesignerPanel } from "./designer-parts";
+import { DesignerField, DesignerPanel, DesignerSwitchRow } from "./designer-parts";
 import {
   AlignLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Calendar, CheckSquare, ChevronDown, Clock, Database, FileText, GripVertical, Hash,
   Image as ImageIcon, Layers, Link2, List, Lock, MapPin, Palette, PenLine, Phone, Plus, Star, Table, Trash2,
@@ -8,7 +8,6 @@ import {
 import { Badge } from "../primitives/badge";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
-import { Switch } from "../primitives/switch";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
 import { Skeleton } from "../primitives/skeleton";
@@ -361,10 +360,9 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
         <DesignerPanel title={L("fdSection")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {item.own ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="sf-designer-section-title" className="text-xs">{L("fdSectionTitle")}</Label>
+              <DesignerField tone="panel" id="sf-designer-section-title" label={L("fdSectionTitle")}>
                 <Input id="sf-designer-section-title" value={item.label ?? ""} onChange={(e) => renameBreak(item.id, e.target.value)} />
-              </div>
+              </DesignerField>
             ) : (
               <>
                 <p className="text-sm font-medium">{item.label || L("fdUntitledSection")}</p>
@@ -388,10 +386,9 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
         <DesignerPanel title={wizard?.on ? L("fdStep") : L("fdTab")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {brk?.own ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="sf-designer-tab-name" className="text-xs">{wizard?.on ? L("fdStepName") : L("fdTabName")}</Label>
+              <DesignerField tone="panel" id="sf-designer-tab-name" label={wizard?.on ? L("fdStepName") : L("fdTabName")}>
                 <Input id="sf-designer-tab-name" value={brk.label ?? ""} onChange={(e) => renameBreak(brk.id, e.target.value)} />
-              </div>
+              </DesignerField>
             ) : (
               <>
                 <p className="text-sm font-medium">{brk?.label || L("fdUntitledTab")}</p>
@@ -441,12 +438,9 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
       </div>
 
       {wizard && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
-          <div className="space-y-0.5">
-            <Label htmlFor="sf-designer-wizard" className="text-xs">{L("fdWizard")}</Label>
-            <p id="sf-designer-wizard-hint" className="text-[11px] text-muted-foreground">{L("fdWizardHint")}</p>
-          </div>
-          <Switch id="sf-designer-wizard" aria-describedby="sf-designer-wizard-hint" checked={wizard.on}
+        // 0.12.0 final: the one designer wizard row (designer-parts DesignerSwitchRow, the designer's own spacing)
+        <DesignerSwitchRow id="sf-designer-wizard" descriptionId="sf-designer-wizard-hint" spaced label={L("fdWizard")} description={L("fdWizardHint")}
+          checked={wizard.on}
             onCheckedChange={(on) => void (async () => {
               // Off: the steps added on the type go, so their fields join the step before, in the same order. Asked first
               // when there are such steps.
@@ -459,7 +453,6 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               }
               await Promise.resolve(wizard.onChange(on)).catch((e) => setError(errorText(e)));
             })()} />
-        </div>
       )}
       {state.notice && <p className="text-sm text-muted-foreground">{state.notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -665,13 +658,12 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
   }));
   return (
     <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="sf-designer-set" className="text-xs">{L("fdFieldSet")}</Label>
+      <DesignerField tone="panel" id="sf-designer-set" label={L("fdFieldSet")}>
         <SearchCombobox id="sf-designer-set" variant="field" value={set?.name} options={options}
           placeholder={L("fdChooseSetShort")} searchPlaceholder={L("fdSearchSets")} emptyText={L("fdNoMatchingSets")}
           onSelect={(name) => setSet(sets.find((s) => s.name === name) ?? null)} />
         <p className="text-[11px] text-muted-foreground">{L("fdChooseSet")}</p>
-      </div>
+      </DesignerField>
       {set && !fields && <Skeleton className="h-24 rounded-md" />}
       {fields && fields.length === 0 && <p className="text-sm text-muted-foreground">{L("fdNoFieldsLeft")}</p>}
       {fields && fields.length > 0 && (

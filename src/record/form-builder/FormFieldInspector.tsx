@@ -327,12 +327,11 @@ function LinkFilterRules({ target, rules, onChange, onClose, labels }: {
 function DefaultCondition({ label, helper, value, onChange }: FormBuilderConditionProps) {
   const id = React.useId();
   const L = useFbL();
+  // 0.12.0 final: the shared property control (designer-parts DesignerField), same markup as the former local copy
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[11px] text-muted-foreground">{label}</Label>
+    <DesignerField id={id} label={label} hint={helper} hintId={`${id}-h`}>
       <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} dir="ltr" placeholder={L("fbConditionPh")} className="min-h-[52px] font-mono text-xs" aria-describedby={`${id}-h`} />
-      <p id={`${id}-h`} className="text-[11px] text-muted-foreground">{helper}</p>
-    </div>
+    </DesignerField>
   );
 }
 

@@ -1,6 +1,7 @@
 /**
  * 0.12.0-record.5 (dedup rows 21 phase 1 / 22): the field designers' shared parts — one implementation for the Sayr
- * field designer (FieldDesigner / FieldInspector) and the form builder (FormBuilder / FormFieldInspector). Internal.
+ * field designer (FieldDesigner / FieldInspector) and the form builder (FormBuilder / FormFieldInspector); 0.12.0 final:
+ * also the wizard rows (WizardToggle, the field designer's switch, the form builder's switches) and the panel controls. Internal.
  */
 import * as React from "react";
 import { ChevronDown, X, type LucideIcon } from "lucide-react";
@@ -43,13 +44,43 @@ export function DesignerToggle({ id: idProp, label, checked, onChange }: { id?: 
   );
 }
 
-/** A labelled property control, with an optional hint under it. */
-export function DesignerField({ id, label, hint, children }: { id?: string; label: React.ReactNode; hint?: string; children: React.ReactNode }) {
+/**
+ * A labelled control, with an optional hint under it. `tone="property"` (default): an inspector property (small muted
+ * label); `tone="panel"`: a panel-level control (section / tab / step title, field set, condition — `text-xs` label,
+ * optional required mark). `hintId` ids the hint (point the control's `aria-describedby` at it). 0.12.0 final: also the
+ * form builder's TitleInput / TextArea / step condition and the field designer's section / tab / field-set rows.
+ */
+export function DesignerField({ id, label, hint, hintId, required, tone = "property", children }: {
+  id?: string; label: React.ReactNode; hint?: React.ReactNode; hintId?: string; required?: boolean; tone?: "property" | "panel"; children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[11px] text-muted-foreground">{label}</Label>
+      <Label htmlFor={id} className={tone === "panel" ? "text-xs" : "text-[11px] text-muted-foreground"}>{label}{required ? <span className="text-destructive" aria-hidden> *</span> : null}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p id={hintId} className="text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * 0.12.0 final (owner item: designer wizard rows): the bordered switch row — the Wizard mode switch of TypeConfig /
+ * FormBuilder (`WizardToggle`) and of the field designer, and the form builder's section / field switches. `description`
+ * adds the hint under the label (the switch is described by it); `spaced` is the field designer's spacing (gap-3, the
+ * hint 2 px lower); `className` extends the row (the form builder's `mb-3 last:mb-0`); `data-*` go on the row.
+ */
+export function DesignerSwitchRow({ id: idProp, label, description, descriptionId, spaced, checked, onCheckedChange, className, ...data }: {
+  id?: string; label: React.ReactNode; description?: React.ReactNode; descriptionId?: string; spaced?: boolean;
+  checked: boolean; onCheckedChange: (on: boolean) => void; className?: string;
+} & Record<`data-${string}`, string | undefined>) {
+  const own = React.useId();
+  const id = idProp ?? own;
+  const descId = descriptionId ?? `${id}-desc`;
+  const described = description !== undefined;
+  const labelNode = <Label htmlFor={id} className="text-xs">{label}</Label>;
+  return (
+    <div className={`flex items-center justify-between${spaced ? " gap-3" : ""} rounded-lg border border-border p-2.5${className ? ` ${className}` : ""}`} {...data}>
+      {described ? <div className={spaced ? "space-y-0.5" : undefined}>{labelNode}<p id={descId} className="text-[11px] text-muted-foreground">{description}</p></div> : labelNode}
+      <Switch id={id} aria-describedby={described ? descId : undefined} checked={checked} onCheckedChange={onCheckedChange} />
     </div>
   );
 }
