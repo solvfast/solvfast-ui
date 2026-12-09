@@ -2,6 +2,7 @@ import * as React from "react";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { defaultMessages, type Language, type Messages } from "./messages";
 import { pluralMessage } from "../lib/plural";
+import { matchesMedia, subscribeMedia } from "../lib/breakpoints";
 
 export type Theme = "light" | "dark";
 /** 0.11.0-rc.1 (GAP-15 / E-07): what the user chose — a theme, or "auto" (follow the operating system, also when it
@@ -102,31 +103,20 @@ const store = {
   },
 };
 
+/** 0.12.0-record.5 (dedup): the OS scheme through the package's shared media store (lib/breakpoints) — one
+ *  `matchMedia` listener per query for the page, Safari < 14 handled there — instead of an own listener here. */
+const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 function systemTheme(): Theme {
-  try {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  } catch {
-    return "light";
-  }
+  return matchesMedia(DARK_SCHEME_QUERY) ? "dark" : "light";
 }
 
 const isPreference = (v: unknown): v is ThemePreference => v === "light" || v === "dark" || v === "auto";
 
 /** The OS theme, followed while `enabled` (a `prefers-color-scheme` change listener). */
 function useSystemTheme(enabled: boolean): Theme {
-  const [sys, setSys] = React.useState<Theme>(() => (enabled ? systemTheme() : "light"));
-  React.useEffect(() => {
-    if (!enabled) return;
-    setSys(systemTheme());
-    let mq: MediaQueryList | undefined;
-    try { mq = window.matchMedia("(prefers-color-scheme: dark)"); } catch { return; }
-    if (!mq) return;
-    const on = (e: MediaQueryListEvent) => setSys(e.matches ? "dark" : "light");
-    // Safari < 14 has only the deprecated addListener / removeListener
-    const legacy = mq as MediaQueryList & { addEventListener?: MediaQueryList["addEventListener"]; removeEventListener?: MediaQueryList["removeEventListener"] };
-    if (typeof legacy.addEventListener === "function") legacy.addEventListener("change", on); else legacy.addListener?.(on);
-    return () => { if (typeof legacy.removeEventListener === "function") legacy.removeEventListener("change", on); else legacy.removeListener?.(on); };
-  }, [enabled]);
+  const subscribe = React.useCallback((notify: () => void) => (enabled ? subscribeMedia(DARK_SCHEME_QUERY, notify) : () => {}), [enabled]);
+  const dark = React.useSyncExternalStore(subscribe, () => enabled && matchesMedia(DARK_SCHEME_QUERY), () => false);
+  const sys: Theme = dark ? "dark" : "light";
   return sys;
 }
 

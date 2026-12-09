@@ -12,7 +12,7 @@ import { ArrowLeftToLine, ArrowRightToLine, ChevronDown } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../primitives/tooltip";
 import { useLocale } from "../theme/ThemeProvider";
 import { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
-import { defaultIsActive, loc, type IsActive, type Localized, type NavItem, visibleNavItems } from "./nav";
+import { defaultIsActive, loc, navItemHref, type IsActive, type Localized, type NavItem, visibleNavItems } from "./nav";
 
 export interface ShellBrand {
   name: Localized;
@@ -53,7 +53,6 @@ const childClasses = (active: boolean) =>
   `w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${
     active ? "text-primary font-medium" : "text-foreground hover:bg-muted font-light"
   }`;
-const firstHref = (item: NavItem): string | undefined => item.href ?? item.children?.map(firstHref).find(Boolean);
 
 interface TreeCtx { currentPath: string; isActive: IsActive; onNavigate: SidebarProps["onNavigate"]; isRTL: boolean; language: "ar" | "en"; }
 
@@ -112,7 +111,7 @@ function Item({ item, ctx, collapsed }: { item: NavItem; ctx: TreeCtx; collapsed
   // A parent with children is an accordion; on the collapsed rail it degrades to a leaf (no flyout).
   if (item.children?.length && !collapsed) return <Group item={item} ctx={ctx} active={active} level={0} />;
   const label = loc(item.label, ctx.language);
-  const href = firstHref(item);
+  const href = navItemHref(item);
   const Icon = item.icon;
   const inner = (
     <NavTarget

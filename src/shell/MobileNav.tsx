@@ -13,7 +13,7 @@ import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useLocale } from "../theme/ThemeProvider";
 import { NavTarget } from "./NavTarget";
-import { deepestActive, defaultIsActive, loc, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
+import { deepestActive, defaultIsActive, loc, navItemHref, visibleNavItems, type IsActive, type Localized, type NavItem } from "./nav";
 
 export interface MobileNavProps {
   items: NavItem[];
@@ -64,7 +64,7 @@ export function MobileNav({ items: givenItems, currentPath, onNavigate, isActive
     walk(parents, 0);
     overflowActive = overflow.some(({ item, depth }) => depth === 0 && isActive(item, currentPath));
   }
-  const hrefOf = (item: NavItem) => item.href ?? item.children?.find((c) => c.href)?.href;
+  const hrefOf = navItemHref;
   const go = (item: NavItem) => {
     setMoreOpen(false);
     const href = hrefOf(item);

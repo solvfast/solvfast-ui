@@ -37,6 +37,17 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Internal deduplication, no behaviour change: the letterhead loader is now a single `useLetterheads` hook in `print.ts`, used by FrappePrintDialog; list rows' Like goes through the `like.ts` helpers. `withSubmitRules` and `withSimulatedSidebar` now pass `realtime` and `fileAt` through.
 - Tests: bulk Submit / Cancel execution in the list (drafts, cancel, mixed selection, if_owner refusal, non-submittable DocType, unknown rights). The permissions-matrix now follows the record.3 rule that assignment needs read (Frappe `list_view.js:2095-2101`, `assign_to.py:67-68`).
 
+### Deduplication (dedup stream; inventory `docs/record5/dedup-inventory.tsv`, ledger `docs/record5/ledger-dedup.tsv`)
+- One rule for where a navigation group goes (`shell/nav.ts` `navItemHref`): Sidebar and MobileNav. Fix: on a phone a group whose only link is on a grandchild now navigates (it did nothing).
+- One hex colour parser (`lib/color.ts`) for the brand tokens and the workspace background. Fix: `hexToHsl("#fff")` reads white (3-digit colours were misread).
+- One "server messages, else the error's own text" rule in frappe/feedback (`describeError`, refusal texts) and one Error→text helper (`record/format` `errorText`); the message dots use the status-dot tone classes.
+- `htmlToText` (/frappe, ServerHtml) decodes an entity once: `&amp;lt;` reads `&lt;` (it read `<`).
+- One "is the user typing" check (`lib/typingTarget.ts`) for the global-search shortcut; it now also skips nodes inside a rich-text editor.
+- ThemeProvider's "auto" theme uses the shared media-query store (one `matchMedia` listener per query) instead of its own listener.
+- **Value change (own commit, can be dropped):** one rounding, Frappe's `_round` (`lib/rounding.ts`), behind both `roundNumber` exports. With the default legacy method above precision 0 an exact half now rounds up as on the server (2.345 → 2.35); `NumberInput` stored 2.34 while the read view showed 2.35.
+- Simulator: without Global Search Settings, `global_search.search` groups in the app's declared DocType order again (record.3's built-in ToDo meta came first; P36B.search.10/.11). `tests/import-ui` waits for the realtime unsubscribe (passive-effect cleanup) instead of reading it in the same tick.
+- No export, prop, import path or CSS class removed.
+
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)

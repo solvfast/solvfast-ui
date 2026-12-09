@@ -108,6 +108,10 @@ export interface FixtureCall { method: string; args: Record<string, unknown> }
 export interface FixtureStore {
   docs: Map<string, Map<string, FrappeDoc>>;
   meta: Record<string, DocTypeMeta[]>;
+  /** 0.12.0-record.5: the DocTypes in the backend's declared order, then the built-in ones it does not ship (`meta`'s
+   *  own key order puts the built-ins first, which a lookup by name relies on). Where the simulator lists DocTypes in
+   *  "the app's order" — `global_search.search` without Global Search Settings — it follows this. */
+  metaOrder?: string[];
   workflows: Record<string, WorkflowInfo>;
   comments: Map<string, Row>;
   /** The `ToDo` documents (the same Map as `docs.get("ToDo")`): open ToDos drive assignments and `_assign`. */
@@ -338,7 +342,7 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   const now = options.now ?? (() => new Date());
   const user = options.permissions?.user ?? backend.user ?? "Administrator";
   const store: FixtureStore = {
-    docs: new Map(), meta: { ...clone(BUILTIN_FIXTURE_META), ...clone(backend.meta) }, workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
+    docs: new Map(), meta: { ...clone(BUILTIN_FIXTURE_META), ...clone(backend.meta) }, metaOrder: [...Object.keys(backend.meta ?? {}), ...Object.keys(BUILTIN_FIXTURE_META).filter((k) => !(k in (backend.meta ?? {})))], workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
     userSettings: {}, user, calls: [], published: [],
   };
   store.docs.set("ToDo", store.todos as Map<string, FrappeDoc>);

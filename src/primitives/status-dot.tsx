@@ -3,13 +3,15 @@
 import * as React from "react";
 import { cn } from "../lib/cn";
 
-const TONE: Record<string, string> = {
+/** 0.12.0-record.5 (dedup): the dot classes per tone — also the message host's dots (frappe/feedback/tone.ts TONE_DOT). */
+export const STATUS_DOT_TONE: Readonly<Record<"default" | "success" | "warning" | "info" | "destructive", string>> = {
   default: "bg-muted-foreground",
   success: "bg-success",
   warning: "bg-warning",
   info: "bg-info",
   destructive: "bg-destructive",
 };
+const TONE: Record<string, string> = STATUS_DOT_TONE;
 
 /**
  * Palette tokens accepted by `color` on StatusDot / StatusBadge: the theme's own colours, so they follow light / dark.
