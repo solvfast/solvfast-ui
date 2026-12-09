@@ -525,3 +525,34 @@ describe("record.5 §7.4 — the browser path of the dialog (object URLs)", () =
     expect(transport.fileAt(href)!.blob).toBe(blob);
   });
 });
+
+// ---- dedup (inventory "Letterhead loading effect x2", list half): characterization of FrappePrintDialog's letterheads ----
+describe("record.5 dedup — FrappePrintDialog letterheads (characterized before useLetterheads)", () => {
+  const mountDialog = async (getList: (doctype: string) => Promise<unknown[]>, open = true) => {
+    const { FrappePrintDialog } = await import("../src/frappe/list/FrappePrintDialog");
+    const calls: string[] = [];
+    const api = {
+      download: vi.fn(async () => ({ blob: new Blob(["%PDF-1.4"]), filename: "x.pdf", contentType: "application/pdf" })),
+      call: (async () => ({ message: { html: "<p>x</p>", style: "" } })) as never,
+      getList: (async (doctype: string) => { calls.push(doctype); return getList(doctype); }) as never,
+    };
+    const ui = (o: boolean) => <ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><FrappePrintDialog api={api} doctype="ToDo" names={["a"]} open={o} onOpenChange={() => {}} preview={false} /></ThemeProvider>;
+    const r = render(ui(open));
+    return { calls, rerender: (o: boolean) => r.rerender(ui(o)) };
+  };
+  it("default letterhead first and chosen; reopening asks again", async () => {
+    const { calls, rerender } = await mountDialog(async () => [{ name: "Plain LH", is_default: 0 }, { name: "Main LH", is_default: 1 }]);
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: en("listPrintLetterhead") }).textContent).toContain("Main LH"));
+    expect(calls).toEqual(["Letter Head"]);
+    rerender(false); rerender(true);
+    await waitFor(() => expect(calls).toEqual(["Letter Head", "Letter Head"]));
+  });
+  it("a refused Letter Head read: 'No Letterhead' is chosen, the reason is said, Print still works", async () => {
+    await mountDialog(async () => { throw new Error("No permission for Letter Head"); });
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(new RegExp(`${en("listPrintLetterheadsFailed")}.*No permission for Letter Head`))).toBeTruthy();
+    expect(within(dialog).getByRole("combobox", { name: en("listPrintLetterhead") }).textContent).toContain("No Letterhead");
+    expect((within(dialog).getByRole("button", { name: en("listBulkPrint") }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
