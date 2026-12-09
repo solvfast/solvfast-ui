@@ -16,6 +16,7 @@
  * `exclude` drops entries by id; `extra` appends the host's own items (Core `RecordMenuItem`).
  * Rights: `permissions.can` (default `usePermissions(bundle, doc, docinfo)`) — a client mirror; the server decides.
  */
+import { permitted } from "../services/permissions";
 import * as React from "react";
 import { RecordMenu, type RecordMenuItem } from "../../record/RecordMenu";
 import { RenameDialog } from "../../record/RenameDialog";
@@ -116,7 +117,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   // 0.11.0 (§5.5, fail closed): a saved document's rights need its docinfo (ownership, user permissions, sharing) — while
   // it loads or after it failed, the role rows alone grant nothing here
   const docinfoKnown = !!doc.__islocal || !!info.data;
-  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && own.can(p, level));
+  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && permitted(own, p, level));
   // dev.16: rights KNOWN ⇒ an entry the user may not use is shown disabled with the reason; unknown (no roles, or the
   // docinfo still loading / failed) ⇒ left out, as before. A host's `permissions` says so with `known: true`.
   // the provider's `deniedControls: "hide"` keeps them left out (0.11.0 final acceptance)

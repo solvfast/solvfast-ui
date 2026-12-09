@@ -69,7 +69,7 @@ export function FrappeAttachments({ doctype, name, readOnly, doc: givenDoc, bund
   // upload_file → check_write_permission refuses a reader anyway (attachments.js:55 also hides it at max_attachments).
   // Viewing the files is unaffected.
   const canAdd = !readOnly && !reached && permitted(perms, "write");
-  const canRemove = !readOnly && canDeleteAttachment({ protectAttachedFiles: meta.protect_attached_files as 0 | 1, docstatus: doc?.docstatus, perms: perms.levels });
+  const canRemove = !readOnly && canDeleteAttachment({ protectAttachedFiles: meta.protect_attached_files as 0 | 1, docstatus: doc?.docstatus, perms });
   const { rows, hasMore } = attachmentsToShow(list, showAll);
   const ref = { doctype, name };
 

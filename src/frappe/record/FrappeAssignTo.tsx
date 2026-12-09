@@ -1,4 +1,5 @@
 import * as React from "react";
+import { permitted } from "../services/permissions";
 import { UserPlus } from "lucide-react";
 import { AssigneeGroup, type AssigneeGroupProps } from "../../record/AssigneeGroup";
 import { AssignDialog } from "../../record/AssignDialog";
@@ -68,13 +69,13 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
   // Desk's frm.perm needs the DocType's permission rows: loaded only when the host did not decide (`canWrite` omitted)
   const metaQ = useMetaBundle(canWriteProp === undefined && !bundle && !doc.__islocal ? doc.doctype : undefined);
   const perms = usePermissions(bundle ?? metaQ.data, doc, info);
-  const canWrite = canWriteProp ?? (perms.known && !!perms.can?.("write"));
+  const canWrite = canWriteProp ?? permitted(perms, "write");
   // 0.11.0 (owner task §5.1 / §5.2 — match the server, fail closed): Frappe's assign_to.add checks only READ on the record
   // (frappe/desk/form/assign_to.py:67-68 `check_permission()`, default "read"; an assignee without access gets a share with
   // ignore_share_permission) and Desk shows the "+" to every reader (form_sidebar.html:50). So "Add to ToDo" needs the read
   // right as KNOWN for this record — unknown / loading / errored rights → hidden — unless the host decides (`canAssign`).
   // Before: true by default, also while nothing was known.
-  const canAssign = !readOnly && (canAssignProp ?? (canWriteProp === true || (perms.known && !!perms.can?.("read"))));
+  const canAssign = !readOnly && (canAssignProp ?? (canWriteProp === true || permitted(perms, "read")));
   // Desk: remove for the assignee or a user with write; Done for the assignee — never while read-only (E10)
   const mayRemove = (a: { id: string }) => !readOnly && (a.id === user || canWrite);
   const assignees = React.useMemo(
