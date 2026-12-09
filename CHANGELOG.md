@@ -9,6 +9,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 ### Feature preservation (stream "fp"; tests and evidence only, no src change)
 - `docs/final/feature-preservation-final.tsv`: the record.5 inventory (801 rows) plus 4 capabilities added after it, each with a final category (preserved-verified 749, moved-verified 23, previously-incomplete 14, existing-backlog 3, blocked-external 16, existing-unverified 0, missing-or-regressed 0), the named evidence tests and their result. `node scripts/final-fp-check.mjs` re-runs exactly those tests and prints the totals per category (exit 1 when a verified row does not pass).
 - New behaviour tests `tests/final-fp-*.test.tsx` for the 32 formerly unverified rows, the moved Sayr rows whose cited test did not assert them (Playbook tick, Pinned Notes), the record.5 simulator-compatibility change and the 0.11.0 runtime exports (none removed).
+- Audit of the 45 carried-over preserved-verified rows whose cited test did not name the row's symbol: 12 confirmed as cited, 33 re-pointed or strengthened (`tests/final-fp-audit.test.tsx`, Chromium `tests/final-fp-audit-visual.test.tsx`); none left without evidence. Each changed row's `note` starts with `audit:`.
 
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
