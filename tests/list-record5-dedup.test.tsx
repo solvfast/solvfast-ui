@@ -149,6 +149,10 @@ describe("record.5 dedup — the Frappe saved-filters store's browser copy and t
     localStorage.setItem("old:key", "{not json"); expect(await s.list("Ticket")).toEqual([]);
     localStorage.setItem("old:key", '{"a":1}'); expect(await s.list("Ticket")).toEqual([]);
     localStorage.removeItem("old:key");
+    localStorage.setItem("sf:list:Ticket:saved", '{"a":1}');
+    const { createLocalStorageAdapter } = await import("../src/list/model/storage");
+    expect(createLocalStorageAdapter().saved.list("Ticket")).toEqual([]); // record.5: the core store now lists nothing for a non-array value too
+    localStorage.removeItem("sf:list:Ticket:saved");
     await s.save("Ticket", "Kept", Q);
     expect(JSON.parse(localStorage.getItem("old:key")!)).toEqual([expect.objectContaining({ label: "Kept" })]);
     expect(localStorage.getItem("sf:list:Ticket:saved")).toBeNull();
