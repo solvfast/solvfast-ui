@@ -160,7 +160,7 @@
   --sf-m-card-head-py: 0.375rem;  /* card header block padding (the 28 px Edit + its 44 hit area fit) */
   --sf-m-radius: 1rem;            /* large cards (header card) */
   --sf-m-radius-sm: 0.75rem;      /* section / rail cards */
-  --sf-m-tab-h: 2.25rem;          /* 36: the VISIBLE tab bar (About / History, section tabs) */
+  --sf-m-tab-h: 2.25rem;          /* 36: a tab bar on a fine pointer (record.5: on touch the glass bar is the 44 px row, sf-mobile §4) */
   --sf-m-header-icon: 2.75rem;    /* 44: the record header's avatar / icon tile (68 / 56 on desktop) */
   --sf-m-top-bar-h: 3.5rem;       /* the shell's phone top bar (AppShell sets --sf-app-top from it) */
   --sf-m-bottom-nav-h: 4rem;      /* the shell's phone bottom nav, without the safe-area inset */
