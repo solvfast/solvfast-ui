@@ -130,3 +130,26 @@ describe("FINAL-LIST the list's cache entries under frappeKeys (same key values 
     }
   });
 });
+
+// ---- Local date strings (dedup "Local date / datetime string helpers", list half; handoff from the FORM stream) ------
+
+describe("FINAL-LIST ymd: the list's calendar and filter date strings are lib/datetime toDateValue", () => {
+  const DATES: [Date, string][] = [
+    [new Date(2026, 0, 5), "2026-01-05"], [new Date(2026, 11, 31, 23, 59), "2026-12-31"], [new Date(2024, 1, 29), "2024-02-29"],
+    [new Date(2026, 2, 29, 0, 30), "2026-03-29"], [new Date(1999, 9, 9), "1999-10-09"],
+  ];
+  it("calendarModel.ymd / filters.ymd give the same YYYY-MM-DD (local) for every date; the calendar arithmetic is unchanged", async () => {
+    const cal = await import("../src/list/views/calendarModel");
+    const fil = await import("../src/list/model/filters");
+    const { toDateValue } = await import("../src/lib/datetime");
+    for (const [d, s] of DATES) {
+      expect(cal.ymd(d), s).toBe(s);
+      expect(fil.ymd(d), s).toBe(s);
+      expect(toDateValue(d), s).toBe(s);
+    }
+    expect(cal.addDays("2026-02-27", 3)).toBe("2026-03-02");
+    expect(cal.addMonths("2026-01-31", 1)).toBe("2026-02-01");
+    expect(cal.parseDay("2026-05").getDate()).toBe(1); // parseDay keeps its own default of missing parts (not lib/datetime's)
+    expect(cal.monthGrid("2026-11-10", 1).start).toBe("2026-10-26");
+  });
+});
