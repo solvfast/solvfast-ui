@@ -24,10 +24,7 @@ import type { MentionOption, TimelineItem } from "../../record/types";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../contract";
 import { useDocAction } from "../hooks";
-import { usePermissions } from "../hooks";
-import { failClosedPermissions } from "../hooks/usePermissions";
-import { useCan } from "../hooks/useCan";
-import { permitted } from "../services/permissions";
+import { useCommentRight } from "./useCommentRight";
 import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
 import { useCommunications } from "./useCommunications";
 import { buildTimelineItems, type TimelineContext } from "./timeline";
@@ -95,11 +92,10 @@ export function FrappeTimeline({
   // Run 1 (D-41 / D-54): server words in the session language by default (the provider's translations; was identity)
   const trProvider = useFrappeTranslate(meta.data);
   const translate = React.useCallback((x: string) => (translateProp ? translateProp(x) : trProvider(x, null)), [translateProp, trProvider]);
-  const serverPerms = usePermissions(meta.data, doc, info);
-  // 0.12.0-record.5: the record page's rule — rights count as known only once the session's roles are (fail closed)
-  const rolesKnown = useCan(doc.doctype).known;
-  const perms = React.useMemo(() => (rolesKnown ? serverPerms : failClosedPermissions(serverPerms)), [rolesKnown, serverPerms]);
-  const canComment = canCommentProp ?? permitted(perms, "read");
+  // 0.12.0-record.5: the one comment-permission rule (shared with FrappeComments) — fail closed while roles are unknown
+  const right = useCommentRight(meta.data, doc, info);
+  const perms = right.perms;
+  const canComment = canCommentProp ?? right.canComment;
   const comm = useCommunications(doc.__islocal ? undefined : doc.doctype, doc.name, docinfo);
   const comms = comm.communications;
 
