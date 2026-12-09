@@ -20,7 +20,7 @@
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
-import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
+import { FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
 import { recordRailStorageName, type RecordRailLook, type RecordRailSectionDef } from "../../record/RecordRail";
@@ -48,7 +48,7 @@ import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
 import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
-import { websiteRoute } from "./followSeen";
+import { FrappeWebsiteLink, websiteRoute } from "./followSeen";
 import { useIsPhone } from "../../theme/breakpoints";
 import { useFrappeRecordSections, type FrappeRecordSectionsOptions } from "./recordSections";
 
@@ -429,11 +429,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
         <>
           {imageMenu}
           {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
-          {webRoute ? (
-            <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-              {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
-            </a>
-          ) : null}
+          {webRoute ? <FrappeWebsiteLink route={webRoute} /> : null}
         </>
       ) : undefined,
     };

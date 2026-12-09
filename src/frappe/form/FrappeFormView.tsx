@@ -77,6 +77,7 @@ import { TABLE_TYPES, analyzeFieldtypes } from "./model/fieldtypes";
 import { runEvent, type CustomButton, type FormController, type FormEventsConfig, type LinkQuery } from "./events";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { MissingFieldsDialog } from "./MissingFieldsDialog";
+import { FrappeWebsiteLink, websiteRoute } from "../record/followSeen";
 import { FrappeFormServices, useFormServices } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
@@ -998,12 +999,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const imageField = meta.image_field ? String(meta.image_field) : undefined;
   // "See on Website" (form.js:1149-1158): a saved website generator whose server `__onload` says it is published. Without
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
-  const onload = (doc.__onload ?? {}) as { is_website_generator?: unknown; published?: unknown };
-  const route = typeof doc.route === "string" ? doc.route.replace(/^\/+/, "") : "";
-  const published = onload.is_website_generator
-    ? !!onload.published
-    : !!meta.has_web_view && !!meta.is_published_field && !!Number(doc[String(meta.is_published_field)] ?? 0);
-  const webRoute = !doc.__islocal && route && published ? `/${route}` : null;
+  // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
+  const webRoute = websiteRoute(doc, meta);
   const BUILTIN: Record<string, string> = { notSaved: t("formNotSaved"), draft: t("formDraft"), cancelled: t("formCancelled"), submitted: t("formSubmitted") };
   const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
@@ -1268,11 +1265,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
                 )}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-            {webRoute && !phone && (
-              <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-                {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
-              </a>
-            )}
+            {webRoute && !phone && <FrappeWebsiteLink route={webRoute} touch />}
           </div>
           </>}
           {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}

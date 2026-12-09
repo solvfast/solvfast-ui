@@ -119,5 +119,31 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
         expect(now).toContain("Customer");
       }
   });
+
+  it("R5.dd.33 See on Website: one rule (websiteRoute) and one link for the form's title block and the record header — same markup", async () => {
+    const { ThemeProvider } = await import("../src/theme/ThemeProvider");
+    const { ExternalLink } = await import("lucide-react");
+    const { FrappeWebsiteLink, websiteRoute } = await import("../src/frappe/record/followSeen");
+    // frozen former rule (FrappeFormView.tsx:999-1005)
+    const oldRoute = (doc: Record<string, unknown>, meta: Record<string, unknown>) => {
+      const onload = (doc.__onload ?? {}) as { is_website_generator?: unknown; published?: unknown };
+      const route = typeof doc.route === "string" ? doc.route.replace(/^\/+/, "") : "";
+      const published = onload.is_website_generator ? !!onload.published : !!meta.has_web_view && !!meta.is_published_field && !!Number(doc[String(meta.is_published_field)] ?? 0);
+      return !doc.__islocal && route && published ? `/${route}` : null;
+    };
+    const metas = [{ name: "Blog", fields: [], has_web_view: 1, is_published_field: "published" }, { name: "X", fields: [] }];
+    const docs = [{ route: "/blog/a", published: 1 }, { route: "blog/a", published: 0 }, { route: "", published: 1 }, { route: "b", __onload: { is_website_generator: 1, published: 1 } },
+      { route: "b", __onload: { is_website_generator: 1, published: 0 } }, { route: "c", published: "1", __islocal: 1 }, { published: 1 }];
+    for (const meta of metas) for (const doc of docs) expect(websiteRoute({ doctype: "Blog", name: "B", ...doc } as never, meta as never)).toBe(oldRoute(doc, meta));
+    for (const lang of ["en", "ar"] as const) {
+      const wrap = (n: React.ReactElement) => html(<ThemeProvider defaultLanguage={lang} storageKeys={null}>{n}</ThemeProvider>);
+      const label = lang === "en" ? "See on Website" : "عرض على الموقع";
+      // FrappeFormView.tsx:1271 (data-sf-touch) and FrappeRecordPage.tsx:433 (none)
+      // the only difference: the form's copy wrote `data-web-link` as a boolean prop ("true"); every reader selects
+      // [data-web-link] (no CSS, test or smoke reads the value), so the one link writes "" in both places
+      expect(wrap(<FrappeWebsiteLink route="/blog/a" touch />)).toBe(wrap(<a href="/blog/a" target="_blank" rel="noopener noreferrer" data-web-link data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">{label}<ExternalLink className="size-3" aria-hidden /></a>).replace('data-web-link="true"', 'data-web-link=""'));
+      expect(wrap(<FrappeWebsiteLink route="/blog/a" />)).toBe(wrap(<a href="/blog/a" target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">{label}<ExternalLink className="size-3" aria-hidden /></a>));
+    }
+  });
 });
 

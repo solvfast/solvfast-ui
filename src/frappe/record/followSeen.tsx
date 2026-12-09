@@ -10,7 +10,7 @@
  *  - `websiteRoute(doc, meta)`: "See on Website" (form.js:1149-1158) — FrappeFormView's header already shows it.
  */
 import * as React from "react";
-import { Eye, Rss } from "lucide-react";
+import { ExternalLink, Eye, Rss } from "lucide-react";
 import { Button } from "../../primitives/button";
 import { Skeleton } from "../../primitives/skeleton";
 import { SidebarSection } from "../../record/SidebarSection";
@@ -39,6 +39,20 @@ export function websiteRoute(doc: FrappeDoc | undefined, meta: DocTypeMeta | und
 }
 
 /** `_seen` is a JSON list of users (document.py `add_seen`). */
+/**
+ * Desk's "See on Website" link (form.js:1149-1158) to `route` (from `websiteRoute`): the one implementation for
+ * FrappeFormView's title block and the record page's header (dedup row 33). `touch` keeps a 44 px touch target on
+ * coarse pointers (the form's own title block; the record header keeps its inline size).
+ */
+export function FrappeWebsiteLink({ route, touch }: { route: string; touch?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <a href={route} target="_blank" rel="noopener noreferrer" data-web-link="" {...(touch ? { "data-sf-touch": "" } : {})} className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
+      {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
+
 export function seenUsers(doc: FrappeDoc | undefined): string[] {
   const raw = doc?._seen;
   if (Array.isArray(raw)) return raw.map(String);
