@@ -1013,6 +1013,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
   const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
   const indicator = ind ? { text: indicatorText(ind, t, (x) => s.translate(bundle, x)), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  // 0.12.0 final (dedup "Not saved badge x3"): Not Saved is the one chip (FrappeNotSavedBadge → core NotSavedChip), painted
+  // with Desk's colour as before
+  const stateChip = (className?: string) => !indicator ? null : ind?.builtin === "notSaved"
+    ? <FrappeNotSavedBadge colour={indicator.colour} className={className} data-form-indicator="true" />
+    : <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className={className}>{indicator.text}</Badge>;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {
@@ -1263,15 +1268,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               // R3: on phones the name and the state pill share one line under the title, so the title keeps the row's width
               <div className="flex min-w-0 items-center gap-1.5">
                 {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && (
-                  <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="shrink-0">{indicator.text}</Badge>
-                )}
+                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && stateChip("shrink-0")}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
             {webRoute && !phone && <FrappeWebsiteLink route={webRoute} touch />}
           </div>
           </>}
-          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
+          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && stateChip()}
           {/* Open for editing, nothing changed yet, no indicator shown: keep "Not Saved"'s place (invisible), so the first
               change does not push the toolbar's buttons — on a narrow, wrapping toolbar a press on Save would otherwise
               land where Save was a moment before the change committed, and be lost. The label is CSS-generated

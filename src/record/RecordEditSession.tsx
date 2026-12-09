@@ -14,11 +14,11 @@
  * shell's navigation guard). Strings default to the ThemeProvider's language (`res*`); `labels` override them.
  */
 import { RecordLeaveDialog, useBeforeUnload } from "./LeaveDialog";
+import { NotSavedChip } from "./NotSavedChip";
 import * as React from "react";
 import { Pencil, Save as SaveIcon } from "lucide-react";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
-import { StatusBadge } from "./StatusBadge";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -262,7 +262,8 @@ export function RecordEditSession({ isRTL: isRTLProp, closed = false, children, 
 export function RecordNotSavedPill({ label }: { label?: string }) {
   const s = useRecordEditSession();
   if (!s?.dirty) return null;
-  return <StatusBadge tone="warning" label={label ?? s.labels.notSaved ?? ""} />;
+  // 0.12.0 final: the one "Not saved" chip (NotSavedChip), in the core record header's pill look
+  return <NotSavedChip look="pill" label={label ?? s.labels.notSaved ?? ""} />;
 }
 
 /** The toolbar Save of the page-level model (rendered only when the page opted in). */
