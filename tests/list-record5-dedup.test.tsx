@@ -120,3 +120,37 @@ describe("record.5 dedup — list query keys are frappeKeys (same values as the 
     expect(qc.getQueryCache().findAll({ queryKey: ["sf-frappe", "count", "Flow Doc"] }).length).toBeGreaterThan(0);
   });
 });
+
+describe("record.5 dedup — the Frappe saved-filters store's browser copy and the core local store (characterization)", () => {
+  const Q = { conjunction: "and", conditions: [] } as unknown as import("../src/list/model/filters").FilterQuery;
+  const fmeta = { fields: [], fieldDefs: {} } as never;
+  const down = { getList: async () => { throw Object.assign(new Error("down"), { status: 500 }); }, call: async () => ({}) } as never;
+  it("both keep sf:list:<view>:saved with the same rows, the same duplicate error, and remove by id", async () => {
+    const { createLocalStorageAdapter } = await import("../src/list/model/storage");
+    const { createFrappeSavedFilters } = await import("../src/frappe/list/storage");
+    const core = createLocalStorageAdapter().saved;
+    const a = core.save("Ticket", "Mine", Q) as { id: string; label: string }[];
+    expect(a).toEqual([expect.objectContaining({ id: expect.stringMatching(/^f\d+$/), label: "Mine", query: Q })]);
+    expect(JSON.parse(localStorage.getItem("sf:list:Ticket:saved")!)).toEqual(a);
+    expect(() => core.save("Ticket", "Mine", Q)).toThrow('A filter named "Mine" already exists.');
+    const s = createFrappeSavedFilters(down, { user: "u@x", meta: fmeta, doctype: "Ticket", fallback: "local", localLabel: "(this browser)" });
+    const listed = await s.list("Ticket");
+    expect(listed).toEqual([expect.objectContaining({ id: `legacy:${a[0].id}`, label: "Mine (this browser)", legacy: true })]);
+    await expect(s.save("Ticket", "Mine", Q)).rejects.toThrow('A filter named "Mine" already exists.');
+    const after = await s.save("Ticket", "Global one", Q, { global: true });
+    expect(after.map((f) => f.label)).toEqual(["Mine (this browser)", "Global one (this browser)"]);
+    expect(JSON.parse(localStorage.getItem("sf:list:Ticket:saved")!)[1]).toEqual(expect.objectContaining({ label: "Global one", global: true }));
+    expect((await s.remove("Ticket", `legacy:${a[0].id}`)).map((f) => f.label)).toEqual(["Global one (this browser)"]);
+    expect((core.list("Ticket") as { label: string }[]).map((f) => f.label)).toEqual(["Global one"]);
+  });
+  it("a named legacyLocal key is read and written as given; an unreadable or non-array value lists nothing", async () => {
+    const { createFrappeSavedFilters } = await import("../src/frappe/list/storage");
+    const s = createFrappeSavedFilters(down, { user: "u@x", meta: fmeta, doctype: "Ticket", fallback: "local", legacyLocal: "old:key" });
+    localStorage.setItem("old:key", "{not json"); expect(await s.list("Ticket")).toEqual([]);
+    localStorage.setItem("old:key", '{"a":1}'); expect(await s.list("Ticket")).toEqual([]);
+    localStorage.removeItem("old:key");
+    await s.save("Ticket", "Kept", Q);
+    expect(JSON.parse(localStorage.getItem("old:key")!)).toEqual([expect.objectContaining({ label: "Kept" })]);
+    expect(localStorage.getItem("sf:list:Ticket:saved")).toBeNull();
+  });
+});
