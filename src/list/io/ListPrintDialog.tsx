@@ -149,7 +149,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
         {hasSelected && <label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="selected" data-scope="selected" />{fill("listPrintScopeSelected", { n: scope.selected!.count ?? 0 })}</label>}
         {scope.all && <label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="all" data-scope="all" />{allLabel}</label>}
       </RadioGroup>
-      {loading && <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />{tx("listPrintScopeLoading")}</p>}
+      {loading && <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden />{tx("listPrintScopeLoading")}</p>}
       {capped && <p className="text-xs font-medium text-warning" role="status" data-testid="sf-list-print-capped">
         {srcCount != null && srcCount > cap ? fill("listPrintScopeCappedOf", { cap, total: srcCount }) : fill("listPrintScopeCapped", { cap })}</p>}
     </fieldset>
