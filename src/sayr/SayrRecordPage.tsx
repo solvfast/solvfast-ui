@@ -34,6 +34,10 @@ import { PHASE_VARIANT, railStorageKeyOf, type RecordRailExtraCard } from "./rai
 export interface SayrRecordPageProps extends Omit<FrappeFormProps, "doctype" | "name" | "header" | "toolbarStart" | "tabBar"> {
   doctype: string;
   name: string;
+  /** 0.12.0-record.5 (RP-086): the rail's sections, as on FrappeRecordPage (`useFrappeRecordSections` options) — the ONE
+   *  standard opt-out: `{ sla: false, tasks: false }` leaves a built-in card out, `exclude` / `order` / `include` /
+   *  `replace` / `extra` as there. Applied over the Sayr defaults; `railExtras` and `extraCards` stay (compatibility). */
+  sections?: FrappeRecordSectionsOptions;
   onBack?: () => void;
   backLabel?: string;
   /** The record's type, shown as a chip in the header (e.g. "Bug"). */
@@ -146,7 +150,7 @@ import { useSayrCall, type SlaCountdownOptions } from "./railCards";
 const PHASE_LABEL = { open: "lcPhaseOpen", on_hold: "lcPhaseOnHold", closed: "lcPhaseClosed" } as const;
 
 export function SayrRecordPage({
-  doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab,
+  doctype, name, onBack, backLabel, typeLabel, lifecycleHref, railStorageKey, oneForm, extraCards, pageTabs, pageTab, sections: hostSections,
   onPageTabChange, onDirtyChange, onSaved, viewFirst, headerLine, headerActions, notify, railStyle = "crm", pagePadding, surface: surfaceProp, slaCountdown = true, railExtras: railExtrasProp, railPlaceholders = false,
   className, sectionStyle, pageTabBar: _pageTabBar, pageTabPanel: _pageTabPanel, toolbarContainer: _toolbarContainer, sectionEdit: _sectionEdit,
   activityTab = true, customize = true, customizeButton = false, requireKnownRoles = true, ...form
@@ -204,7 +208,7 @@ export function SayrRecordPage({
   // loads the answer is not known: the toolbar state stays hidden until then (it only appears, never disappears).
   const stateInHeader = form.stateInHeader ?? (page.pending ? true : !!lc);
 
-  const sections: FrappeRecordSectionsOptions = {
+  const sayrSections: FrappeRecordSectionsOptions = {
     sayrPage: page,
     placeholders: railPlaceholders,
     slaCountdown,
@@ -226,6 +230,10 @@ export function SayrRecordPage({
       render: () => <RecordRailCard cardId={c.id} icon={c.icon} title={c.title ?? c.label} action={c.action}>{c.render(doc)}</RecordRailCard>,
     }))],
   };
+  // the host's standard options over the Sayr defaults (its own `extra` after the app cards)
+  const sections: FrappeRecordSectionsOptions = hostSections
+    ? { ...sayrSections, ...hostSections, sayrPage: page, extra: [...(sayrSections.extra ?? []), ...(hostSections.extra ?? [])] }
+    : sayrSections;
 
   return (
     <FrappeRecordFrame

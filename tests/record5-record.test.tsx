@@ -422,3 +422,4 @@ describe("R5.new — a NEW record while the rights are unknown fails closed", ()
     expect(document.querySelector("[data-form-fields] input:not([disabled]):not([readonly])")).toBeTruthy();
   });
 });
+
