@@ -6,6 +6,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.12.0-rc.1 — final consolidation (local release candidate of 0.12.0, not published)
 
+### Fixes found by the Skill evaluation (lead)
+- **⋯ Duplicate with a routing host no longer shows an empty form.** `FrappeForm` dropped the copy the menu opened whenever
+  the route changed — including the route to that copy's own name, which `menu.onOpened` documents. The copy is now kept
+  when the route lands on its name (like a just-saved document). Pre-existing since P35. Test: FV.K6r (fails on the old code).
+- **Every shortcut hint in the record ⋯ menu is bound.** New (Ctrl/⌘+B) and Remind Me (Shift+R) showed hints that did
+  nothing; they now run like the others (topmost menu, not while typing or in a dialog, only when offered and enabled).
+  Test: frappe-form-integration "Shift+R opens Remind Me and Ctrl+B …" (fails on the old code).
+
 ### Fix found by the consumer-compatibility check (lead)
 - **FrappeFormSidebar / FormSidebar keep the comment count without the comments part.** A host passing `sections` with
   "stats" and without "comments" (the 0.11 acceptance apps) lost the count in the adapter (record.5's Desk stats row showed it).

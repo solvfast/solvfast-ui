@@ -11,7 +11,7 @@ No Desk sidebar layout or CSS remains behind either adapter. That means no `data
 `data-sidebar-slot` wrappers and no separate section markup. The leaves' own `data-sidebar-section` headers inside the
 cards are unchanged, because the record page rail draws the same leaves.
 
-Desk ids map to rail cards through `FORM_SIDEBAR_RAIL_IDS`, which is exported:
+Desk ids map to rail cards through `FORM_SIDEBAR_RAIL_IDS` (internal to `src/record/FormSidebar.tsx`, not a public export):
 
 | Desk id | Rail card |
 |---|---|

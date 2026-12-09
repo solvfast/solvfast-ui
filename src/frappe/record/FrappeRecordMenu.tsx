@@ -88,7 +88,7 @@ export interface FrappeRecordMenuProps {
   /** After a reminder was created. */
   onReminderCreated?: (r: { remindAt: string; name?: string }) => void;
   /** Run 1 (C-81…C-84, Desk form.js:166-171, 1286-1295, toolbar.js:412-471): bind the menu's shortcuts — Ctrl/⌘+P Print,
-   *  Ctrl/⌘+E Email, Shift+D Duplicate, Shift+Ctrl/⌘+D Delete (asks first) — while this is the topmost such menu, outside
+   *  Ctrl/⌘+E Email, Shift+D Duplicate, Shift+Ctrl/⌘+D Delete (asks first), Shift+R Remind Me, Ctrl/⌘+B New (0.12.0-rc.1) — while this is the topmost such menu, outside
    *  text fields and dialogs, only for the entries offered and enabled. Default false (a host with its own menu binds its
    *  own keys); `FrappeForm` turns it on unless `hotkeys={false}`. */
   shortcuts?: boolean;
@@ -208,7 +208,8 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
 
   // Run 1 C-81…C-84: the menu's shortcuts (topmost menu only; not while typing or while a dialog is open) —
   // 0.12.0-record.5: bound by RecordMenu itself (one binding, the item's own `confirm` for Delete)
-  const SHORTCUT_IDS: readonly FormMenuId[] = ["print", "email", "duplicate", "delete"];
+  // 0.12.0-rc.1: every hint the menu shows is bound (Desk binds its menu shortcuts) — New Ctrl+B and Remind Me Shift+R too
+  const SHORTCUT_IDS: readonly FormMenuId[] = ["print", "email", "duplicate", "delete", "remind", "new"];
 
 
   return (
