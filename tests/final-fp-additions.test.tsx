@@ -66,3 +66,22 @@ describe("FP doc-only / proof-method rows of the inventory (n/a → checked as w
     expect(src).toMatch(/\b44\b/);
   });
 });
+
+describe("FP.CL-r5-36 no export removed (statement → checked against the published 0.11.0 API record)", () => {
+  const ENTRIES: Record<string, () => Promise<Record<string, unknown>>> = {
+    ".": () => import("../src"), "./frappe": () => import("../src/frappe"), "./frappe/testing": () => import("../src/frappe/testing"),
+    "./toast": () => import("../src/toast"), "./chart": () => import("../src/chart"), "./form": () => import("../src/form"),
+    "./lifecycle-diagram": () => import("../src/lifecycle-diagram"), "./sayr": () => import("../src/sayr"),
+    "./fields/code": () => import("../src/fields/code"), "./fields/map": () => import("../src/fields/map"),
+  };
+  it("FP.CL-r5-36 every runtime export (kind value) of every 0.11.0 entry (api/0.11.0.json) is still exported by that entry", async () => {
+    const api = JSON.parse(read("api/0.11.0.json")) as Record<string, Record<string, { kind: string }>>;
+    expect(Object.keys(api).sort()).toEqual(Object.keys(ENTRIES).sort());
+    const missing: string[] = [];
+    for (const [entry, names] of Object.entries(api)) {
+      const mod = await ENTRIES[entry]();
+      for (const [name, info] of Object.entries(names)) if (info.kind === "value" && !(name in mod)) missing.push(`${entry}:${name}`);
+    }
+    expect(missing).toEqual([]);
+  }, 60_000);
+});
