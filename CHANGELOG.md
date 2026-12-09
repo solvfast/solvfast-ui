@@ -4,6 +4,32 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.5
+
+### Visual (styles, shell)
+
+- **Tab bars keep the desktop glass on tablet and phone.** Root cause: `sf-mobile.css` §4 (record.3) replaced every
+  TabsList's glass on a coarse pointer with a painted muted bar (no backdrop blur, no bevel, no lift shadow, square), and
+  §12 (record.4) put a solid card pill under the active phone tab and an edge-fade mask over the whole bar (fading the
+  glass's own ends, bevel and shadow). Now one appearance at every size — the canonical TabsList glass (tint, blur,
+  bevel, lift, round ends; active tab = primary text, no fill), light / dark, LTR / RTL; responsive rules change only
+  size, spacing and scrolling. On a coarse pointer the glass bar is the 44 px touch row (36 px triggers + a square hit
+  area over the bar's padding); a fine pointer keeps 36 px. Desktop computed styles unchanged. The phone edge fade is
+  gone (the cut-off next tab shows there is more). Record tabs no longer truncate on tablets (< 1024 px: the scroller
+  rule; the compact type stays phone-only).
+- **AppShell title for a page outside the menu (§7.7).** Root cause: the title was the deepest *visible* menu match and a
+  home / base item (`/`, `/crm`) matches every path under it, so a page the user's menu does not list (a billing user on
+  /requests) was titled "Home" (the first item), else the brand. Now a mere "under the base" match does not count, and
+  the new additive `routes?: NavItem[]` (the app's other known pages, drawn nowhere) names such a page; hidden /
+  unpermitted routes still name nothing. Menu pages, records under a list, PageHeader / crumb / `title` unchanged.
+- **Page padding: one owner (§7.6).** Gutter tokens `--sf-page-px` / `--sf-page-py` (12 px on phones, 24 px from 768 px,
+  the RecordPage frame's values) and AppShell `pagePadding` (additive, default `false`): the shell pads every page once —
+  a list, or a loading / error / 403 / empty state rendered as the page — and a RecordPage inside drops its own. Without
+  it nothing changes (each page pads itself). The Permissions app demo uses it.
+- Tests: Chromium computed-style / geometry tests over the real components and the package CSS as a consumer builds it
+  (`tests/helpers/browser-css.ts`; skipped without the pinned Chromium): `visual-r5-tabs`, `visual-r5-page-padding`,
+  `visual-r5-record4-guards` (record.4 light-mode shadows and breadcrumbs kept); `shell-title-r5` (jsdom).
+
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)
