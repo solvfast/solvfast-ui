@@ -372,6 +372,14 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const rail = sections.length ? {
     sections, footer, before, storageKey: railStorageKey ?? recordRailStorageName(doctype), customize,
     customizeButton: customizeButton || !menuIsOptions, customizeLabels, ariaLabel: t("rpVisibleSections"), look: railLook,
+  } : !creating && !doc && !loaded.error ? {
+    // 0.12.0-record.5 (sidebar parity): while getdoc is read the rail is a busy skeleton (no empty column, no jump)
+    sections: [{ id: "loading", label: "", pinned: true, render: () => (
+      <div aria-busy="true" data-rail-loading="" className="space-y-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="space-y-1.5 rounded-xl border border-border p-4"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-full" /></div>)}
+      </div>
+    ) }],
+    customize: false, ariaLabel: t("rpVisibleSections"), look: railLook,
   } : undefined;
   const customizeItem = { id: "customize-sections", label: t("rpCustomize"), group: "page", icon: <Settings2 className="size-4" aria-hidden />, onSelect: () => setCustomizeOpen(true) };
   const menuOpts = (form.menu === undefined || form.menu === true ? {} : form.menu) as FrappeFormMenuOptions;

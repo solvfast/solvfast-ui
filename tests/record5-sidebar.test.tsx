@@ -130,6 +130,14 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     await waitFor(() => expect(within(att2).getByRole("button", { name: "Attach a file" })).toBeTruthy());
   });
 
+  it("R5.side.loading the record page's rail is a busy skeleton while getdoc is read, then the sections", async () => {
+    mount(<FrappeRecordPage doctype="Support Case" name="SC-1" onBack={() => {}} />);
+    const sk = await el("[data-rail-loading]");
+    expect(sk.getAttribute("aria-busy")).toBe("true");
+    await el("[data-rail-card='attachments']");
+    expect(document.querySelector("[data-rail-loading]")).toBeNull();
+  });
+
   it("R5.side.tasks Tasks on the Frappe record page: Add a ToDo for this record, Done, Reopen — each sent and shown", async () => {
     const t = mount(<FrappeRecordPage doctype="Support Case" name="SC-1" onBack={() => {}} />);
     const tasks = await el("[data-rail-card='tasks'] [data-record-tasks]");
