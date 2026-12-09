@@ -16,6 +16,8 @@ import { createFixtureTransport } from "../src/frappe/testing";
 import { buildSimulatedPdf, pdfText } from "../src/frappe/testing/simPdf";
 import type { FixtureBackend } from "../src/frappe/contract";
 
+// whole-list UI flows (several renders of a 3–4 row list per step): a budget for a loaded machine, as other list suites use
+vi.setConfig({ testTimeout: 30000 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); delete (globalThis.URL as unknown as { createObjectURL?: unknown }).createObjectURL; });
 
 const en = (k: keyof typeof defaultMessages.en) => defaultMessages.en[k];
@@ -364,5 +366,98 @@ describe("record.5 — known rights, select but not read: the list shows Desk's 
     await waitFor(() => expect(u.store.calls.some((c) => c.method === "frappe.desk.reportview.get")).toBe(true));
     await new Promise((res) => setTimeout(res, 50));
     expect(screen.queryByTestId("sf-list-not-permitted")).toBeNull();
+  });
+});
+
+// ---- §7.5 status Links ---------------------------------------------------------------------------------------------
+describe("record.5 §7.5 — semantic colours for status fields of Link type", () => {
+  it("the one rule: Select / status text (record.4) kept; a status Link or a Link to a '… Status' DocType qualifies; any other Link never; false turns it off; a map adds fields", async () => {
+    const { semanticPill } = await import("../src/frappe/list/cells");
+    expect(semanticPill("kind", { fieldtype: "Select" })).toBe(true);
+    expect(semanticPill("status", { fieldtype: "Data" })).toBe(true);
+    expect(semanticPill("note", { fieldtype: "Data" })).toBe(false);
+    expect(semanticPill("status", { fieldtype: "Link", options: "Lead State" })).toBe(true);
+    expect(semanticPill("lead_status", { fieldtype: "Link", options: "Lead Status" })).toBe(true);
+    expect(semanticPill("customer", { fieldtype: "Link", options: "Customer" })).toBe(false);
+    expect(semanticPill("owner_user", { fieldtype: "Link", options: "User" })).toBe(false);
+    expect(semanticPill("status", { fieldtype: "Link", options: "User" })).toBe(false);
+    expect(semanticPill("lead_status", { fieldtype: "Link", options: "Lead Status" }, false)).toBe(false);
+    expect(semanticPill("customer", { fieldtype: "Link", options: "Customer" }, { customer: { Acme: "blue" } })).toBe(true);
+  });
+
+  const meta = () => ({
+    Lead: [{
+      name: "Lead", autoname: "hash",
+      fields: [
+        { fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 },
+        { fieldname: "lead_status", fieldtype: "Link", label: "Lead Status", options: "Lead Status", in_list_view: 1 },
+        { fieldname: "customer", fieldtype: "Link", label: "Customer", options: "Customer", in_list_view: 1 },
+        { fieldname: "stage", fieldtype: "Link", label: "Stage", options: "Sales Stage", in_list_view: 1 },
+      ],
+      permissions: [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, report: 1 }],
+    }],
+    "Lead Status": [{ name: "Lead Status", autoname: "field:status_name", title_field: "label", show_title_field_in_link: 1, fields: [{ fieldname: "status_name", fieldtype: "Data", label: "Name" }, { fieldname: "label", fieldtype: "Data", label: "Label" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+    Customer: [{ name: "Customer", autoname: "field:customer_name", fields: [{ fieldname: "customer_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+    "Sales Stage": [{ name: "Sales Stage", autoname: "field:stage_name", fields: [{ fieldname: "stage_name", fieldtype: "Data", label: "Name" }], permissions: [{ role: "System Manager", permlevel: 0, read: 1 }] }],
+  } as unknown as FixtureBackend["meta"]);
+  const docs = () => ({
+    Lead: [
+      { doctype: "Lead", name: "L-1", title: "First", lead_status: "Open", customer: "Open", stage: "Won", modified: "2026-11-02 10:00:00.000000" },
+      { doctype: "Lead", name: "L-2", title: "Second", lead_status: "Completed", customer: "Acme", stage: "Lost", modified: "2026-11-01 10:00:00.000000" },
+    ],
+    "Lead Status": [{ doctype: "Lead Status", name: "Open", status_name: "Open", label: "Open lead" }, { doctype: "Lead Status", name: "Completed", status_name: "Completed", label: "Done deal" }],
+    Customer: [{ doctype: "Customer", name: "Open", customer_name: "Open" }, { doctype: "Customer", name: "Acme", customer_name: "Acme" }],
+    "Sales Stage": [{ doctype: "Sales Stage", name: "Won", stage_name: "Won" }, { doctype: "Sales Stage", name: "Lost", stage_name: "Lost" }],
+  } as unknown as FixtureBackend["docs"]);
+  const pillIn = (title: string, text: string) => [...rowOf(title).querySelectorAll("[data-select-colour]")].find((e) => e.textContent === text);
+
+  it("FrappeListView: the status Link is a coloured pill (stored value decides, backend title is the label); a Customer named 'Open' stays plain; the app's map colours its own field", async () => {
+    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const client = createFrappeClient({ transport: t });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+      <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }} linkTitleDoctypes={["Lead Status"]}>
+        <FrappeListView doctype="Lead" storage={null} like={false} columnLimit={false} selectColours={{ stage: { Won: "green", Lost: "red" } }} />
+      </FrappeProvider></QueryClientProvider></ThemeProvider>);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    // Lead Status: guess_colour on the STORED value (Open → red, Completed → green); label = the linked record's title
+    await waitFor(() => expect(pillIn("First", "Open lead")?.getAttribute("data-select-colour")).toBe("red"));
+    expect(pillIn("First", "Open lead")!.getAttribute("title")).toBe("Open");
+    expect(pillIn("Second", "Done deal")?.getAttribute("data-select-colour")).toBe("green");
+    // the app's mapping
+    expect(pillIn("First", "Won")?.getAttribute("data-select-colour")).toBe("green");
+    expect(pillIn("Second", "Lost")?.getAttribute("data-select-colour")).toBe("red");
+    // an unrelated Link is never coloured, even with a value guess_colour would paint
+    const cells = [...rowOf("First").querySelectorAll("td")].filter((td) => td.textContent === "Open");
+    expect(cells.length).toBeGreaterThan(0);
+    for (const td of cells) expect(td.querySelector("[data-select-colour]")).toBeNull();
+  });
+
+  it("selectColours={false}: no Link pill at all (record.3's plain cells)", async () => {
+    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const client = createFrappeClient({ transport: t });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+      <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }}>
+        <FrappeListView doctype="Lead" storage={null} like={false} columnLimit={false} selectColours={false} />
+      </FrappeProvider></QueryClientProvider></ThemeProvider>);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(document.querySelectorAll("[data-select-colour]")).toHaveLength(0);
+  });
+
+  it("FrappeReportView (read-only cells; editable cells keep their editor as before) uses the same rule: the status Link is coloured, the Customer Link is not, the map reaches it", async () => {
+    const { FrappeReportView } = await import("../src/frappe/views/FrappeReportView");
+    const t = createFixtureTransport({ meta: meta(), docs: docs() });
+    const client = createFrappeClient({ transport: t });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+      <FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }}>
+        <FrappeReportView doctype="Lead" inlineEdit={false} selectColours={{ stage: { Won: "green" } }} />
+      </FrappeProvider></QueryClientProvider></ThemeProvider>);
+    await waitFor(() => expect(document.querySelectorAll("[data-select-colour]").length).toBeGreaterThan(0));
+    const painted = [...document.querySelectorAll("[data-select-colour]")].map((e) => `${e.textContent}:${e.getAttribute("data-select-colour")}`);
+    expect(painted).toEqual(expect.arrayContaining(["Open:red", "Completed:green", "Won:green", "Lost:gray"]));
+    expect(painted.filter((p) => p.startsWith("Acme"))).toEqual([]);
+    expect(painted.filter((p) => p === "Open:red")).toHaveLength(1); // the Lead Status one, not the Customer "Open"
   });
 });

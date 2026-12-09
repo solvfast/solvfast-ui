@@ -18,7 +18,7 @@ import { FrappeError, type DocMeta, type FrappeClient } from "./client";
 import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
-import { ListCount, parseTags, RowActivity, rowMetaColumns, SelectCell } from "./list/cells";
+import { coloursFor, ListCount, parseTags, RowActivity, rowMetaColumns, SelectCell, semanticPill, type SelectColoursOption } from "./list/cells";
 import { StatusBadge } from "../record/StatusBadge";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
 import { Clock, RefreshCw } from "lucide-react";
@@ -215,9 +215,12 @@ export interface FrappeListOptions<T> {
   /**
    * 0.12.0-record.4: Select values (and a `status` / `priority` field) are drawn as Desk's coloured pill —
    * `frappe.utils.guess_colour` (list_view.js:866-872), a DocType State row for `status` — filterable on click. Default
-   * true; `false` restores the neutral badge of record.3.
+   * true; `false` restores the neutral badge of record.3. record.5 (§7.5): a STATUS Link (a Link named `status` /
+   * `priority`, or a Link to a "… Status" DocType) gets the same pill, with the linked record's title as its label when
+   * the list shows titles; no other Link is coloured. A map `{ fieldname: { value: colour } }` adds the app's own colours
+   * (any field it names; Desk's colour names: red, orange, green, blue, …).
    */
-  selectColours?: boolean;
+  selectColours?: SelectColoursOption;
   /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`:
    *  off. List View Settings "Disable Auto Refresh" turns it off too (Desk list_view.js:1479). */
   realtime?: RealtimePort | false;
@@ -365,7 +368,6 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     const all = [...withStatusRole, ...(extra.trailing as unknown as ColumnDef<T>[])];
     // cell display = Desk's formatter (docs 12 §9): numbers, currency, dates by the site's formats
     const FORMATTED = new Set(["Int", "Float", "Percent", "Currency", "Date", "Datetime", "Time"]);
-    const TEXTLIKE = new Set(["Data", "Select", "Small Text"]);
     const formatted = all.map((c) => {
       const df = meta?.fieldDefs[fieldOf(c)];
       const f = fieldOf(c);
@@ -376,6 +378,18 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
           if (id === null || id === undefined || id === "") return <span className="text-muted-foreground">—</span>;
           const key = String(id);
           return <span title={key}>{userInfo[key]?.fullname || userNames[key] || formatCtx.linkTitles?.[`User::${key}`] || key}</span>;
+        } };
+      }
+      // record.5 (§7.5): a STATUS Link (or one the app mapped) is the semantic pill, as Select; the label stays the backend's
+      // (the linked record's title when the list shows titles, else the stored name), the colour comes from the stored value
+      if (!c.render && !c.status && df?.fieldtype === "Link" && semanticPill(f, df, o.selectColours)) {
+        const tkey = linkTitleField[f] ? `${f}_${linkTitleField[f]}` : undefined;
+        const target = String(df.options);
+        const colours = coloursFor(o.selectColours, f);
+        return { ...c, render: (row: T) => {
+          const v = (row as Row)[f];
+          const title = tkey ? linkTitles[`${target}::${String(v)}`] ?? (row as Row)[tkey] : undefined;
+          return <SelectCell value={v} label={v == null || v === "" ? undefined : title ? String(title) : String(v)} title={v == null ? undefined : String(v)} fieldname={f} states={meta?.states} colours={colours} />;
         } };
       }
       // DS-C1: a Link to a `show_title_field_in_link` DocType shows the linked record's title (Desk list_view.js:814-817)
@@ -398,9 +412,10 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
         const st = c.status;
         return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <StatusBadge label={m.translate(String(v), meta?.doctype)} color={st.color?.(v, row)} tone={st.tone?.(v, row)} variant={st.variant} />; } };
       }
-      if (!c.render && !c.status && (df?.fieldtype === "Select" || (o.selectColours !== false && (f === "status" || f === "priority") && df && TEXTLIKE.has(df.fieldtype)))) {
+      if (!c.render && !c.status && (df?.fieldtype === "Select" || (o.selectColours !== false && df?.fieldtype !== "Link" && semanticPill(f, df, o.selectColours)))) {
         if (o.selectColours === false) return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
-        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta?.doctype)} fieldname={f} states={meta?.states} />; } };
+        const colours = coloursFor(o.selectColours, f);
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta?.doctype)} fieldname={f} states={meta?.states} colours={colours} />; } };
       }
       if (c.render || !df || !FORMATTED.has(df.fieldtype)) return c;
       return { ...c, render: (row: T) => { const v = (row as Row)[fieldOf(c)]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <span dir="ltr" className="whitespace-nowrap tabular-nums">{formatValue(v, df, row as never, formatCtx)}</span>; } };

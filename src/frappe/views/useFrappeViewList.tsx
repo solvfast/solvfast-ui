@@ -30,7 +30,7 @@ import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet } from "../list/repor
 import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
 import type { RealtimePort } from "../contract";
 import { useListRealtime } from "../list/realtime";
-import { SelectCell } from "../list/cells";
+import { coloursFor, SelectCell, semanticPill, type SelectColoursOption } from "../list/cells";
 
 type Row = Record<string, unknown>;
 
@@ -64,7 +64,7 @@ export interface FrappeViewListOptions {
   realtime?: RealtimePort | false;
   /** 0.12.0-record.4: Select columns (and `status` / `priority`) in Desk's coloured pill (`SelectCell`), as the List view.
    *  Default true; `false` = the neutral badge of record.3. */
-  selectColours?: boolean;
+  selectColours?: SelectColoursOption;
 }
 
 const strip = (k: string) => k.replace(/^['"`](.*)['"`]$/, "$1");
@@ -114,9 +114,12 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
       const key = c.field ?? c.key;
       const child = key.includes(":");
       const fieldname = child ? key.slice(key.indexOf(":") + 1) : key;
-      const colour = c.fieldtype === "Select" || ((fieldname === "status" || fieldname === "priority") && (c.fieldtype === "Data" || c.fieldtype === "Small Text"));
+      // record.5: the one rule (cells.tsx semanticPill); a Link pill keeps the stored name as its label (no translation)
+      const colour = semanticPill(fieldname, (child ? undefined : meta.fieldDefs[fieldname]) ?? { fieldtype: c.fieldtype }, o.selectColours);
       if (c.render || c.status || !colour) return c;
-      return { ...c, render: (row: Row) => { const v = row[key]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta.doctype)} fieldname={child ? undefined : fieldname} states={child ? undefined : meta.states} />; } };
+      const link = c.fieldtype === "Link";
+      const colours = child ? undefined : coloursFor(o.selectColours, fieldname);
+      return { ...c, render: (row: Row) => { const v = row[key]; return <SelectCell value={v} label={v == null || v === "" ? undefined : link ? String(v) : m.translate(String(v), meta.doctype)} fieldname={child ? undefined : fieldname} states={child ? undefined : meta.states} colours={colours} />; } };
     });
   }, [meta, childCols, o.selectColours, m.translate]);
 

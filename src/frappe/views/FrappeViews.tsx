@@ -23,6 +23,7 @@ import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
 import type { FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { useFrappeMeta } from "../useFrappeList";
+import type { SelectColoursOption } from "../list/cells";
 import { usePermissions } from "../hooks/usePermissions";
 import { FrappeListNotPermitted, isSelectOnly } from "../list/notPermitted";
 import { availableViews, type CalendarFieldMap } from "./availableViews";
@@ -65,7 +66,7 @@ export interface FrappeViewsProps {
   bulk?: FrappeBulkOptions | false;
   /** 0.12.0-record.4: Select / `status` / `priority` values in Desk's coloured pill in the List, Report and Kanban views
    *  (default true); `false` restores the neutral badge everywhere. `list` / `report` / `kanban` props override. */
-  selectColours?: boolean;
+  selectColours?: SelectColoursOption;
   /** Extra props per view. */
   list?: Partial<FrappeListViewProps<Row>>;
   report?: Partial<FrappeReportViewProps>;
@@ -129,7 +130,7 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
     ? { query: fromUrl.query.conditions.length ? fromUrl.query : undefined, search: fromUrl.search || undefined, sort: fromUrl.sort ?? undefined, page: fromUrl.page || undefined }
     : { query: carried.current?.query, search: carried.current?.search || undefined, sort: carried.current?.sort, page: undefined };
   const shared = { initialQuery: start.query, initialSearch: start.search, onQueryStateChange: remember };
-  const colours = selectColours === false ? { selectColours: false } : {};
+  const colours = selectColours === undefined ? {} : { selectColours };
   const sort = start.sort;
   // with urlState a view (re)starts once the meta is known (to read the URL's filters) and after Back / Forward
   const vkey = urlState ? `${metaQ.meta ? "m" : "-"}${urlApi.generation}` : "";
