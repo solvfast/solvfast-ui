@@ -273,6 +273,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const slot = (id: FrappeRecordSectionId) => {
     const node = args.slotBodies?.[id];
     if (node === undefined) return bodies[id]?.("rail");
+    if (node === false) return null; // 0.12.0-rc.1: a card with no body (FrappeFormSidebar's count-only Comments card)
     return id === "notes" ? <div className="max-h-96 overflow-y-auto pe-1" data-rail-comments="" tabIndex={-1}>{node}</div> : node;
   };
   // the built-in cards: icon and title from the one table (RECORD_RAIL_CARDS), the host's `icons` / `labels` first

@@ -120,7 +120,8 @@ function withAsideSheetScope(root) {
 // ---- the record glass alias --------------------------------------------------------------------------------------
 // 0.12.0 final: ONE record glass. `sf-sayr-record-glass` (the 0.10 Sayr panes, consumed by apps that put it on their own
 // record page root) is an ALIAS of the record page's glass: every `.sf-record-page …` rule of sf-record-page.css also
-// matches under `.sf-sayr-record-glass`, with the same declarations (sf-sayr-record-page.css, its own pane rules, is gone).
+// matches under `.sf-sayr-record-glass`, with the same declarations; sf-sayr-record-page.css (its own 0.10 pane rules) is
+// still appended after it for consumer compatibility (see the assemble step).
 function withSayrGlassAlias(root) {
   root.walkRules((rule) => {
     if (rule.parent?.type === "atrule" && /keyframes$/.test(rule.parent.name)) return;

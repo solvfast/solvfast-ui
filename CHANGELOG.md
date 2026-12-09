@@ -6,6 +6,12 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.12.0-rc.1 — final consolidation (local release candidate of 0.12.0, not published)
 
+### Fix found by the consumer-compatibility check (lead)
+- **FrappeFormSidebar / FormSidebar keep the comment count without the comments part.** A host passing `sections` with
+  "stats" and without "comments" (the 0.11 acceptance apps) lost the count in the adapter (record.5's Desk stats row showed it).
+  The Comments card now stays at the stats position with only its count (no composer, no list). `formSidebarRailPlan` gains
+  `countOnly`; the rail's `slotBodies` accept `false` (card without a body). Tests: `tests/final-sidebar-count.test.tsx`.
+
 ### Fix found by the Appliance acceptance (lead)
 - **Bulk Submit / Cancel outcome is now visible.** The list's outcome line ("2 succeeded, 0 failed", the server's refused names,
   "queued") is drawn under the rows (`role="status"`), off-screen on a long list (measured: y=1091 on a 900 px viewport), so the
@@ -49,7 +55,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **Visual:** there is now one rail look, crm (Appliance).
   - `railStyle="sayr"` (on `SayrRecordPage` and `SayrNewRecordPage`), `RecordRail look`, `RecordPage rail.look` and `FrappeRecordPage railLook` are still accepted but `@deprecated` and ignored.
   - `sf-sayr-record-glass` gets the record-page glass twins in `styles/glass.css`, and its 0.10 pane rules (`styles/src/sf-sayr-record-page.css`) are KEPT unchanged for consumer compatibility (sear_product puts the class on its own record page; SayrRecordPage legacy `surface="glass"`): those pages look exactly as in record.5.
-  - For apps that set that class, the header loses the Sayr brand gradient, card borders are visible, and the light-mode blur is back.
+  - Apps that set that class keep the 0.10 Sayr pane look (header gradient, borderless panes, light-mode solid cards): the pane rules are kept (lead, consumer compatibility).
 - **Visual:** `FrappeComments` lists through `FrappeTimeline` with the new additive `kinds={["comment"]}`. A load error is now the canonical `FrappeErrorState` (safe sentence + Retry).
 - **Visual:** delivery-status pills in the timeline use `StatusBadge`'s tone map (the D-64 contrast of 4.5:1 or more; tint 10% → 15%) and keep their compact size. The brand pill keeps its tint.
 - **Visual:** the heading row of a standalone `FrappeSidebarShare` is the canonical `SidebarSection` (h3 + labelled section, text-xs). The rail card is unchanged.

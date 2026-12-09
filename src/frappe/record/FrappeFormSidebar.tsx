@@ -97,6 +97,8 @@ export function FrappeFormSidebar({
   if (share != null) slotBodies.shared = share;
   if (likes != null) slotBodies.likes = likes;
   if (comments != null) slotBodies.notes = comments;
+  // 0.12.0-rc.1: "stats" without "comments" — the Comments card shows only its count (header), no composer / list
+  else if (plan.countOnly) slotBodies.notes = false;
   // the record rail's sections (no Sayr / Tasks / Workflow card: no extra request)
   const rail = useFrappeRecordSections({
     doctype, name: doc?.name ?? name, doc: info ? doc : undefined, bundle, docinfo: givenInfo, permissions: perms, readOnly,

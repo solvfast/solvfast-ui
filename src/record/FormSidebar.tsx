@@ -37,11 +37,18 @@ export const FORM_SIDEBAR_RAIL_IDS: Readonly<Record<FormSidebarSectionId, Record
 
 /** @internal 0.12.0 final: what `sections` (Desk ids) asks of the rail — its card ids in the host's order (undefined: the
  *  rail's own order), whether the footer (`meta`) and the comment count (`stats`) are drawn. */
-export function formSidebarRailPlan(sections?: readonly FormSidebarSectionId[]): { ids?: string[]; footer: boolean; count: boolean } {
-  if (!sections) return { footer: true, count: true };
+export function formSidebarRailPlan(sections?: readonly FormSidebarSectionId[]): { ids?: string[]; footer: boolean; count: boolean; countOnly: boolean } {
+  if (!sections) return { footer: true, count: true, countOnly: false };
   const ids: string[] = [];
-  for (const s of sections) { const id = FORM_SIDEBAR_RAIL_IDS[s]; if (id && !ids.includes(id)) ids.push(id); }
-  return { ids, footer: sections.includes("meta"), count: sections.includes("stats") };
+  // 0.12.0-rc.1 (compat finding): Desk's stats row carries the comment count even when the comments part is left out
+  // (`sections` with "stats" and without "comments") — the count then keeps the Comments card, header only, where stats is
+  const countOnly = sections.includes("stats") && !sections.includes("comments");
+  for (const s of sections) {
+    const id = FORM_SIDEBAR_RAIL_IDS[s];
+    if (id && !ids.includes(id)) ids.push(id);
+    if (s === "stats" && countOnly && !ids.includes("notes")) ids.push("notes");
+  }
+  return { ids, footer: sections.includes("meta"), count: sections.includes("stats"), countOnly };
 }
 
 export interface FormSidebarUserAction { label: string; onClick: () => void }

@@ -81,4 +81,5 @@ The footer's names come from the docinfo the sidebar holds (`user_info` full nam
   `sf-sayr-record-glass` with `surface="glass"`.
 - `FrappeRecordSectionBodies` variant `"sidebar"`: kept in the type, and gives the same body as `"rail"`.
 - The `sf-sayr-record-glass` class: kept, as an alias of the record page's glass (every `.sf-record-page` rule has a
-  `.sf-sayr-record-glass` twin in glass.css).
+  `.sf-sayr-record-glass` twin in glass.css) AND with its 0.10 Sayr pane rules (styles/src/sf-sayr-record-page.css) kept
+  unchanged for consumer compatibility (lead decision: sear_product StudioRecordPage sets the class on its own root).
