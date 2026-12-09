@@ -1,0 +1,6 @@
+# 3 consecutive Showcase runs after 875cfcc (vitest over every showcase-importing test file; e2e/deeplinks.mjs on docs/final/showcase-map.tsv; e2e/showcase-smoke.mjs), served by vite preview on 5236
+run 1: vitest=0 deeplinks=0 smoke=0   Tests 353 passed (353) | 199/199 resolved → run1-deeplinks.json  page 87/87 · redirect 24/24 · inner 48/48 · alias 9/9 · perm 8/8 · demo 13/13 · viewport 10/10 | PASS
+run 2: vitest=0 deeplinks=0 smoke=0   Tests 353 passed (353) | 199/199 resolved → run2-deeplinks.json  page 87/87 · redirect 24/24 · inner 48/48 · alias 9/9 · perm 8/8 · demo 13/13 · viewport 10/10 | PASS
+run 3: vitest=0 deeplinks=0 smoke=0   Tests 353 passed (353) | 199/199 resolved → run3-deeplinks.json  page 87/87 · redirect 24/24 · inner 48/48 · alias 9/9 · perm 8/8 · demo 13/13 · viewport 10/10 | PASS
+ALLDONE
+# before the pin fix (same harness): run 1 PASS; runs 2 and 3 smoke FAIL — dark-ar ref-permissions mixed records bulk Delete: locator.click Timeout 30000ms
