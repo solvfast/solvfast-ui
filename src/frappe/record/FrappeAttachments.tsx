@@ -24,7 +24,7 @@ import { useRecordDocInfo } from "./data";
 import { usePermissions } from "../hooks/usePermissions";
 import { permitted } from "../services/permissions";
 import { attachmentLimitReached, attachmentsToRemove, attachmentsToShow, attachmentUrl, canDeleteAttachment } from "./attachments";
-import { searchFiles, useFormSidebarActions } from "./useFormSidebarActions";
+import { librarySearch, useFormSidebarActions } from "./useFormSidebarActions";
 
 export interface FrappeAttachmentsProps {
   doctype: string;
@@ -99,7 +99,7 @@ export function FrappeAttachments({ doctype, name, readOnly, doc: givenDoc, bund
           allowOptimize
           onUpload={(file, isPrivate, opts) => actions.upload.mutateAsync({ ...ref, file, filename: file.name, isPrivate, optimize: opts?.optimize })}
           {...(library ? {
-            searchLibrary: async (text: string) => (await searchFiles(api, text)).map((f) => ({ id: f.name, fileName: f.file_name || f.file_url, fileUrl: f.file_url })),
+            searchLibrary: librarySearch(api),
             onAttachExisting: (f: { id: string }) => actions.attachExisting.mutateAsync({ ...ref, libraryFileName: f.id }),
           } : {})}
           {...(webLink ? { onAttachLink: (url: string) => actions.attachLink.mutateAsync({ ...ref, fileUrl: url }) } : {})}

@@ -7,6 +7,7 @@
  * Times are the BROWSER's local time (Desk uses `frappe.datetime.now_datetime()` — the user's / system time zone;
  * UNVERIFIED when they differ).
  */
+import { toDateTimeValue, toFrappeDatetime } from "../lib/datetime";
 import * as React from "react";
 import { Button } from "../primitives/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../primitives/dialog";
@@ -20,16 +21,13 @@ import { errorText, fmt } from "./format";
 export type RemindIn = "30_minutes" | "1_hour" | "4_hours" | "1_day" | "custom";
 const PERIOD_MS: Record<Exclude<RemindIn, "custom">, number> = { "30_minutes": 30 * 60_000, "1_hour": 3_600_000, "4_hours": 4 * 3_600_000, "1_day": 86_400_000 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-/** "YYYY-MM-DD HH:mm:ss" in local time (Frappe's datetime string). */
-export function toFrappeDatetime(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
+/** "YYYY-MM-DD HH:mm:ss" in local time (Frappe's datetime string) — lib/datetime's, re-exported (dedup row 49). */
+export { toFrappeDatetime };
 /** Desk `_convert_period_to_absolute_time` (reminders.js): now + the chosen period. */
 export function remindAtFor(period: Exclude<RemindIn, "custom">, now: Date): Date {
   return new Date(now.getTime() + PERIOD_MS[period]);
 }
-const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toLocalInput = toDateTimeValue;
 
 export interface ReminderDialogProps {
   open: boolean;

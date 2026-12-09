@@ -1,4 +1,5 @@
 import * as React from "react";
+import { safeErrorText } from "../feedback/FrappeErrorState";
 import { permitted } from "../services/permissions";
 import { UserPlus } from "lucide-react";
 import { AssigneeGroup, type AssigneeGroupProps } from "../../record/AssigneeGroup";
@@ -107,7 +108,7 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
       <SidebarSection id="assign" label={rest.heading ?? t("sbAssignedTo")} icon={UserPlus} busy={q.isLoading} className={rest.className}
         action={canAssign ? { label: t("sbAssignAdd"), onClick: () => setDialog(true) } : undefined}>
         {q.isLoading ? <Skeleton className="h-7 w-24" /> : q.error && !info ? (
-          <p role="alert" className="text-xs text-destructive">{q.error.message || t("sbLoadFailed")}</p>
+          <p role="alert" className="text-xs text-destructive">{safeErrorText(q.error, t("sbLoadFailed"))}</p>
         ) : (
           <AssigneeGroup assignees={assignees} searchUsers={search} variant="list" hideHeading heading={rest.heading ?? t("sbAssignedTo")} labels={rest.labels}
             onRemove={readOnly ? undefined : async (a) => { await actions.unassign.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); }}
@@ -125,7 +126,7 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
   }
   if (q.isLoading) return <Skeleton className="h-7 w-24" />;
   // Run 1 D-01: a failed get_docinfo is shown, not read as "nobody assigned"
-  if (q.error && !info) return <p role="alert" className={rest.className ? `text-xs text-destructive ${rest.className}` : "text-xs text-destructive"}>{q.error.message || t("sbLoadFailed")}</p>;
+  if (q.error && !info) return <p role="alert" className={rest.className ? `text-xs text-destructive ${rest.className}` : "text-xs text-destructive"}>{safeErrorText(q.error, t("sbLoadFailed"))}</p>;
   const unsaved = !!doc.__islocal;
   return (
     <AssigneeGroup

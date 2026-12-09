@@ -17,9 +17,10 @@
  * Permissions fail closed: the form and the leaves use the user's rights as `usePermissions` knows them (`permitted`,
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
-import { isNewName } from "./data";
+import { FrappeErrorState } from "../feedback/FrappeErrorState";
+import { frappeDocTitle, isNewName } from "./data";
 import * as React from "react";
-import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
+import { FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
 import { RecordHeaderCard, RecordHeaderIcon, type RecordHeaderCardProps, type RecordHeaderFact } from "../../record/RecordHeaderCard";
 import { recordRailStorageName, type RecordRailLook, type RecordRailSectionDef } from "../../record/RecordRail";
@@ -28,7 +29,6 @@ import { Badge } from "../../primitives/badge";
 import { Skeleton } from "../../primitives/skeleton";
 import { useShellCrumb } from "../../primitives/shell-crumb";
 import { interpolate } from "../../fields/FieldShell";
-import { htmlToText } from "../../record/sanitize";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
@@ -45,9 +45,10 @@ import { useUnsavedChangesDialog } from "../form/unsavedChanges";
 import { UnsavedChangesDialog } from "../form/UnsavedChangesDialog";
 import type { FormController } from "../form/events";
 import type { FrappeFormHeaderContext } from "../form/FrappeFormView";
-import { FrappeStatusIndicator } from "./FrappeStatusIndicator";
+import { FrappeNotSavedBadge, FrappeStatusIndicator } from "./FrappeStatusIndicator";
+import { FrappeCreateBlockedNote } from "./FrappeCreateBlocked";
 import { FrappeTimeline, type FrappeTimelineProps } from "./FrappeTimeline";
-import { websiteRoute } from "./followSeen";
+import { FrappeWebsiteLink, websiteRoute } from "./followSeen";
 import { useIsPhone } from "../../theme/breakpoints";
 import { useFrappeRecordSections, type FrappeRecordSectionsOptions } from "./recordSections";
 
@@ -91,9 +92,8 @@ function buildHeader(a: HeaderBuildArgs, t: ReturnType<typeof useLocale>["t"], t
   const { doc, bundle, doctype, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor } = a;
   const saved = a.savedDoc ?? doc;
   const meta = bundle?.meta;
-  const titleField = meta?.title_field;
   const docLabel = bundle ? translate(bundle, doctype) : doctype;
-  const title = !doc ? "" : doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String((titleField && doc[titleField]) || "")) || doc.name;
+  const title = !doc ? "" : doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta);
   const imageField = meta?.image_field;
   const photo = imageField && doc?.[imageField] ? String(doc[imageField]) : null;
   const avatar = photo ? (
@@ -245,7 +245,7 @@ export function FrappeRecordPage(props: FrappeRecordPageProps) {
 /** @internal FrappeRecordPage with SayrRecordPage's extras. */
 export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFrameInternals) {
   const {
-    doctype, name, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
+    doctype, name: nameProp, onBack, backLabel, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor, renderHeader,
     sections: sectionOpts, extraSections, customize = true, customizeButton = false, railStorageKey, pageTabs, pageTab, onPageTabChange, oneForm, tabsLayout = "merged", viewFirst = true,
     sectionStyle = "card", surface = "glass", phoneAside = "sheet", asideLabel, notify, className, historyProps, leaveGuard = true, headerImage = true,
     activityTab = true, activityProps, requireKnownRoles = true,
@@ -253,6 +253,13 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   } = props;
   const { t } = useLocale();
   const { session } = useFrappeSettings();
+  // 0.12.0-record.5 (data integrity): the document the form SHOWS. A save under another name — an amendment (<name>-1)
+  // or a new record's first save — moves the whole page to it at once (rail, History, Activity, connections, header),
+  // so a comment or an attachment added next lands on the document on screen, not on the cancelled original / nothing;
+  // the host's own route follows through `onSaved` (no waiting for it). A new `name` from the host wins again.
+  const [savedAs, setSavedAs] = React.useState<{ from: string | undefined; name: string } | null>(null);
+  const name = savedAs && savedAs.from === nameProp ? savedAs.name : nameProp;
+  const followSave = (d: FrappeDoc) => { if (d?.name && !d.__islocal && d.name !== name) setSavedAs({ from: nameProp, name: d.name }); };
   const meta = useMetaBundle(doctype);
   const creating = isNewName(name);
   // the same queries FrappeForm reads (one request each, shared through the query cache)
@@ -420,12 +427,8 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       titleExtra: ctx.notSaved || webRoute || imageMenu ? (
         <>
           {imageMenu}
-          {ctx.notSaved ? <Badge variant="warning" data-form-indicator="" data-not-saved="">{t("formNotSaved")}</Badge> : null}
-          {webRoute ? (
-            <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-              {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
-            </a>
-          ) : null}
+          {ctx.notSaved ? <FrappeNotSavedBadge data-form-indicator="" data-not-saved="" /> : null}
+          {webRoute ? <FrappeWebsiteLink route={webRoute} /> : null}
         </>
       ) : undefined,
     };
@@ -454,6 +457,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       fieldFilter={oneForm ? oneFormFilter : form.fieldFilter}
       {...mergedFormProps}
       controllerRef={ctrlRef}
+      onSaved={(d, a) => { followSave(d); form.onSaved?.(d, a); }}
       onDirtyChange={(d) => { setDirty(d); form.onDirtyChange?.(d); }}
     />
   );
@@ -465,11 +469,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     : requireKnownRoles && !rolesKnown ? "unknown"
     : meta.data && serverPermissions.known && !permitted(serverPermissions, "create") ? "denied" : null;
   const docLabel = meta.data ? services.translate(meta.data, doctype) : doctype;
-  const createNotice = createBlocked ? (
-    <div role="note" data-record-create-blocked={createBlocked} data-permissions={createBlocked} className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-      {interpolate(t(createBlocked === "unknown" ? "rpCreateUnknown" : "rpCreateDenied"), { doctype: docLabel })}
-    </div>
-  ) : null;
+  const createNotice = createBlocked ? <FrappeCreateBlockedNote state={createBlocked} doctype={docLabel} /> : null;
 
   return (
     <RecordPage
@@ -477,6 +477,8 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       between={<><UnsavedChangesDialog {...leave.dialogProps} />{lifecycle?.dialog}</>}
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       rail={rail}
+      // 0.12.0-record.5: a refusal / not-found is the PAGE's state (RecordPage `state`): only it, no rail, no toolbar
+      state={refused ? <FrappeErrorState error={loaded.error} /> : undefined}
       customizeOpen={customizeOffered ? customizeOpen : false}
       onCustomizeOpenChange={setCustomizeOpen}
       padding={padding}

@@ -9,15 +9,13 @@
  */
 import * as React from "react";
 import { Button } from "../primitives/button";
-import { Popover, PopoverAnchor, PopoverContent } from "../primitives/popover";
-import { Skeleton } from "../primitives/skeleton";
 import { RichTextEditor, htmlIsEmpty, sanitizeHtml, type RichTextEditorHandle } from "../primitives/rich-text-editor";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
-import { errorText, escapeHtml } from "./format";
+import { errorText } from "./format";
 import type { MentionOption } from "./types";
 import type { CommentComposerLabels } from "./CommentComposer";
-import { useAsyncOptions } from "./useAsyncOptions";
+import { MENTION_AT_END, MentionPopover, mentionSpan, useMentionPicker } from "./mentionPicker";
 
 export interface CommentRichEditorProps {
   /** The comment's stored HTML. */
@@ -32,26 +30,17 @@ export interface CommentRichEditorProps {
   className?: string;
 }
 
-const MENTION_AT_END = /(?:^|\s)@([^\s@]*)$/;
-
-/** The mention markup Frappe stores (docs 14 A11.2) — the same as `draftToHtml`. */
-const mentionHtml = (o: MentionOption) =>
-  `<span class="mention" data-id="${escapeHtml(o.id)}"${o.isGroup ? ' data-is-group="true"' : ""}>@${escapeHtml(o.label)}</span> `;
-
 export function CommentRichEditor({ initialHtml, onSubmit, onCancel, searchMentions, labels, autoFocus, className }: CommentRichEditorProps) {
   const { t } = useLocale();
   const L = { submit: labels?.submit ?? t("recCommentSubmit"), cancel: labels?.cancel ?? t("recCancel"), noMatches: labels?.noMatches ?? t("recMentionNoResults"), label: labels?.label ?? t("recCommentLabel") };
   const initial = React.useMemo(() => sanitizeHtml(initialHtml, "desk"), [initialHtml]);
   const [html, setHtml] = React.useState(initial);
-  const [query, setQuery] = React.useState<string | null>(null);
-  const [active, setActive] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const editor = React.useRef<RichTextEditorHandle>(null);
-  const anchorRef = React.useRef<HTMLDivElement>(null);
-  const listId = React.useId();
-  const { options, loading, error: searchError } = useAsyncOptions(searchMentions, query ?? "", query !== null && !!searchMentions, 300);
-  React.useEffect(() => setActive(0), [options]);
+  // the mention markup Frappe stores — the plain composer's `draftToHtml` span — then a space
+  const mp = useMentionPicker(searchMentions, (o, query) => editor.current?.replaceBeforeCaret(query.length + 1, `${mentionSpan(o)} `));
+  const { query, setQuery } = mp;
   React.useEffect(() => { if (autoFocus) editor.current?.focus(); }, [autoFocus]);
 
   const empty = htmlIsEmpty(html);
@@ -59,10 +48,6 @@ export function CommentRichEditor({ initialHtml, onSubmit, onCancel, searchMenti
     if (empty || busy) return;
     setBusy(true); setError("");
     try { await onSubmit(editor.current?.getHtml() ?? html); } catch (e) { setError(errorText(e) || "Error"); } finally { setBusy(false); }
-  };
-  const pick = (o: MentionOption) => {
-    editor.current?.replaceBeforeCaret((query ?? "").length + 1, mentionHtml(o));
-    setQuery(null);
   };
   const onInputCaret = () => {
     if (!searchMentions) return;
@@ -74,43 +59,19 @@ export function CommentRichEditor({ initialHtml, onSubmit, onCancel, searchMenti
     setQuery(m ? m[1]! : null);
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (query !== null && (options.length > 0 || loading)) {
-      if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, options.length - 1)); return; }
-      if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); return; }
-      if ((e.key === "Enter" || e.key === "Tab") && options[active] && !e.ctrlKey && !e.metaKey) { e.preventDefault(); pick(options[active]!); return; }
-    }
+    if (mp.navigate(e)) return;
     if (e.key === "Escape") { e.preventDefault(); if (query !== null) setQuery(null); else onCancel(); return; }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
   };
-  const showList = query !== null && !!searchMentions;
 
   return (
     <div className={cn("rounded-xl border border-border bg-card p-3", className)} data-comment-editor="rich">
-      <Popover open={showList} onOpenChange={(o) => { if (!o) setQuery(null); }}>
-        <PopoverAnchor asChild>
-          <div ref={anchorRef}>
+      <MentionPopover picker={mp} noMatches={L.noMatches}>
             <RichTextEditor
               ref={editor} value={html} onChange={(h) => { setHtml(h); setError(""); }} profile="desk" ariaLabel={L.label}
               disabled={busy} onKeyDown={onKeyDown} onInputCaret={onInputCaret} minHeight="4rem"
             />
-          </div>
-        </PopoverAnchor>
-        <PopoverContent
-          align="start" className="w-60 p-1"
-          onOpenAutoFocus={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}
-          onInteractOutside={(e) => { if (anchorRef.current?.contains(e.target as Node)) e.preventDefault(); }}
-        >
-          <div id={listId} role="listbox" className="max-h-48 overflow-y-auto">
-            {loading ? <Skeleton className="h-7 w-full" /> : null}
-            {!loading && searchError ? <p role="alert" className="px-2 py-1.5 text-xs text-destructive">{searchError}</p> : null}
-            {!loading && !searchError && options.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">{L.noMatches}</p> : null}
-            {!loading && options.map((o, i) => (
-              <div key={o.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); pick(o); }} onMouseEnter={() => setActive(i)}
-                className={cn("cursor-pointer rounded-md px-2 py-1.5 text-sm", i === active && "bg-accent text-accent-foreground")}>@{o.label}{o.isGroup ? " ·" : ""}</div>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+      </MentionPopover>
       {error ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
       <div className="mt-2 flex justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>{L.cancel}</Button>

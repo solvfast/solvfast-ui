@@ -46,7 +46,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
-import { DESK_INDICATOR_COLOURS, statusColorStyles } from "../../primitives/status-dot";
+import { statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
@@ -59,16 +59,16 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
-import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
-import { resolveIndicator } from "../services/indicator";
+import { indicatorFor } from "../record/indicator";
+import { deskColour, FrappeNotSavedBadge, indicatorText } from "../record/FrappeStatusIndicator";
 import { canCancelDocument, workflowFromMeta } from "../record/workflow";
 import { amendDoc, canAmend } from "./model/copy";
 import { createDocStore, type DocStore, type FieldChange } from "./model/docStore";
 import { analyzeDependencies, isEmptyValue, resolveFields, sectionCollapsed, type DependsIssue, type EffectiveField, type FieldOverrides } from "./model/depends";
 import { buildFetchMap, fetchUpdates, isReadOnlyByFetch, type FetchEntry } from "./model/fetch";
 import { buildLayout, sectionFields, type LayoutSection, type LayoutTab } from "./model/layout";
-import { checkMandatory, type MandatoryLine, type MandatoryResult } from "./model/mandatory";
+import { checkMandatory, type MandatoryResult } from "./model/mandatory";
 import { formActions, type FormAction } from "./model/actions";
 import { fieldErrorsFromFrappeError } from "./model/errors";
 import { controlStatus, ladderStatus } from "./model/status";
@@ -76,6 +76,9 @@ import type { DefaultsContext } from "./model/defaults";
 import { TABLE_TYPES, analyzeFieldtypes } from "./model/fieldtypes";
 import { runEvent, type CustomButton, type FormController, type FormEventsConfig, type LinkQuery } from "./events";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
+import { MissingFieldsDialog } from "./MissingFieldsDialog";
+import { FrappeWebsiteLink, websiteRoute } from "../record/followSeen";
+import { frappeDocTitle } from "../record/data";
 import { FrappeFormServices, useFormServices } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
@@ -83,7 +86,6 @@ import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 import type { TableController } from "./FrappeChildTable";
 import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
-import { missingLineText } from "./missingLines";
 import { RenameDialog } from "../../record/RenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
@@ -982,37 +984,29 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     && !viewOnly && statusOf(eff.get(titleDf.fieldname) ?? titleDf, doc) === "Write";
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
-  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String(titleField || "")) || doc.name);
-  const ind = resolveIndicator({
-    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc, isSubmittable: !!meta.is_submittable, hasField: (f) => fieldsByName.has(f),
-    states: meta.states as { title: string; color?: string }[] | undefined,
-    workflow: recWorkflow ? {
-      stateField: recWorkflow.workflow_state_field,
-      styleOf: (st) => recWorkflow.states.find((x) => x.state === st)?.style,
-      overrideStatus: !!recWorkflow.override_status,
-      avoidStatusOverride: (st) => !!recWorkflow.states.find((x) => x.state === st)?.avoid_status_override,
-    } : null,
+  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta));
+  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) and its words (indicatorText);
+  // the standalone form keeps its own chip look (Badge) — the StatusBadge pill is an owner decision (ledger)
+  const ind = indicatorFor({
+    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc,
+    meta: { is_submittable: meta.is_submittable, fields: meta.fields ?? [], states: meta.states as { title: string; color?: string }[] | undefined },
+    workflow: recWorkflow,
   });
   // header image (Desk: the sidebar image from meta.image_field, form_sidebar.js) — none without image_field; P36b
   // attachimage: Desk's "Change" → Upload / Remove (user_image.js) through FrappeFormImage
   const imageField = meta.image_field ? String(meta.image_field) : undefined;
   // "See on Website" (form.js:1149-1158): a saved website generator whose server `__onload` says it is published. Without
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
-  const onload = (doc.__onload ?? {}) as { is_website_generator?: unknown; published?: unknown };
-  const route = typeof doc.route === "string" ? doc.route.replace(/^\/+/, "") : "";
-  const published = onload.is_website_generator
-    ? !!onload.published
-    : !!meta.has_web_view && !!meta.is_published_field && !!Number(doc[String(meta.is_published_field)] ?? 0);
-  const webRoute = !doc.__islocal && route && published ? `/${route}` : null;
-  const BUILTIN: Record<string, string> = { notSaved: t("formNotSaved"), draft: t("formDraft"), cancelled: t("formCancelled"), submitted: t("formSubmitted") };
+  // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
+  const webRoute = websiteRoute(doc, meta);
   const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
-  const indColour = ind?.colour && DESK_INDICATOR_COLOURS.includes(ind.colour.toLowerCase()) ? ind.colour.toLowerCase() : undefined;
+  const indColour = deskColour(ind?.color);
   // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
   // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
   const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
   const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
-  const indicator = ind ? { text: (ind.builtin && BUILTIN[ind.builtin]) || s.translate(bundle, ind.label), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  const indicator = ind ? { text: indicatorText(ind, t, (x) => s.translate(bundle, x)), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {
@@ -1087,7 +1081,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     const isOpen = isSectionOpen(sec.key);
     const tools = !recordScope && sectionEditable(sec) ? (isOpen ? (
       <span className="inline-flex items-center gap-1.5">
-        {unsaved && <Badge variant="warning" className="h-5 px-1.5 text-[10px]" data-section-not-saved={sec.key}>{t("formNotSaved")}</Badge>}
+        {unsaved && <FrappeNotSavedBadge size="sm" data-section-not-saved={sec.key} />}
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!!saving} onClick={() => cancelSection(sec)} data-section-cancel={sec.key}>
           {t("formSectionCancel")}
         </Button>
@@ -1193,7 +1187,6 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => {
     props.onExtraTabsChange?.(extraTabs.map((x) => ({ key: x.tabKey, label: x.label })));
   }, [extraSignature]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lineText = (l: MandatoryLine) => missingLineText(l, t as (key: string) => string);
 
   // Open for editing but nothing changed yet: Save (or Update) shows, disabled until a value changes — also where a
   // clean form would show no Save (a workflow's actions) or Submit.
@@ -1251,7 +1244,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {portalToolbar ? null : props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && !viewOnly && (() => { const idf = eff.get(imageField) ?? fieldsByName.get(imageField); return !!idf && statusOf(idf, doc) === "Write"; })()}
-              initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
+              initials={initials(frappeDocTitle(doc, meta))} getDocInfo={() => ownDocInfo()}
               setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
           <div className="min-w-0 flex-1">
@@ -1269,11 +1262,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
                 )}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-            {webRoute && !phone && (
-              <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-                {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
-              </a>
-            )}
+            {webRoute && !phone && <FrappeWebsiteLink route={webRoute} touch />}
           </div>
           </>}
           {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
@@ -1413,15 +1402,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
             await props.onRenameTitle!({ docname: doc.name, name: nameRenamable ? newName : doc.name, title: nextTitle, merge });
           }} />
       )}
-      <Dialog open={!!missing} onOpenChange={(o) => { if (!o) setMissing(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("formMissingFields")}</DialogTitle>
-            <DialogDescription>{t("formMissingIntro")}</DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc space-y-1 ps-5 text-sm">{missing?.lines.map((l, i) => <li key={i}>{lineText(l)}</li>)}</ul>
-        </DialogContent>
-      </Dialog>
+      <MissingFieldsDialog lines={missing?.lines} onClose={() => setMissing(null)} />
 
       <Dialog open={!!linked} onOpenChange={(o) => { if (!o) setLinked(null); }}>
         <DialogContent>

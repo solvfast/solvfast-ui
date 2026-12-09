@@ -30,7 +30,7 @@ export interface IndicatorInput {
 
 export function indicatorFor({ doc, meta, workflow, showWorkflowState }: IndicatorInput): Indicator | null {
   const r = resolveIndicator({
-    doc, isSubmittable: meta.is_submittable === 1, hasField: (f) => meta.fields.some((x) => x.fieldname === f), states: meta.states, showWorkflowState,
+    doc, isSubmittable: !!Number(meta.is_submittable ?? 0), hasField: (f) => meta.fields.some((x) => x.fieldname === f), states: meta.states, showWorkflowState,
     workflow: workflow ? {
       stateField: workflow.workflow_state_field, overrideStatus: !!workflow.override_status,
       styleOf: (v) => workflow.states.find((s) => s.state === v)?.style,

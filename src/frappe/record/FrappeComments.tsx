@@ -15,6 +15,7 @@
  * - variant "count": the number of comments (`docinfo.comments.length`); a click goes to the comment box (Desk scrolls
  *   to `.comment-box`, form_sidebar.js:51-55) — `onCountClick`, else the nearest `[data-sf-comment-box]` on the page.
  */
+import { safeErrorText } from "../feedback/FrappeErrorState";
 import { isNewName } from "./data";
 import * as React from "react";
 import { MessageSquare } from "lucide-react";
@@ -120,7 +121,7 @@ export function FrappeComments({
       ) : null}
       <Timeline
         items={items} order={order} loading={q.isLoading} timeFormat={timeFormat} showAvatars={showAvatars} labels={{ empty: t("socNoComments"), heading: t("socComments"), ...labels }} composerLabels={composerLabels}
-        error={q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : undefined}
+        error={q.error ? <p role="alert" className="text-sm text-destructive">{safeErrorText(q.error, t("sbLoadFailed"))}</p> : undefined}
         searchMentions={mentionSearch}
         onEditComment={editable ? async (item, html) => { await actions.updateComment.mutateAsync({ doctype, name, commentName: item.id, content: html }); } : undefined}
         onDeleteComment={editable ? async (item) => { await actions.deleteComment.mutateAsync({ doctype, name, commentName: item.id }); } : undefined}

@@ -24,6 +24,8 @@ import { buildDocPermissions, permissionsKnown } from "../services/permissions";
 import { useFamilyTypes, type FamilyDescriptor, type FamilyType } from "./family";
 import { Denied } from "../../primitives/denied";
 import { useCan } from "../hooks/useCan";
+import { FrappeCreateBlockedNote, type CreateBlockedState } from "../record/FrappeCreateBlocked";
+import { useFrappeTranslate } from "../services/useTranslate";
 
 export interface FrappeNewFamilyRecordLabels {
   type: Localized;
@@ -111,6 +113,12 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   const rightsPending = !canCreate && metas.some((q) => q.isPending);
   const creatable = (allTypes.data ?? []).filter((x) => createRight(x) === true);
   const types = { ...allTypes, data: allTypes.data ? creatable : undefined, isPending: allTypes.isPending || rightsPending };
+  // 0.12.0-record.5: there are types, none creatable — say why (the DS create-blocked note, as FrappeRecordPage), not an
+  // empty picker: "unknown" while some type's right is not known (no roles, a host `canCreate` answering undefined),
+  // "denied" when every type's `create` is known refused
+  const createBlocked: CreateBlockedState | null = types.isPending || !allTypes.data?.length || creatable.length ? null
+    : allTypes.data.some((x) => createRight(x) === undefined) ? "unknown" : "denied";
+  const trFrappe = useFrappeTranslate();
   const [typeName, setTypeName] = React.useState(defaultType ?? "");
   const [pending, setPending] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -170,7 +178,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
       )}
     </div>
   );
-  const picker = (
+  const picker = createBlocked ? null : (
     <div className="space-y-1.5">
       <Label htmlFor="sf-family-type" className="text-sm font-semibold">
         {L("type", "famType")} <span className="text-destructive">*</span>
@@ -207,7 +215,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
     </div>
 
   );
-  const formBlock = !type ? (
+  const formBlock = createBlocked ? <FrappeCreateBlockedNote state={createBlocked} doctype={trFrappe(family.parent, null)} /> : !type ? (
     <p className="text-sm text-muted-foreground">{L("chooseTypeFirst", "famChooseTypeFirst")}</p>
   ) : (
     <div className="space-y-6">
@@ -253,16 +261,17 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
           <RecordHeaderCard
             title={title}
             avatar={type ? icon(type) : <FileText className="h-6 w-6" />}
-            status={{ label: t("formNotSaved"), variant: "warning" }}
+            // blocked (no creatable type): nothing is being made — no "Not Saved", no type rail (as FrappeRecordPage)
+            status={createBlocked ? undefined : { label: t("formNotSaved"), variant: "warning" }}
             facts={[
               ...(session?.fullName || session?.user ? [{ icon: User, text: session.fullName || session.user }] : []),
               { icon: Calendar, text: new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(now)) },
             ]}
           >
-            <div className="max-w-md pt-2">{picker}</div>
+            {picker ? <div className="max-w-md pt-2">{picker}</div> : null}
           </RecordHeaderCard>
         }
-        aside={aside ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : undefined}
+        aside={aside && !createBlocked ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : undefined}
         surface={surface}
         className={cn("p-0 md:p-0 max-w-none mx-0", className)}
         rootProps={{ "data-new-record-page": "" }}

@@ -185,3 +185,24 @@ describe("R5.char.sidebar — the Desk FrappeFormSidebar (kept)", () => {
     expect(within(aside).getByText(/omar@x.test created this|created this/)).toBeTruthy();
   });
 });
+
+describe("R5.rp086 — Sayr hosts leave a rail card out with the standard opt-out (FrappeRecordPage's `sections`)", () => {
+  it("R5.rp086 SayrRecordPage sections={{ sla: false, tasks: false }} → no SLA / Tasks cards, the others stay; exclude works; railExtras still works", async () => {
+    const a = mountSayr();
+    await railReady(a.container);
+    await waitFor(() => expect(card(a.container, "sla")).toBeTruthy());
+    await waitFor(() => expect(card(a.container, "tasks")).toBeTruthy());
+    cleanup();
+    const b = mountSayr({ sections: { sla: false, tasks: false }, railExtras: { likes: false } });
+    await waitFor(() => expect(card(b.container, "lifecycle")).toBeTruthy());
+    await waitFor(() => expect(card(b.container, "notes")).toBeTruthy());
+    expect(card(b.container, "sla")).toBeNull();
+    expect(card(b.container, "tasks")).toBeNull();
+    expect(card(b.container, "likes")).toBeNull();
+    cleanup();
+    const c = mountSayr({ sections: { exclude: ["notes"] } });
+    await waitFor(() => expect(card(c.container, "lifecycle")).toBeTruthy());
+    await waitFor(() => expect(card(c.container, "attachments")).toBeTruthy());
+    expect(card(c.container, "notes")).toBeNull();
+  });
+});

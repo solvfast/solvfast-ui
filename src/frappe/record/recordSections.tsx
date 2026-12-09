@@ -43,6 +43,7 @@ import { useRefreshDoc } from "../hooks/useDoc";
 import { PlaybookBody, SayrLifecycleBody, SlaBody, useSayrCall, useSayrLifecycle, type SayrLifecycleController, type SlaCountdownOptions, type UseSayrLifecycleArgs } from "./lifecycleCards/railCards";
 import { RECORD_PAGE_METHOD, type RecordPageData } from "./lifecycleCards/recordPage";
 import { htmlToText } from "../../record/sanitize";
+import { frappeDocTitle } from "./data";
 
 /** The built-in sections' ids (the same ids SayrRecordPage's cards use). */
 export type FrappeRecordSectionId = "lifecycle" | "assignment" | "sla" | "playbook" | "tasks" | "attachments" | "notes" | "tags" | "shared" | "followers" | "seen" | "likes";
@@ -220,8 +221,7 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   const refreshDoc = useRefreshDoc();
   const formatCtx = useFormatContext();
   const sayrLc = sayrData?.lifecycle ?? null;
-  const titleField = meta?.title_field;
-  const docTitle = doc ? htmlToText(String((titleField && doc[titleField]) || "")) || doc.name : name;
+  const docTitle = doc ? frappeDocTitle(doc, meta) : name;
   // 0.12.0-record.4: unknown rights (or a read-only rail) → no change offered by any leaf (fail closed)
   const locked = !!readOnly || !perms.known;
   const deniedControls = useDeniedControls();

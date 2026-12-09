@@ -34,6 +34,20 @@ if (ONLY) PAGES.splice(0, PAGES.length, ...PAGES.filter((id) => ONLY.test(id)));
 const wanted = (id) => !ONLY || ONLY.test(id);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
+// record.5: known denied → disabled with the reason (RECORD5-COMMON). A read-only role may see the DISABLED Save that
+// carries its reason; it must never see an ENABLED one.
+async function assertNoEnabledSave(scope, T, what) {
+  const saves = scope.getByRole("button", { name: T("Save", "حفظ"), exact: true, includeHidden: true });
+  const n = await saves.count();
+  for (let i = 0; i < n; i++) {
+    const b = saves.nth(i);
+    const disabled = await b.evaluate((el) => el.disabled || el.getAttribute("aria-disabled") === "true");
+    if (!disabled) throw new Error(`${what}: an enabled Save`);
+    const reason = await b.evaluate((el) => el.closest("[data-denied]")?.getAttribute("data-denied") || el.getAttribute("title") || "");
+    if (!reason.trim()) throw new Error(`${what}: a disabled Save without its reason`);
+  }
+}
+
 const failures = [];
 const fail = (where, what) => failures.push(`${where}: ${what}`);
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -543,7 +557,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await picker.getByRole("radio", { name: T("Read-only role", "دور للقراءة فقط"), exact: true }).click();
     await demo.getByText("Riyadh offsite").first().waitFor({ timeout: 10_000 });
     await page.waitForTimeout(300);
-    if (await demo.getByRole("button", { name: T("Save", "حفظ"), exact: true }).count()) throw new Error("Save offered without write");
+    await assertNoEnabledSave(demo, T, "Save offered without write");
     if (await demo.getByText(/^Internal notes/).count()) throw new Error("permlevel-1 field shown to the read-only role");
     await demo.getByTestId("forced-save").click();
     await demo.getByText(/savedocs TR-0001 → 403 PermissionError/).waitFor({ timeout: 5000 });
@@ -603,7 +617,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await probe.getByText(/keys: name, purpose$/).waitFor({ timeout: 10_000 });               // read-only: permlevel column dropped
     if (!(await probe.innerText()).includes("403")) throw new Error("read-only role: no 403 from the simulated server");
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-list"] tbody tr').length === 3, null, { timeout: 10_000 });
-    if (await demo.getByTestId("scenario-form").getByRole("button", { name: T("Save", "حفظ"), exact: true }).count()) throw new Error("read-only role offered Save");
+    await assertNoEnabledSave(demo.getByTestId("scenario-form"), T, "read-only role offered Save");
     await picker.getByRole("radio", { name: T("User Permissions", "أذونات المستخدم"), exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-list"] tbody tr').length === 2 && /TR-0002, TR-0003/.test(document.querySelector('[data-testid="server-probe"]')?.textContent ?? ""), null, { timeout: 10_000 });
     await picker.getByRole("radio", { name: T("Restricted DocType", "نوع مستند مقيّد"), exact: true }).click();

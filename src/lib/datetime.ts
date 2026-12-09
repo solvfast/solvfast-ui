@@ -74,3 +74,14 @@ export function parseDateTimeValue(v: string | undefined | null): Date | undefin
 export function toDateTimeValue(d: Date): string {
   return `${toDateValue(d)}T${toTimeValue(d.getHours(), d.getMinutes())}`;
 }
+
+/** "HH:mm:ss" in local time (Frappe's Time string). */
+export function toFrappeTime(d: Date): string {
+  return `${toTimeValue(d.getHours(), d.getMinutes())}:${String(d.getSeconds()).padStart(2, "0")}`;
+}
+
+/** "YYYY-MM-DD HH:mm:ss" in local time (Frappe's Datetime string). The one formatter: the form defaults and the
+ *  reminder dialog re-export it (dedup row 49). */
+export function toFrappeDatetime(d: Date): string {
+  return `${toDateValue(d)} ${toFrappeTime(d)}`;
+}

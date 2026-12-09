@@ -9,6 +9,7 @@ import type { FrappeError } from "../client";
 import type { AssignmentInfo, FrappeDoc } from "../contract";
 import { useFrappeApi } from "../FrappeProvider";
 import { applyDocInfoChange } from "../services/cache";
+import type { LibraryFile } from "../../record/AttachDialog";
 import { ATTACHMENTS_FOLDER, FILE_SEARCH_METHOD, REMOVE_ATTACH_METHOD, UPLOAD_FILE_METHOD } from "./attachments";
 import { ADD_TAG_METHOD, GET_TAGS_METHOD, REMOVE_TAG_METHOD } from "./tags";
 
@@ -43,18 +44,17 @@ export function useFormSidebarActions(): FormSidebarActions {
   const api = useFrappeApi();
   const qc = useQueryClient();
   const after = (_r: unknown, v: Ref) => void applyDocInfoChange(qc, v.doctype, v.name);
-  const fileDoc = (r: { message?: unknown }) => (r.message ?? {}) as FrappeDoc;
   return {
     upload: useMutation<FrappeDoc, FrappeError, UploadAttachmentVars>({
-      mutationFn: ({ doctype, name, file, filename, isPrivate, optimize }) => api.uploadFile(file, filename, { doctype, docname: name, isPrivate, folder: ATTACHMENTS_FOLDER, ...(optimize ? { optimize: true } : {}) }),
+      mutationFn: ({ doctype, name, file, filename, isPrivate, optimize }) => uploadAttachmentFile(api, file, filename, { target: { doctype, docname: name }, isPrivate, optimize, folder: ATTACHMENTS_FOLDER }),
       onSuccess: after,
     }),
     attachExisting: useMutation<FrappeDoc, FrappeError, AttachExistingVars>({
-      mutationFn: async ({ doctype, name, libraryFileName }) => fileDoc(await api.call(UPLOAD_FILE_METHOD, { library_file_name: libraryFileName, folder: ATTACHMENTS_FOLDER, doctype, docname: name })),
+      mutationFn: async ({ doctype, name, libraryFileName }) => (await attachExistingFile(api, libraryFileName, { target: { doctype, docname: name }, folder: ATTACHMENTS_FOLDER })) ?? ({} as FrappeDoc),
       onSuccess: after,
     }),
     attachLink: useMutation<FrappeDoc, FrappeError, AttachLinkVars>({
-      mutationFn: async ({ doctype, name, fileUrl }) => fileDoc(await api.call(UPLOAD_FILE_METHOD, { file_url: fileUrl, is_private: 0, folder: ATTACHMENTS_FOLDER, doctype, docname: name })),
+      mutationFn: async ({ doctype, name, fileUrl }) => (await attachFileLink(api, fileUrl, { target: { doctype, docname: name }, folder: ATTACHMENTS_FOLDER })) ?? ({} as FrappeDoc),
       onSuccess: after,
     }),
     removeAttachment: useMutation<void, FrappeError, RemoveAttachmentVars>({
@@ -91,3 +91,34 @@ export async function searchFiles(api: ReturnType<typeof useFrappeApi>, text: st
   const r = await api.call(FILE_SEARCH_METHOD, { text });
   return Array.isArray(r.message) ? (r.message as { name: string; file_name: string; file_url: string }[]) : [];
 }
+
+// ---- dedup row 17: the one upload / library path for the sidebar's Attachments and the Attach field -------------------
+type Api = ReturnType<typeof useFrappeApi>;
+/** Where a file goes: the document (and, for an Attach field, its fieldname). Empty = not attached to a document. */
+export interface AttachTargetArgs { doctype?: string; docname?: string; fieldname?: string }
+interface AttachWhere { target?: AttachTargetArgs; folder?: string }
+
+/** The uploader's Library search as AttachDialog reads it (`searchLibrary`). */
+export const librarySearch = (api: Api) => async (text: string): Promise<LibraryFile[]> =>
+  (await searchFiles(api, text)).map((f) => ({ id: f.name, fileName: f.file_name || f.file_url, fileUrl: f.file_url }));
+
+/** A local file through `upload_file` (FileUploader.vue:693-695: `optimize` only when the row's switch is on). The
+ *  sidebar files into Home/Attachments; an Attach field sends no folder (the server's default). */
+export function uploadAttachmentFile(api: Api, file: Blob, filename: string, { target, folder, isPrivate, optimize }: AttachWhere & { isPrivate: boolean; optimize?: boolean }): Promise<FrappeDoc> {
+  return api.uploadFile(file, filename, { ...(target ?? {}), isPrivate, ...(folder ? { folder } : {}), ...(optimize ? { optimize: true } : {}) });
+}
+/** A Library file attached again (`upload_file` with `library_file_name`). The server's File doc, if it answered one. */
+export async function attachExistingFile(api: Api, libraryFileName: string, { target, folder }: AttachWhere): Promise<FrappeDoc | undefined> {
+  return (await api.call(UPLOAD_FILE_METHOD, { library_file_name: libraryFileName, folder, ...(target ?? {}) })).message as FrappeDoc | undefined ?? undefined;
+}
+/** A web link attached (`upload_file` with `file_url`, FileUploader.vue:547-559). */
+export async function attachFileLink(api: Api, fileUrl: string, { target, folder }: AttachWhere): Promise<FrappeDoc | undefined> {
+  return (await api.call(UPLOAD_FILE_METHOD, { file_url: fileUrl, is_private: 0, folder, ...(target ?? {}) })).message as FrappeDoc | undefined ?? undefined;
+}
+/** `get_max_file_size` (FileUploader): the limit in bytes, or undefined when unknown / none. */
+export async function fetchMaxFileSize(api: Api): Promise<number | undefined> {
+  const n = Number((await api.call(MAX_FILE_SIZE_METHOD, {})).message);
+  return n > 0 ? n : undefined;
+}
+/** `frappe.core.api.file.get_max_file_size`. */
+export const MAX_FILE_SIZE_METHOD = "frappe.core.api.file.get_max_file_size";

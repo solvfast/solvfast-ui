@@ -20,13 +20,12 @@ import { useWorkflow } from "./useWorkflow";
 import { lifecycleActions, lifecycleStates, workflowLifecycle } from "./workflow";
 import { LifecycleActions } from "../../record/LifecycleActions";
 import { lifecycleNext, visitedLifecyclePath } from "../../record/lifecycle";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useFrappeApi } from "../FrappeProvider";
 import { useFrappeTranslate } from "../services/useTranslate";
 import { useFormServices } from "../form/services";
 import { checkMandatory, type MandatoryLine } from "../form/model/mandatory";
-import { missingLineText } from "../form/missingLines";
+import { MissingFieldsDialog } from "../form/MissingFieldsDialog";
 import type { FormController } from "../form/events";
 
 export interface FrappeWorkflowActionsProps {
@@ -243,15 +242,7 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
     const el = !ownCheck ? inner : (
       <>
         {inner}
-        <Dialog open={!!missing} onOpenChange={(o) => { if (!o) setMissing(null); }}>
-          <DialogContent data-workflow-missing="">
-            <DialogHeader>
-              <DialogTitle>{t("formMissingFields")}</DialogTitle>
-              <DialogDescription>{t("formMissingIntro")}</DialogDescription>
-            </DialogHeader>
-            <ul className="list-disc space-y-1 ps-5 text-sm">{missing?.map((l, i) => <li key={i}>{missingLineText(l, t as (key: string) => string)}</li>)}</ul>
-          </DialogContent>
-        </Dialog>
+        <MissingFieldsDialog lines={missing} onClose={() => setMissing(null)} contentProps={{ "data-workflow-missing": "" }} />
       </>
     );
     if (w.error) {

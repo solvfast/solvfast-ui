@@ -12,7 +12,6 @@
  *  - "See on Website" (form.js:1149-1158, as FrappeFormView's header) — for a published website generator only;
  *  - the header image's Change / Remove (as FrappeFormImage) — with an `image_field` and `write` only.
  */
-import { ExternalLink } from "lucide-react";
 import type { DocInfo, DocTypeMeta, FrappeDoc } from "../frappe/contract";
 import { type T } from "./rail";
 import { FrappeFollowersBody, FrappeSeenByBody } from "../frappe/record/followSeen";
@@ -49,10 +48,3 @@ export function SeenByBody({ doc, meta, docinfo }: { doc?: FrappeDoc; meta?: Doc
 /** The header image's Change / Remove — 0.12.0-record.3: shared with FrappeRecordPage (`FrappeHeaderImageMenu`). */
 export const HeaderImageMenu = FrappeHeaderImageMenu;
 
-export function WebsiteLink({ route, t }: { route: string; t: T }) {
-  return (
-    <a href={route} target="_blank" rel="noopener noreferrer" data-web-link="" data-sf-hit="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-      <ExternalLink className="h-3 w-3" aria-hidden />{t("rxSeeOnWebsite")}
-    </a>
-  );
-}

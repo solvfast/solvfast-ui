@@ -60,14 +60,18 @@ export function useHeaderBack({ onBack, back }: { onBack?: () => void; back?: He
   return { show, onClick: action.goBack, label: back.label };
 }
 
-/** The Back arrow button (points the reading direction's way back). 44 × 44 on a coarse pointer. */
-export function BackButton({ onClick, label, className }: { onClick: () => void; label?: string; className?: string }) {
+/**
+ * The Back arrow button (points the reading direction's way back). 44 × 44 on a coarse pointer. The one Back icon button
+ * (PageHeader, Navbar, the record toolbar on phones — dedup row 89). 0.12.0-record.5 (additive): `icon` replaces the
+ * arrow; a `label` that is not a string is the button's screen-reader text (no tooltip).
+ */
+export function BackButton({ onClick, label, className, icon }: { onClick: () => void; label?: React.ReactNode; className?: string; icon?: React.ComponentType<{ className?: string }> }) {
   const { t, isRTL } = useLocale();
-  const Icon = isRTL ? ArrowRight : ArrowLeft;
-  const name = label ?? t("back");
+  const Icon = icon ?? (isRTL ? ArrowRight : ArrowLeft);
+  const name = label === undefined || label === null ? t("back") : typeof label === "string" ? label : undefined;
   return (
     <Button type="button" variant="ghost" size="icon-sm" className={cn("shrink-0", className)} onClick={onClick} aria-label={name} title={name} data-header-back="">
-      <Icon className="h-4 w-4" aria-hidden />
+      <Icon className="h-4 w-4" aria-hidden />{name === undefined ? <span className="sr-only">{label}</span> : null}
     </Button>
   );
 }
