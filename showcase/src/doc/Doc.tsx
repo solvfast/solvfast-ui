@@ -114,3 +114,9 @@ export function Cell({ label, children }: { label: string; children: React.React
     </div>
   );
 }
+
+/** A one-line callback / value readout under an example. 0.12.0 final: the ONE copy (was in merged.tsx, p35-core.tsx and
+ *  p36b-linkinput.tsx; merged.tsx's had a larger top margin, kept with `className`). */
+export function Out({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("mt-3 font-mono text-xs text-muted-foreground", className)} dir="ltr">{children}</p>;
+}

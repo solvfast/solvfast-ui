@@ -15,12 +15,10 @@ import {
   ToggleGroupItem, navigationMenuTriggerStyle, useLocale, useTheme, type ComboOption,
 } from "@ui";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@ui/form";
-import { Example, Props, Section } from "../doc/Doc";
+import { Out as DocOut, Example, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 
-const Out = ({ children }: { children: React.ReactNode }) => (
-  <p className="mt-4 font-mono text-xs text-muted-foreground" dir="ltr">{children}</p>
-);
+const Out = ({ children }: { children: React.ReactNode }) => <DocOut className="mt-4">{children}</DocOut>;
 
 export function AlertPage() {
   const tr = useTr();

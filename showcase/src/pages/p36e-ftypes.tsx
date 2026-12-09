@@ -8,10 +8,11 @@
 import * as React from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { Badge } from "@ui";
-import { FrappeField, FrappeProvider, createFrappeClient, type FieldDisplayStatus, type FrappeDocField } from "@ui/frappe";
+import { FrappeProvider, createFrappeClient, type FieldDisplayStatus, type FrappeDocField } from "@ui/frappe";
 import { createFixtureTransport } from "../../../src/frappe/testing";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr, type L } from "../i18n";
+import { COMPLETENESS_VARIANT, LiveField as SharedLiveField } from "./frappe/shared";
 
 function useEmptySite() {
   return React.useMemo(() => {
@@ -25,22 +26,16 @@ const show = (v: unknown) => {
   return s.length > 140 ? `${s.slice(0, 140)}… (${s.length} chars)` : s;
 };
 
-function LiveField({ df, initial, status }: { df: FrappeDocField; initial: unknown; status?: FieldDisplayStatus }) {
-  const [value, setValue] = React.useState<unknown>(initial);
-  React.useEffect(() => setValue(initial), [initial]);
-  return (
-    <div className="min-w-0 space-y-2">
-      <FrappeField df={df} value={value} onChange={setValue} status={status} />
-      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr" title={show(value)}>value: {show(value)}</p>
-    </div>
-  );
+/** The shared LiveField (frappe/shared.tsx), following `initial`, with this page's value printer. */
+function LiveField(p: { df: FrappeDocField; initial: unknown; status?: FieldDisplayStatus }) {
+  return <SharedLiveField {...p} follow format={show} />;
 }
 
 function StatusLine({ status, note }: { status: "COMPLETE" | "PARTIAL"; note: L }) {
   const tr = useTr();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <Badge variant={status === "COMPLETE" ? "success" : "warning"} data-ftypes-status={status}>{tr(status === "COMPLETE" ? l("Complete", "مكتمل") : l("Partial", "جزئي"))}</Badge>
+      <Badge variant={COMPLETENESS_VARIANT[status]} data-ftypes-status={status}>{tr(status === "COMPLETE" ? l("Complete", "مكتمل") : l("Partial", "جزئي"))}</Badge>
       <span className="text-muted-foreground">{tr(note)}</span>
     </div>
   );

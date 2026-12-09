@@ -2,12 +2,9 @@
  *  when filled, a check mark + aria-selected on the current value, a "none" row, Escape restores. In-memory only. */
 import * as React from "react";
 import { DateField, FieldShell, Input, LinkInput, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, type Suggestion } from "@ui";
-import { Example, Props, Section } from "../doc/Doc";
+import { Example, Out, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 
-const Out = ({ children }: { children: React.ReactNode }) => (
-  <p className="mt-3 font-mono text-xs text-muted-foreground" dir="ltr">{children}</p>
-);
 
 const NONE = "__none__";
 const LIFECYCLES = [

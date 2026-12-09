@@ -5,8 +5,8 @@
  * column) — rows 15–19, 24–27 and 10 are verified on the read path; everything else is simulated only.
  */
 import * as React from "react";
-import { Badge, ToggleGroup, ToggleGroupItem, cn } from "@ui";
-import { FrappeProvider } from "@ui/frappe";
+import { Badge, ThemeProvider, ToggleGroup, ToggleGroupItem, cn } from "@ui";
+import { FrappeField, FrappeProvider, type FieldDisplayStatus, type FrappeDoc, type FrappeDocField } from "@ui/frappe";
 import { createSimSite, type SimSite, type SimSiteOptions } from "../../../../playground/src/demo/sim-site";
 import type { SimulatedPermissions } from "../../../../src/frappe/testing";
 import { l, useTr, type L } from "../../i18n";
@@ -154,3 +154,42 @@ export function SessionBadge({ session }: { session: SessionKey }) {
   const s = SESSIONS[session];
   return <Badge variant="info" dir="ltr">{s.user} · roles: {s.roles ? (s.roles.length ? s.roles.join(", ") : "(none)") : "(unknown)"}</Badge>;
 }
+
+// 0.12.0 final (dedup "Showcase-internal helper copies"): the ONE Pane and LiveField of the Showcase (were copied in
+// frappe/index.tsx + p36d-fieldtypes.tsx, and p36d-fieldtypes.tsx + p36e-ftypes.tsx).
+
+/** A nested, element-scoped ThemeProvider: its own theme / language / direction on a wrapper <div> (popups portal inside it). */
+export function Pane({ theme, language, title, children }: { theme: "light" | "dark"; language: "en" | "ar"; title: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-2" data-ft-pane={`${language}-${theme}`}>
+      <p className="font-mono text-xs text-muted-foreground" dir="ltr">{title}</p>
+      <ThemeProvider scope="element" storageKeys={null} theme={theme} language={language} className="sf-app min-w-0 overflow-hidden rounded-2xl border border-border p-4">
+        {children}
+      </ThemeProvider>
+    </div>
+  );
+}
+
+const showValue = (v: unknown) => (v === undefined ? "undefined" : JSON.stringify(v));
+
+/** A live FrappeField with its own value; the stored value (what a save would send) is shown under it.
+ *  `docOf` builds the field's document from the value; `follow` re-reads `initial` when it changes; `counter` makes a
+ *  Button field count its clicks; `format` prints the value. */
+export function LiveField({ df, initial, status, error, testId, docOf, follow = false, counter = false, format = showValue }: {
+  df: FrappeDocField; initial: unknown; status?: FieldDisplayStatus; error?: React.ReactNode; testId?: string;
+  docOf?: (value: unknown) => FrappeDoc; follow?: boolean; counter?: boolean; format?: (value: unknown) => string;
+}) {
+  const [value, setValue] = React.useState<unknown>(initial);
+  React.useEffect(() => { if (follow) setValue(initial); }, [follow, initial]);
+  return (
+    <div className="min-w-0 space-y-2" data-testid={testId}>
+      <FrappeField df={df} value={value} onChange={setValue} doc={docOf?.(value)} status={status} error={error}
+        onButtonClick={counter ? () => setValue((n: unknown) => Number(n ?? 0) + 1) : undefined} />
+      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr" title={format(value)}>value: {format(value)}</p>
+    </div>
+  );
+}
+
+/** Implementation completeness of a field type (the field-type pages): one badge colour per status. 0.12.0 final: the
+ *  ONE map (was in p36d-fieldtypes.tsx and inline in p36e-ftypes.tsx). */
+export const COMPLETENESS_VARIANT = { COMPLETE: "success", PARTIAL: "warning", MISSING: "destructive", "n/a": "outline" } as const;

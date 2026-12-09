@@ -8,7 +8,7 @@ import * as React from "react";
 import { ArrowRight, Plus, RadioTower } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, AssigneeGroup, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, CommentComposer,
-  Skeleton, ThemeProvider, useLocale, useTheme, type Assignee, type ColumnDef, type MentionOption, type UserOption,
+  Skeleton, useLocale, useTheme, type Assignee, type ColumnDef, type MentionOption, type UserOption,
 } from "@ui";
 import {
   DATA_IMPORT_METHODS, DOWNLOAD_TEMPLATE_METHOD, FrappeAssignTo, FrappeExportDialog, FrappeForm, FrappeListView, FrappeStatusIndicator, FrappeTimeline,
@@ -19,7 +19,7 @@ import { SCENARIO_HANDLERS, TRAVEL, TRAVELS, USERS, type FileCall, type SimSite 
 import { simScenario } from "../../../../src/frappe/testing";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr, type L } from "../../i18n";
-import { MatrixBadge, Picker, Readout, SESSIONS, SessionBadge, SimProvider, SimulatedPermissionStrip, StatusStrip, sessionPermissions, useSimSite, type MatrixStatus, type SessionKey } from "./shared";
+import { MatrixBadge, Pane, Picker, Readout, SESSIONS, SessionBadge, SimProvider, SimulatedPermissionStrip, StatusStrip, sessionPermissions, useSimSite, type MatrixStatus, type SessionKey } from "./shared";
 import { ScenarioFormDemo, ScenarioPermissionsDemo } from "./scenarios";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -698,18 +698,6 @@ export function FrappeImportExportPage() {
 // ---------------------------------------------------------------------------------------------------------------------
 // 9. RTL and LTR side by side · 10. Light and dark side by side
 // ---------------------------------------------------------------------------------------------------------------------
-
-/** A nested, element-scoped ThemeProvider: its own theme / language / direction on a wrapper <div> (popups portal inside it). */
-function Pane({ theme, language, title, children }: { theme: "light" | "dark"; language: "en" | "ar"; title: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-2">
-      <p className="font-mono text-xs text-muted-foreground" dir="ltr">{title}</p>
-      <ThemeProvider scope="element" storageKeys={null} theme={theme} language={language} className="sf-app min-w-0 overflow-hidden rounded-2xl border border-border p-4">
-        {children}
-      </ThemeProvider>
-    </div>
-  );
-}
 
 function PaneContent({ site, list, form, timeline }: { site: SimSite; list?: boolean; form?: string; timeline?: boolean }) {
   return (

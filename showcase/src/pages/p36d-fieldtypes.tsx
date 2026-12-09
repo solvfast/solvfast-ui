@@ -8,19 +8,20 @@
  * Geolocation, Icon) are shown as "Not implemented yet" with FrappeField's read-only fallback — never faked.
  */
 import * as React from "react";
-import { Alert, AlertDescription, AlertTitle, Badge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ThemeProvider, useLocale, useTheme } from "@ui";
+import { Alert, AlertDescription, AlertTitle, Badge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useLocale, useTheme } from "@ui";
 import { FrappeField, FrappeFormView, FrappeProvider, type FieldDisplayStatus, type FrappeDoc, type FrappeDocField, type MetaBundle } from "@ui/frappe";
 import { createSimSite, type SimSite } from "../../../playground/src/demo/sim-site";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr, type L } from "../i18n";
-import { Picker, Readout, StatusStrip } from "./frappe/shared";
+import { COMPLETENESS_VARIANT, LiveField as SharedLiveField, Pane, Picker, Readout, StatusStrip } from "./frappe/shared";
+import { RequestLog } from "./reference/shared";
 import { FIELD_TYPES, SAMPLES, arabicTranslations, rowLabel, type FieldSample, type FieldTypeRow, type FtClass, type FtStatus } from "./p36d-fieldtypes-data";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Shared pieces
 // ---------------------------------------------------------------------------------------------------------------------
 
-const STATUS_VARIANT: Record<FtStatus, "success" | "warning" | "destructive" | "outline"> = { COMPLETE: "success", PARTIAL: "warning", MISSING: "destructive", "n/a": "outline" };
+const STATUS_VARIANT: Record<FtStatus, "success" | "warning" | "destructive" | "outline"> = COMPLETENESS_VARIANT;
 const STATUS_TEXT: Record<FtStatus, L> = {
   COMPLETE: l("Complete", "مكتمل"), PARTIAL: l("Partial", "جزئي"), MISSING: l("Not implemented yet", "غير منفَّذ بعد"), "n/a": l("Not a DocField option", "ليس خياراً في DocField"),
 };
@@ -62,16 +63,9 @@ const demoDoc = (df: Partial<FrappeDocField>, value: unknown): FrappeDoc => {
 const emptyOf = (fieldtype: string): unknown => (fieldtype === "Check" ? 0 : ["Int", "Long Int", "Float", "Currency", "Percent", "Rating", "Duration"].includes(fieldtype) ? null : "");
 const show = (v: unknown) => (v === undefined ? "undefined" : JSON.stringify(v));
 
-/** A live FrappeField with its own value; the stored value (what a save would send) is shown under it. */
-function LiveField({ df, initial, status, error, testId }: { df: FrappeDocField; initial: unknown; status?: FieldDisplayStatus; error?: React.ReactNode; testId?: string }) {
-  const [value, setValue] = React.useState<unknown>(initial);
-  const doc = demoDoc(df, value);
-  return (
-    <div className="min-w-0 space-y-2" data-testid={testId}>
-      <FrappeField df={df} value={value} onChange={setValue} doc={doc} status={status} error={error} onButtonClick={() => setValue((n: unknown) => Number(n ?? 0) + 1)} />
-      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr" title={show(value)}>value: {show(value)}</p>
-    </div>
-  );
+/** The shared LiveField (frappe/shared.tsx) with this page's demo document and a counting Button field. */
+function LiveField(p: { df: FrappeDocField; initial: unknown; status?: FieldDisplayStatus; error?: React.ReactNode; testId?: string }) {
+  return <SharedLiveField {...p} docOf={(value) => demoDoc(p.df, value)} counter format={show} />;
 }
 
 function StateCard({ title, note, children }: { title: L; note?: L; children: React.ReactNode }) {
@@ -97,17 +91,6 @@ function NoteCard({ title, children }: { title: L; children: L }) {
   );
 }
 
-/** A nested, element-scoped ThemeProvider (its own theme / language / direction; popups portal inside it). */
-function Pane({ theme, language, title, children }: { theme: "light" | "dark"; language: "en" | "ar"; title: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-2" data-ft-pane={`${language}-${theme}`}>
-      <p className="font-mono text-xs text-muted-foreground" dir="ltr">{title}</p>
-      <ThemeProvider scope="element" storageKeys={null} theme={theme} language={language} className="sf-app min-w-0 overflow-hidden rounded-2xl border border-border p-4">
-        {children}
-      </ThemeProvider>
-    </div>
-  );
-}
 
 const SIM_NOTE = l(
   "SIMULATED backend operations: search_link, validate_link and upload_file are answered by the in-browser simulator (createFixtureTransport). Nothing on this page ran against a real Frappe site; the server is always the authority.",
@@ -365,12 +348,6 @@ const LINK_BUNDLE: MetaBundle = {
   children: { "FT Participant": { name: "FT Participant", istable: 1, fields: [{ fieldname: "user", fieldtype: "Link", options: "User", label: "User", in_list_view: 1 }] } },
 };
 
-function RequestLog({ site }: { site: SimSite }) {
-  const [, tick] = React.useState(0);
-  React.useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 700); return () => clearInterval(t); }, []);
-  const calls = site.transport.store.calls.filter((c) => LINK_METHODS.includes(c.method)).slice(-6).reverse();
-  return <Readout label="SIMULATED requests (newest first):">{calls.length ? calls.map((c) => `${c.method} ${JSON.stringify(c.args).slice(0, 220)}`).join("\n") : "—"}</Readout>;
-}
 
 function DynamicLinkPair() {
   const [doc, setDoc] = React.useState<FrappeDoc>({ doctype: "FT Demo", name: "FT-0001", reference_doctype: "User", reference_name: "" } as FrappeDoc);
@@ -428,7 +405,7 @@ export function FieldTypesLinksPage() {
             </div>
           </FtProvider>
         </Example>
-        <RequestLog site={site} />
+        <RequestLog site={site} methods={LINK_METHODS} max={6} truncate={220} label="SIMULATED requests (newest first):" />
       </Section>
       <Section title={l("Attach and Attach Image (SIMULATED upload)", "Attach و Attach Image (رفع محاكى)")}
         description={l("Standalone attach fields on the simulated ToDo TD-0001: Attach opens Desk's uploader (My Device / Library / Link); the value becomes the File's URL. Inside a form the form is also saved — see Attach Image (SIMULATED) in the Frappe layer.",

@@ -8,13 +8,10 @@ import {
   formatFileSize, useLocale, type Assignee, type ComboOption, type DataGridColumn, type LifecycleRailStep, type Suggestion, type TimelineItem,
   type UserOption,
 } from "@ui";
-import { Example, Props, Section } from "../doc/Doc";
+import { Example, Out, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 import { GenericLifecycleSection } from "./lifecycle-generic";
 
-const Out = ({ children }: { children: React.ReactNode }) => (
-  <p className="mt-3 font-mono text-xs text-muted-foreground" dir="ltr">{children}</p>
-);
 
 const CUSTOMERS: Suggestion[] = [
   { value: "CUST-0001", label: "Acme Trading", description: "Riyadh" },

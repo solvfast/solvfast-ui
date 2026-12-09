@@ -14,7 +14,8 @@ import { userGroupFixture, withSimulatedSidebar } from "../../../src/frappe/test
 import { DEMO_USER_GROUPS } from "./frappe/user-groups-demo";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
-import { Picker, Readout, SessionBadge, SimulatedPermissionStrip, StatusStrip, sessionPermissions, SESSIONS, type SessionKey } from "./frappe/shared";
+import { Picker, SessionBadge, SimulatedPermissionStrip, StatusStrip, sessionPermissions, SESSIONS, type SessionKey } from "./frappe/shared";
+import { RequestLog } from "./reference/shared";
 
 const SIDEBAR_METHODS = ["upload_file", "frappe.desk.form.utils.remove_attach", "frappe.core.api.file.get_files_by_search_text", "frappe.desk.doctype.tag.tag.add_tag",
   "frappe.desk.doctype.tag.tag.remove_tag", "frappe.desk.doctype.tag.tag.get_tags", "frappe.desk.form.assign_to.add", "frappe.desk.form.assign_to.remove",
@@ -44,12 +45,6 @@ function useSidebarSite(session: SessionKey) {
   }, [session]);
 }
 
-function RequestLog({ transport }: { transport: ReturnType<typeof useSidebarSite>["transport"] }) {
-  const [, tick] = React.useState(0);
-  React.useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 600); return () => clearInterval(id); }, []);
-  const rows = transport.store.calls.filter((c) => SIDEBAR_METHODS.includes(c.method)).slice(-8).reverse();
-  return <Readout label="SIMULATED requests (newest first):">{rows.length ? rows.map((c) => `${c.method} ${JSON.stringify(c.args)}`).join("\n") : "—"}</Readout>;
-}
 
 function Slot({ children }: { children: React.ReactNode }) {
   return <div className="rounded-md border border-dashed border-border px-2 py-1.5 text-[11px] text-muted-foreground">{children}</div>;
@@ -87,7 +82,7 @@ export function FormSidebarPage() {
             </div>
           </FrappeProvider>
         </Example>
-        <RequestLog transport={site.transport} />
+        <RequestLog site={site} methods={SIDEBAR_METHODS} truncate={false} label="SIMULATED requests (newest first):" />
       </Section>
       <Section title={l("The Core parts, without Frappe", "الأجزاء الأساسية بلا فرابيه")}
         description={l("FormSidebar lays out what the host passes, in Desk's order; AttachmentList and TagList are the sections' bodies. Here the host keeps everything in memory.",
