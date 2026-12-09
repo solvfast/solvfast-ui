@@ -68,7 +68,7 @@ import { createDocStore, type DocStore, type FieldChange } from "./model/docStor
 import { analyzeDependencies, isEmptyValue, resolveFields, sectionCollapsed, type DependsIssue, type EffectiveField, type FieldOverrides } from "./model/depends";
 import { buildFetchMap, fetchUpdates, isReadOnlyByFetch, type FetchEntry } from "./model/fetch";
 import { buildLayout, sectionFields, type LayoutSection, type LayoutTab } from "./model/layout";
-import { checkMandatory, type MandatoryLine, type MandatoryResult } from "./model/mandatory";
+import { checkMandatory, type MandatoryResult } from "./model/mandatory";
 import { formActions, type FormAction } from "./model/actions";
 import { fieldErrorsFromFrappeError } from "./model/errors";
 import { controlStatus, ladderStatus } from "./model/status";
@@ -76,6 +76,7 @@ import type { DefaultsContext } from "./model/defaults";
 import { TABLE_TYPES, analyzeFieldtypes } from "./model/fieldtypes";
 import { runEvent, type CustomButton, type FormController, type FormEventsConfig, type LinkQuery } from "./events";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
+import { MissingFieldsDialog } from "./MissingFieldsDialog";
 import { FrappeFormServices, useFormServices } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
@@ -83,7 +84,6 @@ import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 import type { TableController } from "./FrappeChildTable";
 import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
-import { missingLineText } from "./missingLines";
 import { RenameDialog } from "../../record/RenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
@@ -1193,7 +1193,6 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => {
     props.onExtraTabsChange?.(extraTabs.map((x) => ({ key: x.tabKey, label: x.label })));
   }, [extraSignature]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lineText = (l: MandatoryLine) => missingLineText(l, t as (key: string) => string);
 
   // Open for editing but nothing changed yet: Save (or Update) shows, disabled until a value changes — also where a
   // clean form would show no Save (a workflow's actions) or Submit.
@@ -1413,15 +1412,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
             await props.onRenameTitle!({ docname: doc.name, name: nameRenamable ? newName : doc.name, title: nextTitle, merge });
           }} />
       )}
-      <Dialog open={!!missing} onOpenChange={(o) => { if (!o) setMissing(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("formMissingFields")}</DialogTitle>
-            <DialogDescription>{t("formMissingIntro")}</DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc space-y-1 ps-5 text-sm">{missing?.lines.map((l, i) => <li key={i}>{lineText(l)}</li>)}</ul>
-        </DialogContent>
-      </Dialog>
+      <MissingFieldsDialog lines={missing?.lines} onClose={() => setMissing(null)} />
 
       <Dialog open={!!linked} onOpenChange={(o) => { if (!o) setLinked(null); }}>
         <DialogContent>

@@ -86,5 +86,38 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
     }
     expect(toFrappeDatetime).toBe(lib.toFrappeDatetime);
   });
+
+  it("R5.dd.38 Missing Fields: one dialog for the form's Save and the workflow actions — the same DOM as both former copies", async () => {
+    const { render, cleanup } = await import("@testing-library/react");
+    const { ThemeProvider, useLocale } = await import("../src/theme/ThemeProvider");
+    const { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } = await import("../src/primitives/dialog");
+    const { missingLineText } = await import("../src/frappe/form/missingLines");
+    const { MissingFieldsDialog } = await import("../src/frappe/form/MissingFieldsDialog");
+    const lines = [{ kind: "field", label: "Customer" }, { kind: "rows", table: "Items", label: "Qty", ranges: ["1", "3-4"], single: false }, { kind: "count", table: "Taxes", label: "Rate", count: 2 }] as never[];
+    // frozen former copy (FrappeWorkflowActions.tsx:246 had data-workflow-missing; FrappeFormView.tsx:1416 had none)
+    const Old = ({ mark }: { mark: boolean }) => {
+      const { t } = useLocale();
+      return (
+        <Dialog open onOpenChange={() => {}}>
+          <DialogContent {...(mark ? { "data-workflow-missing": "" } : {})}>
+            <DialogHeader><DialogTitle>{t("formMissingFields")}</DialogTitle><DialogDescription>{t("formMissingIntro")}</DialogDescription></DialogHeader>
+            <ul className="list-disc space-y-1 ps-5 text-sm">{lines.map((l, i) => <li key={i}>{missingLineText(l, t as (key: string) => string)}</li>)}</ul>
+          </DialogContent>
+        </Dialog>
+      );
+    };
+    const body = (n: React.ReactElement, lang: "en" | "ar") => {
+      render(<ThemeProvider defaultLanguage={lang} storageKeys={null}>{n}</ThemeProvider>);
+      const out = document.body.innerHTML.replace(/radix-[^"]+/g, "radix-id");
+      cleanup();
+      return out;
+    };
+    for (const lang of ["en", "ar"] as const)
+      for (const mark of [false, true]) {
+        const now = body(<MissingFieldsDialog lines={lines} onClose={() => {}} contentProps={mark ? { "data-workflow-missing": "" } : undefined} />, lang);
+        expect(now).toBe(body(<Old mark={mark} />, lang));
+        expect(now).toContain("Customer");
+      }
+  });
 });
 
