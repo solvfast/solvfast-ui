@@ -137,6 +137,8 @@ describe("FINAL-LIST ymd: the list's calendar and filter date strings are lib/da
   const DATES: [Date, string][] = [
     [new Date(2026, 0, 5), "2026-01-05"], [new Date(2026, 11, 31, 23, 59), "2026-12-31"], [new Date(2024, 1, 29), "2024-02-29"],
     [new Date(2026, 2, 29, 0, 30), "2026-03-29"], [new Date(1999, 9, 9), "1999-10-09"],
+    // edge cases kept as the old copies gave them: a year below 1000 is not zero-padded; an Invalid Date gives NaN parts
+    [(() => { const d = new Date(2026, 4, 7); d.setFullYear(99); return d; })(), "99-05-07"], [new Date(Number.NaN), "NaN-NaN-NaN"],
   ];
   it("calendarModel.ymd / filters.ymd give the same YYYY-MM-DD (local) for every date; the calendar arithmetic is unchanged", async () => {
     const cal = await import("../src/list/views/calendarModel");
