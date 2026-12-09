@@ -27,7 +27,7 @@ import { frappeKeys, type DocTypeMeta, type FrappeDoc } from "../contract";
 import { useFrappeApi } from "../FrappeProvider";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { saveFile } from "../list/export";
-import { NO_LETTERHEAD, letterheadOptions, printFormatOptions, type PrintSettingsInput } from "../list/print";
+import { NO_LETTERHEAD, printFormatOptions, useLetterheads, type PrintSettingsInput } from "../list/print";
 import { printAllowedForStatus } from "./formMenu";
 import { DOWNLOAD_PDF_METHOD, downloadPdfArgs, downloadPdfUrl, printViewUrl } from "./formPrint";
 import { FrappePrintPreview } from "./FrappePrintPreview";
@@ -63,9 +63,7 @@ export function FrappeFormPrint({ doc, meta, open, onOpenChange, settings, dirty
   const qc = useQueryClient();
   const formats = React.useMemo(() => printFormatOptions(meta, settings), [meta, settings]);
   const [format, setFormat] = React.useState(formats[0]);
-  const [letterheads, setLetterheads] = React.useState<string[]>([NO_LETTERHEAD]);
   const [letterhead, setLetterhead] = React.useState(NO_LETTERHEAD);
-  const [letterheadError, setLetterheadError] = React.useState("");
   const [pdfBusy, setPdfBusy] = React.useState(false);
   const [pdfError, setPdfError] = React.useState<unknown>(null);
   const isNew = !!doc.__islocal;
@@ -76,13 +74,12 @@ export function FrappeFormPrint({ doc, meta, open, onOpenChange, settings, dirty
   const derived = usePermissions(canPrint === undefined ? ({ doctype: meta.name, meta, children: {} } as unknown as MetaBundle) : undefined, doc, info.data);
   const allowed = !isNew && statusOk && (canPrint ?? permitted(derived, "print"));
 
+  // 0.12.0-record.5 (dedup #11): the letterheads through the list's shared loader (the default first; a failure → "No
+  // Letterhead" and a note)
+  const { letterheads, error: letterheadError } = useLetterheads(api, open && allowed, setLetterhead);
   React.useEffect(() => {
     if (!open || !allowed) return;
-    setFormat(formats[0]); setPdfError(null); setLetterheadError("");
-    let live = true;
-    letterheadOptions(api).then((o) => { if (live) { setLetterheads(o); setLetterhead(o[0]); } })
-      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); setLetterhead(NO_LETTERHEAD); setLetterheadError(e instanceof Error ? e.message : String(e)); } });
-    return () => { live = false; };
+    setFormat(formats[0]); setPdfError(null);
   }, [open, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choice = { format, letterhead };
