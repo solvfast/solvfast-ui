@@ -17,7 +17,7 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
   .matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
 // responsive pages (RESPLIST / RESPLAYOUT files, wired by import.meta.glob in routes.ts): their ids come from the file names
 // (responsive-layout.tsx's three sections are listed in routes.ts with their ids and found by the regex above)
-PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && !PAGES.includes(id)));
+PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && id !== "responsive-list" && !PAGES.includes(id))); // record.5: responsive-list is a List View scenario
 // Link-only pages (routes.ts `navHidden`, on the page line or on its group's line): no sidebar item, so no current nav item.
 const LINK_ONLY = new Set();
 { let hidden = false;

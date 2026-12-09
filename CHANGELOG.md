@@ -4,6 +4,26 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.5
+
+### Showcase (stream "showcase")
+- One entry per experience: the Record Page (`#ref-record`) is the only record-page demonstration — a configuration switcher of the
+  same experience on the public APIs (RecordPage / FrappeRecordPage / SayrRecordPage + `@solvfast/ui/frappe/testing`): Binding,
+  the 8 profiles, Rights known / unknown / **denied** (a real 403 from the simulator), **Lifecycle on / off**, SLA clock and
+  **Playbook** availability, **submittable vs not**, Desktop / Tablet / Phone, ar / en, light / dark. The configuration is one
+  stored object (`sfui-showcase-record-config`), so deep links and the Tablet / Phone frames open the same one. A panel says which
+  component to use and which capabilities are available (and why not) for the configuration.
+- Merged into it: the Sayr record page (`#ref-sayr`), the Sayr new record (`#ref-sayr-create`) and the generic parts page
+  (`#record-page-crm`, whose quick-action menus, info tiles, interactions, articles and plain surface are now in the Generic
+  binding). The Sayr SLA / playbook pieces are `#sayr-parts`; the hand-composed record parts `#record-parts`.
+- List View and Form View: their former link-only scenario pages (12) are "Scenarios on other data" inside `#ref-list` /
+  `#ref-form` (one mounted at a time, under the old id). The Core ListView (3 entries) and the assignment docs (3 entries) are one
+  entry each. The link-only groups Advanced · List View / Form View / Record Page are gone; the Frappe field types are listed.
+- Every 11ae735 address keeps working: `showcase/src/doc/compat.json` (old address → page, anchor, preset), used by App.tsx, the
+  viewport switcher, `e2e/deeplinks.mjs` (new `redirect` kind and a TSV coverage mode) and the tests. Map: `docs/record5/showcase-map.tsv`.
+- Overview: "Which component for which experience". Permissions Playground: the Sayr part no longer adds its own padding around
+  SayrRecordPage (which pads itself).
+
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)
