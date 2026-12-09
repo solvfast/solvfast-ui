@@ -34,6 +34,15 @@ export function bootOf(site: ReturnType<typeof createReferenceSite>): Boot {
   };
 }
 
+/** APP code (record.5 §7.7): every page the app knows, for the top bar's title on a page this user's menu does not list
+ *  (opened by a link); drawn nowhere, and the route itself stays server-authorized. */
+const ROUTES: NavItem[] = [
+  { id: "requests", label: { en: "Service Requests", ar: "طلبات الخدمة" }, href: `${BASE}/requests` },
+  { id: "tasks", label: { en: "My Tasks", ar: "مهامي" }, href: `${BASE}/tasks` },
+  { id: "contacts", label: { en: "Customers", ar: "العملاء" }, href: `${BASE}/contacts` },
+  { id: "reports", label: { en: "Reports", ar: "التقارير" }, href: `${BASE}/reports` },
+];
+
 /** APP code: the navigation for a boot (an app filters its own menu; the DS shell renders the items). */
 export function navFor(boot: Boot, developer: boolean): NavItem[] {
   const items: NavItem[] = [];
@@ -104,7 +113,7 @@ export default function PermAppDemo() {
     <RefProvider site={site} extra={{ developerMode: profile.developerMode, canSeeTraceback: tracebackRoleCheck() }}>
       <NavigationProvider adapter={nav}>
         <div data-perm-app={profile.id}>
-          <AppShell brand={{ name: { en: "Service Desk", ar: "مكتب الخدمة" } }} items={items} currentPath={path} onNavigate={(href) => go(href)}
+          <AppShell brand={{ name: { en: "Service Desk", ar: "مكتب الخدمة" } }} items={items} routes={ROUTES} currentPath={path} onNavigate={(href) => go(href)}
             collapsedStorageKey={null} breadcrumbs assistant={false} documentTitle={false} showLanguageToggle showThemeToggle
             search={{ slot: <Search boot={boot} onNavigate={(url) => go(url.replace(/^\/app\/service-request/, `${BASE}/requests`))} /> }}
             user={{ name: session?.user ?? profile.user, fullName: profile.fullName, onProfile: () => undefined, onLogout: () => undefined }}

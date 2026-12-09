@@ -7,7 +7,6 @@
  * real RecordTabs / TabsList markup and the package CSS as a consumer builds it.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Users, History, Activity, FileText, MapPin, Receipt } from "lucide-react";
 import { RecordTabs } from "../src/record/RecordPage";
@@ -57,7 +56,7 @@ function probe(): Probe {
       const inTab = (y: number) => { const e = document.elementFromPoint(x, y); return !!e && (e === t || t.contains(e)); };
       // the visible bar is the hit row: a tab answers at the bar's top and bottom edge (its 44 px on touch)
       return { tab: t.textContent ?? "", w: tr.width, topHit: inTab(r.top + 1), bottomHit: inTab(r.bottom - 1), span: r.height };
-    }).filter((h, i) => i < 2); // the first tabs are on screen in both directions
+    }).slice(0, 2); // the first tabs are on screen in both directions
     frames[f.dataset.frame!] = { record: bar(tl), plain: bar(f.querySelector<HTMLElement>('[data-plain] [role="tablist"]')!), scrolls: tl.scrollWidth > tl.clientWidth, hits };
   }
   return { coarse: matchMedia("(pointer: coarse)").matches, overflow: document.documentElement.scrollWidth - window.innerWidth, frames };
