@@ -96,18 +96,21 @@ export function resolveAddress(raw: string): [string, string | null] | null {
 }
 
 /** Scroll to a section and keep it in place while the content above it loads (sections render lazily), for up to
- *  2 s or until the reader scrolls or types. */
+ *  3.5 s or until the reader scrolls, types, touches or clicks. final: pointerdown stops it too — a click (open a menu,
+ *  tick a row) used to be followed by a re-scroll to the anchor while the page was still loading (the Showcase smoke's
+ *  dark-ar "mixed records — bulk Delete" timeout under load: the Actions menu scrolled away from under the pointer). */
+const PIN_STOP = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 let unpin = () => {};
-function pin(id: string) {
+export function pin(id: string) {
   unpin();
   const scroll = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
   const ro = new ResizeObserver(scroll);
   const stop = () => {
     ro.disconnect(); clearTimeout(timer);
-    for (const e of ["wheel", "touchstart", "keydown"]) window.removeEventListener(e, stop);
+    for (const e of PIN_STOP) window.removeEventListener(e, stop);
   };
   const timer = setTimeout(stop, 3500);
-  for (const e of ["wheel", "touchstart", "keydown"]) window.addEventListener(e, stop, { passive: true });
+  for (const e of PIN_STOP) window.addEventListener(e, stop, { passive: true });
   ro.observe(document.body);
   requestAnimationFrame(scroll);
   unpin = stop;

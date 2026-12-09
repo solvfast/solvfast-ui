@@ -14,7 +14,7 @@ import { LiveField, Pane, COMPLETENESS_VARIANT } from "../showcase/src/pages/fra
 import { Out } from "../showcase/src/doc/Doc";
 import { COMPAT } from "../showcase/src/doc/compat";
 import { GROUPS, PAGES } from "../showcase/src/routes";
-import { resolveAddress } from "../showcase/src/App";
+import { pin, resolveAddress } from "../showcase/src/App";
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -91,5 +91,25 @@ describe("SHOWCASE.final.helpers one copy of each Showcase helper", () => {
     expect(container.querySelector('[data-ft-pane="ar-dark"]')).toBeTruthy();
     expect(screen.getByText("out").className).toContain("mt-4");
     expect(COMPLETENESS_VARIANT).toEqual({ COMPLETE: "success", PARTIAL: "warning", MISSING: "destructive", "n/a": "outline" });
+  });
+});
+
+describe("SHOWCASE.final.pin an address keeps its section in place only until the reader acts", () => {
+  it("SHOWCASE.final.pin.1 a resize re-scrolls to the anchor; after a click (pointerdown), a wheel or a key it no longer does", () => {
+    const callbacks: Array<() => void> = [];
+    const RO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { live = true; constructor(cb: () => void) { callbacks.push(() => { if (this.live) cb(); }); } observe() {} unobserve() {} disconnect() { this.live = false; } } as unknown as typeof ResizeObserver;
+    const el = document.createElement("div"); el.id = "pin-target"; document.body.appendChild(el);
+    let scrolls = 0; el.scrollIntoView = () => { scrolls++; };
+    try {
+      for (const ev of ["pointerdown", "wheel", "keydown"]) {
+        callbacks.length = 0; scrolls = 0;
+        pin("pin-target");
+        const ro = callbacks[0];
+        ro(); expect(scrolls).toBe(1); // content loading above: kept in place
+        window.dispatchEvent(new Event(ev));
+        ro(); ro(); expect(scrolls).toBe(1); // the reader acted: no more re-scrolls
+      }
+    } finally { el.remove(); globalThis.ResizeObserver = RO; }
   });
 });

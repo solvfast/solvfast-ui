@@ -1001,9 +1001,10 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     const list = page.locator('[data-perm-profile="mixed-records"]').getByTestId("perm-list");
     await list.getByRole("checkbox").nth(1).waitFor({ timeout: 20_000 });
     // SR-0004 (his own) and SR-0005 (not his), by subject
-    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await list.locator("tr", { hasText: subject }).getByRole("checkbox").click();
-    await list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
-    await page.getByRole("menuitem", { name: T("Delete", "حذف") }).click();
+    const step = async (what, fn) => { try { await fn(); } catch (e) { if (process.env.DIAG) await page.screenshot({ path: `${process.env.DIAG}/mixed-${theme}-${lang}.png`, fullPage: false }); throw new Error(`${what}: ${e.message.split("\n")[0]}`); } };
+    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await step(`select ${subject}`, () => list.locator("tr", { hasText: subject }).getByRole("checkbox").click());
+    await step("Actions", () => list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click());
+    await step("Delete item", () => page.getByRole("menuitem", { name: T("Delete", "حذف") }).click());
     const confirm = page.getByRole("alertdialog");
     await confirm.waitFor({ timeout: 5000 });
     await confirm.getByRole("button", { name: T("Confirm", "تأكيد") }).click();
