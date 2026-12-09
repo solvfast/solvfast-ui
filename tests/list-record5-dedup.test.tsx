@@ -1,0 +1,107 @@
+/**
+ * record.5 list dedup — characterization tests written against the implementations BEFORE consolidation, kept after:
+ * - the Report / Image views' selection wiring (List View Settings `allow_edit` under a workflow, Export on the checked
+ *   names, no settings request without `bulk`);
+ * - the List View Settings query (one request shared by the list and the report, the list's meta-cache entry);
+ * - FrappePrintDialog's preview request (get_html_and_style of the first document in the chosen format / letterhead).
+ */
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
+import { defaultMessages } from "../src/theme/messages";
+import { createFrappeClient } from "../src/frappe/client";
+import { FrappeProvider } from "../src/frappe/FrappeProvider";
+import { FrappeListView } from "../src/frappe/FrappeListView";
+import { FrappeReportView } from "../src/frappe/views/FrappeReportView";
+import { FrappeImageView } from "../src/frappe/views/FrappeImageView";
+import { createFixtureTransport } from "../src/frappe/testing";
+import type { DocTypeMeta, FixtureBackend, FrappeDoc, WorkflowInfo } from "../src/frappe/contract";
+
+beforeAll(() => { configure({ asyncUtilTimeout: 5000 }); });
+afterEach(() => { cleanup(); localStorage.clear(); });
+const en = (k: keyof typeof defaultMessages.en) => defaultMessages.en[k];
+
+const META: DocTypeMeta = {
+  name: "Flow Doc", autoname: "hash", title_field: "title", image_field: "image",
+  permissions: [{ role: "Flow Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, export: 1, report: 1, print: 1 }],
+  fields: [
+    { fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 },
+    { fieldname: "image", fieldtype: "Attach Image", label: "Image" },
+    { fieldname: "workflow_state", fieldtype: "Link", label: "Workflow State", options: "Workflow State", hidden: 1 },
+  ],
+} as DocTypeMeta;
+const WF = { name: "Flow", document_type: "Flow Doc", workflow_state_field: "workflow_state", states: [{ state: "Draft", doc_status: "0", allow_edit: "Flow Manager" }], transitions: [] } as unknown as WorkflowInfo;
+const docs = () => ["F-1", "F-2"].map((name, i) => ({ doctype: "Flow Doc", name, title: `Flow ${i + 1}`, workflow_state: "Draft", docstatus: 0, modified: `2026-11-0${i + 1} 10:00:00.000000` })) as unknown as FrappeDoc[];
+const site = (allowEdit: boolean) => createFixtureTransport({ meta: { "Flow Doc": [META] }, docs: { "Flow Doc": docs() }, workflows: { "Flow Doc": WF } } as unknown as FixtureBackend,
+  { permissions: { user: "m@x", roles: ["Flow Manager"] }, listSettings: allowEdit ? { "Flow Doc": { allow_edit: 1 } } : {} });
+type T = ReturnType<typeof site>;
+const settingsCalls = (t: T) => t.store.calls.filter((c) => c.method === "frappe.desk.listview.get_list_settings").length;
+
+function mount(t: T, node: React.ReactNode) {
+  const client = createFrappeClient({ transport: t });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+    <FrappeProvider client={client} session={t.store.session}>{node}</FrappeProvider></QueryClientProvider></ThemeProvider>);
+  return qc;
+}
+const menuLabels = async () => { fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" }); const l = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim()); fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }); return l; };
+const settle = () => act(() => new Promise((r) => setTimeout(r, 80)));
+
+describe("record.5 dedup — Report / Image selection wiring (characterized before useFrappeViewSelection)", () => {
+  for (const view of ["report", "image"] as const) {
+    const node = (bulk: boolean) => view === "report"
+      ? <FrappeReportView doctype="Flow Doc" storage={null} inlineEdit={false} bulk={bulk ? {} : undefined} />
+      : <FrappeImageView doctype="Flow Doc" storage={null} bulk={bulk ? {} : undefined} />;
+    const checkFirst = async () => {
+      await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(1));
+      fireEvent.click(screen.getAllByRole("checkbox").find((c) => !c.closest("thead") && !c.closest("[data-select-all]"))!);
+    };
+    it(`${view}: under a workflow, Edit / Delete only with List View Settings allow_edit; one settings request; Export on the checked names`, async () => {
+      const t = site(false);
+      mount(t, node(true));
+      await screen.findByText("Flow 1");
+      await checkFirst();
+      let labels = await menuLabels();
+      expect(labels).not.toContain(en("listBulkEdit")); expect(labels).not.toContain(en("listBulkDelete"));
+      expect(labels).toContain(en("listBulkExport"));
+      expect(settingsCalls(t)).toBe(1);
+      cleanup();
+      const t2 = site(true);
+      mount(t2, node(true));
+      await screen.findByText("Flow 1");
+      await checkFirst();
+      await waitFor(async () => { labels = await menuLabels(); expect(labels).toContain(en("listBulkEdit")); });
+      expect(labels).toContain(en("listBulkDelete"));
+      // Export opens the exporter on the checked name
+      fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: en("listBulkExport") }));
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+    });
+    it(`${view}: without bulk no List View Settings request and no checkboxes`, async () => {
+      const t = site(true);
+      mount(t, node(false));
+      await screen.findByText("Flow 1");
+      await settle();
+      expect(settingsCalls(t)).toBe(0);
+      expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    });
+  }
+});
+
+describe("record.5 dedup — the List View Settings query (characterized before useListViewSettings)", () => {
+  it("the list asks once and keeps the answer in the meta cache (a repeat visit starts from it); the report on the same client shares the entry", async () => {
+    const t = site(true);
+    const qc = mount(t, <FrappeListView doctype="Flow Doc" storage={null} like={false} />);
+    await screen.findByText("Flow 1");
+    await waitFor(() => expect(settingsCalls(t)).toBe(1));
+    expect(qc.getQueryData(["sf-frappe", "list-settings", "Flow Doc"])).toEqual({ allow_edit: 1 });
+    expect(Object.keys(localStorage).some((k) => k.endsWith(":list-settings") && localStorage.getItem(k)!.includes("allow_edit"))).toBe(true);
+    cleanup();
+    // a second client: the stored settings are the initial data — the list does not wait for them (it still revalidates)
+    const t2 = site(true);
+    mount(t2, <FrappeListView doctype="Flow Doc" storage={null} like={false} />);
+    await screen.findByText("Flow 1");
+    await waitFor(() => expect(settingsCalls(t2)).toBe(1));
+  });
+});

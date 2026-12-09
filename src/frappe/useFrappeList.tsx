@@ -251,6 +251,25 @@ const USER_NAMES_KEY = ["sf-frappe", "user-full-names"];
 /** A row-metadata column's key → its `rowMeta` option. */
 const META_KEY: Record<string, string> = { __indicator: "indicator", _assign: "assignees", _comments: "comments", _liked_by: "likes", _user_tags: "tags" };
 
+/**
+ * record.5 (dedup "List View Settings query x3"): the one List View Settings query (`get_list_settings`, base_list.js:72-78)
+ * under `["sf-frappe", "list-settings", doctype]` — the List, Report and Image views share the entry. `metaCache`
+ * (the List view, rc.4 R3): the answer is kept with the meta (localStorage) and a repeat visit starts from it.
+ */
+export function useListViewSettings(client: FrappeClient, doctype: string, o: { enabled?: boolean; metaCache?: boolean } = {}) {
+  const { language } = useLocale();
+  const providerSettings = useFrappeSettings();
+  const enabled = o.enabled !== false;
+  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, doctype)}:list-settings`;
+  const storedSettings = React.useMemo(() => (o.metaCache && enabled ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ["sf-frappe", "list-settings", doctype],
+    queryFn: async () => { const v = await fetchListSettings(client, doctype); if (o.metaCache) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
+    enabled, staleTime: 5 * 60_000,
+    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
+  });
+}
+
 export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const fallback = useFrappeClient();
   const client = o.client ?? fallback;
@@ -259,15 +278,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const meta = m.meta;
   // rc.4 (R3 loading, cause 3 — measured on a repeat visit): List View Settings are kept with the meta and revalidated,
   // so a repeat visit does not wait one more round trip for them before asking for the rows
-  const providerSettings = useFrappeSettings();
-  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, o.doctype)}:list-settings`;
-  const storedSettings = React.useMemo(() => (o.metaCache !== false && o.listSettings !== false ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settingsQ = useQuery({
-    queryKey: ["sf-frappe", "list-settings", o.doctype],
-    queryFn: async () => { const v = await fetchListSettings(client, o.doctype); if (o.metaCache !== false) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
-    enabled: o.listSettings !== false, staleTime: 5 * 60_000,
-    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
-  });
+  const settingsQ = useListViewSettings(client, o.doctype, { enabled: o.listSettings !== false, metaCache: o.metaCache !== false });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
   useListRealtime({ port: o.realtime, doctype: o.doctype, enabled: !settings?.disable_auto_refresh, isLargeTable: meta?.isLargeTable, suppressed: o.realtimePaused, debounceMs: o.realtimeDebounceMs });
