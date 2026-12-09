@@ -154,3 +154,23 @@ describe("record.5 dedup — the Frappe saved-filters store's browser copy and t
     expect(localStorage.getItem("sf:list:Ticket:saved")).toBeNull();
   });
 });
+
+describe("record.5 dedup — FrappePrintDialog's preview (characterization; FrappePrintPreview cannot replace it without an export change)", () => {
+  it("asks get_html_and_style for the FIRST name by doctype + name (the server loads the stored document), titles the frame '<DocType> <name>', no Retry", async () => {
+    const { FrappePrintDialog } = await import("../src/frappe/list/FrappePrintDialog");
+    const t = site(false);
+    const api = createFrappeClient({ transport: t });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}>
+      <FrappePrintDialog api={api} doctype="Flow Doc" names={["F-2", "F-1"]} open onOpenChange={() => {}} />
+    </ThemeProvider>);
+    await waitFor(() => expect(t.store.calls.some((c) => c.method === "frappe.www.printview.get_html_and_style")).toBe(true));
+    const call = t.store.calls.find((c) => c.method === "frappe.www.printview.get_html_and_style")!;
+    expect(call.args).toMatchObject({ doc: "Flow Doc", name: "F-2", no_letterhead: 1, settings: "{}" });
+    expect(typeof call.args.print_format).toBe("string");
+    const frame = await screen.findByTitle("Flow Doc F-2");
+    expect(frame.tagName).toBe("IFRAME");
+    await waitFor(() => expect(frame.getAttribute("srcdoc") ?? "").toContain("F-2"));
+    expect(screen.getByText("F-2 · 1 / 2")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+  });
+});
