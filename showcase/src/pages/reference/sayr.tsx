@@ -124,6 +124,17 @@ function Presentational() {
   );
 }
 
+/** record.5: the Sayr display pieces on their own (`#sayr-parts`, Component Library) — the former `#ref-sayr-parts`. The
+ *  SayrRecordPage demo of `#ref-sayr` is the Record Page's Sayr binding (`#ref-record`). */
+export function SayrPartsPage() {
+  return (
+    <Section id="sayr-parts-pieces" title={l("SLA badge, countdown, playbook checklist", "شارة SLA والعدّ التنازلي وقائمة الكتيّب")}
+      description={l("@solvfast/ui/sayr exports the display-only pieces SayrRecordPage uses, for other pages (My Work, lists, dashboards). Fixed clock.", "تصدّر ‎@solvfast/ui/sayr‎ القطع المعروضة التي تستخدمها SayrRecordPage لصفحات أخرى (عملي، القوائم، اللوحات). ساعة ثابتة.")}>
+      <Presentational />
+    </Section>
+  );
+}
+
 function SimulatedBackendSayr() {
   return <SimulatedBackend engine={ENGINE} note={NOTE} />;
 }

@@ -9,6 +9,7 @@ import { Layout } from "./layout/Layout";
 import { DocSection } from "./doc/Doc";
 import { PROFILE_ORDER, storeProfile, type ProfileId } from "../../playground/src/demo/permission-profiles";
 import { PAGE_ALIASES, RECORD_BINDING_ALIASES, RECORD_BINDING_STORAGE_KEY } from "./doc/anchor-map";
+import { COMPAT, applyPreset, compatOf } from "./doc/compat";
 
 const AppShellDemo = React.lazy(() => import("./demos/AppShellDemo"));
 const PermAppDemo = React.lazy(() => import("./demos/PermAppDemo"));
@@ -40,6 +41,8 @@ const PERM_PROFILES = new Set<string>(PROFILE_ORDER);
  *  - `#demo-app-shell`, `#demo-app-shell-breadcrumbs`, `#demo-perm-app` → the full-screen demos;
  *  - `#list-view-canonical`, `#form-view`, `#record-page`, `#build-app-shell` → the canonical pages (doc/anchor-map.ts);
  *  - `#record-page-generic` / `-frappe` / `-sayr` → the Record Page in that binding; `#desk-style-form` → `#desk-form`;
+ *  - record.5: a former address of a merged page or section (doc/compat.json, e.g. `#p36b-bulk`, `#ref-sayr`,
+ *    `#list-states`) → its page now, with its configuration preselected (stored, then PRESET_EVENT) and its anchor;
  *  - `#<inner-section-id>` (e.g. `#ref-feedback-traceback`) → opens the page whose id is its longest prefix and scrolls
  *    to the inner section once it has rendered.
  * The `#/…` forms keep working.
@@ -61,6 +64,9 @@ export function aliasOf(raw: string): string {
   if (Object.prototype.hasOwnProperty.call(RECORD_BINDING_ALIASES, raw)) {
     try { localStorage.setItem(RECORD_BINDING_STORAGE_KEY, RECORD_BINDING_ALIASES[raw]); } catch { /* storage blocked */ }
   }
+  // record.5: merged pages and sections (doc/compat.json) → the page that shows them now, configuration preselected
+  const moved = compatOf(raw);
+  if (moved) { applyPreset(moved); return moved.inner ?? moved.page; }
   // descriptive aliases of the canonical pages; checked before pageOf (whose prefix match would open e.g. #form for #form-view)
   if (Object.prototype.hasOwnProperty.call(PAGE_ALIASES, raw)) return PAGE_ALIASES[raw];
   return raw;
@@ -69,15 +75,24 @@ const readHash = () => aliasOf(decodeURIComponent(location.hash.replace(/^#\/?/,
 /** A plain inner-section id → [page id, inner id] (the longest page id that prefixes it). */
 /** Inner sections whose page id is not their prefix. */
 const INNER: Record<string, string> = {
-  "ref-sayr-new": "ref-sayr-create", "ref-code-editor": "ref-optional-fields", "ref-geolocation-map": "ref-optional-fields",
+  "ref-code-editor": "ref-optional-fields", "ref-geolocation-map": "ref-optional-fields",
   "form-builder": "type-config", "type-field-picker": "type-config",
 };
 function pageOf(id: string): [string, string | null] | null {
   if (IDS.has(id)) return [id, null];
   if (INNER[id] && IDS.has(INNER[id])) return [INNER[id], id];
+  // record.5: a merged section's former id, now an anchor inside its new page (doc/compat.json)
+  const moved = Object.prototype.hasOwnProperty.call(COMPAT, id) ? COMPAT[id] : undefined;
+  if (moved?.inner === id && IDS.has(moved.page)) return [moved.page, id];
   let best = "";
   for (const p of IDS) if (id.startsWith(`${p}-`) && p.length > best.length) best = p;
   return best ? [best, id] : null;
+}
+
+/** record.5: where an address opens — [page id, inner anchor | null], or null (no content). The same resolution as a
+ *  typed `#address` (aliases, compat redirects with their presets, inner anchors). */
+export function resolveAddress(raw: string): [string, string | null] | null {
+  return pageOf(aliasOf(raw));
 }
 
 /** Scroll to a section and keep it in place while the content above it loads (sections render lazily), for up to

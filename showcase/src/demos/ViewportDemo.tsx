@@ -11,6 +11,7 @@ import { PAGES } from "../routes";
 import { useTr } from "../i18n";
 import { readProfile } from "../../../playground/src/demo/permission-profiles";
 import { PAGE_ALIASES, RECORD_BINDING_ALIASES, RECORD_BINDING_STORAGE_KEY } from "../doc/anchor-map";
+import { applyPreset, compatOf } from "../doc/compat";
 
 export const VIEWPORT_WIDTHS = [360, 375, 390, 414, 430, 768, 1280] as const;
 const HEIGHT: Record<number, number> = { 360: 780, 375: 812, 390: 844, 414: 896, 430: 932, 768: 1024, 1280: 900 };
@@ -20,23 +21,28 @@ const parse = () => {
   const plain = /^#vp(\d{3,4})-(.+)$/.exec(decodeURIComponent(location.hash));
   const raw = plain ? `${plain[2]}?w=${plain[1]}` : decodeURIComponent(location.hash.replace(/^#\/?viewport\/?/, ""));
   const [typed = "", query = ""] = raw.split("?");
-  const section = Object.prototype.hasOwnProperty.call(PAGE_ALIASES, typed) ? PAGE_ALIASES[typed] : typed;
+  // record.5: a merged page's former address (doc/compat.json) opens its page now, preset, and the frame keeps the
+  // former address (the frame's own App resolves it to the anchor and the configuration)
+  const moved = compatOf(typed);
+  if (moved) applyPreset(moved);
+  const section = moved ? moved.page : Object.prototype.hasOwnProperty.call(PAGE_ALIASES, typed) ? PAGE_ALIASES[typed] : typed;
   if (Object.prototype.hasOwnProperty.call(RECORD_BINDING_ALIASES, typed)) {
     try { localStorage.setItem(RECORD_BINDING_STORAGE_KEY, RECORD_BINDING_ALIASES[typed]); } catch { /* storage blocked */ }
   }
   const w = Number(new URLSearchParams(query).get("w"));
-  return { section: PAGES.some((p) => p.id === section) ? section : "ref-list", width: (VIEWPORT_WIDTHS as readonly number[]).includes(w) ? w : 390 };
+  const known = PAGES.some((p) => p.id === section);
+  return { section: known ? section : "ref-list", frame: moved && known ? typed : undefined, width: (VIEWPORT_WIDTHS as readonly number[]).includes(w) ? w : 390 };
 };
 
 export default function ViewportDemo() {
   const tr = useTr();
   const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage } = useLocale();
-  const [{ section, width }, setState] = React.useState(parse);
+  const [{ section, frame, width }, setState] = React.useState(parse);
   React.useEffect(() => { const on = () => setState(parse()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
-  const go = (s: string, w: number) => { history.replaceState(null, "", `#vp${w}-${s}`); setState({ section: s, width: w }); };
+  const go = (s: string, w: number) => { history.replaceState(null, "", `#vp${w}-${s}`); setState({ section: s, frame: undefined, width: w }); };
   // the Permissions Playground carries the chosen profile into the frame (works without storage)
-  const src = `${location.pathname}${location.search}#${section === "ref-permissions" ? `perm-${readProfile()}` : section}`;
+  const src = `${location.pathname}${location.search}#${section === "ref-permissions" ? `perm-${readProfile()}` : frame ?? section}`;
   const h = HEIGHT[width] ?? 900;
   return (
     <div className="sf-app min-h-screen bg-background text-foreground" data-testid="viewport-demo">

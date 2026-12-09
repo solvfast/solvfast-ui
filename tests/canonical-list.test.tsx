@@ -70,7 +70,10 @@ describe("LIST.page canonical List View (SIMULATED)", () => {
     for (const id of ["ref-list-complete", "ref-list-recipe", "ref-list-advanced", "ref-list-entry-points", "ref-list-what-you-get"]) expect(document.getElementById(id)).toBeTruthy();
     expect(screen.getByTestId("ref-list-honest").textContent).toMatch(/LV F1/);
     const adv = [...document.querySelectorAll("[data-advanced-id]")].map((a) => a.getAttribute("data-advanced-id"));
-    for (const id of ["frappe-list-view", "frappe-import-export", "frappe-workflow", "p36b-bulk", "p36c-views", "ref-permissions", "frappe-permissions", "responsive-list", "p35-list", "export-import", "frappe-views", "list-view", "list-features", "list-states", "filters", "frappe-list"]) expect(adv).toContain(id);
+    for (const id of ["frappe-workflow", "ref-permissions", "frappe-permissions", "export-import", "list-view", "filters"]) expect(adv).toContain(id);
+    // record.5: the list scenarios on other data are in-page (one at a time), under their former ids
+    const scen = [...document.querySelectorAll("[data-scenario-id]")].map((a) => a.getAttribute("data-scenario-id"));
+    for (const id of ["frappe-list-view", "frappe-import-export", "p36b-bulk", "p36c-views", "responsive-list", "p35-list", "frappe-views", "frappe-list"]) expect(scen).toContain(id);
     expect(document.querySelectorAll('[id$="-content"]').length).toBe(0);
   });
 

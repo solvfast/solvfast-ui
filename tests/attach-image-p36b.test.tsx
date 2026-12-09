@@ -5,6 +5,7 @@
  * Request shapes are asserted on `store.calls`; permission decisions are the simulator's approximation — SIMULATED,
  * never a real site.
  */
+import { resolveAddress } from "../showcase/src/App";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -443,9 +444,9 @@ describe("P36b attachimage — the form image (meta.image_field) menu (SIMULATED
 
 describe("P36b attachimage — showcase (SIMULATED)", () => {
   it("P36B.attachimage.25 the page is routed under Frappe, labelled SIMULATED, and FrappeForm (FrappeFormView provides the host) saves after an upload", async () => {
-    const { PAGES } = await import("../showcase/src/routes");
     const { P36bAttachImagePage } = await import("../showcase/src/pages/p36b-attachimage");
-    expect(PAGES.find((p) => p.id === "p36b-attachimage")?.group.id).toBe("frappe");
+    // record.5: a scenario of the Form View (Scenarios on other data), its address kept
+    expect(resolveAddress("p36b-attachimage")).toEqual(["ref-form", "p36b-attachimage"]);
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><P36bAttachImagePage /></ThemeProvider>);
     expect(screen.getAllByText(/SIMULATED/).length).toBeGreaterThan(0);
     expect(await screen.findByRole("link", { name: "/files/depot-front.png" })).toBeTruthy();

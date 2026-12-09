@@ -1,0 +1,155 @@
+{
+ "ref-sayr": {
+  "page": "ref-record",
+  "inner": "ref-record-page",
+  "record": {
+   "binding": "sayr",
+   "rights": "known",
+   "sayrRecord": "saved",
+   "sayrStatus": "In Progress",
+   "sla": "at-risk"
+  },
+  "note": "Sayr record page = the Record Page, Binding: Sayr (SayrRecordPage RT-0001, SLA at risk)"
+ },
+ "ref-sayr-record": {
+  "page": "ref-record",
+  "inner": "ref-record-page",
+  "record": {
+   "binding": "sayr",
+   "rights": "known",
+   "sayrRecord": "saved",
+   "sayrStatus": "In Progress",
+   "sla": "at-risk"
+  },
+  "note": "as #ref-sayr"
+ },
+ "ref-sayr-parts": {
+  "page": "sayr-parts",
+  "note": "SlaStateBadge, SlaCountdown (My Work), PlaybookChecklist on their own"
+ },
+ "ref-sayr-create": {
+  "page": "ref-record",
+  "inner": "ref-record-page",
+  "record": {
+   "binding": "sayr",
+   "rights": "known",
+   "sayrRecord": "new"
+  },
+  "note": "Sayr new record & Type Finder = the Record Page, Binding: Sayr, Record: New (SayrNewRecordPage + SayrTypeFinder)"
+ },
+ "ref-sayr-new": {
+  "page": "ref-record",
+  "inner": "ref-record-page",
+  "record": {
+   "binding": "sayr",
+   "rights": "known",
+   "sayrRecord": "new"
+  },
+  "note": "as #ref-sayr-create"
+ },
+ "record-page-crm": {
+  "page": "ref-record",
+  "inner": "ref-record-page",
+  "record": {
+   "binding": "generic",
+   "rights": "known",
+   "genRecord": "saved",
+   "genLifecycle": "on",
+   "stage": "negotiation",
+   "surface": "glass"
+  },
+  "note": "Generic record page = the Record Page, Binding: Generic (quick-action menus, info tiles, interactions, articles, surface glass / plain); the closed-request composition is #record-parts"
+ },
+ "list-features": {
+  "page": "list-view",
+  "inner": "list-features",
+  "note": "merged into the Core ListView doc"
+ },
+ "list-states": {
+  "page": "list-view",
+  "inner": "list-states",
+  "note": "merged into the Core ListView doc"
+ },
+ "record-extras": {
+  "page": "frappe-assign",
+  "inner": "record-extras",
+  "note": "merged into Assignment, likes & comments"
+ },
+ "frappe-assign-user-group": {
+  "page": "frappe-assign",
+  "inner": "frappe-assign-user-group",
+  "note": "merged into Assignment, likes & comments"
+ },
+ "frappe-list-view": {
+  "page": "ref-list",
+  "inner": "frappe-list-view",
+  "scenario": "frappe-list-view",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "frappe-list": {
+  "page": "ref-list",
+  "inner": "frappe-list",
+  "scenario": "frappe-list",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "p35-list": {
+  "page": "ref-list",
+  "inner": "p35-list",
+  "scenario": "p35-list",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "p36b-bulk": {
+  "page": "ref-list",
+  "inner": "p36b-bulk",
+  "scenario": "p36b-bulk",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "p36c-views": {
+  "page": "ref-list",
+  "inner": "p36c-views",
+  "scenario": "p36c-views",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "frappe-views": {
+  "page": "ref-list",
+  "inner": "frappe-views",
+  "scenario": "frappe-views",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "frappe-import-export": {
+  "page": "ref-list",
+  "inner": "frappe-import-export",
+  "scenario": "frappe-import-export",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "responsive-list": {
+  "page": "ref-list",
+  "inner": "responsive-list",
+  "scenario": "responsive-list",
+  "note": "a scenario of the List View (Scenarios on other data)"
+ },
+ "frappe-forms": {
+  "page": "ref-form",
+  "inner": "frappe-forms",
+  "scenario": "frappe-forms",
+  "note": "a scenario of the Form View (Scenarios on other data)"
+ },
+ "frappe-form-p35": {
+  "page": "ref-form",
+  "inner": "frappe-form-p35",
+  "scenario": "frappe-form-p35",
+  "note": "a scenario of the Form View (Scenarios on other data)"
+ },
+ "p36b-attachimage": {
+  "page": "ref-form",
+  "inner": "p36b-attachimage",
+  "scenario": "p36b-attachimage",
+  "note": "a scenario of the Form View (Scenarios on other data)"
+ },
+ "frappe-ftypes-p36e": {
+  "page": "ref-form",
+  "inner": "frappe-ftypes-p36e",
+  "scenario": "frappe-ftypes-p36e",
+  "note": "a scenario of the Form View (Scenarios on other data)"
+ }
+}

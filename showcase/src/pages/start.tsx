@@ -1,7 +1,7 @@
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useLocale, useTheme } from "@ui";
 import { version } from "../../../package.json";
 import { Cell, Example, Props, Section } from "../doc/Doc";
-import { l, useTr } from "../i18n";
+import { l, useTr, type L } from "../i18n";
 
 /** "Build an Application": the recommended page per experience (the first sidebar group). */
 const BUILD: [id: string, title: { en: string; ar: string }, what: { en: string; ar: string }][] = [
@@ -22,6 +22,22 @@ const ENTRY_POINTS: [string, { en: string; ar: string }][] = [
   ["@solvfast/ui/tailwind-preset", l("Tailwind 3 preset (apps with Tailwind)", "إعداد Tailwind 3 المسبق (للتطبيقات التي تستخدم Tailwind)")],
   ["@solvfast/ui/theme.css · glass.css · base.css", l("Styles for apps with Tailwind", "الأنماط للتطبيقات التي تستخدم Tailwind")],
   ["@solvfast/ui/full.css · full-base.css", l("Precompiled styles for apps without Tailwind", "أنماط مسبقة الترجمة للتطبيقات دون Tailwind")],
+];
+
+/** record.5 (§5): which component a builder uses for each experience (one entry per experience). */
+const WHICH: [L, L, string, string][] = [
+  [l("Record page", "صفحة سجل"), l("Any API (not Frappe)", "أي واجهة (ليست فرابيه)"), "RecordPage + RecordRail + RecordEditSession", "record-page-generic"],
+  [l("Record page", "صفحة سجل"), l("A Frappe DocType", "نوع مستند فرابيه"), "FrappeRecordPage", "record-page-frappe"],
+  [l("Record page", "صفحة سجل"), l("A record under a Sayr lifecycle", "سجل تحت دورة حياة صاير"), "SayrRecordPage · SayrNewRecordPage", "record-page-sayr"],
+  [l("List", "قائمة"), l("A Frappe DocType", "نوع مستند فرابيه"), "FrappeViews (FrappeListView)", "ref-list"],
+  [l("List", "قائمة"), l("Any other rows", "أي صفوف أخرى"), "ListView", "list-view"],
+  [l("Form", "نموذج"), l("A Frappe DocType", "نوع مستند فرابيه"), "FrappeForm", "ref-form"],
+  [l("Form", "نموذج"), l("Your own fields (react-hook-form)", "حقولك (react-hook-form)"), "@solvfast/ui/form", "form"],
+  [l("Desk-parity form (specialised)", "نموذج بتكافؤ ديسك (متخصّص)"), l("A Frappe DocType, drawn as Desk", "نوع مستند فرابيه كما في ديسك"), "FrappeForm + FrappeFormSidebar + FrappeTimeline", "desk-form"],
+  [l("App frame", "إطار التطبيق"), l("Any", "أي"), "AppShell", "app-shell"],
+  [l("Dashboard", "لوحة المؤشرات"), l("Any", "أي"), "StatCard · IconStatCard · @solvfast/ui/chart", "dashboard"],
+  [l("Type settings / form builder", "إعداد النوع ومنشئ النماذج"), l("A type registry", "سجل أنواع"), "TypeConfigPage · FormBuilder", "type-config"],
+  [l("Lifecycle diagram", "مخطط دورة الحياة"), l("A lifecycle definition", "تعريف دورة حياة"), "LifecycleGraphView · LifecycleGraphDialog", "release-010"],
 ];
 
 export function Overview() {
@@ -60,6 +76,33 @@ export function Overview() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section id="overview-which" title={l("Which component for which experience", "أي مكوّن لأي تجربة")} description={l(
+        "One entry per experience. Pick the row for your data; the page it links to shows every capability that component has, with a configuration switcher.",
+        "مدخل واحد لكل تجربة. اختر السطر المناسب لبياناتك؛ تعرض الصفحة المرتبطة كل قدرات ذلك المكوّن مع مبدّل الإعدادات.")}>
+        <div className="overflow-x-auto rounded-2xl border border-border" data-testid="overview-which">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 text-start font-medium">{tr(l("Experience", "التجربة"))}</th>
+                <th className="px-4 py-2 text-start font-medium">{tr(l("Your data", "بياناتك"))}</th>
+                <th className="px-4 py-2 text-start font-medium">{tr(l("Use", "استخدم"))}</th>
+                <th className="px-4 py-2 text-start font-medium">{tr(l("See", "انظر"))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {WHICH.map(([exp, data, use, id]) => (
+                <tr key={`${exp.en}-${use}`} className="border-t border-border align-top">
+                  <td className="px-4 py-2 font-medium text-foreground">{tr(exp)}</td>
+                  <td className="px-4 py-2 text-muted-foreground">{tr(data)}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-foreground" dir="ltr">{use}</td>
+                  <td className="px-4 py-2"><a href={`#${id}`} className="font-mono text-xs text-primary hover:underline" dir="ltr">#{id}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Section>
 
       <Section title={l("Entry points", "نقاط الدخول")} description={l("Import only what you use; the core never imports the Frappe layer.", "استورد ما تحتاجه فقط؛ النواة لا تستورد طبقة فرابيه أبداً.")}>

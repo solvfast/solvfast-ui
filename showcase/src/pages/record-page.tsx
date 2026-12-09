@@ -117,6 +117,24 @@ export function RecordPageDemoPage() {
   );
 }
 
+/** record.5: the record building blocks on their own (`#record-parts`, Component Library). The deal example above is the
+ *  Record Page's Generic binding now (`#ref-record`; the former `#record-page-crm` opens it); this composition — a
+ *  closed request — is what is left that only the parts show: LifecycleActions at a closed stage (renders nothing),
+ *  RecordTabs overflow="scroll", RecordEditableCard + RecordFieldGrid + RecordField required, RecordSectionCard and an
+ *  embedded ListView. */
+export function RecordPartsPage() {
+  const tr = useTr();
+  const L = (en: string, ar: string) => tr({ en, ar });
+  return (
+    <Section title={l("Record building blocks", "لبنات صفحة السجل")}
+      description={l("For a screen that is not a record page: the parts RecordPage is made of, composed by hand for another domain. For a record page use Build an Application › Record Page (RecordPage, FrappeRecordPage or SayrRecordPage).", "لشاشة ليست صفحة سجل: الأجزاء التي تتكوّن منها RecordPage مركّبة يدوياً لمجال آخر. لصفحة سجل استخدم بناء تطبيق › صفحة السجل.")}>
+      <Example title={l("A closed request, from the parts", "طلب مغلق من الأجزاء")}>
+        <div data-demo="record-page-parts"><RequestRecord L={L} /></div>
+      </Example>
+    </Section>
+  );
+}
+
 /** Kept from the removed dental example (0.11.0 final): lifecycle helpers, LifecycleActions at a closed stage (renders
  *  nothing), RecordTabs overflow="scroll", RecordEditableCard + RecordFieldGrid + RecordField required, RecordSectionCard
  *  and an embedded ListView — package components only, neutral data. */
