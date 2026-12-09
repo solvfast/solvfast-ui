@@ -11,7 +11,6 @@
  * says "N requested — the server reports failures in its messages", never a success count; `queued` says so.
  */
 import * as React from "react";
-import { pluralText } from "../../list/model/pluralText";
 import { useFrappeTranslate } from "../services/useTranslate";
 import { Ban, ChevronDown, Download, Pencil, Printer, Send, Shuffle, Tags, Trash2, UserMinus, UserPlus, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -187,7 +186,7 @@ export function withBulkDefaults(defaults: FrappeBulkOptions | undefined, own: F
 }
 
 export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options: ownOptions, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
-  const { t, language } = useLocale();
+  const { t, tn, language } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
@@ -325,7 +324,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     if (!printable.length) { setMessage(skippedLine(skipped)); return; }
     const check = checkPrintable(printable, (rows ?? []) as Array<{ name?: unknown; docstatus?: unknown }>, { isSubmittable: meta.isSubmittable, settings: options.print?.settings, roles: roles ?? session?.roles });
     if (!check.ok) {
-      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : pluralText(t as never, "listPrintTooMany", MAX_PRINT_LIMIT, language));
+      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : tn("listPrintTooMany", MAX_PRINT_LIMIT));
       return;
     }
     setMessage(skippedLine(skipped));

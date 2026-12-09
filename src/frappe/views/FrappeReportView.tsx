@@ -20,7 +20,7 @@
  */
 import * as React from "react";
 import type { SelectColoursOption } from "../list/cells";
-import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Check, Pencil, Sigma, X } from "lucide-react";
 import { ListView, type ListViewProps } from "../../list/ListView";
 import { DefaultCell } from "../../list/parts/ListTable";
@@ -34,18 +34,12 @@ import { cn } from "../../lib/cn";
 import { loc } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeProvider } from "../FrappeProvider";
-import { usePermissions } from "../hooks/usePermissions";
-import { useFrappeSettings } from "../FrappeProvider";
-import { canExport } from "../services/permissions";
-import { withFrappeApi } from "../client";
 import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
-import { FrappeExportDialog } from "../list/FrappeExportDialog";
-import { fetchListSettings } from "../list/settings";
-import { useFrappeSelectionActions } from "../list/useFrappeSelectionActions";
 import { describeError } from "../feedback/FrappeErrorState";
 import type { FrappeClient } from "../client";
 import type { DocPermissions, FrappeDocField } from "../contract";
 import type { FrappeFilter } from "../query";
+import { useFrappeViewSelection } from "./useFrappeViewSelection";
 import { updateCachedRows, useFrappeViewList } from "./useFrappeViewList";
 import { columnTotals, deskCanWrite, INLINE_EDIT_TYPES, isCellEditable, isNonStdField, NUMERIC_TYPES, rowFromSavedDoc, type ReportEditMode } from "./report";
 
@@ -165,19 +159,9 @@ function EditableCell({ row, valueKey, df, label, onSave }: { row: Row; valueKey
 function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEdit = true, editable = "desk", totals: totalsInitial = false, onQueryStateChange, onCellSaved, bulk, selectColours, ...rest }: FrappeReportViewProps) {
   const { t, language } = useLocale();
   const v = useFrappeViewList({ doctype, client, baseFilters, pageSize, groupByFields, childColumns: true, scope: "report", selectColours });
-  const perms = usePermissions(v.bundle);
-  const { session } = useFrappeSettings();
   // P36b bulk — Desk's report view loads List View Settings too (report_view.js:53 → base_list.js:72-78): `allow_edit`
-  // keeps Edit / Delete under a workflow. Same cache entry as FrappeListView's; only asked when the actions are on.
-  const listSettings = useQuery({ queryKey: ["sf-frappe", "list-settings", doctype], queryFn: () => fetchListSettings(v.client, doctype), enabled: !!bulk, staleTime: 5 * 60_000 });
-  const api = React.useMemo(() => withFrappeApi(v.client), [v.client]);
-  const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
-  const sa = useFrappeSelectionActions<Row>({
-    client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: v.listProps.rowKey, bulk,
-    // Desk's Actions → Export (list_view.js:2075-2092 → bulk_operations.js:463-474): the data exporter on the checked names
-    exportAction: bulk && v.bundle && (canExport(session, perms.levels[0]) || bulk.exportNeedsRight === false) ? { label: t("listBulkExport"), open: setExporting } : undefined,
-    host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
-  });
+  // keeps Edit / Delete under a workflow. record.5: the Image view's wiring, one implementation (useFrappeViewSelection)
+  const { perms, sa, exportDialog } = useFrappeViewSelection(v, doctype, bulk, { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange });
   const [showTotals, setShowTotals] = React.useState(totalsInitial);
   const [saved, setSaved] = React.useState("");
   const dfs = React.useMemo(() => new Map((v.doc?.fields ?? []).map((f) => [f.fieldname, f as unknown as FrappeDocField])), [v.doc]);
@@ -267,10 +251,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
       <p className="sr-only" role="status" aria-live="polite">{saved}</p>
       {bulk && sa.dialogs}
       {bulk && sa.message && <p className="mt-2 text-sm text-muted-foreground" role="status" data-testid="sf-report-bulk-message">{sa.message}</p>}
-      {bulk && v.bundle && exporting && (
-        <FrappeExportDialog api={api} bundle={v.bundle} open onOpenChange={(o) => !o && setExporting(null)} selectedNames={exporting.names} defaultRecords={exporting.allMatching ? "by_filter" : undefined}
-          filters={v.request?.filters} levels={perms.known ? perms.levels : undefined} />
-      )}
+      {exportDialog}
     </div>
   );
 }

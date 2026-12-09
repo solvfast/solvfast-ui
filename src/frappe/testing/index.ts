@@ -1,4 +1,6 @@
-/** SIMULATED backend for development and tests — request/response shapes only, never evidence of Frappe behaviour. */
+/** SIMULATED backend for development and tests — request/response shapes only, never evidence of Frappe behaviour.
+ *  Wiring (bulk Print → PDF, background "Download PDF"): `createFrappeClient({ transport, files: transport.files })` and
+ *  `<FrappeProvider client={client} realtime={transport.realtime}>`. */
 export { createFixtureTransport, fixtureFields, BUILTIN_FIXTURE_META } from "./fixtureTransport";
 export type { FixtureOptions, FixtureStore, FixtureTransport, FixtureHandler, FixtureCall, FixtureContext } from "./fixtureTransport";
 /** Opt-in SIMULATED server-side permission evaluation (`createFixtureTransport(backend, { permissions })`). */

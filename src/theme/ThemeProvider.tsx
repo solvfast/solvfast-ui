@@ -1,7 +1,7 @@
 import * as React from "react";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { defaultMessages, type Language, type Messages } from "./messages";
-import { pluralMessage } from "../lib/plural";
+import { pluralCategory, pluralMessage } from "../lib/plural";
 import { matchesMedia, subscribeMedia } from "../lib/breakpoints";
 
 export type Theme = "light" | "dark";
@@ -68,8 +68,9 @@ interface ThemeContextValue {
   toggleLanguage: () => void;
   t: (key: keyof Messages) => string;
   /** 0.11.0-rc.4 (R-Y2): the message in the plural form for `n` (`key_one`, `key_two`, `key_few`, `key_many`,
-   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان". */
-  tn: (key: keyof Messages, n: number) => string;
+   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان".
+   *  0.12.0-record.5: `shown` = the text put for `{n}` (e.g. "1,234"); the form is still chosen by `n`. */
+  tn: (key: keyof Messages, n: number, shown?: string) => string;
   /** Run 1 (A-22): the user's language code (`locale`), or the chrome language when none is set. */
   locale: string;
   /** Run 1 (A-22): set the user's language code (direction from Frappe's RTL list; chrome Arabic for "ar*", else
@@ -216,7 +217,7 @@ export function ThemeProvider({
       setLanguage,
       toggleLanguage: () => setLanguage(language === "ar" ? "en" : "ar"),
       t: (key) => merged[key] ?? String(key),
-      tn: (key, n) => pluralMessage(merged as Record<string, string | undefined>, String(key), n, language),
+      tn: (key, n, shown) => counted(merged as Record<string, string | undefined>, String(key), n, language, shown),
       locale,
       setLocale,
     }),
@@ -251,8 +252,14 @@ function fallback(): ThemeContextValue {
     theme, setTheme: noop, toggleTheme: noop, locale: lang, setLocale: noop, themePreference: theme, setThemePreference: noop,
     language, direction, isRTL: direction === "rtl", setLanguage: noop, toggleLanguage: noop,
     t: (key) => defaultMessages[language][key] ?? String(key),
-    tn: (key, n) => pluralMessage(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language),
+    tn: (key, n, shown) => counted(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language, shown),
   };
+}
+
+/** `pluralMessage`, with `{n}` shown as `shown` when given (record.5: replaces the list's `pluralText`). */
+function counted(messages: Record<string, string | undefined>, key: string, n: number, language: string, shown?: string): string {
+  if (shown === undefined) return pluralMessage(messages, key, n, language);
+  return (messages[`${key}_${pluralCategory(n, language)}`] ?? messages[key] ?? key).replace(/\{n\}/g, shown);
 }
 
 function useThemeContext(): ThemeContextValue {
