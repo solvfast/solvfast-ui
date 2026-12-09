@@ -26,6 +26,7 @@ import { Denied } from "../../primitives/denied";
 import { useCan } from "../hooks/useCan";
 import { FrappeCreateBlockedNote, type CreateBlockedState } from "../record/FrappeCreateBlocked";
 import { useFrappeTranslate } from "../services/useTranslate";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface FrappeNewFamilyRecordLabels {
   type: Localized;
@@ -265,7 +266,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
             status={createBlocked ? undefined : { label: t("formNotSaved"), variant: "warning" }}
             facts={[
               ...(session?.fullName || session?.user ? [{ icon: User, text: session.fullName || session.user }] : []),
-              { icon: Calendar, text: new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(now)) },
+              { icon: Calendar, text: new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium" }).format(new Date(now)) },
             ]}
           >
             {picker ? <div className="max-w-md pt-2">{picker}</div> : null}

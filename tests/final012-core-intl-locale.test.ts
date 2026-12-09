@@ -30,11 +30,19 @@ const SITES: Site[] = [
   { file: "list/parts/ListTable.tsx", old: usAr, opts: {}, call: "n.toLocaleString(intlLocale(lang), currency ?" },
   { file: "calendar/SchedulingCalendar.tsx", old: (l) => (l === "ar" ? "ar-u-nu-latn" : "en-GB"), opts: { numerals: "latn", english: "en-GB" }, call: "const locale = intlLocale(language, { numerals: \"latn\", english: \"en-GB\" });" },
   { file: "record/Timeline.tsx", old: (l) => (l === "ar" ? "ar-u-nu-latn" : "en"), opts: { numerals: "latn", english: "en" }, call: "new Intl.DateTimeFormat(intlLocale(language, { numerals: \"latn\", english: \"en\" }), {" },
+  // bare `language` ("ar" / "en"): in Chromium 1255 and Node "ar" formats with Latin digits — the explicit tag is the same text
+  { file: "frappe/record/FrappeWorkflowActions.tsx", old: (l) => l, opts: { numerals: "latn", english: "en" }, call: "new Intl.DateTimeFormat(intlLocale(language, { numerals: \"latn\", english: \"en\" }), { month: \"short\"" },
+  { file: "frappe/family/FrappeNewFamilyRecord.tsx", old: (l) => l, opts: { numerals: "latn", english: "en" }, call: "new Intl.DateTimeFormat(intlLocale(language, { numerals: \"latn\", english: \"en\" }), { dateStyle: \"medium\" })" },
 ];
+const BARE = new Set(["frappe/record/FrappeWorkflowActions.tsx", "frappe/family/FrappeNewFamilyRecord.tsx"]);
 
 describe("FINAL.locale — one intlLocale()", () => {
   it("FINAL.locale.1 every site keeps its tag in English and Arabic", () => {
-    for (const s of SITES) for (const lang of ["en", "ar"]) expect([s.file, lang, intlLocale(lang, s.opts)]).toEqual([s.file, lang, s.old(lang)]);
+    for (const s of SITES.filter((x) => !BARE.has(x.file))) for (const lang of ["en", "ar"]) expect([s.file, lang, intlLocale(lang, s.opts)]).toEqual([s.file, lang, s.old(lang)]);
+    // the bare-language sites: same formatted text as the old bare tag
+    const at = new Date(Date.UTC(2026, 7, 18, 10, 30));
+    for (const lang of ["en", "ar"]) for (const o of [{ month: "short", day: "numeric" }, { dateStyle: "medium", timeStyle: "short" }, { dateStyle: "medium" }] as Intl.DateTimeFormatOptions[])
+      expect(new Intl.DateTimeFormat(intlLocale(lang, { numerals: "latn", english: "en" }), { ...o, timeZone: "UTC" }).format(at)).toBe(new Intl.DateTimeFormat(lang, { ...o, timeZone: "UTC" }).format(at));
   });
 
   it("FINAL.locale.2 the two numeral systems: Arabic-Indic by default, Latin with numerals: 'latn'", () => {
