@@ -13,6 +13,7 @@ import { FrappeProvider } from "./FrappeProvider";
 import { useFrappeClient } from "./FrappeProvider";
 import { useLocale } from "../theme/ThemeProvider";
 import { usePermissions } from "./hooks/usePermissions";
+import { FrappeListNotPermitted, isSelectOnly } from "./list/notPermitted";
 import { invalidateFrappeList, useFrappeList, type FrappeListOptions } from "./useFrappeList";
 import { sortOptionsFromMeta } from "./meta";
 import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
@@ -517,6 +518,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
           : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal, canDeleteGlobal: () => sysManagerRef.current }),
     };
   }, [rest.storage, server?.user, server?.userSettings, typeof server?.savedFilters === "object" ? server.savedFilters.fallback ?? "object" : server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  // record.5: known rights with select but not read — Frappe would answer names only; show Desk's "Not permitted" instead
+  if (isSelectOnly(perms)) return <FrappeListNotPermitted doctypeLabel={doctypeLabel} toolbar={rest.toolbarLeading} />;
   return (
     <>
     <ListView<T>

@@ -306,3 +306,63 @@ describe("record.5 §8 — bulk Submit / Cancel execution in FrappeListView on t
     expect(unk.store.calls.some((c) => c.method === BULK)).toBe(false);
   });
 });
+
+// ---- select-only → "Not permitted" -----------------------------------------------------------------------------------
+describe("record.5 — known rights, select but not read: the list shows Desk's 'Not permitted' state, not IDs with empty columns", () => {
+  const meta = () => ({
+    "Secret Deal": [{
+      name: "Secret Deal", autoname: "hash",
+      fields: [{ fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 }, { fieldname: "amount", fieldtype: "Currency", label: "Amount", in_list_view: 1 }],
+      permissions: [{ role: "Looker", permlevel: 0, select: 1 }, { role: "Reader", permlevel: 0, select: 1, read: 1 }],
+    }],
+  } as unknown as FixtureBackend["meta"]);
+  const docs = () => ({ "Secret Deal": [
+    { doctype: "Secret Deal", name: "SD-1", title: "Gulf merger", amount: 900, modified: "2026-11-02 10:00:00.000000" },
+    { doctype: "Secret Deal", name: "SD-2", title: "Port lease", amount: 500, modified: "2026-11-01 10:00:00.000000" },
+  ] } as unknown as FixtureBackend["docs"]);
+  const site = (roles: string[], clientRoles: "known" | "unknown" = "known") => createFixtureTransport({ meta: meta(), docs: docs() }, { permissions: { user: "x@x", roles, clientRoles } });
+
+  it("the simulator answers the select-only user with names only (the gap); FrappeListView shows the EmptyState instead (en)", async () => {
+    const t = site(["Looker"]);
+    const res = (await t("frappe.desk.reportview.get", { doctype: "Secret Deal", fields: JSON.stringify(["`tabSecret Deal`.`name`", "`tabSecret Deal`.`title`"]) })) as { message: { keys: string[] } };
+    expect(res.message.keys).not.toContain("title");
+    mountSim(t, "en", { doctype: "Secret Deal" }, t.store.session!);
+    const box = await screen.findByTestId("sf-list-not-permitted");
+    expect(within(box).getByText("Not permitted to view Secret Deal")).toBeTruthy();
+    expect(within(box).getByText(en("listNotPermittedSelectOnly"))).toBeTruthy();
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(0);
+    expect(screen.queryByText("SD-1")).toBeNull();
+  });
+
+  it("Arabic: the same state in Arabic", async () => {
+    const t = site(["Looker"]);
+    mountSim(t, "ar", { doctype: "Secret Deal" }, t.store.session!);
+    const box = await screen.findByTestId("sf-list-not-permitted");
+    expect(within(box).getByText(ar("listNotPermittedView").replace("{doctype}", "Secret Deal"))).toBeTruthy();
+    expect(within(box).getByText(ar("listNotPermittedSelectOnly"))).toBeTruthy();
+  });
+
+  it("FrappeViews shows it too (every view would get names only)", async () => {
+    const { FrappeViews } = await import("../src/frappe/views/FrappeViews");
+    const t = site(["Looker"]);
+    const client = createFrappeClient({ transport: t });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><QueryClientProvider client={qc}>
+      <FrappeProvider client={client} session={t.store.session}><FrappeViews doctype="Secret Deal" list={{ storage: null, like: false }} /></FrappeProvider></QueryClientProvider></ThemeProvider>);
+    expect(await screen.findByText("Not permitted to view Secret Deal")).toBeTruthy();
+  });
+
+  it("unchanged: a reader sees the rows with their values; unknown rights do not show the state (they keep failing closed as before)", async () => {
+    const r = site(["Reader"]);
+    const a = mountSim(r, "en", { doctype: "Secret Deal" }, r.store.session!);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rowOf("Gulf merger")).toBeTruthy();
+    expect(screen.queryByTestId("sf-list-not-permitted")).toBeNull();
+    a.unmount(); cleanup();
+    const u = site(["Looker"], "unknown");
+    mountSim(u, "en", { doctype: "Secret Deal" }, u.store.session ?? { user: "x@x" });
+    await waitFor(() => expect(u.store.calls.some((c) => c.method === "frappe.desk.reportview.get")).toBe(true));
+    await new Promise((res) => setTimeout(res, 50));
+    expect(screen.queryByTestId("sf-list-not-permitted")).toBeNull();
+  });
+});

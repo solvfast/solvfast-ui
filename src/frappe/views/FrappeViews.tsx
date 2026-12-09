@@ -23,6 +23,8 @@ import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
 import type { FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { useFrappeMeta } from "../useFrappeList";
+import { usePermissions } from "../hooks/usePermissions";
+import { FrappeListNotPermitted, isSelectOnly } from "../list/notPermitted";
 import { availableViews, type CalendarFieldMap } from "./availableViews";
 import { getKanbanBoards } from "./kanban";
 import { FrappeReportView, type FrappeReportViewProps } from "./FrappeReportView";
@@ -103,6 +105,7 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
   // `_q` stayed in the URL while the Report's search box was empty and its rows unfiltered. The List view keeps its own
   // reader / writer (FrappeListView urlState).
   const metaQ = useFrappeMeta(doctype, { client });
+  const perms = usePermissions(metaQ.bundle);
   const urlApi = useFrappeUrlListState(urlState ? metaQ.meta : undefined, { enabled: !!urlState });
   const fromUrl = urlState ? urlApi.state : undefined;
   const remember = (s: ListQueryState) => {
@@ -133,6 +136,8 @@ function Inner({ doctype, client, view: controlled, defaultView = "list", onView
   const listUrl = urlState ? { urlState: true } : {};
   // record.3: Desk's Actions on by default in the Report and Image views too (as in the List view)
   const viewBulk = bulk === false ? undefined : bulk ?? {};
+  // record.5: known rights with select but not read — every view would get names only (Frappe); one "Not permitted" state
+  if (isSelectOnly(perms)) return <FrappeListNotPermitted doctypeLabel={metaQ.translate(doctype, null)} />;
   switch (current) {
     case "report":
       return <FrappeReportView key={`report${vkey}`} doctype={doctype} client={client} defaultSort={sort} bulk={viewBulk} {...shared} {...colours} initialPage={start.page} {...report} toolbarActions={<>{switcher}{report?.toolbarActions}</>} />;
