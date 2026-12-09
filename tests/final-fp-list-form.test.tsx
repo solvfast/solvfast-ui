@@ -188,3 +188,23 @@ describe("FP.RP-135 routing trees (SayrTypeFinder: Question / Outcome nodes) on 
     await act(async () => {});
   });
 });
+
+describe("FP.FV-146 FrappeFormView custom header / toolbarStart / pageTabBar / pageTabPanel", () => {
+  it("FP.FV-146 header (a function gets the doc) replaces the title; toolbarStart sits in the toolbar; pageTabBar shows above the form; pageTabPanel replaces the fields while set and the form keeps its edit", async () => {
+    const header = vi.fn((ctx: { doc: FrappeDoc }) => <div data-custom-header="">Custom {String(ctx.doc.name)}</div>);
+    const p = (panel?: React.ReactNode) => form({ header: header as never, toolbarStart: <button type="button" data-tb-start="">Back</button>, pageTabBar: <nav data-page-tabs="">About | History</nav>, pageTabPanel: panel });
+    const h = harness(p(), { meta: { Ticket: [TABBED] } });
+    await waitFor(() => expect(document.querySelector("[data-custom-header]")?.textContent).toBe("Custom T-1"));
+    expect(document.querySelector("[data-tb-start]")).toBeTruthy();
+    expect(document.querySelector("[data-page-tabs]")).toBeTruthy();
+    const subject = await screen.findByRole("textbox", { name: "Subject" });
+    fireEvent.focus(subject);
+    fireEvent.change(subject, { target: { value: "Edited" } });
+    fireEvent.blur(subject);
+    h.rerender(p(<p data-history="">History panel</p>));
+    await waitFor(() => expect(document.querySelector("[data-page-tab-panel] [data-history]")).toBeTruthy());
+    expect(document.querySelector("[data-form-fields]")).toBeNull();
+    h.rerender(p());
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Subject" }) as HTMLInputElement).value).toBe("Edited"));
+  });
+});

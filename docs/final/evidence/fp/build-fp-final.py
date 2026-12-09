@@ -137,6 +137,9 @@ O["CL-r1-16"] = ("preserved-verified", "KEEP+" + SEP.join(ev("tests/frappe-recor
 
 O["CL-r3-13"] = ("preserved-verified", ev("tests/frappe-record-page.test.tsx", r"no capability: no probe, no cards"), "", "test renamed by c54fd89 (a server error now shows the ONE rail Retry line, record.5 atom #6)")
 
+O["FV-146"] = ("preserved-verified", ev(LF, r"FP\.FV-146"), "", "re-pointed: the ledger cited RP.header.1 (Sayr header), not the FrappeFormView props")
+O["CL-r3-14"] = ("preserved-verified", ev("tests/frappe-form-p35.test.tsx", r"FV\.K14 Ctrl\+Z outside inputs", r"FV\.K14 negative") + ev("tests/frappe-form-integration.test.tsx", r"FV\.K14 Undo / Redo in the menu"), "", "re-pointed: the ledger cited a print test; undo history = the user's field edits only (script writes not recorded)")
+
 # ---- 4. new rows: after the inventory (fad97b2..1c8364e) and folded record.1 sub-bullets
 NEW = [
     ("ADD-r5-01", "CHANGELOG 0.12.0-record.5 (after fad97b2)", "One alert per save: Save / Submit / Cancel show ONE alert (the server's _server_messages, else the form's fallback; useFrappeMessages().alertCount)",
