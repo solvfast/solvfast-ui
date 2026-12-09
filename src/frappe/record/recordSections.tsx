@@ -20,7 +20,11 @@ import { fmt } from "../../record/format";
 import { Zap } from "lucide-react";
 import { RecordStamps, RecordUserActions, type FormSidebarStamp } from "../../record/FormSidebar";
 import { useFrappeSettings as useSettings } from "../FrappeProvider";
-import { safeErrorText } from "../feedback/FrappeErrorState";
+import { describeError, safeErrorText } from "../feedback/FrappeErrorState";
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { frappeKeys } from "../contract";
+import { useFrappeApi } from "../FrappeProvider";
 import { RecordRailCard, RecordRailFooter, composeRecordSections, type RecordRailSectionDef, type RecordSectionsOptions } from "../../record/RecordRail";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, FrappeDoc, MetaBundle } from "../contract";
@@ -393,6 +397,30 @@ export function useFrappeRecordSections(args: UseFrappeRecordSectionsArgs): Frap
   // a failed read of the page's own record_page: one line before the sections (a raw text only for a developer)
   const settings = useSettings();
   const rawOk = !!settings.developerMode && !!settings.canSeeTraceback;
-  const before = given?.error ? <p role="alert" className="text-xs text-destructive">{safeErrorText(given.error, t("rpLoadFailed"), rawOk)}</p> : null;
+  // 0.12.0-record.5 (atom #6): ONE rail-level line for a failed rail read — the page's record_page (any failure, as
+  // before), this hook's own record_page read or the shared docinfo re-read (only when retrying can help: network / 5xx
+  // / rate limit / unavailable; a refusal or an unknown DocType still shows nothing) — with ONE Retry re-running each
+  // failed read (the same refetch / reload the reads use)
+  const api = useFrappeApi();
+  const infoQ = useQuery<DocInfo>({
+    queryKey: frappeKeys.docinfo(doctype, name ?? ""),
+    queryFn: () => api.getDocInfo(doctype, name),
+    enabled: false, // observes the shared docinfo query (useDoc / useDocInfo read it); never a request of its own
+  });
+  const retryable = (e: unknown) => !!e && ["network", "server", "rate_limited", "unavailable"].includes(describeError(e).kind);
+  const sayrFailed = given?.error ?? (wantSayr && retryable(ownSayr.error) ? ownSayr.error : undefined);
+  const infoFailed = saved && !!name && infoQ.isError && retryable(infoQ.error) ? infoQ.error : undefined;
+  const railError = sayrFailed ?? infoFailed;
+  const retryRail = () => { if (sayrFailed) void sayr.reload(); if (infoFailed) void infoQ.refetch(); };
+  const before = railError ? (
+    <div role="alert" data-rail-load-error="" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+      <span className="min-w-0 flex-1">{safeErrorText(railError, t("rpLoadFailed"), rawOk)}</span>
+      {retryable(sayrFailed) || infoFailed ? (
+        <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={retryRail} data-rail-retry="">
+          <RefreshCw aria-hidden className="size-3.5" />{t("retry")}
+        </Button>
+      ) : null}
+    </div>
+  ) : null;
   return { sections, footer, lifecycle: sayrLc && saved ? lifecycleCtl : null, lifecyclePending: sayrOn && sayr.pending, before, bodies };
 }

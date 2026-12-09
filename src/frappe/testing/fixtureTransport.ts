@@ -149,9 +149,10 @@ export type FixtureTransport = FrappeTransport & {
    *   const client = createFrappeClient({ transport, files: transport.files }); // files: NOT picked up automatically
    *   <FrappeProvider client={client} realtime={transport.realtime}>…</FrappeProvider>
    */
-  realtime: RealtimeHub;
-  /** record.5: the file a simulated `file_url` points to (a background print's PDF), for tests and app tooling. */
-  fileAt(url: string): DownloadedFile | undefined;
+  realtime?: RealtimeHub;
+  /** record.5: the file a simulated `file_url` points to (a background print's PDF), for tests and app tooling.
+   *  Optional in the type (a hand-built transport may lack it, like `realtime`); `createFixtureTransport` always sets both. */
+  fileAt?(url: string): DownloadedFile | undefined;
   /** 0.12.0-record.3: what the simulated site advertises (`createFrappeClient` picks it up): `sayr` when its handlers
    *  answer Sayr's `record_page` (e.g. `sayrHandlers(...)`). */
   capabilities?: FrappeCapabilities;
@@ -345,7 +346,10 @@ const DI = "frappe.core.doctype.data_import.data_import";
 const PRINT_PDF = "frappe.utils.print_format.download_multi_pdf";
 const EXPORT_QUERY = "frappe.desk.reportview.export_query";
 
-export function createFixtureTransport(backend: FixtureBackend, options: FixtureOptions = {}): FixtureTransport {
+/** What `createFixtureTransport` returns: a FixtureTransport whose realtime socket and file lookup are always there. */
+export type SimulatedFixtureTransport = FixtureTransport & { realtime: RealtimeHub; fileAt(url: string): DownloadedFile | undefined };
+
+export function createFixtureTransport(backend: FixtureBackend, options: FixtureOptions = {}): SimulatedFixtureTransport {
   const now = options.now ?? (() => new Date());
   const user = options.permissions?.user ?? backend.user ?? "Administrator";
   const store: FixtureStore = {
@@ -1810,7 +1814,7 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   transport.realtime = realtime;
   transport.fileAt = (url: string) => printedFiles.get(url);
   if (handlers[RECORD_PAGE_METHOD]) transport.capabilities = { sayr: true };
-  return transport;
+  return transport as SimulatedFixtureTransport;
 }
 
 /** Helper for authored metas: a Link / Table field list → `FrappeDocField[]` with sane defaults. */

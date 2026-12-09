@@ -244,7 +244,9 @@ function decorateDocinfo(store: FixtureStore, info: Row | undefined): void {
  * Group" members read) is answered by `childTableList` below — the base simulator keeps child rows inside their parents
  * and resolves a child's parent from `reference_doctype`, so it cannot serve that read. Recorded in `store.calls` too.
  */
-export function withSimulatedSidebar(base: FixtureTransport): FixtureTransport {
+/** Keeps the base's own type (a `createFixtureTransport` result keeps its `realtime` / `fileAt`); a hand-built
+ *  transport without them stays without them. */
+export function withSimulatedSidebar<T extends FixtureTransport>(base: T): T {
   const t = (async (method: string, args: Record<string, unknown>) => {
     if (method === "frappe.desk.reportview.get_list" && args.parent_doctype && metaOf(base.store, String(args.doctype))?.istable) {
       base.store.calls.push({ method, args: JSON.parse(JSON.stringify(args)) as Record<string, unknown> });
@@ -271,9 +273,10 @@ export function withSimulatedSidebar(base: FixtureTransport): FixtureTransport {
   t.permissions = base.permissions;
   t.capabilities = base.capabilities;
   // record.5: the simulated site's realtime socket and printed files travel with the wrapper
-  t.realtime = base.realtime;
-  t.fileAt = base.fileAt;
-  return t;
+  // (optional: a hand-built base without them gives a wrapper without them)
+  if (base.realtime) t.realtime = base.realtime;
+  if (base.fileAt) t.fileAt = base.fileAt;
+  return t as T;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

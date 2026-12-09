@@ -432,7 +432,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const startCreate = toFullForm ?? (renderCreate ? () => setCreating(true) : (createCfg?.onCreate ?? onCreate));
   const addButton = (mayCreate || createDenied) && createCfg && startCreate ? (
     <Denied reason={createDenied}>
-      <Button className="gap-1.5 shrink-0" onClick={startCreate} data-testid="sf-list-add"><Plus className="h-4 w-4" aria-hidden /> {createCfg.label ?? t("listAddDoctype").replace("{doctype}", doctypeLabel)}</Button>
+      <Button className="gap-1.5 shrink-0" onClick={startCreate} data-testid="sf-list-add"><Plus className="size-4" aria-hidden /> {createCfg.label ?? t("listAddDoctype").replace("{doctype}", doctypeLabel)}</Button>
     </Denied>
   ) : undefined;
   const createdNode = mayCreate && renderCreate ? renderCreate({
@@ -459,22 +459,22 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
   const menuNode = firstGroup || ioGroup || deskGroup || extraEntries.length ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" aria-label={L.moreActions} data-testid="sf-list-menu"><MoreHorizontal className="size-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {showNew && <DropdownMenuItem data-menu="new" disabled={!!createDenied} title={createDenied} data-denied={createDenied} onSelect={() => startCreate?.()}><Plus className="me-2 h-4 w-4" /> {t("listMenuNew").replace("{doctype}", doctypeLabel)}{lock(createDenied)}</DropdownMenuItem>}
-        {showReload && <DropdownMenuItem data-menu="reload" onSelect={() => { void invalidateFrappeList(queryClient, doctype); }}><RefreshCw className="me-2 h-4 w-4" /> {t("listMenuReload")}</DropdownMenuItem>}
+        {showNew && <DropdownMenuItem data-menu="new" disabled={!!createDenied} title={createDenied} data-denied={createDenied} onSelect={() => startCreate?.()}><Plus className="me-2 size-4" /> {t("listMenuNew").replace("{doctype}", doctypeLabel)}{lock(createDenied)}</DropdownMenuItem>}
+        {showReload && <DropdownMenuItem data-menu="reload" onSelect={() => { void invalidateFrappeList(queryClient, doctype); }}><RefreshCw className="me-2 size-4" /> {t("listMenuReload")}</DropdownMenuItem>}
         {firstGroup && ioGroup && <DropdownMenuSeparator />}
-        {showPrint && <DropdownMenuItem data-menu="print" disabled={!!printDenied} title={printDenied} data-denied={printDenied} onSelect={() => setPrintingList(true)}><Printer className="me-2 h-4 w-4" /> {t("listBulkPrint")}{lock(printDenied)}</DropdownMenuItem>}
-        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 h-4 w-4" /> {L.importEntry}{lock(importDenied)}</DropdownMenuItem>}
-        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 h-4 w-4" /> {L.exportEntry}{lock(exportDenied)}</DropdownMenuItem>}
-        {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 h-4 w-4" /> {L.reportExportEntry}</DropdownMenuItem>}
+        {showPrint && <DropdownMenuItem data-menu="print" disabled={!!printDenied} title={printDenied} data-denied={printDenied} onSelect={() => setPrintingList(true)}><Printer className="me-2 size-4" /> {t("listBulkPrint")}{lock(printDenied)}</DropdownMenuItem>}
+        {showImport && <DropdownMenuItem disabled={!!importDenied} title={importDenied} data-denied={importDenied} onSelect={() => doImport()}><Upload className="me-2 size-4" /> {L.importEntry}{lock(importDenied)}</DropdownMenuItem>}
+        {showExport && <DropdownMenuItem disabled={!!exportDenied} title={exportDenied} data-denied={exportDenied} onSelect={() => setExporting({})}><Download className="me-2 size-4" /> {L.exportEntry}{lock(exportDenied)}</DropdownMenuItem>}
+        {showReportExport && <DropdownMenuItem onSelect={() => setReportExporting(true)}><FileSpreadsheet className="me-2 size-4" /> {L.reportExportEntry}</DropdownMenuItem>}
         {deskGroup && (firstGroup || ioGroup) && <DropdownMenuSeparator />}
         {navEntries.map(([key, , label, target]) => (
-          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 h-4 w-4" /> : <ShieldCheck className="me-2 h-4 w-4" />} {label}</DropdownMenuItem>
+          <DropdownMenuItem key={key} data-menu={key} onSelect={() => (target!.onSelect ? target!.onSelect() : navigate(target!.href!, key))}>{key === "customize" ? <Wrench className="me-2 size-4" /> : <ShieldCheck className="me-2 size-4" />} {label}</DropdownMenuItem>
         ))}
-        {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 h-4 w-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
-        {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 h-4 w-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}
+        {sidebarCfg && <DropdownMenuItem onSelect={() => setSidebarOpen((o) => !o)}><PanelLeft className="me-2 size-4" /> {t("listToggleSidebar")}</DropdownMenuItem>}
+        {showListSettings && <DropdownMenuItem data-menu="listSettings" onSelect={() => setListSettingsOpen(true)}><Settings2 className="me-2 size-4" /> {t("listMenuListSettings")}</DropdownMenuItem>}
         {extraEntries.length > 0 && (firstGroup || ioGroup || deskGroup) && <DropdownMenuSeparator />}
         {extraEntries.map((x, i) => {
           const reason = x.disabled ? x.disabledReason : undefined;

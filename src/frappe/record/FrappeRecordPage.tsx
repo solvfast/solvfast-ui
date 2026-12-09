@@ -478,7 +478,9 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       actions={<div ref={setToolbarEl} className="flex min-w-0 items-center" data-record-toolbar-target="" />}
       rail={rail}
       // 0.12.0-record.5: a refusal / not-found is the PAGE's state (RecordPage `state`): only it, no rail, no toolbar
-      state={refused ? <FrappeErrorState error={loaded.error} /> : undefined}
+      // 0.12.0-record.5 (atom #6): so is a first read that failed (no copy to show) — with Retry (the same refetch) when
+      // retrying can help (network / 5xx / rate limit / unavailable); a refusal / not-found offers none
+      state={refused || (!creating && loaded.isError && !loaded.data) ? <FrappeErrorState error={loaded.error} onRetry={() => void loaded.refetch()} /> : undefined}
       customizeOpen={customizeOffered ? customizeOpen : false}
       onCustomizeOpenChange={setCustomizeOpen}
       padding={padding}

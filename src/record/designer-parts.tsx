@@ -20,7 +20,7 @@ export function DesignerSection({ title, icon: Icon, open: initial, missing, cla
   return (
     <div className={cn("border-t border-border/40 pt-2 first:border-t-0 first:pt-0", className)} {...(dataAttr ? { [dataAttr]: title } : {})}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} className="flex w-full items-center gap-2 py-1 text-start">
-        <Icon className="h-3.5 w-3.5 text-primary" aria-hidden />
+        <Icon className="size-3.5 text-primary" aria-hidden />
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           {title}{missing && <span className="ms-0.5 text-destructive">*</span>}
         </span>
@@ -61,7 +61,7 @@ export function DesignerPanel({ title, onClose, closeLabel, action, children }: 
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <h3 className="min-w-0 flex-1 text-sm font-semibold">{title}</h3>
         {action}
-        {onClose ? <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X className="h-4 w-4" aria-hidden /></button> : null}
+        {onClose ? <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X className="size-4" aria-hidden /></button> : null}
       </div>
       <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-4">{children}</div>
     </div>
