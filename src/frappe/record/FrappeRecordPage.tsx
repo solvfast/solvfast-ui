@@ -323,13 +323,19 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       listProps={{ "data-page-tabs": "", "data-tabs-layout": merged ? "merged" : "nested" }} tabProps={(tab) => ({ "data-page-tab": tab.value })} />
   ) : undefined;
   const isFormTab = (id: string) => id === "about" || id.startsWith("form:") || id.startsWith("extra:");
-  const timeline = (own: FrappeRecordPageProps["historyProps"], base: Partial<FrappeTimelineProps>) => (
-    doc && session?.user ? <FrappeTimeline {...timelineRights} {...base} {...own} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user} canComment={comment.show} commentDisabledReason={comment.reason} /> : <Skeleton className="h-32" />
+  const timeline = (own: FrappeRecordPageProps["historyProps"], base: Partial<FrappeTimelineProps>, composer: boolean) => (
+    doc && session?.user ? (
+      <FrappeTimeline {...timelineRights} {...base} {...own} doc={doc} docinfo={docinfo} bundle={meta.data} user={session.user}
+        canComment={composer && comment.show} commentDisabledReason={composer ? comment.reason : undefined} commentActions={composer && timelineRights.commentActions} />
+    ) : <Skeleton className="h-32" />
   );
+  // 0.12.0-record.5 (7.2): two responsibilities, one timeline component (as the CRM's record page):
+  //  - History: the record's own story — comments (with the comment box and @mentions), field changes, submit / cancel,
+  //    workflow states, assignments, attachments, likes, links — with the All / Comments / Changes filter;
+  //  - Activity: the interactions with the outside — e-mails and other communications (no comments: they are History's).
   const pageTabPanel = !pageTabBar || isFormTab(openTab) ? undefined
-    : openTab === "history" ? timeline(historyProps, {})
-    // 0.12.0-record.4: Activity — the conversation (comments, e-mails; Desk's "Show all activity" off) of the same timeline
-    : openTab === "activity" && activityTab ? <div data-record-activity="">{timeline(activityProps, { activity: "communications" })}</div>
+    : openTab === "history" ? <div data-record-history="">{timeline(historyProps, { showFilters: true, hiddenKinds: ["communication"] }, true)}</div>
+    : openTab === "activity" && activityTab ? <div data-record-activity="">{timeline(activityProps, { activity: "communications", hiddenKinds: ["comment", "created", "modified"], labels: { empty: t("rpNoActivity") } }, false)}</div>
     : ((pageTabs || []).find((tab) => tab.id === openTab)?.render(doc) ?? null);
   // the form's tab for the open page tab (merged): its first tab for About
   const formActiveTab = !merged || !pageTabBar ? undefined
@@ -437,6 +443,19 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
     />
   );
 
+  // 0.12.0-record.5: a NEW record fails closed in the DS — while the session's rights are unknown (requireKnownRoles), or
+  // known without `create`, no new form is drawn (no blank read-only form, no Save): the page says why, inside its one
+  // padded frame. An app needs no "create not offered" workaround of its own.
+  const createBlocked = !creating ? null
+    : requireKnownRoles && !rolesKnown ? "unknown"
+    : meta.data && serverPermissions.known && !permitted(serverPermissions, "create") ? "denied" : null;
+  const docLabel = meta.data ? services.translate(meta.data, doctype) : doctype;
+  const createNotice = createBlocked ? (
+    <div role="note" data-record-create-blocked={createBlocked} className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+      {interpolate(t(createBlocked === "unknown" ? "rpCreateUnknown" : "rpCreateDenied"), { doctype: docLabel })}
+    </div>
+  ) : null;
+
   return (
     <RecordPage
       back={onBack ? { label: backLabel ?? t("rpBack"), onClick: () => leave.requestLeave(onBack) } : undefined}
@@ -452,7 +471,7 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
       className={className}
       rootProps={rootProps}
     >
-      {formServices ? <FrappeFormServices value={formServices}>{body}</FrappeFormServices> : body}
+      {createNotice ?? (formServices ? <FrappeFormServices value={formServices}>{body}</FrappeFormServices> : body)}
     </RecordPage>
   );
 }

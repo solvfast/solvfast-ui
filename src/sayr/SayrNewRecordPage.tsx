@@ -21,13 +21,13 @@ import { slaLevelLabel } from "./railCards";
 import { useFrappeTranslate } from "../frappe/services/useTranslate";
 import { SayrTypeFinder } from "./SayrTypeFinder";
 import {
-  CustomizeSections, Empty, PHASE_VARIANT, RailCard as SayrRailCard, railLabel, railOrder, duration, railStorageKeyOf, useHiddenCards,
+  Empty, PHASE_VARIANT, railLabel, railOrder, duration, railStorageKeyOf,
   type RecordRailExtraCard, type SayrRailCardId, type T,
 } from "./rail";
-import { RecordRailCard, RecordRailCustomize } from "../record/RecordRail";
+import { RecordRail, RecordRailCard, useRecordRailPreferences } from "../record/RecordRail";
 
-/** The canonical rail card with the Sayr card's props (`id` → `data-rail-card`). */
-function CanonCard({ id, icon, title, action, children }: React.ComponentProps<typeof SayrRailCard>) {
+/** The canonical rail card with the Sayr card's props (`id` → `data-rail-card`); its look follows the rail's `look`. */
+function RailCard({ id, icon, title, action, children }: { id: string; icon: React.ComponentType<{ className?: string }>; title: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode }) {
   return <RecordRailCard cardId={id} icon={icon} title={title} action={action}>{children}</RecordRailCard>;
 }
 import { Skeleton } from "../primitives/skeleton";
@@ -63,14 +63,13 @@ function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
   const { t, isRTL } = useLocale();
   const doctype = type?.doctype ?? "";
   const preview = useSayrCall<TypePreviewData>(TYPE_PREVIEW_METHOD, { doctype }, doctype, !!doctype);
-  const { hidden, toggle } = useHiddenCards(railStorageKeyOf(doctype));
+  // 0.12.0-record.5: the canonical rail and its one customization state (show / hide and order, same storage)
+  const prefs = useRecordRailPreferences(doctype ? railStorageKeyOf(doctype) : undefined);
   const p = doctype ? preview.data : undefined;
   const loading = !!doctype && preview.pending;
   const later = <Empty>{t("rpAfterCreate")}</Empty>;
   const choose = <Empty>{t("rpChooseTypePreview")}</Empty>;
   const lc = p?.lifecycle;
-  // a rail card: the canonical one (the CRM look), or the 0.11 Sayr card with railStyle="sayr"
-  const RailCard = legacy ? SayrRailCard : CanonCard;
 
   const cards: Record<string, React.ReactNode> = {
     ...Object.fromEntries((extraCards ?? []).map((c) => [c.id, <RailCard id={c.id} icon={c.icon} title={c.label}>{doctype ? later : choose}</RailCard>])),
@@ -99,16 +98,7 @@ function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
     attachments: <RailCard id="attachments" icon={Paperclip} title={t("rpAttachments")}>{doctype ? later : choose}</RailCard>,
   };
 
-  return (
-    <>
-      {!doctype ? null : legacy ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : (
-        <RecordRailCustomize options={railOrder(extraCards).map((id) => ({ id, label: extraCards?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t) }))}
-          visible={new Set(railOrder(extraCards).filter((id) => !hidden.has(id)))} onToggle={toggle}
-          labels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }} />
-      )}
-      {/* 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
-          its own (no permission-reason placeholder); any other failure without the raw server text */}
-      {preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null}
+  const lifecycleCard = (
       <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
         {!doctype ? choose : loading ? <Skeleton className="h-16" /> : !lc ? <Empty>{t("rpNoLifecycle")}</Empty> : (
           <div className="space-y-2">
@@ -131,8 +121,21 @@ function TypePreviewRail({ type, lifecycleHref, extraCards, legacy }: {
           </div>
         )}
       </RailCard>
-      {railOrder(extraCards).filter((card) => !doctype || !hidden.has(card)).map((card) => <div key={card}>{cards[card]}</div>)}
-    </>
+  );
+  const labelOf = (id: string) => extraCards?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
+  return (
+    <RecordRail look={legacy ? "sayr" : "crm"} className="contents"
+      sections={[
+        { id: "lifecycle", label: t("rpLifecycle"), pinned: true, render: () => lifecycleCard },
+        ...railOrder(extraCards).map((id) => ({ id, label: labelOf(id), render: () => <div>{cards[id]}</div> })),
+      ]}
+      // nothing is hidden before a type is chosen (the cards say "choose a type")
+      hidden={doctype ? prefs.hidden : new Set<string>()} onHiddenChange={prefs.setHidden}
+      order={doctype ? prefs.order : undefined} onOrderChange={doctype ? prefs.setOrder : undefined}
+      customize={!!doctype} customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }}
+      // 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
+      // its own (no permission-reason placeholder); any other failure without the raw server text
+      before={preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null} />
   );
 }
 

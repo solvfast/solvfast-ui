@@ -101,6 +101,11 @@ export function recordRailCustomizeOptions(sections: readonly RecordRailSectionD
   return applyRecordRailOrder(own.map((s) => s.id), order).map((id) => ({ id, label: own.find((s) => s.id === id)!.label }));
 }
 
+/** 0.12.0-record.5 (7.6): the record page's padding — the gutter tokens (`--sf-page-px` / `--sf-page-py`, styles) are the
+ *  one source: 12 px on phones, 24 px from 768 px (the fallbacks are the same values); centred, at most 1600 px wide. A
+ *  shell that pads its pages itself (AppShell `pagePadding`) overrides it there; `padding={false}` turns it off here. */
+export const RECORD_PAGE_PADDING = "px-[var(--sf-page-px,0.75rem)] py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto";
+
 /** @internal the rail a `RecordPage` draws from its `rail` prop, and its Customize dialog. */
 function usePageRail(rail: RecordPageRail | undefined, open: boolean, setOpen: (open: boolean) => void) {
   const own = useRecordRailPreferences(rail?.preferences ? undefined : rail?.storageKey);
@@ -205,7 +210,7 @@ export function RecordPage({ back, banner, actions, header, between, aside: asid
   return (
     // 0.12.0-record.5 (7.6): the page's padding is decided here only (`padding`); the loading / error / 403 / empty states
     // a binding draws inside the page take it from here (they add none of their own)
-    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", padding ? (phone ? "p-3 max-w-[1600px] mx-auto" : "p-4 md:p-6 max-w-[1600px] mx-auto") : "p-0", className)} data-record-page
+    <div {...rootProps} className={cn(surface !== "plain" && "sf-record-page", padding ? RECORD_PAGE_PADDING : "p-0", className)} data-record-page
       data-record-padding={padding ? undefined : "none"} data-record-back={back ? "" : undefined}>
       {banner}
       <RecordToolbar back={back} actions={actions} className={phone ? "mb-3" : "mb-4"}
