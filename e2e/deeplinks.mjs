@@ -47,7 +47,7 @@ const COMPAT = fs.existsSync(compatUrl) ? JSON.parse(fs.readFileSync(compatUrl, 
 const kindOf = (h) => /^vp\d{3,4}-/.test(h) ? "viewport" : /^perm-/.test(h) ? "perm" : /^demo-/.test(h) ? "demo" : PAGE_IDS.has(h) ? "page" : Object.hasOwn(COMPAT, h) ? "redirect" : PAGE_ALIASES.has(h) ? "alias" : "inner";
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+let page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const out = [];
 const heading = async (id) => {
   const sel = id === "overview" ? `#${id} h3` : `#${id}-content h3`; // HERO has no -content wrapper
@@ -70,6 +70,8 @@ async function destination(expect) {
 for (const [hash, expect] of entries) {
   const kind = kindOf(hash);
   let ok = false, detail = "";
+  // a crashed renderer (memory, on a loaded machine) is not the address's fault: a fresh tab, and the address again
+  if (page.isClosed() || (await page.evaluate(() => 1).catch(() => 0)) !== 1) page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.goto("about:blank");
     await page.goto(`${BASE}#${hash}`);
@@ -119,6 +121,14 @@ for (const [hash, expect] of entries) {
     }
     if (ok && expect) detail += await destination(expect);
   } catch (e) { ok = false; detail += ` ${String(e.message ?? e).split("\n")[0].slice(0, 120)}`; }
+  if (!ok && /crash/i.test(detail) && !entries.retried?.has(hash)) {
+    (entries.retried ??= new Set()).add(hash);
+    await page.close().catch(() => {});
+    page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    entries.push([hash, expect]); // retried once, at the end, in a fresh tab
+    process.stdout.write(`retry    #${hash} (renderer crashed)\n`);
+    continue;
+  }
   out.push({ hash, kind, ok, detail, ...(expect ? { expect } : {}) });
   process.stdout.write(`${ok ? "ok  " : "FAIL"} ${kind.padEnd(8)} #${hash}  ${detail}\n`);
 }
