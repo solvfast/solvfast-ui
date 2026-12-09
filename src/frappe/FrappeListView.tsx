@@ -18,7 +18,7 @@ import { invalidateFrappeList, useFrappeList, type FrappeListOptions } from "./u
 import { sortOptionsFromMeta } from "./meta";
 import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import { useFrappeSelectionActions } from "./list/useFrappeSelectionActions";
-import type { RealtimePort } from "./contract";
+import { frappeKeys, type RealtimePort } from "./contract";
 import { createFrappeSavedFilters, createFrappeUserSettings } from "./list/storage";
 import { Download, FileSpreadsheet, Lock, MoreHorizontal, PanelLeft, Plus, Printer, RefreshCw, Settings2, ShieldCheck, Upload, Wrench } from "lucide-react";
 import { ListPrintDialog, listCellText } from "../list/io/ListPrintDialog";
@@ -256,7 +256,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
         const name = String((row as { name?: unknown }).name ?? "");
         await c.call(TOGGLE_LIKE_METHOD, toggleLikeArgs(doctype, name, next));
         // Desk updates the heart in place (ui/like.js:31-50), no reload: rewrite the cached rows of this DocType's lists
-        queryClient.setQueriesData<InfiniteData<{ rows: T[] }>>({ queryKey: ["sf-frappe", "list", doctype] }, (data) => data && {
+        queryClient.setQueriesData<InfiniteData<{ rows: T[] }>>({ queryKey: frappeKeys.list(doctype) }, (data) => data && {
           ...data,
           pages: data.pages.map((p) => ({ ...p, rows: p.rows.map((r) => {
             if (String((r as { name?: unknown }).name) !== name) return r;

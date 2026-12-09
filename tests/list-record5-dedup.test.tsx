@@ -105,3 +105,18 @@ describe("record.5 dedup — the List View Settings query (characterized before 
     await waitFor(() => expect(settingsCalls(t2)).toBe(1));
   });
 });
+
+describe("record.5 dedup — list query keys are frappeKeys (same values as the literals they replaced)", () => {
+  it("the list's rows / count and the report's view rows live under frappeKeys.list / count — invalidateFrappeList reaches them", async () => {
+    const { frappeKeys } = await import("../src/frappe/contract");
+    expect(frappeKeys.list("Flow Doc")).toEqual(["sf-frappe", "list", "Flow Doc"]);
+    expect(frappeKeys.count("Flow Doc")).toEqual(["sf-frappe", "count", "Flow Doc"]);
+    const t = site(false);
+    const qc = mount(t, <><FrappeListView doctype="Flow Doc" storage={null} like={false} /><FrappeReportView doctype="Flow Doc" storage={null} inlineEdit={false} /></>);
+    await waitFor(() => expect(screen.getAllByText("Flow 1").length).toBe(2));
+    const lists = qc.getQueryCache().findAll({ queryKey: ["sf-frappe", "list", "Flow Doc"] }).map((q) => q.queryKey);
+    expect(lists.some((k) => k.length === 4)).toBe(true); // the List view: [..., request]
+    expect(lists.some((k) => k[3] === "view" && k[4] === "report")).toBe(true); // the Report view
+    expect(qc.getQueryCache().findAll({ queryKey: ["sf-frappe", "count", "Flow Doc"] }).length).toBeGreaterThan(0);
+  });
+});

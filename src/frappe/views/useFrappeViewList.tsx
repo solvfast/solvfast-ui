@@ -28,7 +28,7 @@ import { STANDARD_FIELDNAMES } from "../meta";
 import { buildListRequest, type FrappeFilter, type ListRequest } from "../query";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet } from "../list/reportview";
 import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
-import type { RealtimePort } from "../contract";
+import { frappeKeys, type RealtimePort } from "../contract";
 import { useListRealtime } from "../list/realtime";
 import { coloursFor, SelectCell, semanticPill, type SelectColoursOption } from "../list/cells";
 
@@ -78,7 +78,7 @@ export function patchCachedRows(queryClient: QueryClient, doctype: string, name:
 
 /** Map every cached row of `doctype` (FrappeListView's cache and the views' cache) through `apply`. */
 export function updateCachedRows(queryClient: QueryClient, doctype: string, apply: (row: Row) => Row): void {
-  queryClient.setQueriesData<unknown>({ queryKey: ["sf-frappe", "list", doctype] }, (data: unknown) => {
+  queryClient.setQueriesData<unknown>({ queryKey: frappeKeys.list(doctype) }, (data: unknown) => {
     if (!data || typeof data !== "object") return data;
     const d = data as { pages?: { rows: Row[] }[]; rows?: Row[] };
     if (Array.isArray(d.pages)) return { ...d, pages: d.pages.map((p) => ({ ...p, rows: p.rows.map(apply) })) };
@@ -152,7 +152,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
   }, [meta, state, columns, childCols, o.baseFilters, o.searchFields, extraKey, rawFields, pageSize, o.doctype]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const enabled = o.enabled !== false && !!request;
-  const listKey = ["sf-frappe", "list", o.doctype, "view", o.scope, request && [request.fields, request.filters, request.or_filters, request.order_by, request.limit_start, request.limit_page_length, request.group_by]];
+  const listKey = [...frappeKeys.list(o.doctype), "view", o.scope, request && [request.fields, request.filters, request.or_filters, request.order_by, request.limit_start, request.limit_page_length, request.group_by]];
   const list = useQuery({
     queryKey: listKey,
     enabled,
@@ -170,7 +170,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
   });
   const wantCount = o.count !== false && !o.fetchRows;
   const count = useQuery({
-    queryKey: ["sf-frappe", "count", o.doctype, "view", o.scope, request && [request.filters, request.or_filters]],
+    queryKey: [...frappeKeys.count(o.doctype), "view", o.scope, request && [request.filters, request.or_filters]],
     enabled: enabled && wantCount,
     queryFn: () => reportviewCount(client, o.doctype, { filters: request!.filters, or_filters: request!.or_filters, distinct: request!.joinsChild, limit: COUNT_UPPER_BOUND }),
     placeholderData: keepPreviousData,
