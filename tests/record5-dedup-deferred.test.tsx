@@ -225,7 +225,10 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
         const client = createFrappeClient({ transport: async () => { throw make(); } });
         render(<QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={{ user: "a@x.test", roles: ["System Manager"] }}><ThemeProvider defaultLanguage="en" storageKeys={null}>{leaf}</ThemeProvider></FrappeProvider></QueryClientProvider>);
         const alert = await waitFor(() => { const a = document.querySelector("[role=alert]"); expect(a).toBeTruthy(); return a!; });
-        if (make === raw) { expect(alert.textContent).not.toContain("secret_col"); expect(alert.textContent).toBe("The sidebar could not be loaded."); }
+        // 0.12.0 final (dedup "FrappeComments re-implements FrappeTimeline wiring"): the comments list is FrappeTimeline —
+        // its load error is the canonical FrappeErrorState (the safe sentence + Retry), still never the raw failure
+        if (make === raw && leaf.type === FrappeComments) { expect(alert.textContent).not.toContain("secret_col"); expect(alert.textContent).toContain("Something went wrong on the server"); expect(alert.querySelector("button")?.textContent).toContain("Retry"); }
+        else if (make === raw) { expect(alert.textContent).not.toContain("secret_col"); expect(alert.textContent).toBe("The sidebar could not be loaded."); }
         else expect(alert.textContent).toContain("Not permitted to read this note");
         cleanup();
       }

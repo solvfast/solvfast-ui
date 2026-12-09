@@ -20,7 +20,8 @@ import { Timeline, type TimelineEntry, type TimelineProps } from "../../record/T
 import { fmt } from "../../record/format";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { frappeKeys } from "../contract";
-import type { MentionOption, TimelineItem } from "../../record/types";
+import type { MentionOption, TimelineItem, TimelineKind } from "../../record/types";
+import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../contract";
 import { useDocAction } from "../hooks";
@@ -71,6 +72,11 @@ export interface FrappeTimelineProps extends Pick<TimelineProps, "order" | "show
   communicationHref?: (name: string) => string | undefined;
   /** P36d history: Desk's "Add to this activity by mailing to {0}" when docinfo has `document_email`. Default true. */
   showDocumentEmail?: boolean;
+  /** 0.12.0 final: only these kinds of entries (e.g. `["comment"]`: FrappeComments). Without "communication" the
+   *  communications are not read (no `get_communications` paging) and the document e-mail line is not shown. */
+  kinds?: readonly TimelineKind[];
+  /** 0.12.0 final: attributes of the root element (FrappeComments: its `data-sf-comments` and `className`). */
+  rootProps?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | undefined>;
 }
 
 /** The current page with `#<anchor>` (Desk copies the form URL with `#comment-<name>`). */
@@ -80,8 +86,9 @@ const pageLink = (anchor: string) => (typeof window === "undefined" ? `#${anchor
 /** The record’s activity, built from `docinfo` (docs 14 A8) with comment add / edit / delete and “load more communications”. */
 export function FrappeTimeline({
   doc, user, docinfo, bundle, activity = "all", canComment: canCommentProp, commentDisabledReason, commentActions = true, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
-  copyLinks = false, communicationHref, showDocumentEmail = true, ...rest
+  copyLinks = false, communicationHref, showDocumentEmail = true, kinds, rootProps, ...rest
 }: FrappeTimelineProps) {
+  const withComms = !kinds || kinds.includes("communication");
   const qc = useQueryClient();
   const { t, isRTL } = useLocale();
   const c = useRecordApi();
@@ -96,7 +103,7 @@ export function FrappeTimeline({
   const right = useCommentRight(meta.data, doc, info);
   const perms = right.perms;
   const canComment = canCommentProp ?? right.canComment;
-  const comm = useCommunications(doc.__islocal ? undefined : doc.doctype, doc.name, docinfo);
+  const comm = useCommunications(doc.__islocal || !withComms ? undefined : doc.doctype, doc.name, docinfo);
   const comms = comm.communications;
 
   /** Desk: skip hidden fields (unless show_on_timeline) and fields whose display status is not Read / Write (version_timeline_content_builder.js:85-96). */
@@ -127,9 +134,9 @@ export function FrappeTimeline({
       const Icon = medium ? MEDIUM_ICON[medium] : undefined;
       const own = it.kind === "comment" && !commentActions ? { ...it, canEdit: false, canDelete: false } : it;
       return Icon ? { ...own, icon: <Icon {...{ "data-medium": medium }} /> } : own;
-    });
+    }).filter((it) => !kinds || kinds.includes(it.kind));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info, comms, comm.automatedMessages, doc.modified, user, isSystemManager, canDeleteComment, fieldLabel, activity, t, isRTL, communicationHref, translate, commentActions]);
+  }, [info, comms, comm.automatedMessages, doc.modified, user, isSystemManager, canDeleteComment, fieldLabel, activity, t, isRTL, communicationHref, translate, commentActions, kinds]);
 
   const mentionSearch = React.useMemo<(q: string) => Promise<MentionOption[]>>(() => searchMentions ?? mentionSearchWith(c), [c, searchMentions]);
 
@@ -146,13 +153,13 @@ export function FrappeTimeline({
   }, [qc, doc.doctype, doc.name]);
   const itemLink = React.useCallback((item: TimelineEntry) => (item.kind === "comment" ? pageLink(`comment-${item.id}`) : item.kind === "communication" ? pageLink(item.id) : undefined), []);
   const loadError = q.error ?? meta.error;
-  const documentEmail = showDocumentEmail && typeof info?.document_email === "string" && info.document_email ? info.document_email : "";
+  const documentEmail = showDocumentEmail && withComms && typeof info?.document_email === "string" && info.document_email ? info.document_email : "";
 
   const unsaved = !!doc.__islocal;
   if (unsaved) return null; // Desk hides the timeline for new documents (footer.js:65-72)
 
   return (
-    <div className="space-y-3">
+    <div {...rootProps} className={cn("space-y-3", rootProps?.className)}>
       {/* P36b social: `data-sf-comment-box` is where the sidebar's comment counter goes (FrappeComments variant "count") */}
       {canComment ? (
         <div data-sf-comment-box="" data-comment-denied={commentDisabledReason ? "" : undefined}>
