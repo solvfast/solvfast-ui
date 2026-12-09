@@ -1,0 +1,88 @@
+capability	previous_impl(file:line)	unique_behaviour	canonical_impl(file)	public_api_or_compat_entry	showcase	evidence(test file::test name)	status
+A one record page: equivalence matrix	-	-	docs/record5/record-page-equivalence.tsv	-	#ref-record	tests/record5-characterization.test.tsx::R5.char.*	done
+A Sayr rail wiring (card switch, footer copy, record_page read, controller call site)	src/sayr/SayrRecordPage.tsx:280-460 (11ae735)	Sayr placeholders, Pinned Notes label, tasks from record_page, header names	src/frappe/record/recordSections.tsx (sayrPage option) + FrappeRecordFrame	SayrRecordPage props/types unchanged	#ref-record (Sayr)	tests/record5-characterization.test.tsx::R5.char.sayr.order.crm; tests/record5-characterization.test.tsx::R5.char.sayr.labels; tests/record5-characterization.test.tsx::R5.char.sayr.footer; tests/sayr-record-page.test.tsx (55)	done
+A railOverride / railCustomize / toolbarActions / lifecycleSupersedes internals	src/frappe/record/FrappeRecordPage.tsx (11ae735 internals)	-	FrappeRecordFrame internals {formKey, formServices, rootProps, headerOverrides, railLook, padding}	FrappeRecordPage public props unchanged	-	tests/frappe-record-page.test.tsx	done
+A RecordPage owns rail + Customize dialog + padding	src/record/RecordPage.tsx:339 lines (11ae735)	-	src/record/RecordPage.tsx (rail prop, usePageRail, RECORD_PAGE_PADDING)	RecordPage rail/padding/customizeOpen (additive)	#ref-record	tests/record5-record.test.tsx::R5.customize.menu; tests/record5-record.test.tsx::R5.pad.1	done
+B rail order (Desk sidebar order ids mapped)	src/record/FormSidebar.tsx:26-29	old ids assign/share/comments/seenBy/stats/meta/userActions	FrappeFormSidebar adapter maps to rail bodies	FormSidebarSectionId / FORM_SIDEBAR_SECTIONS kept	-	tests/form-sidebar-p36b.test.tsx::P36B.sidebar.1; tests/record5-sidebar.test.tsx::R5.side.adapter	done
+B userActions	src/record/FormSidebar.tsx:122-128	Desk add_user_action	src/record/FormSidebar.tsx RecordUserActions (rail 'actions' section + sidebar)	useFrappeRecordSections userActions	-	tests/record5-sidebar.test.tsx::R5.side.actions	done
+B clickable comment count + onCommentsClick	src/record/FormSidebar.tsx:128-135	scroll/focus comment box	recordSections notes card action (focusComments)	useFrappeRecordSections onCommentsClick	-	tests/record5-sidebar.test.tsx::R5.side.count	done
+B created/edited footer (Desk wording, modified first, <time>, now) — ONE footer	FormSidebar.tsx:96-143; recordSections.tsx:288-303; SayrRecordPage.tsx:376-463	'You …' wording, <time dateTime>, now clock	src/record/FormSidebar.tsx RecordStamps + recordSections frappeRecordStamps	useFrappeRecordSections now	-	tests/record5-sidebar.test.tsx::R5.side.footer; tests/record5-characterization.test.tsx::R5.char.sayr.footer	done (tooltip uses toLocaleString, as the sidebar did)
+B loading skeleton	FrappeFormSidebar.tsx:81	aria-busy	FrappeRecordPage rail = busy skeleton section while getdoc is read; sidebar keeps FormSidebar loading	-	-	tests/record5-sidebar.test.tsx::R5.side.loading; form-sidebar-p36b::P36B.sidebar.3	done (page-level, not a RecordRail prop)
+B load error with Retry	FrappeFormSidebar.tsx:81-86	Retry	FrappeFormSidebar keeps it; the record page's getdoc failure is the page's own error state (rail hidden, R5.pad.4/5)	-	-	form-sidebar-p36b::P36B.sidebar.3; tests/record5-record.test.tsx::R5.pad.4	partial: no rail-level Retry; a docinfo-only failure on the page shows per-leaf errors
+B standalone from doctype+name	FrappeFormSidebar.tsx:69-75	fetches doc/meta/docinfo	FrappeFormSidebar adapter (fetch) → useFrappeRecordSections bodies	FrappeFormSidebar props + requireKnownRoles	-	form-sidebar-p36b::P36B.sidebar.1 (one getdoc, no get_docinfo)	done
+B slot replacement node/null	FrappeFormSidebar.tsx:101-103	-	FrappeFormSidebar adapter	share/likes/comments slots	-	tests/record5-sidebar.test.tsx::R5.side.adapter	done
+B readOnly blocks assignment Done/Remove (E10)	FrappeFormSidebar.tsx:96	behaviour change (documented)	recordSections bodies.assignment readOnly=locked	-	-	tests/form-sidebar-p36b.test.tsx	done (documented)
+B sidebar fails closed under unknown rights	FrappeFormSidebar.tsx (none)	behaviour change	FrappeFormSidebar requireKnownRoles (default true) + failClosedPermissions	FrappeFormSidebarProps.requireKnownRoles	-	tests/record5-sidebar.test.tsx::R5.side.unknown	done
+B lock wins over host leaf props	recordSections.tsx (readOnly before {...commentsProps})	bug	recordSections bodies: readOnly={locked || …} after the spread	-	-	tests/record5-sidebar.test.tsx::R5.side.lock	done
+B FrappeSidebarShare useCallback deps	FrappeSidebarShare.tsx:98	bug	deps include methods.getUsers	-	-	tests/form-sidebar-p36b.test.tsx	done
+B legacy rail.tsx store / Customize / RailCard	src/frappe/record/lifecycleCards/rail.tsx:49-124	-	RecordRail look='sayr' + useRecordRailPreferences	not in package exports / api reports (src/sayr/rail.tsx is not an entry) — removed per coordinator (inventory row 27 suggested adapters)	-	tests/record5-characterization.test.tsx::R5.char.sayr.order.sayr	done
+B extraCards kept	SayrRecordPage extraCards	-	recordSections extra (after playbook/sla/assignment/lifecycle)	SayrRecordPage extraCards	-	tests/record5-characterization.test.tsx::R5.char.sayr.order.crm	done
+B Tasks Add/Done/Reopen UI test	none	-	FrappeRecordTasks in the rail	-	-	tests/record5-sidebar.test.tsx::R5.side.tasks	done
+B followers / seen-by in the sidebar (rail default)	FrappeFormSidebar (never filled)	new default	bodies.followers / bodies.seen	-	-	tests/record5-sidebar.test.tsx::R5.side.adapter	done
+B stale RP-047/048/049	sidebar-parity.md:228	-	FrappeFormSidebar is now an adapter of the rail (not a specialised path)	-	-	-	superseded (inventory text stale)
+B stale RP-056/059/060	sidebar-parity.md:229	-	likes/followers/seen on by default in recordSections	-	-	-	superseded (inventory text stale)
+B stale RP-086 (leave a built-in Sayr card out)	sidebar-parity.md:230	-	Sayr now goes through useFrappeRecordSections ({id:false} / railExtras flags)	SayrRecordPage railExtras booleans	-	tests/record5-characterization.test.tsx::R5.char.sayr.noLifecycle	partial: per-card off via railExtras flags; no general SayrRecordPage sections prop
+C 7.1 Customize sections reorder (DnD + up/down) + show/hide	src/record/RecordRail.tsx customize list (show/hide only)	order (new; never existed)	RecordRail useRecordRailOrder / RecordRailCustomizeList	<storage>:order beside sf-record-rail:<key>	#ref-record	tests/record5-record.test.tsx::R5.customize.order; ::R5.customize.list; ::R5.customize.storage; ::R5.customize.menu	done
+C 7.2 History vs Activity	FrappeRecordPage timeline tabs	-	FrappeRecordPage timeline(own,base,composer)	rpHistory ar = السجل	#ref-record	tests/record5-record.test.tsx::R5.tabs.history; ::R5.tabs.labels	done
+C 7.3 Sayr lifecycle contract in ONE useSayrLifecycle	railCards.tsx useSayrLifecycle (no confirm/fields/blocked)	confirm, required fields, blocked reason, never fabricated success	src/frappe/record/lifecycleCards/railCards.tsx; simLifecycleEngine	SayrTransitionAction (additive)	#ref-record (Sayr)	tests/record5-record.test.tsx::R5.lc.confirm; ::R5.lc.fields; ::R5.lc.blocked; ::R5.lc.error; ::R5.lc.sim; ::R5.lc.unknown	done
+C 7.6 record page padding centralised	RecordPage padding classes; SayrRecordPage own padding	-	RecordPage RECORD_PAGE_PADDING (gutter tokens) / padding prop	SayrRecordPage pagePadding → padding	-	tests/record5-record.test.tsx::R5.pad.1; ::R5.pad.2; ::R5.pad.3	done (class tests; no Chromium measurement on 5201-5202)
+C new record, unknown rights fails closed	FrappeRecordPage (blank read-only form)	-	FrappeRecordPage createBlocked note	data-record-create-blocked / data-permissions	-	tests/record5-record.test.tsx::R5.new.unknown; ::R5.new.denied; ::R5.new.known	done
+C 403/404 shows only the state (no rail, also with a cached copy)	FrappeRecordPage (doc from cache under 403)	bug (coordinator)	FrappeRecordPage refused → doc undefined	-	#ref-record Rights: Denied	tests/record5-record.test.tsx::R5.pad.4; ::R5.pad.5	done
+C read-only role and Save (smoke #frappe-permissions)	FrappeFormView.tsx:1326 data-save-denied	known denied → disabled with reason (RECORD5-COMMON)	unchanged	-	#frappe-permissions	tests/record5-readonly-save.test.tsx::R5.ro.form	not changed: the button is the disabled, reasoned denied Save (no leak); smoke check counts it — see report
+D Submit/Cancel/Amend executed (desktop+phone)	tests/frappe-record-page FRP.r4.6 (calls only)	docstatus, actions, header asserted	FrappeRecordPage/FrappeForm save pipeline	-	-	tests/record5-submit.test.tsx::R5.submit.flow.desktop; ::R5.submit.flow.phone	done
+D permission-restricted role	-	-	FrappeFormView actions	-	-	tests/record5-submit.test.tsx::R5.submit.perm.*	done
+D non-submittable	-	-	-	-	-	tests/record5-submit.test.tsx::R5.submit.plain.*	done
+D unknown rights	-	-	-	-	-	tests/record5-submit.test.tsx::R5.submit.unknown.*	done
+D amendment header shows its own status	FrappeRecordPage buildHeader savedDoc=page doc	bug	FrappeRecordPage savedCopy	-	-	tests/record5-submit.test.tsx::R5.submit.flow.*	done (rail/History still read the page's name until the host navigates — reported)
+dedup#1 SECURITY canComment fail closed	docs/record5/dedup-inventory.tsv row 1	-	src/frappe/record/FrappeTimeline.tsx (canComment derived)	-	-	tests/record5-sidebar.test.tsx::R5.sec.timeline	done
+dedup#2 FrappeComments vs FrappeTimeline wiring	docs/record5/dedup-inventory.tsv row 2	-	-	-	-	-	deferred: needs a kinds filter in FrappeTimeline + comment add/edit/delete characterization; no time this pass
+dedup#3 ShareDialog header via SidebarSection	docs/record5/dedup-inventory.tsv row 3	-	-	-	-	-	deferred: visual check against the approved rail required
+dedup#4 UserAvatar x3	docs/record5/dedup-inventory.tsv row 4	-	-	-	-	-	deferred: three sizes, visual; not started
+dedup#5 FrappeAssignTo permitted()	docs/record5/dedup-inventory.tsv row 5	-	src/frappe/record/FrappeAssignTo.tsx	-	-	tests/form-sidebar-p36b.test.tsx	done
+dedup#6 AssignPicker details → AssignDialog	docs/record5/dedup-inventory.tsv row 6	-	-	-	-	-	deferred: list stream consumer (FrappeBulkActions); coordinate
+dedup#7 RecordMenu/FrappeRecordMenu pair	docs/record5/dedup-inventory.tsv row 7	-	-	-	-	-	kept (legit presenter+adapter)
+dedup#8 FrappeRecordMenu shortcuts + delete confirm	docs/record5/dedup-inventory.tsv row 8	-	src/record/RecordMenu.tsx bindShortcuts (id list) + item confirm	-	-	tests/run1-acceptance.test.tsx (C-81…C-84); tests/frappe-record-actions.test.tsx	done
+dedup#9 Print presenters/adapters	docs/record5/dedup-inventory.tsv row 9	-	-	-	-	-	kept (legit)
+dedup#10 FrappePrintDialog preview → FrappePrintPreview	docs/record5/dedup-inventory.tsv row 10	-	src/frappe/record/FrappePrintPreview.tsx (by-name, api, title, retry)	-	-	tests/list-record5-dedup.test.tsx; tests/record5-dedup-record.test.tsx::R5.dedup.preview	done (list row; done here on request)
+dedup#11 letterhead loader	docs/record5/dedup-inventory.tsv row 11	-	src/frappe/list/print.ts useLetterheads (FrappeFormPrint uses it)	-	-	tests/frappe-record-actions.test.tsx	done
+dedup#12 draft/cancelled print rule	docs/record5/dedup-inventory.tsv row 12	-	src/frappe/record/formMenu.ts printAllowedForStatus (administrator option; list checkPrintable calls it)	-	-	tests/record5-dedup-record.test.tsx::R5.dedup.print	done
+dedup#13 escapeHtml x2	docs/record5/dedup-inventory.tsv row 13	-	src/record/printDocument.ts (format.ts re-exports)	-	-	tests (escape users) 	done
+dedup#14 ReminderDialog/FrappeReminder	docs/record5/dedup-inventory.tsv row 14	-	-	-	-	-	kept (legit); date helpers → row 49
+dedup#15 SECURITY canEmail fail closed	docs/record5/dedup-inventory.tsv row 15	-	src/frappe/record/FrappeEmailComposer.tsx	-	-	tests/record5-sidebar.test.tsx::R5.sec.email	done
+dedup#16 Attach presenters	docs/record5/dedup-inventory.tsv row 16	-	-	-	-	-	kept (legit)
+dedup#17 attachment upload/library mapping x2	docs/record5/dedup-inventory.tsv row 17	-	src/frappe/record/attachments.ts (permitted)	-	-	tests/record5-dedup-record.test.tsx::R5.dedup.attach	partial: permitted() done; librarySearch/upload extraction deferred
+dedup#18 mention picker x2	docs/record5/dedup-inventory.tsv row 18	-	-	-	-	-	deferred: needs @mention characterization in both composers
+dedup#19 sanitizeCommentHtml vs sanitizeHtml	docs/record5/dedup-inventory.tsv row 19	-	-	-	-	-	kept (specialised): allow-list diff test not written
+dedup#21 FieldDesigner vs form-builder	docs/record5/dedup-inventory.tsv row 21	-	-	-	-	-	deferred (phase 1/2 refactor, visual)
+dedup#22 designer inspector helpers	docs/record5/dedup-inventory.tsv row 22	-	-	-	-	-	deferred with row 21
+dedup#23 Lifecycle renderers	docs/record5/dedup-inventory.tsv row 23	-	-	-	-	-	kept (specialised)
+dedup#25 FormSidebar/FrappeFormSidebar followers/seenBy slots	docs/record5/dedup-inventory.tsv row 25	-	FrappeFormSidebar adapter (bodies)	-	-	tests/record5-sidebar.test.tsx::R5.side.adapter	done
+dedup#26 SayrRecordPage own rail cards	docs/record5/dedup-inventory.tsv row 26	-	recordSections (sayrPage)	-	-	tests/record5-characterization.test.tsx::R5.char.sayr.*	done
+dedup#27 0.11 Sayr rail parts	docs/record5/dedup-inventory.tsv row 27	-	RecordRail look='sayr' + useRecordRailPreferences	-	-	tests/record5-characterization.test.tsx::R5.char.sayr.order.sayr	done (removed, not adapters: not public)
+dedup#28 created/edited footer x3	docs/record5/dedup-inventory.tsv row 28	-	RecordStamps + frappeRecordStamps	-	-	tests/record5-sidebar.test.tsx::R5.side.footer	done (relativeTime, not absoluteTime)
+dedup#29 FrappeRecordTasks editable markup	docs/record5/dedup-inventory.tsv row 29	-	-	-	-	-	kept (optional; specialised)
+dedup#30 record page frame	docs/record5/dedup-inventory.tsv row 30	-	RecordPage + FrappeRecordFrame	-	-	-	kept (legit)
+dedup#31 record permission frame x2	docs/record5/dedup-inventory.tsv row 31	-	FrappeRecordFrame (Sayr uses it)	-	-	tests/sayr-record-page.test.tsx	done (by consolidation; no separate hook)
+dedup#32 record title x4	docs/record5/dedup-inventory.tsv row 32	-	-	-	-	-	deferred: four call sites differ in fallbacks; not started
+dedup#33 See on Website x3	docs/record5/dedup-inventory.tsv row 33	-	-	-	-	-	deferred
+dedup#34 Not saved badge x3	docs/record5/dedup-inventory.tsv row 34	-	-	-	-	-	deferred: class check vs approved header needed
+dedup#35 FrappeFormView tab bar → RecordTabs	docs/record5/dedup-inventory.tsv row 35	-	src/record/RecordPage.tsx RecordTabs	-	-	tests/frappe-record-page.test.tsx; tests/visual-r5-tabs.test.tsx	done (fill overflow; the old overflow-x-auto dropped — triggers are min-w-0 flex-1)
+dedup#36 other tab bars	docs/record5/dedup-inventory.tsv row 36	-	-	-	-	-	kept (specialised)
+dedup#37 status indicator in FrappeFormView	docs/record5/dedup-inventory.tsv row 37	-	-	-	-	-	deferred: header badge visual check
+dedup#38 Missing Fields dialog x2	docs/record5/dedup-inventory.tsv row 38	-	-	-	-	-	deferred
+dedup#39 LifecycleActions/ActionBar/FrappeWorkflowActions	docs/record5/dedup-inventory.tsv row 39	-	-	-	-	-	kept (legit)
+dedup#40 RenameDialog two entry points	docs/record5/dedup-inventory.tsv row 40	-	-	-	-	-	deferred
+dedup#41 leave dialog x2 + beforeunload x3	docs/record5/dedup-inventory.tsv row 41	-	src/record/LeaveDialog.tsx (RecordLeaveDialog, useBeforeUnload)	-	-	tests/unsaved-changes-dialog.test.tsx; tests/record-edit-session.test.tsx	done (one implementation, three call sites; role alertdialog)
+dedup#42 presenter pairs	docs/record5/dedup-inventory.tsv row 42	-	-	-	-	-	kept (legit)
+dedup#43 inline load-error in leaves	docs/record5/dedup-inventory.tsv row 43	-	-	-	-	-	deferred
+dedup#44 isNewName x5	docs/record5/dedup-inventory.tsv row 44	-	src/frappe/record/data.ts isNewName	-	-	tests/frappe-record-page.test.tsx	done (FrappeTypeForm adopts it: dedup stream)
+dedup#45 commaAnd x2	docs/record5/dedup-inventory.tsv row 45	-	src/frappe/record/timeline.ts (mandatory re-uses)	-	-	tests/frappe-form-model.test.tsx	done
+dedup#46 initials helpers x8	docs/record5/dedup-inventory.tsv row 46	-	-	-	-	-	owner decision pending (visible letters change)
+dedup#47 permission checks outside permitted()	docs/record5/dedup-inventory.tsv row 47	-	services/permissions permitted / actsAsSystemManagerFor (QuickEntry, attachments, TableMultiSelect, comments, RecordMenu, AssignTo)	-	-	tests/record5-dedup-record.test.tsx::R5.dedup.attach; ::R5.dedup.comments	done (FrappeNewFamilyRecord: own row, specialised)
+dedup#48 src/sayr shims	docs/record5/dedup-inventory.tsv row 48	-	-	-	-	-	kept (public paths)
+dedup#49 local date helpers	docs/record5/dedup-inventory.tsv row 49	-	-	-	-	-	deferred: needs toFrappeDatetime in lib/datetime (dedup)
+dedup#89 Back button	docs/record5/dedup-inventory.tsv row 89	-	-	-	-	-	deferred: primitives BackButton props (dedup)
+dedup#99 workflowFromMeta x2	docs/record5/dedup-inventory.tsv row 99	-	-	-	-	-	deferred: shape test needed
+dedup#106 record glass CSS	docs/record5/dedup-inventory.tsv row 106	-	-	-	-	-	kept: sf-sayr-record-glass still consumed; railStyle='sayr' not retired
+dedup#109 toolbars	docs/record5/dedup-inventory.tsv row 109	-	-	-	-	-	kept (specialised)
+dedup#112 status pill classes	docs/record5/dedup-inventory.tsv row 112	-	-	-	-	-	deferred: visual change on the timeline
