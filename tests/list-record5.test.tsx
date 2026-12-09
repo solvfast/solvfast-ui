@@ -194,3 +194,115 @@ describe("record.5 §7.4 — bulk PDF end to end: FrappePrintDialog → simulato
     expect(latin1(u)).toContain("/MediaBox [0 0 612 792]");
   });
 });
+
+// ---- §8 bulk Submit / Cancel EXECUTION -----------------------------------------------------------------------------
+describe("record.5 §8 — bulk Submit / Cancel execution in FrappeListView on the simulator (server-side permission checks)", () => {
+  const BULK = "frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs";
+  const P = (role: string, extra: Record<string, number> = {}) => ({ role, permlevel: 0, read: 1, write: 1, create: 1, delete: 1, print: 1, report: 1, ...extra });
+  const meta = (submittable = 1) => ({
+    "Bulk Order": [{
+      name: "Bulk Order", autoname: "hash", is_submittable: submittable,
+      fields: [{ fieldname: "title", fieldtype: "Data", label: "Title", in_list_view: 1 }],
+      permissions: [P("Order Manager", { submit: 1, cancel: 1 }), P("Order User"), P("Order Clerk"), { role: "Order Clerk", permlevel: 0, if_owner: 1, read: 1, submit: 1 }],
+    }],
+  } as unknown as FixtureBackend["meta"]);
+  const docs = () => ({ "Bulk Order": [
+    { doctype: "Bulk Order", name: "B-1", title: "Alpha", docstatus: 0, owner: "clerk@x", modified: "2026-11-05 10:00:00.000000" },
+    { doctype: "Bulk Order", name: "B-2", title: "Bravo", docstatus: 0, owner: "someone@x", modified: "2026-11-04 10:00:00.000000" },
+    { doctype: "Bulk Order", name: "B-3", title: "Charlie", docstatus: 1, owner: "someone@x", modified: "2026-11-03 10:00:00.000000" },
+    { doctype: "Bulk Order", name: "B-4", title: "Delta", docstatus: 1, owner: "someone@x", modified: "2026-11-02 10:00:00.000000" },
+  ] } as unknown as FixtureBackend["docs"]);
+  const site = (user: string, roles: string[], submittable = 1, clientRoles: "known" | "unknown" = "known") =>
+    createFixtureTransport({ meta: meta(submittable), docs: docs() }, { permissions: { user, roles, clientRoles } });
+  const mount = (t: T) => mountSim(t, "en", { doctype: "Bulk Order" }, t.store.session ?? { user: t.store.user });
+  const docstatusOf = (t: T, name: string) => Number(t.store.docs.get("Bulk Order")!.get(name)!.docstatus);
+  const pill = (title: string) => rowOf(title)?.querySelector("[data-docstatus]")?.getAttribute("data-docstatus");
+  const status = () => screen.queryAllByRole("status").map((e) => e.textContent ?? "").join(" | ");
+  const menuLabels = async () => { fireEvent.keyDown(await screen.findByTestId("sf-list-actions"), { key: "Enter" }); const l = (await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim()); fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }); return l; };
+  const confirm = async (text: string) => { const d = await screen.findByRole("alertdialog"); expect(within(d).getByText(text)).toBeTruthy(); fireEvent.click(within(d).getByRole("button", { name: en("confirm") })); };
+  const ready = async () => { await waitFor(() => expect(rows()).toHaveLength(4)); await waitFor(() => expect(pill("Alpha")).toBe("0")); };
+
+  it("drafts → Submit: confirm, one request with the drafts, both rows turn submitted (data-docstatus 1), selection cleared", async () => {
+    const t = site("m@x", ["Order Manager"]);
+    mount(t); await ready();
+    checkRow("Alpha"); checkRow("Bravo");
+    await runAction(en("listBulkSubmit"));
+    await confirm(en("listBulkSubmitConfirm").replace("{n}", "2"));
+    await waitFor(() => expect(t.store.calls.filter((c) => c.method === BULK)).toHaveLength(1));
+    expect(t.store.calls.find((c) => c.method === BULK)!.args).toMatchObject({ doctype: "Bulk Order", action: "submit" });
+    expect(JSON.parse(String(t.store.calls.find((c) => c.method === BULK)!.args.docnames)).sort()).toEqual(["B-1", "B-2"]);
+    await waitFor(() => { expect(pill("Alpha")).toBe("1"); expect(pill("Bravo")).toBe("1"); });
+    expect(docstatusOf(t, "B-1")).toBe(1); expect(docstatusOf(t, "B-2")).toBe(1);
+    expect(status()).toContain(en("listBulkResult").replace("{ok}", "2").replace("{failed}", "0"));
+    await waitFor(() => expect(screen.queryByTestId("sf-list-actions")).toBeNull());
+  });
+
+  it("submitted → \"Cancel documents\": both rows turn cancelled (data-docstatus 2)", async () => {
+    const t = site("m@x", ["Order Manager"]);
+    mount(t); await ready();
+    checkRow("Charlie"); checkRow("Delta");
+    await runAction(en("listBulkCancel"));
+    await confirm(en("listBulkCancelConfirm").replace("{n}", "2"));
+    await waitFor(() => { expect(pill("Charlie")).toBe("2"); expect(pill("Delta")).toBe("2"); });
+    expect(docstatusOf(t, "B-3")).toBe(2); expect(docstatusOf(t, "B-4")).toBe(2);
+    expect(status()).toContain(en("listBulkResult").replace("{ok}", "2").replace("{failed}", "0"));
+  });
+
+  it("mixed selection: Submit is sent for the draft only, the submitted ones are skipped and named; Cancel then handles the submitted ones", async () => {
+    const t = site("m@x", ["Order Manager"]);
+    mount(t); await ready();
+    checkRow("Alpha"); checkRow("Charlie"); checkRow("Delta");
+    await runAction(en("listBulkSubmit"));
+    await confirm(en("listBulkSubmitConfirm").replace("{n}", "1"));
+    await waitFor(() => expect(pill("Alpha")).toBe("1"));
+    expect(JSON.parse(String(t.store.calls.find((c) => c.method === BULK)!.args.docnames))).toEqual(["B-1"]);
+    expect(status()).toContain(en("listBulkResult").replace("{ok}", "1").replace("{failed}", "0"));
+    expect(status()).toMatch(/Skipped 2: .*B-3.*B-4|Skipped 2: .*B-4.*B-3/);
+    expect(pill("Charlie")).toBe("1"); expect(pill("Delta")).toBe("1"); // untouched
+    // characterised: every SENT document went through, so the selection is cleared (selectionAfterBulk: skipped ones are
+    // not failures); check the three again — all submitted now — and Cancel handles each
+    await waitFor(() => expect(screen.queryByTestId("sf-list-actions")).toBeNull());
+    checkRow("Alpha"); checkRow("Charlie"); checkRow("Delta");
+    await runAction(en("listBulkCancel"));
+    await confirm(en("listBulkCancelConfirm").replace("{n}", "3"));
+    await waitFor(() => { expect(pill("Charlie")).toBe("2"); expect(pill("Delta")).toBe("2"); expect(pill("Alpha")).toBe("2"); });
+  });
+
+  it("permission restriction: Submit only through if_owner — the server refuses the other owner's draft, it is reported failed and stays a draft; no Cancel offered", async () => {
+    const t = site("clerk@x", ["Order Clerk"]);
+    mount(t); await ready();
+    checkRow("Alpha"); checkRow("Bravo");
+    const labels = await menuLabels();
+    expect(labels).toContain(en("listBulkSubmit"));
+    expect(labels).not.toContain(en("listBulkCancel"));
+    await runAction(en("listBulkSubmit"));
+    await confirm(en("listBulkSubmitConfirm").replace("{n}", "2"));
+    await waitFor(() => expect(pill("Alpha")).toBe("1"));
+    expect(status()).toContain(en("listBulkResult").replace("{ok}", "1").replace("{failed}", "1"));
+    expect(pill("Bravo")).toBe("0");
+    expect(docstatusOf(t, "B-2")).toBe(0);
+  });
+
+  it("no submit / cancel right: neither is offered; a non-submittable DocType offers neither; unknown rights offer no bulk action at all", async () => {
+    const u = site("u@x", ["Order User"]);
+    const a = mount(u); await ready();
+    checkRow("Alpha"); checkRow("Charlie");
+    let labels = await menuLabels();
+    expect(labels).not.toContain(en("listBulkSubmit")); expect(labels).not.toContain(en("listBulkCancel"));
+    a.unmount(); cleanup();
+    const ns = site("m@x", ["Order Manager"], 0);
+    const b = mount(ns);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    checkRow("Alpha");
+    labels = await menuLabels();
+    expect(labels).toContain(en("listBulkDelete"));
+    expect(labels).not.toContain(en("listBulkSubmit")); expect(labels).not.toContain(en("listBulkCancel"));
+    b.unmount(); cleanup();
+    const unk = site("m@x", ["Order Manager"], 1, "unknown");
+    mount(unk);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    expect(unk.store.calls.some((c) => c.method === BULK)).toBe(false);
+  });
+});
