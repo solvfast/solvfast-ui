@@ -3,7 +3,7 @@
  * characterization: the frozen former copy (verbatim from the commit before the consolidation) against the one
  * implementation that replaced it. Where the markup is byte-identical the rendered result is identical by construction
  * (the same markup under the same stylesheet in every viewport, theme and direction); where it is not, the visual
- * rows also compare computed styles in Chromium (tests/visual-r5-record-dedup.test.tsx).
+ * rows say what differs and why, and a visible difference left for the owner is recorded in docs/record5/ledger-record.tsv.
  */
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -146,7 +146,7 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
     }
   });
 
-  it("R5.dd.34/37 the Frappe Not Saved chip and the status words: one implementation each, same markup / words as the former copies", async () => {
+  it("R5.dd.34/37 the Frappe Not Saved chip and the status words: one implementation each, same markup / words as the former copies (Enabled / Disabled documented)", async () => {
     const { ThemeProvider, useLocale } = await import("../src/theme/ThemeProvider");
     const { Badge } = await import("../src/primitives/badge");
     const { FrappeNotSavedBadge, indicatorText } = await import("../src/frappe/record/FrappeStatusIndicator");
@@ -169,10 +169,14 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       const out = wrap(<Words />);
       for (const pair of out.replace(/<[^>]+>/g, "").split("|").slice(0, 4)) { const [a, b] = pair.split("="); expect(b).toBe(a); }
       expect(out).toContain("tr:Open");
+      // documented change: Enabled / Disabled (a DocType with an `enabled` / `disabled` field) were the server's translation
+      // in the standalone form (its map had four words); they are now the package's words, as the status chip always said
+      const EnDis = () => { const { t } = useLocale(); return <>{indicatorText({ label: "Enabled", builtin: "enabled" }, t as never, (x) => `tr:${x}`)}|{indicatorText({ label: "Disabled", builtin: "disabled" }, t as never, (x) => `tr:${x}`)}</>; };
+      expect(wrap(<EnDis />).replace(/<[^>]+>/g, "")).toBe(lang === "en" ? "Enabled|Disabled" : "مفعّل|معطّل");
     }
   });
 
-  it("R5.dd.32 the record title: one rule (frappeDocTitle) for the form's title block, the record header and the rail", async () => {
+  it("R5.dd.32 the record title: one rule (frappeDocTitle) for the form's title block, the record header and the rail — same text, two documented differences", async () => {
     const { frappeDocTitle } = await import("../src/frappe/record/data");
     const { htmlToText: sanitizeText } = await import("../src/record/sanitize");
     const { htmlToText: serverText } = await import("../src/frappe/feedback/ServerHtml");
@@ -188,6 +192,11 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       expect(shown(frappeDocTitle(doc(v), meta))).toBe(shown(oldForm(v)));
     }
     expect(frappeDocTitle(doc("T"), undefined)).toBe("ISS-1");
+    // documented differences for the standalone form (now the record page's rule): a tag inside a word no longer becomes
+    // a space ("a<b>b</b>c" read "a b c", now "abc", as the record header always showed it); without a DOM (server
+    // rendering) the record rule strips tags but leaves entities as written
+    expect(oldForm("a<b>b</b>c")).toBe("a b c");
+    expect(frappeDocTitle(doc("a<b>b</b>c"), meta)).toBe("abc");
   });
 
   it("R5.dd.43 the sidebar leaves' inline load errors never print a raw server failure (safeErrorText); a server-chosen message still shows", async () => {

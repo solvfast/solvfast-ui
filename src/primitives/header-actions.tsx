@@ -65,7 +65,7 @@ export function useHeaderBack({ onBack, back }: { onBack?: () => void; back?: He
  * (PageHeader, Navbar, the record toolbar on phones — dedup row 89). 0.12.0-record.5 (additive): `icon` replaces the
  * arrow; a `label` that is not a string is the button's screen-reader text (no tooltip).
  */
-export function BackButton({ onClick, label, className, icon }: { onClick: () => void; label?: React.ReactNode; className?: string; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }) {
+export function BackButton({ onClick, label, className, icon }: { onClick: () => void; label?: React.ReactNode; className?: string; icon?: React.ComponentType<{ className?: string }> }) {
   const { t, isRTL } = useLocale();
   const Icon = icon ?? (isRTL ? ArrowRight : ArrowLeft);
   const name = label === undefined || label === null ? t("back") : typeof label === "string" ? label : undefined;

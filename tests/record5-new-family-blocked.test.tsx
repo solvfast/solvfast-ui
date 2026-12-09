@@ -62,6 +62,9 @@ describe("R5.newfam — no creatable type: the DS create-blocked note", () => {
     expect(document.querySelector("#sf-family-type")).toBeNull();
     expect(screen.queryByText(/There are no types yet/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+    // nothing is being made: no "Not Saved", no type-preview rail
+    expect(screen.queryByText("Not Saved")).toBeNull();
+    expect(document.querySelector("[data-rail-card]")).toBeNull();
   });
   it("R5.newfam.unknownHost a host canCreate answering undefined is unknown too; Arabic words", async () => {
     mount({ user: "a@x.test", roles: ["System Manager"] }, "ar", () => undefined);
@@ -88,5 +91,7 @@ describe("R5.newfam — no creatable type: the DS create-blocked note", () => {
     mount({ user: "Administrator", roles: ["System Manager"] });
     await waitFor(() => expect(document.querySelector("#sf-family-type")).toBeTruthy());
     expect(document.querySelector("[data-record-create-blocked]")).toBeNull();
+    expect(screen.getByText("Not Saved")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-rail-card]")).toBeTruthy());
   });
 });

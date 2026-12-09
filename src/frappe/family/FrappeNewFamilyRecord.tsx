@@ -261,7 +261,8 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
           <RecordHeaderCard
             title={title}
             avatar={type ? icon(type) : <FileText className="h-6 w-6" />}
-            status={{ label: t("formNotSaved"), variant: "warning" }}
+            // blocked (no creatable type): nothing is being made — no "Not Saved", no type rail (as FrappeRecordPage)
+            status={createBlocked ? undefined : { label: t("formNotSaved"), variant: "warning" }}
             facts={[
               ...(session?.fullName || session?.user ? [{ icon: User, text: session.fullName || session.user }] : []),
               { icon: Calendar, text: new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(now)) },
@@ -270,7 +271,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
             {picker ? <div className="max-w-md pt-2">{picker}</div> : null}
           </RecordHeaderCard>
         }
-        aside={aside ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : undefined}
+        aside={aside && !createBlocked ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : undefined}
         surface={surface}
         className={cn("p-0 md:p-0 max-w-none mx-0", className)}
         rootProps={{ "data-new-record-page": "" }}
