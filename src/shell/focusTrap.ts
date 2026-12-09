@@ -30,3 +30,14 @@ export function useFocusTrap(ref: React.RefObject<HTMLElement | null>, active: b
     return () => document.removeEventListener("keydown", onKey);
   }, [ref, active]);
 }
+
+/** 0.12.0 final (verdict review: side-panel fragment): Escape anywhere on the page closes an open shell panel — the one
+ *  listener of NotificationPanel and AssistantLauncher (each keeps its own focus-on-open target). Internal to the shell. */
+export function useEscapeToClose(open: boolean, close: () => void): void {
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, close]);
+}
