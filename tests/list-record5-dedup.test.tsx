@@ -174,3 +174,31 @@ describe("record.5 dedup — FrappePrintDialog's preview (characterization; Frap
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
   });
 });
+
+describe("record.5 dedup — counted list messages through useLocale().tn (the strings pluralText produced, pinned before it was removed)", () => {
+  const PINNED: Record<string, string[]> = {"en:listItemsSelected": ["0 items selected", "1 item selected", "2 items selected", "3 items selected", "11 items selected", "500 items selected", "1234 items selected"], "en:listAllMatchingSelected": ["All 0 matching records selected", "All 1 matching records selected", "All 2 matching records selected", "All 3 matching records selected", "All 11 matching records selected", "All 500 matching records selected", "All 1,234 matching records selected"], "en:listPrintTooMany": ["You can only print up to 0 documents at a time", "You can only print up to 1 document at a time", "You can only print up to 2 documents at a time", "You can only print up to 3 documents at a time", "You can only print up to 11 documents at a time", "You can only print up to 500 documents at a time", "You can only print up to 1234 documents at a time"], "en:kanbanCardCount": ["0 cards", "1 card", "2 cards", "3 cards", "11 cards", "500 cards", "1234 cards"], "ar:listItemsSelected": ["0 عنصر محدد", "عنصر واحد محدد", "عنصران محددان", "3 عناصر محددة", "11 عنصرًا محددًا", "500 عنصر محدد", "1234 عنصرًا محددًا"], "ar:listAllMatchingSelected": ["تم تحديد كل السجلات المطابقة (0)", "تم تحديد كل السجلات المطابقة (1)", "تم تحديد كل السجلات المطابقة (2)", "تم تحديد كل السجلات المطابقة (3)", "تم تحديد كل السجلات المطابقة (11)", "تم تحديد كل السجلات المطابقة (500)", "تم تحديد كل السجلات المطابقة (1,234)"], "ar:listPrintTooMany": ["يمكنك طباعة 0 مستند على الأكثر في المرة الواحدة", "يمكنك طباعة مستند واحد على الأكثر في المرة الواحدة", "يمكنك طباعة مستندين على الأكثر في المرة الواحدة", "يمكنك طباعة 3 مستندات على الأكثر في المرة الواحدة", "يمكنك طباعة 11 مستندًا على الأكثر في المرة الواحدة", "يمكنك طباعة 500 مستند على الأكثر في المرة الواحدة", "يمكنك طباعة 1234 مستندًا على الأكثر في المرة الواحدة"], "ar:kanbanCardCount": ["0 بطاقات", "بطاقة واحدة", "بطاقتان", "3 بطاقات", "11 بطاقة", "500 بطاقة", "1234 بطاقة"]};
+  const NS = [0, 1, 2, 3, 11, 500, 1234];
+  it("tn(key, n[, shown]) gives exactly the old text in English and Arabic", async () => {
+    const { useLocale } = await import("../src/theme/ThemeProvider");
+    for (const lang of ["en", "ar"] as const) {
+      let got: Record<string, string[]> = {};
+      const Probe = () => {
+        const { tn } = useLocale();
+        got = Object.fromEntries(["listItemsSelected", "listAllMatchingSelected", "listPrintTooMany", "kanbanCardCount"].map((k) =>
+          [`${lang}:${k}`, NS.map((n) => tn(k as never, n, k === "listAllMatchingSelected" ? n.toLocaleString("en-US") : undefined))]));
+        return null;
+      };
+      render(<ThemeProvider defaultTheme="light" defaultLanguage={lang} storageKeys={null}><Probe /></ThemeProvider>);
+      for (const [k, v] of Object.entries(got)) expect(v, k).toEqual(PINNED[k]);
+      cleanup();
+    }
+  });
+  it("the selection header shows the same counted text (Arabic dual; all matching with the formatted total)", async () => {
+    const { SelectionHeaderContent } = await import("../src/list/parts/ListTable");
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="ar" storageKeys={null}><SelectionHeaderContent count={2} onClear={() => {}} allShownSelected={false} /></ThemeProvider>);
+    expect(screen.getByText("عنصران محددان")).toBeTruthy();
+    cleanup();
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><SelectionHeaderContent count={20} onClear={() => {}} allShownSelected matching={{ active: true, total: 1234, label: "1,234", onSelect: () => {} } as never} /></ThemeProvider>);
+    expect(screen.getByText("All 1,234 matching records selected")).toBeTruthy();
+  });
+});
