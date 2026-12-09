@@ -39,7 +39,7 @@ export function EditableTitle({ value, canEdit, onSave, ariaLabel, className }: 
     const r = onSave(v);
     if (r && typeof (r as Promise<unknown>).then === "function") {
       setPending(v);
-      (r as Promise<unknown>).then(() => setPending(null), (e: unknown) => { setPending(null); setError(errorText(e, { stringify: true }) || t("titleSaveFailed")); });
+      (r as Promise<unknown>).then(() => setPending(null), (e: unknown) => { setPending(null); setError(errorText(e, { stringify: true }) || (e instanceof Error ? "" : t("titleSaveFailed"))); });
     }
   };
   const errorEl = error ? <span role="alert" className="ms-2 text-xs font-normal text-destructive">{error}</span> : null;
