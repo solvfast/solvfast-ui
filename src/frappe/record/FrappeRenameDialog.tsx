@@ -81,7 +81,9 @@ function WithTitle({ open, onOpenChange, doc, meta, titleEditable, titleLabel, a
       open={open} onOpenChange={onOpenChange} name={doc.name} allowNameChange={allowNameChange} title={title}
       nameLabel={nameLabel === "autoname" ? autonameLabel(meta, t) : undefined}
       onRename={async ({ newName, merge, title: nextTitle }) => {
-        await onRenameTitle?.({ docname: doc.name, name: allowNameChange ? newName : doc.name, title: nextTitle, merge });
+        // never a fabricated success: without the host's request nothing was renamed (the dialog shows this and stays open)
+        if (!onRenameTitle) throw new Error("FrappeRenameDialog: titleUpdate=\"when-editable\" needs onRenameTitle");
+        await onRenameTitle({ docname: doc.name, name: allowNameChange ? newName : doc.name, title: nextTitle, merge });
       }}
     />
   );

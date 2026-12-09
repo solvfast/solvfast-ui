@@ -223,6 +223,29 @@ describe("FINAL.form — RenameDialog two entry points (one Rename controller, t
     await waitFor(() => expect(got).toEqual([{ docname: "D-1", name: "D-1", title: "Bigger", merge: false }]));
   });
 
+  it("FINAL.form.rename.4 the policy is an option of the ⋯ Rename too (rename={ titleUpdate: \"when-editable\" }): one dialog with title + name + merge, sent to onRenameTitle; without onRenameTitle it refuses (never a fabricated success)", async () => {
+    const { FrappeRecordMenu } = await import("../src/frappe/record");
+    const t = await site();
+    const got: unknown[] = [];
+    await mountT(t, <FrappeRecordMenu bundle={{ doctype: "Deal", meta: DEAL, children: {} }} doc={t.store.docs.get("Deal")!.get("D-1")!}
+      rename={{ titleUpdate: "when-editable", titleEditable: true, onRenameTitle: async (a) => { got.push(a); } }} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(dialogShape(dlg)).toEqual({ title: "Rename D-1", labels: ["Title", "New Name", "Merge with existing (This cannot be undone)"], inputs: ["Big order", "D-1"], merge: true });
+    fireEvent.change(dlg.querySelectorAll("input")[0]!, { target: { value: "Bigger" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(got).toEqual([{ docname: "D-1", name: "D-1", title: "Bigger", merge: false }]));
+    expect(calls(t, "frappe.rename_doc")).toHaveLength(0);
+    cleanup();
+    const { FrappeRenameDialog } = await import("../src/frappe/record");
+    await mountT(t, <FrappeRenameDialog open onOpenChange={() => {}} doc={t.store.docs.get("Deal")!.get("D-1")!} meta={DEAL} titleUpdate="when-editable" titleEditable />);
+    fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "Other" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/needs onRenameTitle/);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("FINAL.form.rename.3 the form's title without allow_rename: Title only (no name, no merge)", async () => {
     render(view({ doctype: "Deal", name: "D-1", title: "Big order", code: "D-1", docstatus: 0, modified: T0 }, { onRenameTitle: async () => {} }, { ...DEAL, autoname: "hash", allow_rename: 0 }));
     fireEvent.click(document.querySelector("[data-title-edit]") as HTMLElement);
@@ -288,8 +311,9 @@ describe("FINAL.form — TypeConfig shells vs FrappeTypeForm", () => {
     </ThemeProvider></FrappeProvider></QueryClientProvider>);
     await screen.findByRole("heading", { name: "Appearance" });
     const root = r.container.firstElementChild as HTMLElement;
-    expect(root.matches(".sf-type-config[data-sf-type-config]")).toBe(true);
-    expect((root.firstElementChild as HTMLElement).className).toBe("space-y-8");
+    // the TypeConfig section stack; not the sf-type-config glass root (it would restyle the host's designer slot)
+    expect(root.matches("[data-sf-type-config]")).toBe(true);
+    expect(root.className).toBe("space-y-8");
     // the colour field stays out of the form (the picker owns it), as before
     expect(screen.queryByRole("textbox", { name: "Color" })).toBeNull();
   });

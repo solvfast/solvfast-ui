@@ -19,7 +19,7 @@
 import { permitted } from "../services/permissions";
 import * as React from "react";
 import { RecordMenu, type RecordMenuItem } from "../../record/RecordMenu";
-import { FrappeRenameDialog } from "./FrappeRenameDialog";
+import { FrappeRenameDialog, type FrappeRenameDialogProps } from "./FrappeRenameDialog";
 import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { Messages } from "../../theme/messages";
@@ -50,6 +50,10 @@ export interface FrappeRecordMenuProps {
   printSettings?: PrintSettingsInput;
   onDuplicate?: (copy: FrappeDoc) => void;
   onRenamed?: (newName: string) => void;
+  /** 0.12.0 final: options of the one Rename controller (FrappeRenameDialog) for the ⋯ Rename — e.g.
+   *  `{ titleUpdate: "when-editable", titleEditable: true, onRenameTitle }` makes it the title + name + merge dialog.
+   *  Default: name + merge through frappe.rename_doc (as before). */
+  rename?: Partial<Pick<FrappeRenameDialogProps, "titleUpdate" | "titleEditable" | "titleLabel" | "allowNameChange" | "nameLabel" | "onRenameTitle">>;
   onDeleted?: () => void;
   onReload?: () => unknown;
   onNew?: () => void;
@@ -217,6 +221,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
       <FrappeRenameDialog
         open={dialog === "rename"} onOpenChange={(o) => setDialog(o ? "rename" : null)} doc={doc} meta={meta}
         onRenamed={(next) => { setNotice(fmt(t("r35Renamed"), next)); props.onRenamed?.(next); }}
+        {...props.rename}
       />
       {dialog === "print" && (
         <FrappeFormPrint doc={doc} meta={meta} open onOpenChange={(o) => setDialog(o ? "print" : null)} settings={printSettings} dirty={dirty}
