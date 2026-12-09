@@ -12,6 +12,7 @@ import { FrappeListView, FrappeProvider, createFrappeClient, type FrappeTranspor
 import { toFrappeError } from "../src/frappe/client";
 import { FrappeAssignTo, FrappeStatusIndicator, FrappeTimeline, FrappeWorkflowActions } from "../src/frappe/record";
 import { IndicatorCell } from "../src/frappe/list/cells";
+import { resolveStatusColor } from "../src/primitives/status-dot";
 import { FrappeField, FrappeForm, FrappeFormView, type FrappeFormProps } from "../src/frappe/form";
 import type { FormatContext } from "../src/frappe/services/format";
 import type { DocInfo, DocPerm, DocTypeMeta, FrappeDoc, FrappeDocField, RealtimeEvent, RealtimePort } from "../src/frappe/contract";
@@ -522,8 +523,11 @@ describe("D-64 every Desk colour name paints a distinct themed colour on the for
   it("FrappeFormView's header pill", () => {
     const styles = COLOURS.map((_, i) => {
       const r = render(app(<FrappeFormView guardUnload={false} permissions={rights} bundle={{ doctype: "Ticket", meta: META, children: {} }} doc={doc(i)} onSave={async (d) => d} />));
-      const pill = r.container.querySelector("[data-color]");
-      expect(pill?.getAttribute("data-color")).toBe(COLOURS[i]![1]);
+      // 0.12.0 final (dedup "Status indicator in FrappeFormView"): the form's state chip IS the record chip
+      // (FrappeStatusIndicator), so it writes the record chip's data-color (the resolved themed colour of the Desk name;
+      // no CSS / test reads the value) — the distinct themed colour per Desk name is asserted below as before
+      const pill = r.container.querySelector("[data-form-indicator][data-color]");
+      expect(pill?.getAttribute("data-color")).toBe(resolveStatusColor(COLOURS[i]![1]));
       const st = styleOf(pill); r.unmount(); return st;
     });
     expectThemed(styles);
