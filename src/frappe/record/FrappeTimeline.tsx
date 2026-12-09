@@ -25,6 +25,9 @@ import { useLocale } from "../../theme/ThemeProvider";
 import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../contract";
 import { useDocAction } from "../hooks";
 import { usePermissions } from "../hooks";
+import { failClosedPermissions } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
+import { permitted } from "../services/permissions";
 import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
 import { useCommunications } from "./useCommunications";
 import { buildTimelineItems, type TimelineContext } from "./timeline";
@@ -40,7 +43,8 @@ export interface FrappeTimelineProps extends Pick<TimelineProps, "order" | "show
   bundle?: MetaBundle;
   /** "communications" = Desk’s “Show all activity” switch off. Default "all". */
   activity?: "all" | "communications";
-  /** Comment box: needs `read` on the document (add_comment checks read). Default true. */
+  /** Comment box: needs `read` on the document (add_comment checks read). 0.12.0-record.5 (SECURITY, fail closed): when
+   *  omitted, `read` KNOWN (`permitted`; the session's roles known too) — unknown rights draw no box (was: true). */
   canComment?: boolean;
   /** 0.12.0-record.2 (D9): with `canComment`, the box is shown DISABLED with this reason (rights known to refuse it; the
    *  reason is its tooltip and a line under it). Default: none (the box is enabled). */
@@ -78,7 +82,7 @@ const pageLink = (anchor: string) => (typeof window === "undefined" ? `#${anchor
 
 /** The record’s activity, built from `docinfo` (docs 14 A8) with comment add / edit / delete and “load more communications”. */
 export function FrappeTimeline({
-  doc, user, docinfo, bundle, activity = "all", canComment = true, commentDisabledReason, commentActions = true, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
+  doc, user, docinfo, bundle, activity = "all", canComment: canCommentProp, commentDisabledReason, commentActions = true, isSystemManager, canDeleteComment, canSeeField, translate: translateProp, searchMentions, error, allowPublish = false,
   copyLinks = false, communicationHref, showDocumentEmail = true, ...rest
 }: FrappeTimelineProps) {
   const qc = useQueryClient();
@@ -91,7 +95,11 @@ export function FrappeTimeline({
   // Run 1 (D-41 / D-54): server words in the session language by default (the provider's translations; was identity)
   const trProvider = useFrappeTranslate(meta.data);
   const translate = React.useCallback((x: string) => (translateProp ? translateProp(x) : trProvider(x, null)), [translateProp, trProvider]);
-  const perms = usePermissions(meta.data, doc, info);
+  const serverPerms = usePermissions(meta.data, doc, info);
+  // 0.12.0-record.5: the record page's rule — rights count as known only once the session's roles are (fail closed)
+  const rolesKnown = useCan(doc.doctype).known;
+  const perms = React.useMemo(() => (rolesKnown ? serverPerms : failClosedPermissions(serverPerms)), [rolesKnown, serverPerms]);
+  const canComment = canCommentProp ?? permitted(perms, "read");
   const comm = useCommunications(doc.__islocal ? undefined : doc.doctype, doc.name, docinfo);
   const comms = comm.communications;
 

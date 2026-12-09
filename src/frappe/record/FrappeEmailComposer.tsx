@@ -22,6 +22,10 @@ import { applyDocInfoChange } from "../services/cache";
 import { printFormatOptions, type PrintSettingsInput } from "../list/print";
 import { EMAIL_MAKE_METHOD, EMAIL_TEMPLATE_METHOD, emailDefaults, emailMakeArgs } from "./email";
 import { useRecordDocInfo } from "./data";
+import { useMetaBundle } from "../hooks";
+import { usePermissions } from "../hooks/usePermissions";
+import { useCan } from "../hooks/useCan";
+import { permitted } from "../services/permissions";
 
 /** The method Desk's composer searches recipients with (frappe/email/__init__.py `get_contact_list`). */
 export const CONTACT_LIST_METHOD = "frappe.email.get_contact_list";
@@ -57,20 +61,28 @@ export interface FrappeEmailComposerProps {
   searchRecipients?: SearchFn | "contacts";
   /** 0.11.0-rc.1 (A-18), opt-in: the composer's Preview (Core `EmailComposer preview`). */
   preview?: boolean;
-  /** `usePermissions().can("email")`; false → sending refused with Desk's message. */
+  /** `usePermissions().can("email")`; false → sending refused with Desk's message. 0.12.0-record.5 (SECURITY, fail
+   *  closed): when omitted, `email` KNOWN (`permitted`, the session's roles known too) — unknown rights cannot send (was:
+   *  allowed). */
   canEmail?: boolean;
   printSettings?: PrintSettingsInput;
   /** After the server accepted the e-mail. */
   onSent?: (result: { name: string; emailsNotSentTo: string }) => void;
 }
 
-export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, initial, templates, searchRecipients, canEmail, printSettings, onSent, preview }: FrappeEmailComposerProps) {
+export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, initial, templates, searchRecipients, canEmail: canEmailProp, printSettings, onSent, preview }: FrappeEmailComposerProps) {
   const { t } = useLocale();
   const api = useFrappeApi();
   const contacts = React.useMemo(() => contactRecipientSearch(api), [api]);
   const search = searchRecipients === "contacts" ? contacts : searchRecipients;
   const qc = useQueryClient();
   const info = useRecordDocInfo(open && !doc.__islocal ? doc.doctype : undefined, doc.name, docinfo);
+  // the host's answer, else the record's rights (fail closed: unknown → not allowed)
+  const derive = canEmailProp === undefined;
+  const bundleQ = useMetaBundle(derive ? doc.doctype : undefined);
+  const serverPerms = usePermissions(derive ? bundleQ.data : undefined, doc, info.data ?? docinfo);
+  const rolesKnown = useCan(doc.doctype).known;
+  const canEmail = derive ? rolesKnown && permitted(serverPerms, "email") : canEmailProp;
   const [names, setNames] = React.useState<string[] | undefined>(templates);
   const [notice, setNotice] = React.useState("");
   React.useEffect(() => {
@@ -117,7 +129,7 @@ export function FrappeEmailComposer({ doc, meta, docinfo, open, onOpenChange, in
             printFormats={formats}
             searchRecipients={search}
             preview={preview}
-            disabledReason={canEmail === false ? t("r35EmailNotAllowed") : undefined}
+            disabledReason={!canEmail ? t("r35EmailNotAllowed") : undefined}
             onSend={send}
             onDiscard={() => onOpenChange(false)}
           />

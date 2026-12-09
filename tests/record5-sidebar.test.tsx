@@ -14,7 +14,7 @@ import { FrappeProvider } from "../src/frappe/FrappeProvider";
 import type { DocPerm, DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
 import { createFixtureTransport } from "../src/frappe/testing";
 import { FrappeRecordPage } from "../src/frappe";
-import { FrappeFormSidebar, useFrappeRecordSections } from "../src/frappe/record";
+import { FrappeFormSidebar, FrappeTimeline, FrappeEmailComposer, useFrappeRecordSections } from "../src/frappe/record";
 import { useMetaBundle, useDoc } from "../src/frappe/hooks";
 import { polyfills } from "./helpers/form-harness";
 
@@ -23,7 +23,7 @@ afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 const T = "2026-11-10 09:00:00.000000";
 const NOW = new Date(2026, 10, 11, 9, 0, 0).getTime();
-const PERMS: DocPerm[] = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, share: 1 }];
+const PERMS: DocPerm[] = [{ role: "System Manager", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, share: 1, email: 1 }];
 const META: DocTypeMeta = {
   name: "Support Case", autoname: "hash", title_field: "subject", permissions: PERMS, track_changes: 1,
   fields: [{ fieldname: "subject", fieldtype: "Data", label: "Subject" }],
@@ -155,4 +155,28 @@ describe("R5.side — the rail carries the sidebar's parts; the sidebar is an ad
     await waitFor(() => expect(document.querySelector("[data-rail-card='tasks'] [data-task]")!.getAttribute("data-task-status")).toBe("Open"));
     void screen;
   }, 20_000);
+});
+
+describe("R5.sec — SECURITY: rights the host did not pass fail closed (dedup inventory rows 1 / 15)", () => {
+  it("R5.sec.timeline FrappeTimeline without canComment: no comment box under unknown rights; the box with read known", async () => {
+    mount(<FrappeTimeline doc={DOC} user="someone@x.test" />, { user: "someone@x.test" });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(document.querySelector("[data-sf-comment-box]")).toBeNull();
+    cleanup();
+    mount(<FrappeTimeline doc={DOC} user="Administrator" />);
+    await el("[data-sf-comment-box]");
+  });
+  it("R5.sec.email FrappeEmailComposer without canEmail: Send disabled with Desk's reason under unknown rights; enabled with email known", async () => {
+    const t = mount(<FrappeEmailComposer doc={DOC} open onOpenChange={() => {}} templates={[]} />, { user: "someone@x.test" });
+    const send = await waitFor(() => screen.getByRole("button", { name: "Send" }));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(send.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("You are not allowed to send emails related to this document")).toBeTruthy();
+    expect(t.store.calls.filter((c) => c.method.includes("email.make"))).toHaveLength(0);
+    cleanup();
+    const META_EMAIL = { user: "Administrator", roles: ["System Manager"] };
+    mount(<FrappeEmailComposer doc={DOC} open onOpenChange={() => {}} templates={[]} />, META_EMAIL);
+    void PERMS;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false));
+  });
 });
