@@ -153,8 +153,13 @@
   "note": "a scenario of the Form View (Scenarios on other data)"
  },
  "p36b-social": {
-  "page": "frappe-form-sidebar",
+  "page": "desk-form",
   "inner": "p36b-social",
-  "note": "Share, likes & comments = a part of the Form sidebar page (dedup: one sidebar entry)"
+  "note": "0.12.0 final: Share, likes & comments of the Desk sidebar = a part of the Desk-style form page (no separate sidebar entry)"
+ },
+ "frappe-form-sidebar": {
+  "page": "desk-form",
+  "inner": "frappe-form-sidebar",
+  "note": "0.12.0 final: the Desk sidebar on its own (Travel Request, sessions, Core FormSidebar) = a part of the Desk-style form page; the canonical rail is the Record Page's (#ref-record)"
  }
 }

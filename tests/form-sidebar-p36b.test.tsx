@@ -418,7 +418,12 @@ describe("P36B.sidebar — pure rules", () => {
 
 describe("P36B.sidebar — showcase (SIMULATED)", () => {
   it("P36B.sidebar.22 the Form Sidebar page is routed under Frappe and renders the simulated sidebar, labelled SIMULATED", async () => {
-    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")?.group.id).toBe("desk"); // P2: moved with the Desk-style form to Component Library › Desk-style form (specialised)
+    // P2: moved with the Desk-style form to Component Library › Desk-style form (specialised); 0.12.0 final (§5, no separate
+    // legacy sidebar entry): a part of #desk-form, its address opens it there
+    expect(PAGES.find((p) => p.id === "frappe-form-sidebar")).toBeUndefined();
+    expect(PAGES.find((p) => p.id === "desk-form")?.group.id).toBe("desk");
+    const { resolveAddress } = await import("../showcase/src/App");
+    expect(resolveAddress("frappe-form-sidebar")).toEqual(["desk-form", "frappe-form-sidebar"]);
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><FormSidebarPage /></ThemeProvider>);
     expect(screen.getAllByText(/SIMULATED/).length).toBeGreaterThan(0);
     expect(await screen.findByText("itinerary.pdf")).toBeTruthy();

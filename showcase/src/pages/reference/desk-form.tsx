@@ -20,6 +20,16 @@ import { Choice, MultiChoice } from "./record/Choice";
 import { FrappeRecordDemo, type ConnectionsMode, type EditMode, type FrappeRecordOptions } from "./record/FrappeRecordDemo";
 import { ADVANCED, frappeCode } from "./record/recipe";
 import { frappeRecordSite, presentFor, type ErrorKind, type FrappeRecordName } from "./record/sites";
+import { FormSidebarPage } from "../p36b-sidebar";
+import { P36bSocialPage } from "../p36b-social";
+
+/** 0.12.0 final (§5: no separate legacy Frappe sidebar demonstration): the former `#frappe-form-sidebar` page (the Desk
+ *  sidebar on its own — Travel Request, the session switch, Library / Link attachments, Assign To User Group, the Core
+ *  FormSidebar without Frappe) and its `#p36b-social` part (Share, likes & comments) are parts of this page, interactive
+ *  as before; their addresses open them here (doc/compat.json). */
+function Part({ id, title, children }: { id: string; title: L; children: React.ReactNode }) {
+  return <div id={id} className="scroll-mt-32 space-y-6 lg:scroll-mt-24" data-merged-part={id}><Section title={title}><div id={`${id}-content`} data-compat-root="">{children}</div></Section></div>;
+}
 
 const SECTION_OPTIONS: { value: FormSidebarSectionId; label: L }[] = [
   { value: "assign", label: l("Assigned To", "مُسنَد إلى") },
@@ -48,7 +58,7 @@ const COVERS: [string, L][] = [
 
 type OnOff = "on" | "off";
 const ON_OFF: { value: OnOff; label: L }[] = [{ value: "on", label: l("On", "مفعّل") }, { value: "off", label: l("Off", "معطّل") }];
-const DESK_LINKS = new Set(["frappe-form-sidebar", "p36b-social", "frappe-record", "frappe-record-actions", "frappe-workflow", "frappe-assign", "frappe-assign-user-group", "ref-permissions"]);
+const DESK_LINKS = new Set(["frappe-record", "frappe-record-actions", "frappe-workflow", "frappe-assign", "frappe-assign-user-group", "ref-permissions"]);
 
 export function DeskFormPage() {
   const tr = useTr();
@@ -129,6 +139,8 @@ export function DeskFormPage() {
       <Section id="desk-form-props" title={l("The props of this composition (follow the toggles above)", "خصائص هذا التركيب (تتبع المفاتيح أعلاه)")}>
         <CodeBlock label={l("FrappeForm + FrappeFormSidebar + FrappeTimeline", "FrappeForm + FrappeFormSidebar + FrappeTimeline")} code={code} />
       </Section>
+      <Part id="frappe-form-sidebar" title={l("The Desk sidebar on its own: another DocType, sessions, Core FormSidebar", "الشريط الجانبي لديسك منفرداً: نوع مستند آخر وجلسات و FormSidebar الأساسي")}><FormSidebarPage /></Part>
+      <Part id="p36b-social" title={l("Share, likes & comments (SIMULATED)", "المشاركة والإعجاب والتعليقات (محاكاة)")}><P36bSocialPage /></Part>
       <AdvancedExamples id="desk-form-advanced" items={ADVANCED.filter((a) => DESK_LINKS.has(a.id))} />
     </div>
   );
