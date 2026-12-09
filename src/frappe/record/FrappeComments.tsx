@@ -31,7 +31,8 @@ import type { DocInfo, FrappeDoc } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDocAction } from "../hooks";
 import { applyDocInfoChange } from "../services/cache";
-import { useRecordApi, useRecordDocInfo } from "./data";
+import { useRecordApi, useRecordDocInfo, useRecordMeta } from "./data";
+import { useCommentRight } from "./useCommentRight";
 import { buildTimelineItems } from "./timeline";
 import { COMMENT_PUBLICITY_METHOD, canPublishComment, commentRights, mentionSearchWith } from "./comments";
 
@@ -84,6 +85,8 @@ export function FrappeComments({
   const q = useRecordDocInfo(unsaved ? undefined : doctype, name, docinfo);
   const info = q.data;
   const user = session?.user ?? "";
+  const meta = useRecordMeta(unsaved ? undefined : doctype);
+  const { canComment } = useCommentRight(meta.data, React.useMemo(() => ({ doctype, name } as FrappeDoc), [doctype, name]), info);
   const rights = React.useMemo(() => commentRights(session, { canDeleteComment, isSystemManager }), [session, canDeleteComment, isSystemManager]);
 
   const items: TimelineEntry[] = React.useMemo(() => {
@@ -110,7 +113,9 @@ export function FrappeComments({
     );
   }
 
-  const editable = !readOnly;
+  // 0.12.0-record.5 (SECURITY): FrappeTimeline's rule — the box, Edit / Delete and Publish only with `read` KNOWN (roles
+  // known too); an explicit `readOnly` still wins
+  const editable = !readOnly && canComment;
   return (
     <div className={cn("space-y-3", className)} data-sf-comments="">
       {editable ? (

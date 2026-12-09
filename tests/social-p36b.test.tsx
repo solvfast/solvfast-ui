@@ -485,3 +485,48 @@ describe("P36b social — Showcase", () => {
     expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
   });
 });
+
+describe("R5.comments — FrappeComments fails closed: FrappeTimeline's comment rule (useCommentRight)", () => {
+  const mountAs = (t: FixtureTransport, session: { user: string; roles?: string[] }, ui: React.ReactElement) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><FrappeProvider client={createFrappeClient({ transport: t, session })} queryClient={qc} session={session} serverMessages={false}><ThemeProvider defaultLanguage="en" storageKeys={null}>{ui}</ThemeProvider></FrappeProvider></QueryClientProvider>);
+  };
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  const noActions = () => {
+    expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Edit|Delete|Publish|Unpublish)/ })).toBeNull();
+  };
+  it("R5.comments.unknown rights unknown (no roles in the session): the comments list, no box, no Edit / Delete / Publish", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x" }, <FrappeComments doctype="Deal" name="D-1" />);
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    await settle();
+    noActions();
+  });
+  it("R5.comments.denied rights known without read: no box, no actions, no add_comment possible", async () => {
+    const t = site(as("me@x", ["Memo Writer"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Memo Writer"] }, <FrappeComments doctype="Deal" name="D-1" />);
+    await settle(); await settle();
+    noActions();
+    expect(callsOf(t, "frappe.desk.form.utils.add_comment")).toHaveLength(0);
+  });
+  it("R5.comments.allowed read known: the box and the author's Edit (unchanged)", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Sales User"] }, <FrappeComments doctype="Deal" name="D-1" />);
+    await screen.findByRole("textbox", { name: "Comment" });
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    expect(within(commentEl("C-ME")).queryAllByRole("button").length).toBeGreaterThan(0);
+  });
+  it("R5.comments.readOnly an explicit readOnly wins over a known right", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Sales User"] }, <FrappeComments doctype="Deal" name="D-1" readOnly />);
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    await settle();
+    noActions();
+    expect(within(commentEl("C-ME")).queryAllByRole("button")).toHaveLength(0);
+  });
+});
