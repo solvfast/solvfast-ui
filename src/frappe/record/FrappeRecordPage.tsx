@@ -18,7 +18,7 @@
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
-import { isNewName } from "./data";
+import { frappeDocTitle, isNewName } from "./data";
 import * as React from "react";
 import { FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
@@ -29,7 +29,6 @@ import { Badge } from "../../primitives/badge";
 import { Skeleton } from "../../primitives/skeleton";
 import { useShellCrumb } from "../../primitives/shell-crumb";
 import { interpolate } from "../../fields/FieldShell";
-import { htmlToText } from "../../record/sanitize";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../contract";
 import { useDeniedControls, useFrappeSettings, type DeniedControls } from "../FrappeProvider";
@@ -93,9 +92,8 @@ function buildHeader(a: HeaderBuildArgs, t: ReturnType<typeof useLocale>["t"], t
   const { doc, bundle, doctype, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor } = a;
   const saved = a.savedDoc ?? doc;
   const meta = bundle?.meta;
-  const titleField = meta?.title_field;
   const docLabel = bundle ? translate(bundle, doctype) : doctype;
-  const title = !doc ? "" : doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String((titleField && doc[titleField]) || "")) || doc.name;
+  const title = !doc ? "" : doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta);
   const imageField = meta?.image_field;
   const photo = imageField && doc?.[imageField] ? String(doc[imageField]) : null;
   const avatar = photo ? (

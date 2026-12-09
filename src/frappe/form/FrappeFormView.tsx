@@ -59,7 +59,6 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
-import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
 import { indicatorFor } from "../record/indicator";
 import { deskColour, FrappeNotSavedBadge, indicatorText } from "../record/FrappeStatusIndicator";
@@ -79,6 +78,7 @@ import { runEvent, type CustomButton, type FormController, type FormEventsConfig
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { MissingFieldsDialog } from "./MissingFieldsDialog";
 import { FrappeWebsiteLink, websiteRoute } from "../record/followSeen";
+import { frappeDocTitle } from "../record/data";
 import { FrappeFormServices, useFormServices } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
@@ -984,7 +984,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     && !viewOnly && statusOf(eff.get(titleDf.fieldname) ?? titleDf, doc) === "Write";
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
-  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String(titleField || "")) || doc.name);
+  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta));
   // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) and its words (indicatorText);
   // the standalone form keeps its own chip look (Badge) — the StatusBadge pill is an owner decision (ledger)
   const ind = indicatorFor({
@@ -1244,7 +1244,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {portalToolbar ? null : props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && !viewOnly && (() => { const idf = eff.get(imageField) ?? fieldsByName.get(imageField); return !!idf && statusOf(idf, doc) === "Write"; })()}
-              initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
+              initials={initials(frappeDocTitle(doc, meta))} getDocInfo={() => ownDocInfo()}
               setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
           <div className="min-w-0 flex-1">

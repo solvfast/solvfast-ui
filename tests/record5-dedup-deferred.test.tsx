@@ -171,5 +171,23 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
       expect(out).toContain("tr:Open");
     }
   });
+
+  it("R5.dd.32 the record title: one rule (frappeDocTitle) for the form's title block, the record header and the rail", async () => {
+    const { frappeDocTitle } = await import("../src/frappe/record/data");
+    const { htmlToText: sanitizeText } = await import("../src/record/sanitize");
+    const { htmlToText: serverText } = await import("../src/frappe/feedback/ServerHtml");
+    const meta = { title_field: "subject" };
+    const doc = (subject: unknown) => ({ doctype: "Issue", name: "ISS-1", subject }) as never;
+    // the record page and the rail (frozen: record/sanitize) — identical
+    const oldRecord = (v: unknown) => sanitizeText(String(v || "")) || "ISS-1";
+    // the form's title block (frozen: ServerHtml regex) — identical once rendered: an h2 collapses white space
+    const oldForm = (v: unknown) => serverText(String(v || "")) || "ISS-1";
+    const shown = (x: string) => x.replace(/\s+/g, " ").trim();
+    for (const v of ["Login fails", "", null, undefined, 0, "<p>Login <b>fails</b></p>", "<p>A</p><p>B</p>", "A<br>B", "Tom &amp; Jerry", "x &lt;y&gt;", "  padded  ", "تذكرة <i>مهمة</i>"]) {
+      expect(frappeDocTitle(doc(v), meta)).toBe(oldRecord(v));
+      expect(shown(frappeDocTitle(doc(v), meta))).toBe(shown(oldForm(v)));
+    }
+    expect(frappeDocTitle(doc("T"), undefined)).toBe("ISS-1");
+  });
 });
 
