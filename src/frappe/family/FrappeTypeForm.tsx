@@ -126,9 +126,9 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     : newDocDefaults;
 
   return (
-    // 0.12.0 final: the TypeConfig shell (root + section stack) around the registry's form and the designer
-    <div className="sf-type-config" data-sf-type-config="">
-    <TypeConfigStack>
+    // 0.12.0 final: the TypeConfig shell parts (section stack, Appearance section) around the registry's form and the
+    // designer. Not the `sf-type-config` root class: its glass would restyle the host's designer slot (already glass)
+    <TypeConfigStack data-sf-type-config="">
       <FrappeForm
         {...form}
         doctype={family.registry}
@@ -151,6 +151,5 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
         })
         : null}
     </TypeConfigStack>
-    </div>
   );
 }
