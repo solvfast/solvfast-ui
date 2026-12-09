@@ -14,7 +14,7 @@ import type { LoadOptions } from "../list/parts/FilterBuilder";
 import type { ListQueryState } from "../list/useListState";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
-import { FrappeError, type DocMeta, type FrappeClient } from "./client";
+import { toMetaBundle, type DocMeta, type FrappeClient } from "./client";
 import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
@@ -64,12 +64,14 @@ export async function loadDocTypeBundle(client: FrappeClient, doctype: string, c
     try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") us = p as Record<string, unknown>; } catch { /* keep */ }
     return { ...cached.bundle, userSettings: us };
   }
-  const docs = (res.docs ?? []) as ListDocMeta[];
-  const meta = docs.find((d) => d?.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
+  // 0.12.0 final (dedup "getdoctype meta loaded under two cache keys"): the ONE split of a getdoctype answer — the
+  // record's toMetaBundle (the DocType, its child tables by name, the missing-meta error). The list keeps the DocType's
+  // own `__messages` only (a top-level `__messages` is not folded in, as before), plus user_settings and revalidation.
+  const split = toMetaBundle(doctype, { ...res, __messages: undefined });
+  const meta = split.meta as unknown as ListDocMeta;
   let userSettings: Record<string, unknown> = {};
   try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") userSettings = p as Record<string, unknown>; } catch { /* ignore */ }
-  return { meta, children: Object.fromEntries(docs.filter((d) => d && d.name !== doctype).map((d) => [d.name, d as DocMeta])), userSettings };
+  return { meta, children: split.children as unknown as Record<string, DocMeta>, userSettings };
 }
 
 export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /** Desk's `frappe.boot.nested_set_doctypes` (Link targets that are trees). */ treeDoctypes?: readonly string[]; /** rc.4: keep the meta between page loads (localStorage, revalidated). Default true. */ metaCache?: boolean } = {}) {

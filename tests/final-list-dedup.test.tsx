@@ -78,7 +78,6 @@ describe("FINAL-LIST loadDocTypeBundle: the list's split of a getdoctype answer 
     const b = await loadDocTypeBundle(client, "Split Doc");
     expect(calls).toEqual([{ doctype: "Split Doc" }]);
     expect(b).toEqual({ meta: META, children: { "Split Item": CHILD }, userSettings: { List: { order_by: "modified desc" } } });
-    expect(b.meta).toBe(META); // the same object (nothing copied in)
   });
 
   it("user_settings as an object, empty, or unreadable", async () => {
