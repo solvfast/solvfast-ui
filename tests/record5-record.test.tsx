@@ -302,6 +302,56 @@ describe("R5.pad — the record page's padding is decided once (RecordPage `padd
     await waitFor(() => expect(root.querySelector("[role=alert], [data-frappe-error]")).toBeTruthy());
     expect(root.querySelectorAll("[data-record-page]")).toHaveLength(0);
   });
+  it("R5.pad.4 a 403 / not-found record shows ONLY the state: no rail, no rail cards, no record_page error line (Sayr and Frappe bindings)", async () => {
+    const t = site([], { roles: ["Nobody"] });
+    mountSayr(t, {}, ["Nobody"]);
+    const root = await el("[data-record-page]");
+    await waitFor(() => expect(root.querySelector("[role=alert], [data-frappe-error]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.querySelector("[data-record-rail], [data-rail-card], [data-rail-loading]")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/No lifecycle on this type/);
+    cleanup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={qc}>
+          <FrappeProvider client={createFrappeClient({ transport: site([]) })} session={{ user: "Administrator", roles: ["System Manager"] }}>
+            <FrappeRecordPage doctype="Support Case" name="SC-404" onBack={() => {}} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    const root2 = await el("[data-record-page]");
+    await waitFor(() => expect(root2.querySelector("[role=alert], [data-frappe-error], [data-not-found]") ?? root2.textContent?.match(/not found|Not found/)).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.querySelector("[data-record-rail], [data-rail-card], [data-rail-loading]")).toBeNull();
+  });
+  it("R5.pad.5 a copy still in the query cache does not survive a 403: the page shows only the refusal (the showcase's Rights: Denied after Known)", async () => {
+    let deny = false;
+    const base = site([]);
+    const transport = (async (m: string, a: Record<string, unknown>) => {
+      if (deny && (m === "frappe.desk.form.load.getdoc" || m.includes("record_page"))) throw Object.assign(new Error("No permission for Support Case"), { status: 403, exc_type: "PermissionError" });
+      return base(m, a);
+    }) as unknown as typeof base;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (k: string) => (
+      <ThemeProvider defaultLanguage="en" storageKeys={null}>
+        <QueryClientProvider client={qc}>
+          <FrappeProvider client={createFrappeClient({ transport })} queryClient={qc} session={{ user: "Administrator", roles: ["System Manager"] }}>
+            <SayrRecordPage key={k} doctype="Support Case" name="SC-1" onBack={() => {}} />
+          </FrappeProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+    const r = render(ui("a"));
+    await el("[data-rail-card='lifecycle']");
+    deny = true;
+    r.rerender(ui("b"));
+    await act(async () => { await qc.invalidateQueries(); });
+    await waitFor(() => expect(document.querySelector("[data-record-page] [role=alert], [data-record-page] [data-frappe-error]")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-record-rail], [data-rail-card]")).toBeNull());
+    expect(document.body.textContent).not.toMatch(/No lifecycle on this type/);
+  });
 });
 
 // ---- the DS gap from the demo app: a new record under unknown rights fails closed ----------------------------------------

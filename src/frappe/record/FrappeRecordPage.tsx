@@ -257,8 +257,11 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const creating = isNewName(name);
   // the same queries FrappeForm reads (one request each, shared through the query cache)
   const loaded = useDoc(doctype, creating ? undefined : name);
-  const doc = loaded.data?.doc as FrappeDoc | undefined;
-  const docinfo = loaded.data?.docinfo;
+  // 0.12.0-record.5: a refusal / not-found answer wins over a copy the query cache still holds (another session's read, a
+  // record since deleted) — the page then shows ONLY that state: no rail, no lifecycle, no header actions from the old copy
+  const refused = [403, 404].includes(Number((loaded.error as { status?: number } | null)?.status));
+  const doc = refused ? undefined : loaded.data?.doc as FrappeDoc | undefined;
+  const docinfo = refused ? undefined : loaded.data?.docinfo;
   const serverPermissions = usePermissions(meta.data, doc, docinfo);
   // 0.12.0-record.4: unknown session roles fail closed (the page reads, offers no change) — `requireKnownRoles`
   const rolesKnown = useCan(doctype).known;
