@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../primitives/sheet";
 import { useIsPhone } from "../theme/breakpoints";
 import { useShellOwnBack } from "../primitives/shell-back";
+import { BackButton } from "../primitives/header-actions";
 import { RecordRail, RecordRailCustomizeDialog, applyRecordRailOrder, useRecordRailPreferences, type RecordRailLook, type RecordRailPreferences, type RecordRailSectionDef } from "./RecordRail";
 
 /**
@@ -259,7 +260,6 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
   const { isRTL } = useLocale();
   const phone = useIsPhone();
   const BackIcon = back?.icon ?? (isRTL ? ArrowRight : ArrowLeft);
-  const backName = typeof back?.label === "string" ? back.label : undefined;
   return (
     // 0.12.0-record.3 (B): on phones the toolbar row stays in view while the page scrolls (Save / the actions reachable in a
     // long section): `position: sticky` only — the offset (`--sf-record-toolbar-top`), z-index and surface are the CSS's
@@ -267,9 +267,8 @@ export function RecordToolbar({ back, actions, details, start, className }: Reco
     <div className={cn(phone ? "sticky flex min-h-11 min-w-0 flex-nowrap items-center justify-between gap-1.5" : "flex items-center justify-between", className)}
       data-sf-header={phone ? "record-toolbar" : undefined} data-record-toolbar="" data-record-toolbar-sticky={phone ? "" : undefined}>
       {back ? (phone ? (
-        <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={back.onClick} aria-label={backName} title={backName} data-header-back="">
-          <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{back.label}</span>}
-        </Button>
+        // dedup row 89: the one Back icon button (primitives BackButton)
+        <BackButton onClick={back.onClick} label={back.label} icon={back.icon} className="text-muted-foreground" />
       ) : (
         <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-brand-violet" onClick={back.onClick}>
           <BackIcon className="h-4 w-4" />{back.label}

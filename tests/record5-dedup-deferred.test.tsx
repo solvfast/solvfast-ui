@@ -221,5 +221,39 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
         cleanup();
       }
   });
+
+  it("R5.dd.89 Back: the record toolbar's phone Back is the primitives BackButton — same markup as its former copy (plus type=button); PageHeader's unchanged", async () => {
+    const { ThemeProvider, useLocale } = await import("../src/theme/ThemeProvider");
+    const { Button } = await import("../src/primitives/button");
+    const { BackButton } = await import("../src/primitives/header-actions");
+    const { ArrowLeft, ArrowRight, Undo2 } = await import("lucide-react");
+    // frozen former copy (RecordPage.tsx RecordToolbar, phone branch)
+    const Old = ({ label, icon }: { label: React.ReactNode; icon?: typeof Undo2 }) => {
+      const { isRTL } = useLocale();
+      const BackIcon = icon ?? (isRTL ? ArrowRight : ArrowLeft);
+      const backName = typeof label === "string" ? label : undefined;
+      return (
+        <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" onClick={() => {}} aria-label={backName} title={backName} data-header-back="">
+          <BackIcon className="h-4 w-4" aria-hidden />{backName ? null : <span className="sr-only">{label}</span>}
+        </Button>
+      );
+    };
+    // frozen former BackButton (PageHeader / Navbar)
+    const OldPrim = ({ label }: { label?: string }) => {
+      const { t, isRTL } = useLocale();
+      const Icon = isRTL ? ArrowRight : ArrowLeft;
+      const name = label ?? t("back");
+      return <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" onClick={() => {}} aria-label={name} title={name} data-header-back=""><Icon className="h-4 w-4" aria-hidden /></Button>;
+    };
+    for (const lang of ["en", "ar"] as const) {
+      const wrap = (n: React.ReactElement) => html(<ThemeProvider defaultLanguage={lang} storageKeys={null}>{n}</ThemeProvider>);
+      for (const [label, icon] of [["Back to Cases", undefined], [<b>Cases</b>, undefined], ["Back", Undo2]] as const) {
+        const now = wrap(<BackButton onClick={() => {}} label={label} icon={icon} className="text-muted-foreground" />);
+        expect(now).toContain(' type="button"'); // the former copy had no type (a submit button inside a form)
+        expect(now.replace(' type="button"', "")).toBe(wrap(<Old label={label} icon={icon} />));
+      }
+      for (const label of [undefined, "Back to list"]) expect(wrap(<BackButton onClick={() => {}} label={label} />)).toBe(wrap(<OldPrim label={label} />));
+    }
+  });
 });
 
