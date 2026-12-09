@@ -16,7 +16,8 @@ import { useIsPhone } from "../theme/breakpoints";
 import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, type HeaderAction } from "../primitives/header-actions";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { visibleActions } from "../lib/actions";
 import { useLocale, useTheme } from "../theme/ThemeProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { ThemeChoiceItems } from "./ThemeChoice";
@@ -94,7 +95,7 @@ function PhoneNavbar({
   back, titleText, primaryAction, overflowActions,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
-  const { isDark, toggleTheme, themePreference, setThemePreference } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const [searching, setSearching] = React.useState(false);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const openerRef = React.useRef<HTMLButtonElement>(null);
@@ -142,13 +143,12 @@ function PhoneNavbar({
 
   const menu: HeaderAction[] = [...(overflowActions ?? [])];
   if (showLanguageToggle) menu.push({ id: "language", label: t("toggleLanguage"), icon: Globe, onSelect: toggleLanguage, separatorBefore: menu.length > 0 });
+  // 0.12.0 final (dedup "Theme choice in Navbar overflow vs ThemeChoiceItems"): "with-auto" puts the one theme choice
+  // (ThemeChoiceItems: radio items, checked = the preference) after the ⋯ items — was three plain items whose label carried a check mark.
+  // Separator rule unchanged: a line only when app actions precede it and there is no language item.
+  let themeChoice: React.ReactNode = null;
   if (showThemeToggle === "with-auto") {
-    const first = menu.length > 0 && !showLanguageToggle;
-    menu.push(
-      { id: "theme-light", label: `${t("themeLight")}${themePreference === "light" ? " ✓" : ""}`, icon: Sun, onSelect: () => setThemePreference("light"), separatorBefore: first },
-      { id: "theme-dark", label: `${t("themeDark")}${themePreference === "dark" ? " ✓" : ""}`, icon: Moon, onSelect: () => setThemePreference("dark") },
-      { id: "theme-auto", label: `${t("themeAuto")}${themePreference === "auto" ? " ✓" : ""}`, icon: Monitor, onSelect: () => setThemePreference("auto") },
-    );
+    themeChoice = <>{visibleActions(menu).length > 0 && !showLanguageToggle ? <DropdownMenuSeparator /> : null}<ThemeChoiceItems /></>;
   } else if (showThemeToggle) {
     menu.push({ id: "theme", label: t("toggleTheme"), icon: isDark ? Sun : Moon, onSelect: toggleTheme, separatorBefore: menu.length > 0 && !showLanguageToggle });
   }
@@ -171,7 +171,7 @@ function PhoneNavbar({
         {/* 0.12.0-record.3: the app's own controls get the standard compact slot (32 px visible, 44 px hit area on touch;
             sf-mobile.css). HeaderIconButton is the ready-made icon button for it. */}
         {actions ? <div className="contents" data-sf-header-slot="">{actions}</div> : null}
-        <HeaderOverflowMenu actions={menu} />
+        <HeaderOverflowMenu actions={menu}>{themeChoice}</HeaderOverflowMenu>
         {user && <UserMenu user={user} />}
       </div>
       {searchBox}
