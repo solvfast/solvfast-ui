@@ -14,6 +14,7 @@ import { DeskFormPage } from "../showcase/src/pages/reference/desk-form";
 import { genericPresent } from "../showcase/src/pages/reference/record/GenericRecordDemo";
 import { RefSayrPage } from "../showcase/src/pages/reference/sayr";
 import { PAGES } from "../showcase/src/routes";
+import { resolveAddress } from "../showcase/src/App";
 import {
   REPAIR, SR, VARIANT_STORAGE_KEY, emptyRecordActivity, presentFor, frappeRecordSite, sayrRecordSite, seedRecordActivity, withDataState,
 } from "../showcase/src/pages/reference/record/sites";
@@ -402,12 +403,20 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     expect(frappeCode({ record: "SR-0001", editMode: "always", timelineFilters: false, connections: "off", phoneAside: "sheet" }, false)).toContain('phoneAside="sheet"');
   });
 
-  it("RECORD.recipe.2 every advanced link the brief lists (plus the RP rows' other sections) resolves to a route", () => {
+  it("RECORD.recipe.2 every advanced link resolves; the merged record demos open the Record Page or their component doc (record.5)", () => {
     const ids = ADVANCED.map((a) => a.id);
-    for (const id of ["desk-form", "ref-sayr", "ref-sayr-create", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-assign-user-group", "frappe-workflow", "record-page-crm", "type-config", "record-p35", "record-extras", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
+    // record.5: ref-sayr / ref-sayr-create / record-page-crm are configurations of this page now; record-extras and
+    // frappe-assign-user-group are parts of #frappe-assign; the Sayr pieces are #sayr-parts, the hand-composed parts #record-parts
+    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
       expect(ids, id).toContain(id);
       expect(PAGES.some((p) => p.id === id), `route ${id}`).toBe(true);
     }
+    for (const id of ids) expect(resolveAddress(id), id).not.toBeNull();
+    expect(resolveAddress("ref-sayr")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("ref-sayr-create")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("record-page-crm")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("record-extras")).toEqual(["frappe-assign", "record-extras"]);
+    expect(resolveAddress("frappe-assign-user-group")).toEqual(["frappe-assign", "frappe-assign-user-group"]);
   });
 });
 
