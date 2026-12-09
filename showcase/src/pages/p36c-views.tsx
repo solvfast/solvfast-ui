@@ -6,18 +6,15 @@
  * The server evaluates the session's permissions per document. Nothing here talks to a real site.
  */
 import * as React from "react";
-import { QueryClient } from "@tanstack/react-query";
 import { Badge, Button, type ListViewType } from "@ui";
-import { FrappeError, FrappeProvider, FrappeViews, createFrappeClient, type FrappeBulkOptions } from "@ui/frappe";
-import { createFixtureTransport, type FixtureTransport } from "../../../src/frappe/testing";
-import { BULK_UPDATE_METHOD, bulkDemoBackend, bulkUpdateHandler } from "../../../src/frappe/testing/handlers/list";
+import { FrappeError, FrappeProvider, FrappeViews, type FrappeBulkOptions } from "@ui/frappe";
+import { bulkDemoBackend } from "../../../src/frappe/testing/handlers/list";
 import type { FixtureBackend } from "../../../src/frappe/contract";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 import { Picker, Readout } from "./frappe/shared";
+import { createBulkSite, type Role } from "./p36b-bulk";
 
-type Role = "manager" | "submitter" | "user" | "workflow";
-const ROLES: Record<Role, string[]> = { manager: ["Accounts Manager"], submitter: ["Submitter"], user: ["Accounts User"], workflow: ["Accounts Manager"] };
 const COLORS = ["#2563eb", "#16a34a", "#d97706", "#db2777", "#7c3aed", "#0891b2"];
 /** A small inline picture per invoice (no network); every third invoice has none (the initials placeholder). */
 const picture = (n: number) => (n % 3 === 2 ? null
@@ -33,15 +30,7 @@ function imageBackend(workflow: boolean): FixtureBackend {
   return b as unknown as FixtureBackend;
 }
 
-function createSite(role: Role) {
-  // eslint-disable-next-line prefer-const
-  let transport: FixtureTransport;
-  transport = createFixtureTransport(imageBackend(role === "workflow"), {
-    permissions: { user: "accounts@example.com", roles: ROLES[role] },
-    handlers: { [BULK_UPDATE_METHOD]: bulkUpdateHandler(() => transport) },
-  });
-  return { transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
-}
+const createSite = (role: Role) => createBulkSite(role, imageBackend);
 
 export function P36cViewsPage() {
   const tr = useTr();

@@ -9,21 +9,24 @@ import { Badge, Button, type ListViewType } from "@ui";
 import { FrappeError, FrappeProvider, FrappeViews, createFrappeClient, type FrappeBulkOptions } from "@ui/frappe";
 import { createFixtureTransport, type FixtureTransport } from "../../../src/frappe/testing";
 import { BULK_UPDATE_METHOD, bulkDemoBackend, bulkUpdateHandler } from "../../../src/frappe/testing/handlers/list";
+import type { FixtureBackend } from "../../../src/frappe/contract";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 import { Picker, Readout } from "./frappe/shared";
 
-type Role = "manager" | "submitter" | "user" | "workflow";
+export type Role = "manager" | "submitter" | "user" | "workflow";
 const ROLES: Record<Role, string[]> = { manager: ["Accounts Manager"], submitter: ["Submitter"], user: ["Accounts User"], workflow: ["Accounts Manager"] };
 
-function createSite(role: Role) {
+/** The Demo Invoice site of the bulk scenarios (0.12.0 final, dedup "Showcase: FrappeViews bulk on Demo Invoice": the ONE
+ *  setup of this page and the Image view scenario, p36c-views.tsx, which passes its backend with an image field). */
+export function createBulkSite(role: Role, backend: (workflow: boolean) => FixtureBackend = (workflow) => bulkDemoBackend({ workflow }) as unknown as FixtureBackend) {
   // eslint-disable-next-line prefer-const
   let transport: FixtureTransport;
-  transport = createFixtureTransport(bulkDemoBackend({ workflow: role === "workflow" }), {
+  transport = createFixtureTransport(backend(role === "workflow"), {
     permissions: { user: "accounts@example.com", roles: ROLES[role] },
     handlers: { [BULK_UPDATE_METHOD]: bulkUpdateHandler(() => transport) },
   });
-  return { transport, client: createFrappeClient({ transport }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
+  return { transport, client: createFrappeClient({ transport, files: transport.files }), qc: new QueryClient({ defaultOptions: { queries: { retry: false } } }) };
 }
 
 export function P36bBulkPage() {
@@ -32,7 +35,7 @@ export function P36bBulkPage() {
   const [view, setView] = React.useState<ListViewType>("report");
   const [round, setRound] = React.useState(0);
   const [log, setLog] = React.useState<string[]>([]);
-  const site = React.useMemo(() => createSite(role), [role, round]); // eslint-disable-line react-hooks/exhaustive-deps
+  const site = React.useMemo(() => createBulkSite(role), [role, round]); // eslint-disable-line react-hooks/exhaustive-deps
   const session = site.transport.store.session!;
   const push = (s: string) => setLog((p) => [s, ...p].slice(0, 10));
   const bulk: FrappeBulkOptions = {
