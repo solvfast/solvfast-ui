@@ -734,7 +734,7 @@ describe("FRP.r3.sayr — Sayr's Lifecycle / SLA / Playbook on FrappeRecordPage 
     expect(card("sla")).toBeNull();
     expect(card("playbook")).toBeNull();
   });
-  it("no capability: no probe, no cards; a DocType Sayr does not know / an error: no cards, no alert", async () => {
+  it("no capability: no probe, no cards; a DocType Sayr does not know: no cards, no alert; a server error: no cards, only the ONE rail Retry line (record.5 atom #6)", async () => {
     const plain = mountSayr();
     await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
@@ -750,7 +750,9 @@ describe("FRP.r3.sayr — Sayr's Lifecycle / SLA / Playbook on FrappeRecordPage 
     await waitFor(() => expect(document.querySelector("[data-rail-footer]")).toBeTruthy());
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(card("sla")).toBeNull();
-    expect(document.querySelector("[role='alert']")).toBeNull();
+    // 0.12.0-record.5 (atom #6): a failed record_page read (a 5xx: retrying can help) is said once in the rail, with Retry
+    expect(document.querySelectorAll("[role='alert']")).toHaveLength(1);
+    expect(document.querySelector("[data-rail-load-error] [data-rail-retry]")).toBeTruthy();
   });
 });
 
