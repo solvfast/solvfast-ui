@@ -122,6 +122,67 @@ export function AssignPrioritySelect({ id, value, onChange, threePriorities, tri
   );
 }
 
+/**
+ * The assignment's detail fields (Complete By / Priority / Comment, Desk's assign_to.js:50-90) — ONE implementation for
+ * AssignDialog (`layout="dialog"`: date + priority in a responsive grid, then Comment) and AssigneeGroup's inline
+ * AssignPicker incl. the List View bulk path (`layout="compact"`: Comment first, compact grid with hints, h-8 text-xs).
+ * Left empty nothing is sent and the server uses today and Medium (desk/form/assign_to.py:73-90).
+ */
+export function AssignDetailFields({ id, value, onChange, layout = "dialog", show = { description: true, date: true, priority: true }, threePriorities, L }: {
+  id: string; value: AssignDetails; onChange: (update: (d: AssignDetails) => AssignDetails) => void;
+  layout?: "dialog" | "compact"; show?: { description?: boolean; date?: boolean; priority?: boolean }; threePriorities?: boolean;
+  L: { description: string; due: string; priority: string; clearDate: string; priorityDefault: string; low: string; medium: string; high: string;
+    dueHint?: string; priorityHint?: string };
+}) {
+  const compact = layout === "compact";
+  const setDate = (v: string) => onChange((x) => ({ ...x, date: v || undefined }));
+  const clearDate = () => onChange((x) => ({ ...x, date: undefined }));
+  const setPriority = (priority: AssignDetails["priority"]) => onChange((x) => ({ ...x, priority }));
+  const comment = show.description ? (
+    <div className="space-y-1">
+      <Label htmlFor={`${id}-comment`} className={compact ? "text-xs" : undefined}>{L.description}</Label>
+      <Textarea id={`${id}-comment`} rows={2} value={value.description ?? ""} className={compact ? "min-h-0 text-xs" : undefined}
+        onChange={(e) => onChange((x) => ({ ...x, description: e.target.value }))} />
+    </div>
+  ) : null;
+  const date = show.date ? (
+    <div className="min-w-0 space-y-1">
+      <Label htmlFor={`${id}-due`} className={compact ? "text-xs" : undefined}>{L.due}</Label>
+      <div className="flex items-center gap-1">
+        <DateField id={`${id}-due`} value={value.date ?? ""} onChange={setDate}
+          className={compact ? "min-w-0 flex-1 [&>button]:h-8 [&>button]:text-xs" : "min-w-0 flex-1"} />
+        {value.date ? (
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} title={compact ? L.clearDate : undefined}
+            onClick={clearDate}><X className="size-4" aria-hidden /></Button>
+        ) : null}
+      </div>
+      {compact ? <p id={`${id}-due-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.dueHint}</p> : null}
+    </div>
+  ) : null;
+  const priority = show.priority ? (
+    <div className="min-w-0 space-y-1">
+      <Label htmlFor={`${id}-priority`} className={compact ? "text-xs" : undefined}>{L.priority}</Label>
+      <AssignPrioritySelect id={`${id}-priority`} triggerClassName={compact ? "h-8 text-xs" : "h-9"} describedBy={compact ? `${id}-priority-hint` : undefined}
+        value={value.priority} threePriorities={threePriorities} L={L} onChange={setPriority} />
+      {compact ? <p id={`${id}-priority-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.priorityHint}</p> : null}
+    </div>
+  ) : null;
+  if (compact) {
+    return (
+      <div className="space-y-2.5 border-t border-border pt-2.5 text-xs">
+        {comment}
+        <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2">{date}{priority}</div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {date || priority ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{date}{priority}</div> : null}
+      {comment}
+    </>
+  );
+}
+
 
 export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, single, count, existing, details, labels, note, defaultDetails, threePriorities, groups }: AssignDialogProps) {
   const { t } = useLocale();
@@ -259,32 +320,7 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
             </div>
           ) : null}
 
-          {show.date || show.priority ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {show.date ? (
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor={`${id}-due`}>{L.due}</Label>
-                  <div className="flex items-center gap-1">
-                    <DateField id={`${id}-due`} value={d.date ?? ""} onChange={(v) => setD((x) => ({ ...x, date: v || undefined }))} className="min-w-0 flex-1" />
-                    {d.date ? <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} onClick={() => setD((x) => ({ ...x, date: undefined }))}><X className="size-4" aria-hidden /></Button> : null}
-                  </div>
-                </div>
-              ) : null}
-              {show.priority ? (
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor={`${id}-priority`}>{L.priority}</Label>
-                  <AssignPrioritySelect id={`${id}-priority`} triggerClassName="h-9" value={d.priority} threePriorities={threePriorities} L={L}
-                    onChange={(priority) => setD((x) => ({ ...x, priority }))} />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {show.description ? (
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-comment`}>{L.description}</Label>
-              <Textarea id={`${id}-comment`} rows={2} value={d.description ?? ""} onChange={(e) => setD((x) => ({ ...x, description: e.target.value }))} />
-            </div>
-          ) : null}
+          <AssignDetailFields id={id} value={d} onChange={setD} show={show} threePriorities={threePriorities} L={L} />
 
           {existing ? (
             <div className="space-y-1.5" data-testid="sf-assign-existing">

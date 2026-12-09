@@ -4,11 +4,9 @@ import { cn } from "../lib/cn";
 import { UserAvatar } from "./UserAvatar";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
-import { DateField } from "../primitives/date-time-field";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
-import { AssignPrioritySelect } from "./AssignDialog";
-import { Textarea } from "../primitives/textarea";
+import { AssignDetailFields } from "./AssignDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover";
 import { Skeleton } from "../primitives/skeleton";
 import { useLocale } from "../theme/ThemeProvider";
@@ -131,33 +129,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
           // Desk's Assign To dialog (form/sidebar/assign_to.js:50-90): "Complete By" (Date → the ToDo's `date`), "Priority"
           // (Low / Medium / High → the ToDo's `priority`), "Comment" (→ `description`). Left empty, nothing is sent and the
           // server uses today and Medium (desk/form/assign_to.py:73-90: `args.get("date", nowdate())`, `args.get("priority", "Medium")`).
-          <div className="space-y-2.5 border-t border-border pt-2.5 text-xs">
-            <div className="space-y-1">
-              <Label htmlFor={`${fieldId}-comment`} className="text-xs">{L.description}</Label>
-              <Textarea id={`${fieldId}-comment`} rows={2} value={details.description ?? ""} className="min-h-0 text-xs"
-                onChange={(e) => setDetails((d) => ({ ...d, description: e.target.value }))} />
-            </div>
-            <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2">
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor={`${fieldId}-due`} className="text-xs">{L.due}</Label>
-                <div className="flex items-center gap-1">
-                  <DateField id={`${fieldId}-due`} value={details.date ?? ""} onChange={(v) => setDetails((d) => ({ ...d, date: v || undefined }))}
-                    className="min-w-0 flex-1 [&>button]:h-8 [&>button]:text-xs" />
-                  {details.date ? (
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} title={L.clearDate}
-                      onClick={() => setDetails((d) => ({ ...d, date: undefined }))}><X className="size-4" aria-hidden /></Button>
-                  ) : null}
-                </div>
-                <p id={`${fieldId}-due-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.dueHint}</p>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor={`${fieldId}-priority`} className="text-xs">{L.priority}</Label>
-                <AssignPrioritySelect id={`${fieldId}-priority`} triggerClassName="h-8 text-xs" describedBy={`${fieldId}-priority-hint`} value={details.priority} L={L}
-                  onChange={(priority) => setDetails((d) => ({ ...d, priority }))} />
-                <p id={`${fieldId}-priority-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.priorityHint}</p>
-              </div>
-            </div>
-          </div>
+          <AssignDetailFields id={fieldId} layout="compact" value={details} onChange={setDetails} L={L} />
         ) : null}
         {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
         <div className="flex justify-end gap-2">

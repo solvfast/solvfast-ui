@@ -49,3 +49,30 @@ describe("FD.comments — FrappeComments is FrappeTimeline filtered to comments 
     expect(t.store.calls.filter((c) => c.method === "frappe.desk.form.load.get_communications")).toHaveLength(0);
   });
 });
+
+describe("FD.assign — one implementation of the assignment detail fields (dedup: AssignPicker detail fields duplicate AssignDialog)", () => {
+  const strip = (h: string) => h.replace(/ (id|for|aria-controls|aria-labelledby|aria-describedby|aria-activedescendant)="[^"]*"/g, "");
+  const users = async () => [{ id: "a@x", label: "Ann" }];
+  it("FD.assign.1 AssignPicker withDetails (the List View bulk bar's popover): its detail fields' markup is unchanged; details reach onAssign", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    const { AssignPicker } = await import("../src/record");
+    let got: unknown = null;
+    render(<ThemeProvider defaultLanguage="en" storageKeys={null}><AssignPicker withDetails searchUsers={users} onAssign={(u, d) => { got = { u, d }; }} /></ThemeProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Add assignment" }));
+    const pop = await screen.findByRole("dialog");
+    const fields = pop.querySelector(".border-t") as HTMLElement;
+    expect(strip(fields.outerHTML)).toMatchSnapshot();
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "please" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Ann/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(got).toEqual({ u: [{ id: "a@x", label: "Ann" }], d: { description: "please" } }));
+  });
+  it("FD.assign.2 AssignDialog details (the record's / the bulk menu's dialog): its detail fields' markup is unchanged", async () => {
+    const { AssignDialog } = await import("../src/record");
+    render(<ThemeProvider defaultLanguage="en" storageKeys={null}><AssignDialog open onOpenChange={() => {}} details searchUsers={users} onAssign={() => {}} /></ThemeProvider>);
+    const dlg = await screen.findByRole("dialog");
+    const date = dlg.querySelector("label[for$='-due']")!.closest(".grid") as HTMLElement;
+    const comment = dlg.querySelector("label[for$='-comment']")!.parentElement as HTMLElement;
+    expect(strip(date.outerHTML) + "\n" + strip(comment.outerHTML)).toMatchSnapshot();
+  });
+});
