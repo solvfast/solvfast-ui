@@ -249,3 +249,61 @@ describe("DEDUP.round one rounding (Frappe's number_format.js _round / utils/dat
     for (const p of [1, 2, 3]) for (const v of VALUES) expect(fieldsRound(v, p) + 0, `legacy p${p} ${v}`).toBe(frappeRound(v, p) + 0);
   });
 });
+
+// ---- D9 ToggleGroup type="single" = a proper radio group (the Showcase's ProfileSwitch / viewport radios re-implemented it)
+import { ToggleGroup, ToggleGroupItem } from "../src/primitives/toggle-group";
+
+describe("DEDUP.radio ToggleGroup single: radiogroup, roving tab stop on the checked radio, arrows move AND select (RTL mirrored)", () => {
+  function Group({ onPick, start = "b", dir }: { onPick?: (v: string) => void; start?: string; dir?: "ltr" | "rtl" }) {
+    const [v, setV] = React.useState(start);
+    return (
+      <ToggleGroup type="single" value={v} onValueChange={(n) => { if (n) { setV(n); onPick?.(n); } }} aria-label="Pick" dir={dir}>
+        {["a", "b", "c"].map((x) => <ToggleGroupItem key={x} value={x} aria-label={x.toUpperCase()}>{x}</ToggleGroupItem>)}
+        <ToggleGroupItem value="d" aria-label="D" disabled>d</ToggleGroupItem>
+      </ToggleGroup>
+    );
+  }
+  const radio = (n: string) => screen.getByRole("radio", { name: n });
+
+  it("DEDUP.radio.1 roles, aria-checked and tabindex follow the value; classes unchanged (toggleVariants)", () => {
+    wrap(<Group />);
+    expect(screen.getByRole("radiogroup", { name: "Pick" })).toBeTruthy();
+    expect(["A", "B", "C"].map((n) => radio(n).getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(["A", "B", "C"].map((n) => radio(n).getAttribute("tabindex"))).toEqual(["-1", "0", "-1"]);
+    expect(radio("B").className).toContain("data-[state=on]:bg-accent");
+  });
+
+  it("DEDUP.radio.2 arrows select synchronously and wrap, skip disabled; Home / End; RTL mirrors Left / Right", () => {
+    const picks: string[] = [];
+    wrap(<Group onPick={(v) => picks.push(v)} />);
+    fireEvent.keyDown(radio("B"), { key: "ArrowRight" });
+    expect(picks).toEqual(["c"]);
+    expect(document.activeElement).toBe(radio("C"));
+    expect(radio("C").getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(radio("C"), { key: "ArrowDown" }); // D is disabled → wraps to A
+    fireEvent.keyDown(radio("A"), { key: "ArrowLeft" });
+    fireEvent.keyDown(radio("C"), { key: "Home" });
+    fireEvent.keyDown(radio("A"), { key: "End" });
+    expect(picks).toEqual(["c", "a", "c", "a", "c"]);
+    document.documentElement.dir = "rtl";
+    fireEvent.keyDown(radio("C"), { key: "ArrowLeft" }); // RTL: left is next
+    document.documentElement.dir = "";
+    expect(picks.at(-1)).toBe("a");
+    cleanup();
+    const p2: string[] = [];
+    wrap(<Group onPick={(v) => p2.push(v)} dir="rtl" />);
+    fireEvent.keyDown(radio("B"), { key: "ArrowLeft" });
+    expect(p2).toEqual(["c"]);
+  });
+
+  it("DEDUP.radio.3 uncontrolled (defaultValue) too; type=multiple keeps Radix's toolbar behaviour", () => {
+    wrap(<ToggleGroup type="single" defaultValue="x" aria-label="U"><ToggleGroupItem value="x" aria-label="X">x</ToggleGroupItem><ToggleGroupItem value="y" aria-label="Y">y</ToggleGroupItem></ToggleGroup>);
+    fireEvent.keyDown(radio("X"), { key: "ArrowRight" });
+    expect(radio("Y").getAttribute("aria-checked")).toBe("true");
+    expect(radio("Y").getAttribute("tabindex")).toBe("0");
+    cleanup();
+    wrap(<ToggleGroup type="multiple" aria-label="M"><ToggleGroupItem value="p" aria-label="P">p</ToggleGroupItem></ToggleGroup>);
+    expect(screen.getByRole("toolbar", { name: "M" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "P" }).getAttribute("aria-pressed")).toBe("false");
+  });
+});

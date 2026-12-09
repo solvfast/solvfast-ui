@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import { ArrowLeft, ExternalLink, Languages, Monitor, Smartphone, Tablet } from "lucide-react";
-import { Button, cn, useLocale, useTheme } from "@ui";
+import { Button, ToggleGroup, ToggleGroupItem, useLocale, useTheme } from "@ui";
 import { PAGES } from "../routes";
 import { useTr } from "../i18n";
 import { readProfile } from "../../../playground/src/demo/permission-profiles";
@@ -56,17 +56,18 @@ export default function ViewportDemo() {
             {PAGES.map((p) => <option key={p.id} value={p.id}>{tr(p.title)}</option>)}
           </select>
         </label>
-        <div role="radiogroup" aria-label={tr({ en: "Viewport width", ar: "عرض الشاشة" })} className="flex flex-wrap gap-1">
+        <ToggleGroup type="single" value={String(width)} onValueChange={(v) => { if (v) go(section, Number(v)); }}
+          aria-label={tr({ en: "Viewport width", ar: "عرض الشاشة" })} className="flex flex-wrap justify-start gap-1">
           {VIEWPORT_WIDTHS.map((w) => {
             const Icon = w < 768 ? Smartphone : w < 1024 ? Tablet : Monitor;
             return (
-              <button key={w} type="button" role="radio" aria-checked={w === width} onClick={() => go(section, w)}
-                className={cn("inline-flex h-8 items-center gap-1 rounded-md border px-2 font-mono text-xs", w === width ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-accent")}>
+              <ToggleGroupItem key={w} value={String(w)}
+                className="h-8 min-w-0 gap-1 rounded-md border border-border px-2 font-mono text-xs font-normal text-muted-foreground hover:bg-accent data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground [&_svg]:size-3.5">
                 <Icon className="size-3.5" aria-hidden />{w === 1280 ? tr({ en: "Desktop", ar: "سطح المكتب" }) : w}
-              </button>
+              </ToggleGroupItem>
             );
           })}
-        </div>
+        </ToggleGroup>
         <div className="ms-auto flex items-center gap-1.5">
           <Button size="sm" variant="outline" onClick={toggleLanguage} aria-label={tr({ en: "Switch language", ar: "تبديل اللغة" })}><Languages className="size-4" />{language === "ar" ? "EN" : "ع"}</Button>
           <Button size="sm" variant="outline" onClick={toggleTheme}>{theme === "dark" ? tr({ en: "Light", ar: "فاتح" }) : tr({ en: "Dark", ar: "داكن" })}</Button>

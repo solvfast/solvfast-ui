@@ -63,13 +63,22 @@ function Controlled({ Impl, start = "full" as ProfileId, onPick }: { Impl: typeo
 }
 
 describe("NAV.kit ProfileSwitch (extracted from the Permissions Playground)", () => {
-  it("NAV.kit.1 the markup is byte-identical to the 28c240c implementation for every profile, in English and Arabic", () => {
+  // 0.12.0-record.5 (dedup): ProfileSwitch now renders the DS ToggleGroup type="single" (no Showcase-local radios), so the
+  // markup is no longer byte-identical (Radix adds data-state / data-orientation / dir); the accessible contract is:
+  it("NAV.kit.1 the accessible contract equals the 28c240c implementation for every profile, in English and Arabic (group name, radios, order, names, checked, tab stop)", () => {
+    const contract = (c: HTMLElement) => {
+      const g = c.querySelector<HTMLElement>("[data-perm-profiles]")!;
+      return {
+        role: g.getAttribute("role"), label: g.getAttribute("aria-label"),
+        radios: [...g.querySelectorAll<HTMLElement>("[role=radio]")].map((r) => [r.getAttribute("data-perm-profile-id"), r.textContent, r.getAttribute("aria-checked"), r.getAttribute("tabindex"), r.tagName, r.getAttribute("type")]),
+      };
+    };
     for (const lang of ["en", "ar"] as const) for (const id of PROFILE_ORDER) {
       const before = wrap(<BaselineProfileSwitch value={id} onChange={() => {}} />, lang);
-      const html = before.container.innerHTML;
+      const want = contract(before.container);
       before.unmount();
       const after = wrap(<ProfileSwitch value={id} onChange={() => {}} />, lang);
-      expect(after.container.innerHTML, `${lang} ${id}`).toBe(html);
+      expect(contract(after.container), `${lang} ${id}`).toEqual(want);
       after.unmount();
     }
   });

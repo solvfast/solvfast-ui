@@ -49,6 +49,7 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - ThemeProvider's "auto" theme uses the shared media-query store (one `matchMedia` listener per query) instead of its own listener.
 - **Value change (own commit, can be dropped):** one rounding, Frappe's `_round` (`lib/rounding.ts`), behind both `roundNumber` exports. With the default legacy method above precision 0 an exact half now rounds up as on the server (2.345 → 2.35); `NumberInput` stored 2.34 while the read view showed 2.35.
 - Simulator: without Global Search Settings, `global_search.search` groups in the app's declared DocType order again (record.3's built-in ToDo meta came first; P36B.search.10/.11). `tests/import-ui` waits for the realtime unsubscribe (passive-effect cleanup) instead of reading it in the same tick.
+- `ToggleGroup type="single"` is a proper radio group: the arrow keys move AND select (wrapping, skipping disabled items, Home / End, Left = next in RTL) and the checked radio is the tab stop; roles / aria-checked as before, no class change. The Showcase's ProfileSwitch and viewport radios now use it instead of their own radios (NAV.kit.1 compares the accessible contract instead of the bytes).
 - No export, prop, import path or CSS class removed.
 
 ### Showcase (stream "showcase")
