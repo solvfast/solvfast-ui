@@ -13,13 +13,11 @@
  * Frappe-free and toast-free: the host gets `notify` (Saved / failed — e.g. its toast) and `onDirtyChange` (e.g. its
  * shell's navigation guard). Strings default to the ThemeProvider's language (`res*`); `labels` override them.
  */
+import { RecordLeaveDialog, useBeforeUnload } from "./LeaveDialog";
 import * as React from "react";
 import { Pencil, Save as SaveIcon } from "lucide-react";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "../primitives/alert-dialog";
 import { StatusBadge } from "./StatusBadge";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -222,12 +220,7 @@ export function RecordEditSession({ isRTL: isRTLProp, closed = false, children, 
     return () => window.removeEventListener("keydown", onKey);
   }, [pageSave, dirty, activeCardId, legacyDirty, saveAll]);
 
-  React.useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  useBeforeUnload(dirty);
 
   const discard = () => {
     if (pageSave) { regions.current.forEach((r) => r.reset()); setDirtyIds(new Set()); setEditingIds(new Set()); }
@@ -255,19 +248,10 @@ export function RecordEditSession({ isRTL: isRTLProp, closed = false, children, 
         open: !!pending, onOpenChange: (o) => { if (!o) setPending(null); }, title, body, isRTL, saveLabel, stayLabel, discardLabel: L.discard,
         onSave: () => void saveThenContinue(), onStay: () => setPending(null), onDiscard: discard,
       }) : (
-      <AlertDialog open={!!pending} onOpenChange={(o) => { if (!o) setPending(null); }}>
-        <AlertDialogContent dir={isRTL ? "rtl" : "ltr"} data-record-unsaved-dialog="">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            <AlertDialogDescription>{body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2 sm:gap-0">
-            <Button variant="ghost" onClick={discard}>{L.discard}</Button>
-            <AlertDialogCancel>{stayLabel}</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); void saveThenContinue(); }}>{saveLabel}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      // 0.12.0-record.5: the one core leave prompt (also the Frappe UnsavedChangesDialog's)
+      <RecordLeaveDialog open={!!pending} dir={isRTL ? "rtl" : "ltr"} contentProps={{ "data-record-unsaved-dialog": "" }}
+        title={title} body={body} stayLabel={stayLabel} discardLabel={L.discard} saveLabel={saveLabel}
+        onStay={() => setPending(null)} onDiscard={discard} onSave={() => void saveThenContinue()} />
       )}
       {children}
     </Ctx.Provider>

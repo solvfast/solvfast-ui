@@ -10,8 +10,8 @@ export const initials = (name: string): string => {
 
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : typeof e === "string" ? e : "");
 
-const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ESC[c]);
+/** 0.12.0-record.5 (dedup #13): the one HTML escaper (printDocument's), same output. */
+export { escapeHtml } from "./printDocument";
 
 /** First-strong isolate (U+2068 ... U+2069): the token takes its own direction and cannot reorder the surrounding sentence. */
 export const isolate = (s: string): string => (s ? `\u2068${s}\u2069` : s);

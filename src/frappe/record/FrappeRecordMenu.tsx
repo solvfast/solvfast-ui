@@ -16,8 +16,8 @@
  * `exclude` drops entries by id; `extra` appends the host's own items (Core `RecordMenuItem`).
  * Rights: `permissions.can` (default `usePermissions(bundle, doc, docinfo)`) — a client mirror; the server decides.
  */
+import { permitted } from "../services/permissions";
 import * as React from "react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../primitives/alert-dialog";
 import { RecordMenu, type RecordMenuItem } from "../../record/RecordMenu";
 import { RenameDialog } from "../../record/RenameDialog";
 import { fmt } from "../../record/format";
@@ -100,13 +100,6 @@ export interface FrappeRecordMenuProps {
   className?: string;
 }
 
-/** Mounted menus with shortcuts, in mount order: only the last (topmost) answers. */
-const shortcutStack: object[] = [];
-const inTextField = (el: EventTarget | null) => {
-  const n = el as HTMLElement | null;
-  return !!n && (n.tagName === "INPUT" || n.tagName === "TEXTAREA" || n.tagName === "SELECT" || n.isContentEditable);
-};
-
 const LABEL: Record<FormMenuId, keyof Messages> = {
   print: "r35Print", email: "r35Email", links: "r35Links", duplicate: "r35Duplicate", copy: "r35CopyToClipboard", rename: "r35Rename",
   reload: "r35Reload", delete: "r35Delete", remind: "r35RemindMe", undo: "r35Undo", redo: "r35Redo", customize: "r35Customize", new: "r35New",
@@ -124,7 +117,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
   // 0.11.0 (§5.5, fail closed): a saved document's rights need its docinfo (ownership, user permissions, sharing) — while
   // it loads or after it failed, the role rows alone grant nothing here
   const docinfoKnown = !!doc.__islocal || !!info.data;
-  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && own.can(p, level));
+  const can = props.permissions?.can ?? ((p: PermType, level?: number) => docinfoKnown && permitted(own, p, level));
   // dev.16: rights KNOWN ⇒ an entry the user may not use is shown disabled with the reason; unknown (no roles, or the
   // docinfo still loading / failed) ⇒ left out, as before. A host's `permissions` says so with `known: true`.
   // the provider's `deniedControls: "hide"` keeps them left out (0.11.0 final acceptance)
@@ -209,37 +202,9 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
     ...(extra ?? []).map((x) => ({ group: "extra", ...x })),
   ];
 
-  // Run 1 C-81…C-84: the menu's shortcuts (topmost menu only; not while typing or while a dialog is open)
-  const [askDelete, setAskDelete] = React.useState(false);
-  const latest = React.useRef({ entries, run });
-  latest.current = { entries, run };
-  React.useEffect(() => {
-    if (!props.shortcuts) return;
-    const token = {};
-    shortcutStack.push(token);
-    const onKey = (e: KeyboardEvent) => {
-      if (shortcutStack[shortcutStack.length - 1] !== token || e.defaultPrevented || inTextField(e.target)) return;
-      if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
-      const mod = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
-      const id: FormMenuId | null = mod && !e.shiftKey && !e.altKey && k === "p" ? "print"
-        : mod && !e.shiftKey && !e.altKey && k === "e" ? "email"
-        : e.shiftKey && !mod && !e.altKey && k === "d" ? "duplicate"
-        : e.shiftKey && mod && !e.altKey && k === "d" ? "delete" : null;
-      if (!id) return;
-      const entry = latest.current.entries.find((x) => x.id === id);
-      if (!entry || entry.disabled) return;
-      e.preventDefault();
-      if (id === "delete") setAskDelete(true);
-      else void latest.current.run[id]();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      const i = shortcutStack.indexOf(token);
-      if (i >= 0) shortcutStack.splice(i, 1);
-    };
-  }, [props.shortcuts]);
+  // Run 1 C-81…C-84: the menu's shortcuts (topmost menu only; not while typing or while a dialog is open) —
+  // 0.12.0-record.5: bound by RecordMenu itself (one binding, the item's own `confirm` for Delete)
+  const SHORTCUT_IDS: readonly FormMenuId[] = ["print", "email", "duplicate", "delete"];
 
   const autonameField = typeof meta.autoname === "string" && meta.autoname.startsWith("field:") ? meta.autoname.slice(6) : "";
   const autonameLabel = autonameField ? meta.fields.find((f) => f.fieldname === autonameField)?.label : undefined;
@@ -248,7 +213,7 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
     <div className={className}>
       <div className="flex items-center gap-2">
         {notice && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
-        <RecordMenu items={items} />
+        <RecordMenu items={items} bindShortcuts={props.shortcuts ? SHORTCUT_IDS : false} />
       </div>
       <RenameDialog
         open={dialog === "rename"} onOpenChange={(o) => setDialog(o ? "rename" : null)} name={doc.name}
@@ -265,23 +230,6 @@ export function FrappeRecordMenu(props: FrappeRecordMenuProps) {
       {dialog === "email" && (
         <FrappeEmailComposer doc={doc} meta={meta} docinfo={info.data} open onOpenChange={(o) => setDialog(o ? "email" : null)} canEmail={can("email")}
           printSettings={printSettings} {...props.emailProps} />
-      )}
-      {askDelete && (
-        <AlertDialog open onOpenChange={(o) => { if (!o) setAskDelete(false); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{fmt(t("r35DeleteConfirm"), deleteTitle)}</AlertDialogTitle>
-              <AlertDialogDescription>{t("r35ConfirmBody")}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("recCancel")}</AlertDialogCancel>
-              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { setAskDelete(false); setNotice(""); void Promise.resolve(claimed("delete", () => run.delete() as Promise<unknown>)).catch((err) => { if (messages.showError && isBlockingRefusalError(err)) messages.showError(err); else setNotice(err instanceof Error ? err.message : String(err)); }); }}>
-                {t("r35Delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       )}
       {dialog === "remind" && (
         <FrappeReminder doc={doc} open onOpenChange={(o) => setDialog(o ? "remind" : null)} onCreated={(r) => { setNotice(fmt(t("r35ReminderSet"), r.remindAt)); props.onReminderCreated?.(r); }} />

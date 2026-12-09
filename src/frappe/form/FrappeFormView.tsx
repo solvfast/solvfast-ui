@@ -37,6 +37,7 @@
  * `realtime` port delivers it; without one it comes with the next read). Connections: an `extraTabs` slot hosts them. Workflow action buttons
  * come from A4's record layer (FrappeForm renders them; FrappeFormView takes `workflowActionsShown`).
  */
+import { useBeforeUnload } from "../../record/LeaveDialog";
 import { isFormDialogRefusal } from "../feedback/refusalModel";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -86,7 +87,7 @@ import { missingLineText } from "./missingLines";
 import { RenameDialog } from "../../record/RenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
-import { RecordAsideButton, RecordAsideSheet, useRecordAsideHost } from "../../record/RecordPage";
+import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
 import { WIDE_READ_TYPES } from "./ReadRow";
 
 /** What the form needs from `usePermissions` (foundation). */
@@ -421,12 +422,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => { if (!store.isDirty()) savedRef.current = docProp; }, [docProp, store]);
   const unsaved = !!doc.__unsaved || !!props.alsoSave?.dirty;
   React.useEffect(() => { props.onDirtyChange?.(unsaved); }, [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    if (props.guardUnload === false || !unsaved || typeof window === "undefined") return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [unsaved, props.guardUnload]);
+  useBeforeUnload(props.guardUnload !== false && unsaved);
 
   // ---- effective fields and statuses ----
   const viewOnly = !!props.viewOnly;
@@ -1391,12 +1387,19 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
+        props.tabBar === "record" ? (
+          // 0.12.0-record.5 (dedup #35): the record page's tab bar IS the core RecordTabs (one tabs styling)
+          <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow="fill" listProps={{ "data-tab-bar": "record" }}
+            tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
+            tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
+        ) : (
         <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => goTab(v)}>
-          <TabsList className={props.tabBar === "record" ? "flex w-full max-w-full overflow-x-auto" : "max-w-full overflow-x-auto"} data-tab-bar={props.tabBar ?? "default"}>
-            {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{tabLabel(tab)}</TabsTrigger>)}
-            {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{x.label}</TabsTrigger>)}
+          <TabsList className="max-w-full overflow-x-auto" data-tab-bar={props.tabBar ?? "default"}>
+            {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key}>{tabLabel(tab)}</TabsTrigger>)}
+            {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key}>{x.label}</TabsTrigger>)}
           </TabsList>
         </Tabs>
+        )
       )}
       {activeExtra && <div className="space-y-8" role="tabpanel" data-extra-tab-panel={activeExtra.key}>{activeExtra.render()}</div>}
       {currentTab && <div className={cardStyle ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}

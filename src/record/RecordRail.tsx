@@ -1,7 +1,9 @@
 import * as React from "react";
 import {
-  BookOpen, CheckSquare, ChevronRight, ExternalLink, FileText, GripVertical, Pencil, Plus, Settings2, Sparkles, User, X, ArrowUpRight,
+  ArrowDown, ArrowUp, BookOpen, CheckSquare, ChevronRight, ExternalLink, FileText, GripVertical, Pencil, Plus, Settings2, Sparkles, User, X, ArrowUpRight,
 } from "lucide-react";
+import { fmt } from "./format";
+import { Card } from "../primitives/card";
 import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { Button } from "../primitives/button";
@@ -57,9 +59,30 @@ export interface RecordRailCardProps {
   cardId?: string;
 }
 
+/** 0.12.0-record.5: the rail's look. "crm" (default) — the CRM record page's cards; "sayr" — the 0.11 Sayr rail's cards
+ *  (SayrRecordPage `railStyle="sayr"`): the same sections, only the card chrome differs. */
+export type RecordRailLook = "crm" | "sayr";
+const RecordRailLookContext = React.createContext<RecordRailLook>("crm");
+
 /** One rail card: a hover grip (with `dragHandle`), the icon, the uppercase title and an end action; the body is the caller's rows. */
 export function RecordRailCard({ title, icon: Icon, action, accent, dragHandle, dragLabel, gripIcon: Grip = GripVertical, className, children, cardId }: RecordRailCardProps) {
   const { t } = useLocale();
+  const look = React.useContext(RecordRailLookContext);
+  if (look === "sayr") {
+    // the 0.11 Sayr card (was lifecycleCards/rail.tsx RailCard): one implementation of each section, this chrome only
+    return (
+      <Card className={cn("space-y-3 p-4", className)} data-rail-card={cardId} data-record-rail-card="" data-rail-look="sayr">
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">{title}</span>
+          </h3>
+          {action}
+        </div>
+        {children}
+      </Card>
+    );
+  }
   const { className: gripClass, style: gripStyle, ...grip } = dragHandle ?? {};
   return (
     <div data-record-rail-card="" data-rail-card={cardId} className={cn(recordRailCardClass(accent), className)}>
@@ -230,25 +253,81 @@ export interface RecordRailCustomizeProps {
   /** The button glyph (default Settings2). */
   icon?: IconType;
   className?: string;
+  /** 0.12.0-record.5: reorder the sections — `options` are in the rail's order; called with the whole new order. With
+   *  it each row has a drag handle (pointer / mouse drag-and-drop) and accessible Move up / Move down buttons (touch,
+   *  keyboard, screen readers). Without it the list only shows / hides (record.4). */
+  onReorder?: (ids: string[]) => void;
+}
+
+/** Move `id` one step (`by` -1 up, +1 down) in `ids`; unchanged at an end. */
+export function moveRecordRailId(ids: readonly string[], id: string, by: -1 | 1): string[] {
+  const at = ids.indexOf(id);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= ids.length) return [...ids];
+  const next = [...ids];
+  next.splice(at, 1);
+  next.splice(to, 0, id);
+  return next;
 }
 
 /** 0.12.0-record.4: the "Visible sections" checklist on its own — the one customization UI, drawn by the button's popover
- *  (`RecordRailCustomize`) and by the dialog a record page's ⋯ "Customize sections" opens (`RecordRailCustomizeDialog`). */
-export function RecordRailCustomizeList({ options, visible, onToggle, heading }: Pick<RecordRailCustomizeProps, "options" | "visible" | "onToggle"> & { heading: string }) {
+ *  (`RecordRailCustomize`) and by the dialog a record page's ⋯ "Customize sections" opens (`RecordRailCustomizeDialog`).
+ *  0.12.0-record.5: with `onReorder`, also the order (drag-and-drop + Move up / Move down). */
+export function RecordRailCustomizeList({ options, visible, onToggle, heading, onReorder }: Pick<RecordRailCustomizeProps, "options" | "visible" | "onToggle" | "onReorder"> & { heading: string }) {
+  const { t } = useLocale();
+  const ids = options.map((o) => o.id);
+  const [dragging, setDragging] = React.useState<string | null>(null);
+  const [over, setOver] = React.useState<string | null>(null);
+  const labelText = (opt: RecordRailCustomizeOption) => (typeof opt.label === "string" ? opt.label : opt.id);
+  const drop = (target: string) => {
+    if (!onReorder || !dragging || dragging === target) return;
+    const next = ids.filter((id) => id !== dragging);
+    next.splice(next.indexOf(target) + (ids.indexOf(dragging) < ids.indexOf(target) ? 1 : 0), 0, dragging);
+    onReorder(next);
+  };
   return (
-    <div className="space-y-0.5 max-h-80 overflow-y-auto" role="group" aria-label={heading} data-rail-customize-list="">
-      {options.map((opt) => (
-        <label key={opt.id} className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted text-start cursor-pointer">
-          <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" data-rail-toggle={opt.id} />
-          <span className="flex-1 truncate">{opt.label}</span>
-        </label>
+    <div className="space-y-0.5 max-h-80 overflow-y-auto" role="group" aria-label={heading} data-rail-customize-list="" data-rail-reorder={onReorder ? "" : undefined}>
+      {onReorder ? <p className="px-2 pb-1 text-[11px] text-muted-foreground" data-rail-reorder-hint="">{t("rrReorderHint")}</p> : null}
+      {options.map((opt, i) => (
+        <div key={opt.id} data-rail-option={opt.id}
+          draggable={onReorder ? true : undefined}
+          onDragStart={onReorder ? (e) => { setDragging(opt.id); try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", opt.id); } catch { /* jsdom */ } } : undefined}
+          onDragOver={onReorder ? (e) => { if (dragging) { e.preventDefault(); setOver(opt.id); } } : undefined}
+          onDragLeave={onReorder ? () => setOver((o) => (o === opt.id ? null : o)) : undefined}
+          onDrop={onReorder ? (e) => { e.preventDefault(); drop(opt.id); setDragging(null); setOver(null); } : undefined}
+          onDragEnd={onReorder ? () => { setDragging(null); setOver(null); } : undefined}
+          className={cn("flex items-center gap-1 rounded-md", over === opt.id && dragging !== opt.id && "ring-2 ring-primary/40", dragging === opt.id && "opacity-60")}>
+          {onReorder ? (
+            <span aria-hidden data-rail-drag-handle="" title={t("rrDragToReorder")} className="inline-flex h-8 w-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground/60 hover:text-foreground">
+              <GripVertical className="h-3.5 w-3.5" />
+            </span>
+          ) : null}
+          <label className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted text-start cursor-pointer">
+            <Checkbox checked={visible.has(opt.id)} onCheckedChange={() => onToggle(opt.id)} className="shrink-0" data-rail-toggle={opt.id} />
+            <span className="flex-1 truncate">{opt.label}</span>
+          </label>
+          {onReorder ? (
+            <span className="flex shrink-0 items-center">
+              <Button type="button" variant="ghost" size="icon-sm" className="h-8 w-8 text-muted-foreground" disabled={i === 0}
+                aria-label={fmt(t("rrMoveUp"), labelText(opt))} title={fmt(t("rrMoveUp"), labelText(opt))} data-rail-move-up={opt.id}
+                onClick={() => onReorder(moveRecordRailId(ids, opt.id, -1))}>
+                <ArrowUp className="size-4" aria-hidden />
+              </Button>
+              <Button type="button" variant="ghost" size="icon-sm" className="h-8 w-8 text-muted-foreground" disabled={i === options.length - 1}
+                aria-label={fmt(t("rrMoveDown"), labelText(opt))} title={fmt(t("rrMoveDown"), labelText(opt))} data-rail-move-down={opt.id}
+                onClick={() => onReorder(moveRecordRailId(ids, opt.id, 1))}>
+                <ArrowDown className="size-4" aria-hidden />
+              </Button>
+            </span>
+          ) : null}
+        </div>
       ))}
     </div>
   );
 }
 
 /** The "Customize sections" button and its "Visible sections" checklist. */
-export function RecordRailCustomize({ options, visible, onToggle, labels, icon: Icon = Settings2, className }: RecordRailCustomizeProps) {
+export function RecordRailCustomize({ options, visible, onToggle, labels, icon: Icon = Settings2, className, onReorder }: RecordRailCustomizeProps) {
   const { t } = useLocale();
   const [open, setOpen] = React.useState(false);
   const heading = labels?.heading ?? t("rrVisibleSections");
@@ -262,9 +341,9 @@ export function RecordRailCustomize({ options, visible, onToggle, labels, icon: 
             <span>{labels?.trigger ?? t("rrCustomize")}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 p-2">
+        <PopoverContent align="end" className={onReorder ? "w-72 p-2" : "w-64 p-2"}>
           <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{heading}</p>
-          <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} />
+          <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} onReorder={onReorder} />
         </PopoverContent>
       </Popover>
     </div>
@@ -278,7 +357,7 @@ export interface RecordRailCustomizeDialogProps extends Omit<RecordRailCustomize
 
 /** 0.12.0-record.4: the same "Visible sections" checklist in a dialog — what a record page's ⋯ "Customize sections" opens
  *  (the rail may sit in the phone Details sheet, closed, so the page draws this, not the rail). Same ids, same storage. */
-export function RecordRailCustomizeDialog({ open, onOpenChange, options, visible, onToggle, labels }: RecordRailCustomizeDialogProps) {
+export function RecordRailCustomizeDialog({ open, onOpenChange, options, visible, onToggle, labels, onReorder }: RecordRailCustomizeDialogProps) {
   const { t } = useLocale();
   const heading = labels?.heading ?? t("rrVisibleSections");
   return (
@@ -288,7 +367,7 @@ export function RecordRailCustomizeDialog({ open, onOpenChange, options, visible
           <DialogTitle>{labels?.trigger ?? t("rrCustomize")}</DialogTitle>
           <DialogDescription>{heading}</DialogDescription>
         </DialogHeader>
-        <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} />
+        <RecordRailCustomizeList options={options} visible={visible} onToggle={onToggle} heading={heading} onReorder={onReorder} />
       </DialogContent>
     </Dialog>
   );
@@ -625,6 +704,14 @@ export interface RecordRailProps {
   /** 0.12.0: the rail's accessible name (`aria-label` of its `aside`). */
   ariaLabel?: string;
   className?: string;
+  /** 0.12.0-record.5: the sections' order chosen by the viewer (non-pinned ids; unknown ids ignored, sections not listed keep
+   *  their place after their predecessor) — controlled (e.g. `useRecordRailOrder`). */
+  order?: readonly string[];
+  /** 0.12.0-record.5: with `order`, a reorder from Customize (the whole new order). With `storageKey` and neither `order`
+   *  nor `hidden`, the rail keeps the order itself (`<storage name>:order`). */
+  onOrderChange?: (order: string[]) => void;
+  /** 0.12.0-record.5: the cards' look ("crm" default; "sayr": the 0.11 Sayr cards). */
+  look?: RecordRailLook;
 }
 
 const storageName = (key: string) => `sf-record-rail:${key}`;
@@ -678,9 +765,79 @@ export function useRecordRailHidden(storageName?: string, initialHidden?: () => 
   return { hidden: current.hidden, toggle, setHidden };
 }
 
+/** 0.12.0-record.5: where a rail's section ORDER is kept: next to its hidden list (`<storage name>:order`), so the hidden
+ *  list keeps its format (a JSON array of hidden ids) and a rail saved before record.5 reads as it did. */
+export const recordRailOrderStorageName = (storageName: string) => `${storageName}:order`;
+
+/** 0.12.0-record.5: put `ids` (the provider's order) in the viewer's `saved` order. Ids not saved keep their place after
+ *  their predecessor in the provider's order (a new section appears where the provider puts it); saved ids not present now
+ *  are ignored (and kept in storage by `useRecordRailOrder`). */
+export function applyRecordRailOrder(ids: readonly string[], saved: readonly string[] | undefined): string[] {
+  if (!saved?.length) return [...ids];
+  const present = new Set(ids);
+  const out: string[] = [];
+  for (const id of saved) if (present.has(id) && !out.includes(id)) out.push(id);
+  ids.forEach((id, i) => {
+    if (out.includes(id)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) { const k = out.indexOf(ids[j]!); if (k >= 0) { at = k + 1; break; } }
+    out.splice(at, 0, id);
+  });
+  return out;
+}
+
+export interface RecordRailOrderState {
+  /** The saved order (ids, unknown ones included); empty: the provider's order. */
+  order: readonly string[];
+  /** Save a new order of the shown ids (ids saved before and not in it are kept after them). */
+  setOrder: (ids: Iterable<string>) => void;
+  /** Back to the provider's order. */
+  reset: () => void;
+}
+
+/** 0.12.0-record.5: a rail's section order, kept in localStorage under `recordRailOrderStorageName(storageName)` as a JSON
+ *  array of ids. Without `storageName` the order lasts for the mount only. */
+export function useRecordRailOrder(storageName?: string): RecordRailOrderState {
+  const key = storageName ? recordRailOrderStorageName(storageName) : undefined;
+  const [state, setState] = React.useState<{ key?: string; order: string[] }>(() => ({ key, order: readHiddenList(key) ?? [] }));
+  let current = state;
+  if (state.key !== key) { current = { key, order: readHiddenList(key) ?? [] }; setState(current); }
+  const setOrder = React.useCallback((ids: Iterable<string>) => setState((prev) => {
+    const first = [...ids];
+    const next = [...first, ...prev.order.filter((id) => !first.includes(id))];
+    writeHiddenList(prev.key, new Set(next));
+    return { key: prev.key, order: next };
+  }), []);
+  const reset = React.useCallback(() => setState((prev) => {
+    if (prev.key && typeof window !== "undefined") { try { window.localStorage.removeItem(prev.key); } catch { /* storage unavailable */ } }
+    return { key: prev.key, order: [] };
+  }), []);
+  return { order: current.order, setOrder, reset };
+}
+
+/** 0.12.0-record.5: ONE controller for a rail's customization — which sections show and in which order, saved per
+ *  storage name — shared by the rail, its Customize popover and a page's ⋯ "Customize sections" dialog. */
+export interface RecordRailPreferences extends RecordRailHiddenState {
+  order: readonly string[];
+  setOrder: (ids: Iterable<string>) => void;
+  resetOrder: () => void;
+}
+export function useRecordRailPreferences(storageName?: string): RecordRailPreferences {
+  const hidden = useRecordRailHidden(storageName);
+  const order = useRecordRailOrder(storageName);
+  return { ...hidden, order: order.order, setOrder: order.setOrder, resetOrder: order.reset };
+}
+
 /** The whole rail: Customize, pinned sections, the visible sections in order, the footer, then `after`. Renders an `aside`. */
-export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, hidden: hiddenProp, onHiddenChange, customize = true, customizeLabels, customizeIcon, footer, after, before, ariaLabel, className }: RecordRailProps) {
-  const toggleable = sections.filter((s) => !s.pinned);
+export function RecordRail({ sections, visible, onVisibleChange, defaultVisible, storageKey, hidden: hiddenProp, onHiddenChange, customize = true, customizeLabels, customizeIcon, footer, after, before, ariaLabel, className, order: orderProp, onOrderChange, look = "crm" }: RecordRailProps) {
+  // 0.12.0-record.5: the viewer's order (controlled, or kept with the hidden list under `storageKey`)
+  const ownOrder = useRecordRailOrder(visible || hiddenProp || orderProp || !storageKey ? undefined : storageName(storageKey));
+  const ownsOrder = !orderProp && !visible && !hiddenProp && !!storageKey;
+  const savedOrder = orderProp ?? (ownsOrder ? ownOrder.order : undefined);
+  const reorder = onOrderChange ?? (ownsOrder ? ownOrder.setOrder : undefined);
+  const unordered = sections.filter((s) => !s.pinned);
+  const rank = applyRecordRailOrder(unordered.map((s) => s.id), savedOrder);
+  const toggleable = rank.map((id) => unordered.find((s) => s.id === id)!);
   // 0.12.0: one hidden-set (not a visible-set computed once at mount): unknown ids kept, late sections visible,
   // a new storageKey read again. Not used while the host controls `visible` or `hidden`.
   const own = useRecordRailHidden(visible || hiddenProp || !storageKey ? undefined : storageName(storageKey),
@@ -703,9 +860,11 @@ export function RecordRail({ sections, visible, onVisibleChange, defaultVisible,
     onVisibleChange?.(next);
   };
   return (
-    <aside data-record-rail="" className={className} aria-label={ariaLabel}>
+    <RecordRailLookContext.Provider value={look}>
+    <aside data-record-rail="" data-rail-look={look === "crm" ? undefined : look} className={className} aria-label={ariaLabel}>
       {customize && toggleable.length > 0 && (
-        <RecordRailCustomize options={toggleable.map((s) => ({ id: s.id, label: s.label }))} visible={shown} onToggle={toggle} labels={customizeLabels} icon={customizeIcon} />
+        <RecordRailCustomize options={toggleable.map((s) => ({ id: s.id, label: s.label }))} visible={shown} onToggle={toggle} labels={customizeLabels} icon={customizeIcon}
+          onReorder={reorder} className={look === "sayr" ? "mb-0" : undefined} />
       )}
       {before}
       {sections.filter((s) => s.pinned).map((s) => <React.Fragment key={s.id}>{s.render()}</React.Fragment>)}
@@ -713,6 +872,7 @@ export function RecordRail({ sections, visible, onVisibleChange, defaultVisible,
       {footer}
       {after}
     </aside>
+    </RecordRailLookContext.Provider>
   );
 }
 
@@ -730,7 +890,7 @@ export interface RecordSectionsOptions {
   replace?: Readonly<Record<string, RecordRailSectionDef | ((base: RecordRailSectionDef) => RecordRailSectionDef)>>;
   /** The app's own sections: after the provider's (or at `after: <id>`), hidden and shown like the others. An id of a
    *  provider's section replaces it in its place. */
-  extra?: ReadonlyArray<RecordRailSectionDef & { after?: string }>;
+  extra?: ReadonlyArray<RecordRailSectionDef & { after?: string | readonly string[] }>;
 }
 
 /** 0.12.0 (Frappe-free): apply `RecordSectionsOptions` to a provider's sections. Pinned sections stay first. */
@@ -748,7 +908,10 @@ export function composeRecordSections(base: readonly RecordRailSectionDef[], opt
   const placed = new Map<string, number>(); // sections already put after an anchor: the next goes after them (given order)
   for (const e of extra) {
     if (base.some((s) => s.id === e.id)) continue;
-    const { after, ...own } = e;
+    const { after: afters, ...own } = e;
+    // 0.12.0-record.5: `after` may list anchors — the first one present is used (e.g. after Playbook, else after SLA …)
+    const anchors = afters == null ? [] : typeof afters === "string" ? [afters] : afters;
+    const after = anchors.find((a) => list.some((s) => s.id === a));
     const at = after ? list.findIndex((s) => s.id === after) : -1;
     if (at >= 0) {
       const n = placed.get(after!) ?? 0;

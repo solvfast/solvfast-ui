@@ -233,7 +233,8 @@ export type { LifecycleStep } from "./record";
 // Lifecycle — the shared record lifecycle rail + diagram look (CRM, Tickets). docs/components/record.md §9
 export { RecordHeaderCard, RecordHeaderIcon, FieldPreview, previewKind } from "./record";
 // RecordPage — the CRM record page layout and header quick actions (0.8.0-dev.2). docs/components/record.md §11
-export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs } from "./record";
+export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs, recordRailCustomizeOptions } from "./record";
+export type { RecordPageRail } from "./record";
 export type { RecordPageProps, RecordPageSurface, RecordQuickActionProps, RecordQuickActionMenuProps, RecordQuickActionMenuItem, RecordTab, RecordTabsProps } from "./record";
 // The record page's edit session and About cards (0.8.0-dev.2). docs/components/record.md §11
 export { RecordEditSession, RecordEditableCard, RecordNotSavedPill, RecordSaveButton, useRecordEditSession, RecordInfoTile, RecordInfoRow, RecordScoreRing, RecordFieldList, RecordInsightCard, RecordClosedNotice, RecordInteractions, RecordField, RecordFieldGrid, RecordSectionCard } from "./record";
@@ -280,6 +281,9 @@ export type { RichTextEditorHandle } from "./primitives/rich-text-editor";
 export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailCustomizeList, RecordRailCustomizeDialog, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./record";
 // 0.12.0: the rail's hidden-set (kept unknown ids, late sections visible) and the section composition of record pages
 export { useRecordRailHidden, recordRailStorageName, composeRecordSections } from "./record";
+// 0.12.0-record.5: the rail's order (Customize sections reorder) and its one customization controller
+export { useRecordRailOrder, useRecordRailPreferences, applyRecordRailOrder, recordRailOrderStorageName, moveRecordRailId } from "./record";
+export type { RecordRailOrderState, RecordRailPreferences, RecordRailLook } from "./record";
 export type { RecordRailHiddenState, RecordSectionsOptions } from "./record";
 export type {
   RecordRailProps, RecordRailSectionDef, RecordRailCardProps, RecordRailDragHandle, RecordRailSectionProps, RecordRailSectionSpec, RecordRailSectionLabels, RecordRailSectionIcons, RecordRailRowProps, RecordRailCustomizeProps, RecordRailCustomizeDialogProps, RecordRailCustomizeOption, RecordRailFooterProps, RecordRailFooterLine, RecordRailAssignmentProps, RecordRailLinkedRecordProps, RecordRailTasksProps, RecordRailTask, RecordRailArticlesProps, RecordRailArticle, RecordRailArticleReaderProps,

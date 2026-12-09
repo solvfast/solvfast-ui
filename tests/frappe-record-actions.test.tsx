@@ -431,6 +431,7 @@ describe("FrappeEmailComposer on the SIMULATED backend", () => {
     expect((screen.getByLabelText("Subject") as HTMLInputElement).value).toBe("Deal: D-1");
     expect(screen.getByText("client@x.org")).toBeTruthy(); // To from doc.email_id (form.js:1291)
     fireEvent.click(screen.getByLabelText("quote.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false)); // record.5: the rights are read first (fail closed)
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(onSent).toHaveBeenCalled());
     const [call] = calls(t, "frappe.core.doctype.communication.email.make");
@@ -459,7 +460,8 @@ describe("FrappeEmailComposer on the SIMULATED backend", () => {
     expect(screen.getByRole("note").textContent).toBe("You are not allowed to send emails related to this document");
     expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(true);
     cleanup();
-    mount(t, <FrappeEmailComposer doc={stored(t, "Deal", "D-1")!} open onOpenChange={() => {}} templates={[]} docinfo={{ attachments: [] } as never} />);
+    // record.5: omitted rights are now derived (fail closed) — "the client allows it" is said explicitly
+    mount(t, <FrappeEmailComposer doc={stored(t, "Deal", "D-1")!} open onOpenChange={() => {}} canEmail templates={[]} docinfo={{ attachments: [] } as never} />);
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/No permission for Deal/)).toBeTruthy(); // frappe.has_permission(Deal, email) via the engine
     expect(t.store.docs.get("Communication")?.size ?? 0).toBe(0);
@@ -468,6 +470,7 @@ describe("FrappeEmailComposer on the SIMULATED backend", () => {
     const t = site({ user: "sara@x.org", roles: ["System Manager"] });
     mount(t, <FrappeEmailComposer doc={stored(t, "Deal", "D-1")!} open onOpenChange={() => {}} templates={[]} />);
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false)); // record.5: the rights are read first (fail closed)
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(calls(t, "frappe.desk.form.load.get_docinfo").length).toBeGreaterThanOrEqual(2));
   });

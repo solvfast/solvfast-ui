@@ -192,7 +192,7 @@ describe("FrappeWorkflowActions rail: who · when per entered state (was the rem
 describe("FrappeTimeline", () => {
   it("renders from docinfo, comment rights from props, adds a comment and re-reads docinfo", async () => {
     const c = stub();
-    mount(<FrappeTimeline doc={doc} user="me@x" canDeleteComment />);
+    mount(<FrappeTimeline doc={doc} user="me@x" canComment canDeleteComment />); // record.5: omitted → derived, fail closed
     await screen.findByText("hi");
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "new one" } });

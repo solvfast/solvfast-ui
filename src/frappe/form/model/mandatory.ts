@@ -14,6 +14,7 @@
  * save.js:281-283) — including one outside the interpreter's subset (D-23: reported, never guessed).
  * Server mirror: static `reqd` only (MandatoryError); `mandatory_depends_on` is never enforced by the server.
  */
+import { commaAnd as commaAndOnce } from "../../record/timeline";
 import type { FrappeDoc, FrappeDocField, MetaBundle } from "../../contract";
 import { evaluateDepends, isEmptyValue, isTruthy, type DependsValue, type EvaluatorOptions, type FieldOverrides } from "./depends";
 import { NO_VALUE_TYPES, TABLE_TYPES } from "./fieldtypes";
@@ -69,9 +70,8 @@ export function isRequiredNow(df: FrappeDocField, doc: FrappeDoc, parent: Frappe
 }
 const isRequired = (df: FrappeDocField, doc: FrappeDoc, parent: FrappeDoc, opts: MandatoryOptions) => isRequiredNow(df, doc, parent, opts);
 
-/** `frappe.utils.comma_and`: "a", "a and b", "a, b and c". */
-export const commaAnd = (items: string[], and = "and") =>
-  items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} ${and} ${items[items.length - 1]}`;
+/** `frappe.utils.comma_and`: "a", "a and b", "a, b and c". 0.12.0-record.5 (dedup #45): the timeline's one implementation. */
+export const commaAnd = (items: string[], and = "and") => commaAndOnce(items, and);
 
 /** Collapse sorted row numbers into "1-3, 5" style ranges. */
 export function rowRanges(rows: number[]): string[] {

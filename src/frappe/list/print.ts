@@ -19,7 +19,8 @@
  */
 import * as React from "react";
 import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
-import type { Check } from "../contract";
+import type { Check, DocTypeMeta, FrappeDoc } from "../contract";
+import { printAllowedForStatus } from "../record/formMenu";
 
 export const PRINT_METHODS = {
   pdf: "frappe.utils.print_format.download_multi_pdf",
@@ -72,7 +73,10 @@ export function checkPrintable(keys: string[], rows: Array<{ name?: unknown; doc
   const docstatus = (k: string) => { const d = byName.get(k)?.docstatus; return d === undefined || d === null ? undefined : Number(d); };
   const valid = keys.filter((k) => {
     const d = docstatus(k);
-    return !o.isSubmittable || d === 1 || (on(s.allow_print_for_cancelled) && d === 2) || (on(s.allow_print_for_draft) && d === 0) || admin;
+    // 0.12.0-record.5 (dedup #12): the ONE draft / cancelled rule (the form's printAllowedForStatus, with Desk's bulk
+    // Administrator bypass); a row whose docstatus is not known fails it, as in Desk
+    if (!o.isSubmittable || admin) return true;
+    return d !== undefined && printAllowedForStatus({ is_submittable: 1 } as DocTypeMeta, { docstatus: d } as FrappeDoc, s, { administrator: admin });
   });
   if (valid.length < keys.length) return { ok: false, reason: "draft_or_cancelled" };
   if (!valid.length) return { ok: false, reason: "none" };

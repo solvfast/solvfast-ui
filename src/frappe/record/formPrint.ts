@@ -34,6 +34,19 @@ export function printPreviewArgs(doc: FrappeDoc, c: FormPrintChoice, settings: R
   };
 }
 
+/** 0.12.0-record.5: the same request for a STORED document by name (`doc` = the DocType, `name`): the server loads it —
+ *  what a list's print dialog previews (no document in hand). */
+export function printPreviewArgsByName(doctype: string, name: string, c: FormPrintChoice, settings: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    doc: doctype,
+    name,
+    print_format: c.format,
+    no_letterhead: c.letterhead === NO_LETTERHEAD ? 1 : 0,
+    letterhead: c.letterhead,
+    settings: JSON.stringify(settings),
+  };
+}
+
 function query(doctype: string, name: string, c: FormPrintChoice, extra: Record<string, string> = {}): string {
   const p = new URLSearchParams({
     doctype, name, ...extra, format: c.format, no_letterhead: c.letterhead === NO_LETTERHEAD ? "1" : "0", letterhead: c.letterhead, settings: "{}",

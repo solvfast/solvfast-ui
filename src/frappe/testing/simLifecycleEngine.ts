@@ -25,7 +25,19 @@ import {
 export type SimSayrPhase = "open" | "on_hold" | "closed";
 
 export interface SimSayrState { key: string; en: string; ar?: string | null; phase: SimSayrPhase; color?: string | null }
-export interface SimSayrTransition { key: string; from: string; to: string; en: string; ar?: string | null }
+export interface SimSayrTransition {
+  key: string; from: string; to: string; en: string; ar?: string | null;
+  /** 0.12.0-record.5: the move asks first (`requires_confirmation`; a string / `{ en, ar }`: the question). */
+  confirm?: boolean | string | { en?: string; ar?: string };
+  /** 0.12.0-record.5: fields that must be set before the move (listed as `required_fields` while empty; the move is
+   *  refused (417) while one is empty). A string is the fieldname (its label: the name humanised). */
+  requiredFields?: (string | { field: string; label?: string })[];
+  /** 0.12.0-record.5: the move's condition on the record: not met → left out of `record_page` (as Sayr), or listed as
+   *  `blocked` with `listBlocked`; `execute_transition` refuses it (417). */
+  condition?: (doc: FrappeDoc) => boolean;
+  /** The condition's text (`condition`, shown as the reason a blocked action is disabled). */
+  conditionText?: string;
+}
 export interface SimSayrPlaybook { title: string; steps: (string | { title: string; instruction?: string })[] }
 
 export interface SimSayrLifecycle {
@@ -74,6 +86,9 @@ export interface SimSayrConfig {
   canTick?: boolean;
   /** The assignment card's note (record_page `assignment.todo_description`). */
   assignmentNote?: string | null;
+  /** 0.12.0-record.5: list a transition whose condition is not met as `blocked` (Sayr's `available_actions`) instead of
+   *  leaving it out (Sayr's `record_page`). */
+  listBlocked?: boolean;
 }
 
 const refuse = (message: string) => toFrappeError(403, { exc_type: "PermissionError", _server_messages: JSON.stringify([JSON.stringify({ message, indicator: "red", title: "Not Permitted" })]) });
@@ -96,6 +111,13 @@ export function computeSlaClock(doc: FrappeDoc, now: Date, sla: SimSayrSla, phas
   };
   const status = phase === "closed" ? "Fulfilled" : phase === "on_hold" ? "Paused" : "Running";
   return { status, first_response: target(sla.targets.first_response), resolution: target(sla.targets.resolution) };
+}
+
+const humanise = (f: string) => f.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const emptyValue = (v: unknown) => v == null || v === "" || (Array.isArray(v) && !v.length);
+function missingFields(t: SimSayrTransition, doc: FrappeDoc) {
+  return (t.requiredFields ?? []).map((f) => (typeof f === "string" ? { field: f, label: humanise(f) } : { field: f.field, label: f.label ?? humanise(f.field) }))
+    .filter((f) => emptyValue(doc[f.field]));
 }
 
 /** The SIMULATED Sayr methods for `createFixtureTransport(backend, { handlers })` (see the module comment). */
@@ -153,7 +175,12 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
           status_label_en: state.en, status_label_ar: state.ar ?? null,
           playbook: lc.playbooks?.[cur] ? `PB-${cur}` : null,
           states: lc.states.map((s) => ({ state_key: s.key, name_en: s.en, name_ar: s.ar ?? null, phase: s.phase, color: s.color ?? null, is_current: s.key === cur })),
-          actions: (mayWrite(ctx, a.doctype, doc) ? allowed(lc, cur) : []).map((t) => ({ transition_key: t.key, action_en: t.en, action_ar: t.ar ?? null, to_state: t.to, to_phase: lc.states.find((s) => s.key === t.to)?.phase ?? null })),
+          actions: (mayWrite(ctx, a.doctype, doc) ? allowed(lc, cur) : []).filter((t) => config.listBlocked || !t.condition || t.condition(doc)).map((t) => ({
+            transition_key: t.key, action_en: t.en, action_ar: t.ar ?? null, to_state: t.to, to_phase: lc.states.find((s) => s.key === t.to)?.phase ?? null,
+            ...(t.condition ? { has_condition: true, condition: t.conditionText ?? null, blocked: !t.condition(doc) } : {}),
+            ...(t.confirm ? { requires_confirmation: true, confirmation_en: typeof t.confirm === "string" ? t.confirm : typeof t.confirm === "object" ? t.confirm.en ?? null : null, confirmation_ar: typeof t.confirm === "object" ? t.confirm.ar ?? null : null } : {}),
+            ...(t.requiredFields?.length ? { required_fields: missingFields(t, doc) } : {}),
+          })),
           initial_state: graph(lc).initial_state, transitions: graph(lc).transitions,
         } : null,
         sla: sla ? {
@@ -179,6 +206,10 @@ export function sayrHandlers(config: SimSayrConfig): Record<string, FixtureHandl
       const t = lc.transitions.find((x) => x.key === a.transition_key && x.from === cur);
       if (!t) throw invalid("This action is not available from the current status.");
       if (!allowed(lc, cur).some((x) => x.key === t.key)) throw refuse("You are not permitted to perform this action.");
+      // 0.12.0-record.5: the contract's server side — a condition not met, a required field empty: refused, nothing moves
+      if (t.condition && !t.condition(doc)) throw invalid(`The record does not meet the condition of "${t.en}"${t.conditionText ? `: ${t.conditionText}` : ""}.`);
+      const missing = missingFields(t, doc);
+      if (missing.length) throw invalid(`${missing.map((f) => f.label).join(", ")} must be set first.`);
       const field = lc.stateField ?? "workflow_state";
       const prev = doc[field];
       const next = lc.states.find((s) => s.key === t.to)!;

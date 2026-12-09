@@ -411,15 +411,15 @@ describe("FRP.perm — fail closed (allowed / known denied / unknown)", () => {
 
   it("FRP.perm.3 unknown (no roles in the session, a new record): no Save at all, the read-only notice", async () => {
     // A saved record always carries server-evaluated docinfo.permissions (the client normalises it), so "unknown"
-    // is reachable on a new record whose rights come from the session roles alone.
+    // is reachable on a new record whose rights come from the session roles alone. 0.12.0-record.5: a NEW record under
+    // unknown rights fails closed in the DS — no blank read-only form, the page's own notice instead (desktop and phone).
     await mount({ name: undefined }, { unknown: true });
-    await waitFor(() => expect(document.querySelector("[data-permissions='unknown']")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-record-create-blocked='unknown']")).toBeTruthy());
     expect(buttons("Save")).toHaveLength(0);
     cleanup();
-    // on a phone the notice is in the page (the frame's toolbar row has no room for it)
     width = 390;
     await mount({ name: undefined }, { unknown: true });
-    const note = await waitFor(() => { const el = document.querySelector("[data-permissions='unknown']") as HTMLElement; expect(el).toBeTruthy(); return el; });
+    const note = await waitFor(() => { const el = document.querySelector("[data-record-create-blocked='unknown']") as HTMLElement; expect(el).toBeTruthy(); return el; });
     expect(note.textContent).toBeTruthy();
     expect(buttons("Save")).toHaveLength(0);
   });
@@ -448,17 +448,18 @@ describe("FRP.comment — D9: the History tab's comment box follows the rights (
   const box = () => document.querySelector("[data-page-tab-panel] [data-sf-comment-box]") as HTMLElement | null;
 
   it("FRP.comment.history historyProps reach the History timeline (showFilters: the activity filters)", async () => {
+    // 0.12.0-record.5 (7.2): History shows the All / Comments / Changes filter by default (the CRM's History);
+    // historyProps still reach the timeline — `showFilters: false` takes it away
     await mount();
     await ready();
     await openHistory();
-    await new Promise((r) => setTimeout(r, 50));
-    const none = document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length;
+    await waitFor(() => expect(document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length).toBeGreaterThan(0));
     cleanup();
-    await mount({ historyProps: { showFilters: true } });
+    await mount({ historyProps: { showFilters: false } });
     await ready();
     await openHistory();
-    await waitFor(() => expect(document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length).toBeGreaterThan(0));
-    expect(none).toBe(0);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelectorAll("[data-page-tab-panel] [role='group'] button[aria-pressed]").length).toBe(0);
   });
 
   it("FRP.comment.1 allowed (read known): the box is enabled, no reason", async () => {
@@ -848,11 +849,15 @@ describe("FRP.r4 — 0.12.0-record.4: toolbar lifecycle Actions, unknown roles, 
     await waitFor(() => expect(within(toolbar()).getByRole("button", { name: "Amend" })).toBeTruthy());
   });
 
-  it("FRP.r4.7 the Activity tab: the conversation with the rights-gated comment box", async () => {
+  it("FRP.r4.7 the Activity tab: the record's communications; the rights-gated comment box is History's (record.5, 7.2)", async () => {
     mount({}, {});
     await ready();
     fireEvent.mouseDown(document.querySelector("[data-page-tab='activity']") as HTMLElement);
-    await waitFor(() => expect(document.querySelector("[data-record-activity] [data-sf-comment-box]")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-record-activity]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(document.querySelector("[data-record-activity] [data-sf-comment-box]")).toBeNull();
+    fireEvent.mouseDown(document.querySelector("[data-page-tab='history']") as HTMLElement);
+    await waitFor(() => expect(document.querySelector("[data-record-history] [data-sf-comment-box]")).toBeTruthy());
   });
 
   const seedComments = (raw: ReturnType<typeof createFixtureTransport>) => {

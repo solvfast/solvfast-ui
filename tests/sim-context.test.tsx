@@ -140,6 +140,7 @@ describe("FV.O8 a sent e-mail shows in the timeline (SIMULATED)", () => {
     );
     await waitFor(() => expect(t.store.calls.some((c) => c.method === "frappe.desk.form.load.get_docinfo")).toBe(true));
     expect(screen.queryByText(/Shipped today/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false)); // record.5: the rights are read first (fail closed)
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(onSent).toHaveBeenCalled());
     expect(await screen.findByText(/Shipped today/)).toBeTruthy();
