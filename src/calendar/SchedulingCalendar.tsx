@@ -17,6 +17,7 @@ import {
   DAY_MINUTES, durationMinutes, layoutDay, minutesOfDay, moveSlot, resizeSlot, shiftSlot, slotFromDrag, slotOnDay, visibleDays,
   type PlacedEvent, type ScheduleEvent, type ScheduleGuest, type ScheduleSlot, type ScheduleView,
 } from "./schedulingModel";
+import { intlLocale } from "../lib/intlLocale";
 
 export interface SchedulingCalendarLabels {
   today: string; previous: string; next: string; day: string; week: string; month: string; view: string;
@@ -97,7 +98,7 @@ export function SchedulingCalendar({
     grid: t("schedGrid"), ...labels,
   };
   const isAr = language === "ar";
-  const locale = isAr ? "ar-u-nu-latn" : "en-GB";
+  const locale = intlLocale(language, { numerals: "latn", english: "en-GB" });
   const ids = React.useId();
 
   const [view, setView] = useControllable<ScheduleView>(viewProp, defaultView, onViewChange);

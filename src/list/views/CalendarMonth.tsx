@@ -14,6 +14,7 @@ import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useIsPhone } from "../../theme/breakpoints";
 import { addMonths, eventsOn, monthGrid, monthStart, parseDay, ymd, type CalendarEvent } from "./calendarModel";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface CalendarMonthProps {
   /** Any day of the month to show ("YYYY-MM-DD"). */
@@ -37,7 +38,7 @@ export interface CalendarMonthProps {
 
 export function CalendarMonth({ month, onMonthChange, events, onEventClick, weekStartsOn = 1, maxPerDay = 3, today: todayProp, loading, error, onRetry, toolbarLeading, className }: CalendarMonthProps) {
   const { t, language, direction } = useLocale();
-  const locale = language === "ar" ? "ar-EG" : "en-GB";
+  const locale = intlLocale(language, { english: "en-GB" });
   const today = todayProp ?? ymd(new Date());
   const current = monthStart(month);
   const { weeks } = React.useMemo(() => monthGrid(current, weekStartsOn), [current, weekStartsOn]);

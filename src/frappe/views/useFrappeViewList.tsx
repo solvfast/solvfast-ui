@@ -31,6 +31,7 @@ import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
 import { frappeKeys, type RealtimePort } from "../contract";
 import { useListRealtime } from "../list/realtime";
 import { coloursFor, SelectCell, semanticPill, type SelectColoursOption } from "../list/cells";
+import { intlLocale } from "../../lib/intlLocale";
 
 type Row = Record<string, unknown>;
 
@@ -210,7 +211,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
       mode: "server" as const,
       rows,
       total: wantCount ? count.data?.count ?? rows.length : rows.length,
-      totalLabel: capped ? `${(count.data!.count - 1).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}+` : undefined,
+      totalLabel: capped ? `${(count.data!.count - 1).toLocaleString(intlLocale(language))}+` : undefined,
       hasMore: capped,
       columns,
       filterFields: meta?.filterFields ?? [],

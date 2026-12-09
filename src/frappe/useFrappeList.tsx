@@ -39,6 +39,7 @@ import { DefaultCell } from "../list/parts/ListTable";
 import { Badge } from "../primitives/badge";
 import { useFrappeTranslate } from "./services/useTranslate";
 import { metaCacheKey, readMetaCache, writeMetaCache } from "./list/metaCache";
+import { intlLocale } from "../lib/intlLocale";
 
 /**
  * Desk's width-based column limit (`list_view.js:433-444`: 4 at ≤ 1366 px, 10 at ≥ 1920 px, else 6), following the
@@ -581,7 +582,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   // the header and footer show a placeholder, and a count that fails leaves the rows on screen without a total.
   const err = m.error ?? list.error;
   const counting = !countOff && !count.error && (count.isPending || count.isPlaceholderData);
-  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const countNumber = (n: number) => n.toLocaleString(intlLocale(language));
   const countText = count.data?.capped ? `${countNumber(count.data.count - 1)}+` : countNumber(count.data?.count ?? rows.length);
   // A list still loading after a few seconds asks again for what it is waiting on (a request may have gone unanswered);
   // a little later it offers Reload, which drops the list's requests and remounts it — what a page refresh would do.

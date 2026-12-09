@@ -14,6 +14,7 @@ import { Card } from "../../primitives/card";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { isActionAllowed } from "../../lib/actions";
+import { intlLocale } from "../../lib/intlLocale";
 
 export function ListPagination({ total, totalLabel, onTotalClick, page, hasPrev, hasNext, onPage, pageSize, pageSizes, onPageSize }: {
   total: number; totalLabel?: string; onTotalClick?: () => void; page: number; hasPrev: boolean; hasNext: boolean; onPage: (p: number) => void;
@@ -32,7 +33,7 @@ export function ListPagination({ total, totalLabel, onTotalClick, page, hasPrev,
         <button key={n} type="button" aria-pressed={n === pageSize} onClick={() => n !== pageSize && onPageSize(n)} dir="ltr"
           className={cn("rounded px-2 py-0.5 text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             n === pageSize ? "bg-accent font-medium text-foreground" : "hover:text-foreground")}>
-          {n.toLocaleString(language === "ar" ? "ar-EG" : "en-US")}
+          {n.toLocaleString(intlLocale(language))}
         </button>
       ))}
     </div>

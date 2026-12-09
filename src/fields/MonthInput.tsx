@@ -10,6 +10,7 @@ import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover";
 import { FIELD_INVALID } from "./FieldShell";
+import { intlLocale } from "../lib/intlLocale";
 
 export interface MonthInputProps {
   /** "YYYY-MM" or empty. */
@@ -38,7 +39,7 @@ export function parseMonthValue(v?: string | null): { y: number; m: number } | n
 }
 export const toMonthValue = (y: number, m: number) => `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}`;
 const key = (y: number, m: number) => y * 12 + (m - 1);
-const loc = (language: "en" | "ar") => (language === "ar" ? "ar-EG" : "en-US");
+const loc = (language: "en" | "ar") => intlLocale(language);
 /** "March 2026" / "مارس ٢٠٢٦". */
 export function formatMonthValue(v: string | null | undefined, language: "en" | "ar" = "en"): string {
   const p = parseMonthValue(v);

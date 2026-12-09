@@ -42,6 +42,7 @@ import type { FrappeFilter } from "../query";
 import { useFrappeViewSelection } from "./useFrappeViewSelection";
 import { updateCachedRows, useFrappeViewList } from "./useFrappeViewList";
 import { columnTotals, deskCanWrite, INLINE_EDIT_TYPES, isCellEditable, isNonStdField, NUMERIC_TYPES, rowFromSavedDoc, type ReportEditMode } from "./report";
+import { intlLocale } from "../../lib/intlLocale";
 
 type Row = Record<string, unknown>;
 
@@ -215,7 +216,7 @@ function Inner({ doctype, client, baseFilters, pageSize, groupByFields, inlineEd
   const visible = v.state?.visible ?? [];
   const numeric = visible.map((k) => columns.find((c) => c.key === k)).filter((c): c is ColumnDef<Row> => !!c && NUMERIC_TYPES.has(c.fieldtype ?? ""));
   const sums = columnTotals(v.rows, numeric.map((c) => c.key));
-  const fmt = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 2 });
+  const fmt = (n: number) => n.toLocaleString(intlLocale(language), { maximumFractionDigits: 2 });
 
   return (
     <div className="space-y-2">
