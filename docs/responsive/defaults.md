@@ -24,4 +24,6 @@ finger (phones, most tablets), whatever the width.
 | Popover, DropdownMenu, Select | 8 px from the screen edge (`collisionPadding`), never wider than the screen | `collisionPadding` prop |
 | `ChartContainer` | Shrinks with its card (`min-w-0`) | — |
 | `AppShell` `<main>` | No longer clips sideways overflow (a too-wide page shows, instead of being cut) | — |
+| `AppShell` page padding (0.12.0-record.5) | Off by default: each page pads itself (RecordPage: 12 px phone / 24 px from 768 px). With `pagePadding` the shell is the one owner: every page (list, loading / error / 403 / empty state) gets `--sf-page-px` / `--sf-page-py`, and a RecordPage inside drops its own | `pagePadding` |
+| Tab bars (TabsList, RecordTabs) (0.12.0-record.5) | The desktop glass at every size; on a coarse pointer the bar is the 44 px touch row; record tabs scroll inside the bar below 1024 px, never truncated | — |
 | `MobileNav` | Labels 11 px (were 10 px) | — |

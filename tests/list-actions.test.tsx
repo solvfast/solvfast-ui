@@ -284,7 +284,9 @@ describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () =
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkAssignmentRule") }));
     await waitFor(() => expect(seen).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(en("listBulkQueued")));
-  });
+  // record.5: no timer is involved — the ~2 s alone are the 20-row list re-rendering on each checkbox click and the
+  // refresh after the first run; under the full suite's CPU load that crossed vitest's 5 s default. Same assertions.
+  }, 20000);
 
   it("Add Tags: Tag suggestions from search_link, a new tag is accepted (the server creates it, tag.py:92-93), Add is disabled until a tag is chosen", async () => {
     const seen: Record<string, unknown>[] = [];

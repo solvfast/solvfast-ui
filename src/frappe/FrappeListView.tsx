@@ -13,6 +13,7 @@ import { FrappeProvider } from "./FrappeProvider";
 import { useFrappeClient } from "./FrappeProvider";
 import { useLocale } from "../theme/ThemeProvider";
 import { usePermissions } from "./hooks/usePermissions";
+import { FrappeListNotPermitted, isSelectOnly } from "./list/notPermitted";
 import { invalidateFrappeList, useFrappeList, type FrappeListOptions } from "./useFrappeList";
 import { sortOptionsFromMeta } from "./meta";
 import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
@@ -42,7 +43,7 @@ import { FrappeQuickEntry } from "./form/FrappeQuickEntry";
 import { newDoc, type DefaultsContext } from "./form/model/defaults";
 import { quickEntryFields } from "./form/model/quickEntry";
 import { resolveMenuTarget, type MenuTarget } from "./record/formMenu";
-import { applyLikeToDoc } from "./record/like";
+import { applyLikeToDoc, likedByOf, nextLikedBy, toggleLikeArgs, TOGGLE_LIKE_METHOD } from "./record/like";
 
 type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange" | "loading" | "error" | "onRetry" | "onLoadMore"
   | "totalLabel" | "hasMore" | "onTotalClick" | "searchHint" | "selectionScope" | "filterFields" | "groupByOptions" | "searchFields" | "pageSize" | "fiscalYears" | "loadFiscalYears" | "like" | "activity" | "totalPending";
@@ -253,14 +254,13 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       likedByTitle: (row) => likedBy(row).map((u) => f.userName(u)).join(", ") || undefined,
       onToggle: async (row, next) => {
         const name = String((row as { name?: unknown }).name ?? "");
-        await c.call("frappe.desk.like.toggle_like", { doctype, name, add: next ? "Yes" : "No" });
+        await c.call(TOGGLE_LIKE_METHOD, toggleLikeArgs(doctype, name, next));
         // Desk updates the heart in place (ui/like.js:31-50), no reload: rewrite the cached rows of this DocType's lists
         queryClient.setQueriesData<InfiniteData<{ rows: T[] }>>({ queryKey: ["sf-frappe", "list", doctype] }, (data) => data && {
           ...data,
           pages: data.pages.map((p) => ({ ...p, rows: p.rows.map((r) => {
             if (String((r as { name?: unknown }).name) !== name) return r;
-            const users = likedBy(r).filter((u) => u !== likeUser);
-            return { ...r, _liked_by: JSON.stringify(next ? [...users, likeUser] : users) };
+            return { ...r, _liked_by: JSON.stringify(nextLikedBy(likedBy(r), likeUser, next)) };
           }) })),
         });
         // rc.3: and the cached document, so a record page open on it (FrappeSidebarLikes) shows the same like — no reload
@@ -517,6 +517,8 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
           : !server.user ? undefined : createFrappeSavedFilters(c, { user: server.user, meta: () => metaRef.current, global: server.global, doctype, legacyLocal: server.legacyLocal, canDeleteGlobal: () => sysManagerRef.current }),
     };
   }, [rest.storage, server?.user, server?.userSettings, typeof server?.savedFilters === "object" ? server.savedFilters.fallback ?? "object" : server?.savedFilters, server?.global, server?.legacyLocal, !!server, f.ready, c, doctype, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  // record.5: known rights with select but not read — Frappe would answer names only; show Desk's "Not permitted" instead
+  if (isSelectOnly(perms)) return <FrappeListNotPermitted doctypeLabel={doctypeLabel} toolbar={rest.toolbarLeading} />;
   return (
     <>
     <ListView<T>
@@ -610,10 +612,5 @@ function frappeCellText<T>(row: Record<string, unknown>, col: ColumnDef<T>, lang
   return listCellText(v, col, language, [yes, no]);
 }
 
-/** `_liked_by` is a JSON list of user ids (desk/like.py); anything else counts as nobody. */
-function likedBy(row: unknown): string[] {
-  const v = (row as { _liked_by?: unknown })?._liked_by;
-  if (Array.isArray(v)) return v.map(String);
-  if (typeof v !== "string" || !v) return [];
-  try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : []; } catch { return []; }
-}
+/** `_liked_by` is a JSON list of user ids (desk/like.py); anything else counts as nobody. record.5 dedup: like.ts. */
+const likedBy = (row: unknown): string[] => likedByOf(row as object | null | undefined);

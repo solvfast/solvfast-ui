@@ -25,7 +25,7 @@ import { frappeKeys, type DocInfo, type DocPerm, type DocTypeMeta, type FrappeDo
 import { useDocAction, usePermissions, useSaveDoc } from "../../src/frappe/hooks";
 import { FrappeForm } from "../../src/frappe/form/FrappeForm";
 import { buildDocPermissions, canExport, canImport, fieldDisplayStatus, permissionsKnown, readableFields, rolePermissions } from "../../src/frappe/services/permissions";
-import { bulkDelete, bulkMenu, bulkSubmitCancelOrUpdate } from "../../src/frappe/list/bulk";
+import { bulkDelete, bulkMenu, bulkSubmitCancelOrUpdate, listActionsMenu } from "../../src/frappe/list/bulk";
 
 // ---- fixtures ---------------------------------------------------------------------------------------------------------
 
@@ -111,11 +111,27 @@ describe("SIMULATED permission matrix: six DocPerm scenarios × rolePermissions 
       const menu = bulkMenu({ permissions: result.current.levels[0], isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
       expect(menu.includes("delete")).toBe(s.expect.delete);
       expect(menu.includes("edit")).toBe(s.expect.write);
-      // 0.11.0 final acceptance: the assignment / tag group needs write (the server's assign_to.add asks only read, assign_to.py:67-68)
-      expect(menu.includes("assign")).toBe(s.expect.write);
+      // record.5: Assign To / Clear Assignment follow the record.3 rule — READ (Frappe 15.110 list_view.js:2095-2101 pushes
+      // them for every user; assign_to.py:67-68 `add` → `check_permission()` = read). Apply Assignment Rule / Add Tags stay
+      // on WRITE (bulk.ts:63-66). Before record.3 this line expected `write` (the 0.11.0 final-acceptance gate).
+      expect(menu.includes("assign")).toBe(s.expect.read);
+      const all = listActionsMenu({ permissions: result.current.levels[0], isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
+      expect(all.includes("clear_assignment")).toBe(s.expect.read);
+      expect(all.includes("assignment_rule")).toBe(s.expect.write);
+      expect(all.includes("add_tags")).toBe(s.expect.write);
       expect(menu).not.toContain("submit"); expect(menu).not.toContain("cancel"); // not submittable
     });
   }
+
+  it("record.5: the assignment group needs READ — a select-only role (no read) gets no Assign To / Clear Assignment; write-only actions stay on write", () => {
+    const selectOnly = listActionsMenu({ permissions: { select: true }, isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
+    expect(selectOnly).not.toContain("assign"); expect(selectOnly).not.toContain("clear_assignment");
+    const reader = listActionsMenu({ permissions: { read: true }, isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
+    expect(reader).toEqual(["assign", "clear_assignment"]);
+    const editor = listActionsMenu({ permissions: { read: true, write: true }, isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true });
+    expect(editor).toEqual(["edit", "assign", "clear_assignment", "assignment_rule", "add_tags"]);
+    expect(listActionsMenu({ permissions: undefined, isSubmittable: false, hasWorkflow: false, allowEdit: false, hasEditableFields: true })).toEqual([]);
+  });
 
   it("rights are not interchangeable: Write ⇏ Delete, Create ⇏ Import, Export ⇏ Import, Import ⇏ Export", () => {
     const editor = columnsFor(["Editor"], meta(1)); expect(editor.write).toBe(true); expect(editor.delete).toBe(false);

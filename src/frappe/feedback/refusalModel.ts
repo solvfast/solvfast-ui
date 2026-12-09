@@ -10,10 +10,19 @@ import { createDoctypeNameSwap, translateDoctypeNames } from "./doctypeNames";
 
 const squash = (x: string) => x.replace(/\s+/g, " ").trim();
 
+/**
+ * 0.12.0-record.5 (dedup): THE rule for what an error says — the server's visible messages, else (or on a 403, whose
+ * `_error_message` reads better than the generic server messages, as Desk's 403 handler does) the error's own message.
+ * `each` maps a server message, `own` the error's message. Was written twice (describeError, refusalTextsOf).
+ */
+export function errorBodiesOf(error: FrappeError, each: (s: string) => string = (s) => s, own: (s: string) => string = (s) => s): string[] {
+  const shown = visibleMessages(error.messages ?? []).map((m) => each(m.message)).filter(Boolean);
+  return error.status === 403 || !shown.length ? [own(error.message ?? "")] : shown;
+}
+
 /** The plain sentences a person reads for this error (HTML stripped, whitespace squashed) — Studio's `refusalTexts`. */
 export function refusalTextsOf(error: FrappeError): string[] {
-  const shown = visibleMessages(error.messages ?? []).map((m) => squash(htmlToText(m.message))).filter(Boolean);
-  return error.status === 403 || !shown.length ? [squash(error.message ?? "")] : shown;
+  return errorBodiesOf(error, (m) => squash(htmlToText(m)), squash);
 }
 
 /**

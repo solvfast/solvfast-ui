@@ -130,5 +130,8 @@ export function withSubmitRules(base: FixtureTransport): FixtureTransport {
   t.files = base.files;
   t.permissions = base.permissions;
   t.capabilities = base.capabilities;
+  // record.5: the simulated site's realtime socket and printed files travel with the wrapper
+  t.realtime = base.realtime;
+  t.fileAt = base.fileAt;
   return t;
 }

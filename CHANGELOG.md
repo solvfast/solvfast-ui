@@ -4,6 +4,50 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0-record.5
+
+### Visual (styles, shell)
+
+- **Tab bars keep the desktop glass on tablet and phone.** Root cause: `sf-mobile.css` §4 (record.3) replaced every
+  TabsList's glass on a coarse pointer with a painted muted bar (no backdrop blur, no bevel, no lift shadow, square), and
+  §12 (record.4) put a solid card pill under the active phone tab and an edge-fade mask over the whole bar (fading the
+  glass's own ends, bevel and shadow). Now one appearance at every size — the canonical TabsList glass (tint, blur,
+  bevel, lift, round ends; active tab = primary text, no fill), light / dark, LTR / RTL; responsive rules change only
+  size, spacing and scrolling. On a coarse pointer the glass bar is the 44 px touch row (36 px triggers + a square hit
+  area over the bar's padding); a fine pointer keeps 36 px. Desktop computed styles unchanged. The phone edge fade is
+  gone (the cut-off next tab shows there is more). Record tabs no longer truncate on tablets (< 1024 px: the scroller
+  rule; the compact type stays phone-only).
+- **AppShell title for a page outside the menu (§7.7).** Root cause: the title was the deepest *visible* menu match and a
+  home / base item (`/`, `/crm`) matches every path under it, so a page the user's menu does not list (a billing user on
+  /requests) was titled "Home" (the first item), else the brand. Now a mere "under the base" match does not count, and
+  the new additive `routes?: NavItem[]` (the app's other known pages, drawn nowhere) names such a page; hidden /
+  unpermitted routes still name nothing. Menu pages, records under a list, PageHeader / crumb / `title` unchanged.
+- **Page padding: one owner (§7.6).** Gutter tokens `--sf-page-px` / `--sf-page-py` (12 px on phones, 24 px from 768 px,
+  the RecordPage frame's values) and AppShell `pagePadding` (additive, default `false`): the shell pads every page once —
+  a list, or a loading / error / 403 / empty state rendered as the page — and a RecordPage inside drops its own. Without
+  it nothing changes (each page pads itself). The Permissions app demo uses it.
+- Tests: Chromium computed-style / geometry tests over the real components and the package CSS as a consumer builds it
+  (`tests/helpers/browser-css.ts`; skipped without the pinned Chromium): `visual-r5-tabs`, `visual-r5-page-padding`,
+  `visual-r5-record4-guards` (record.4 light-mode shadows and breadcrumbs kept); `shell-title-r5` (jsdom).
+
+### List stream
+- **Bulk PDF works on the simulator (§7.4).** The problem was in the simulator, not in `FrappePrintDialog`. `download_multi_pdf` (sync) and `download_multi_pdf_async` (background) now answer with a real, spec-valid PDF built in JS. Each printable document gets one page with a "SIMULATED" banner, the format, letterhead and page size, and the printable field labels. Document values are not reproduced (same rule as the simulated preview), and documents the server would refuse are still left out. The sync call returns `<DocType>.pdf`. The background call records a private File, then publishes `task_complete:<task_id>` with `{ file_url }` (`File.unique_url`, or an object URL in a browser) through the new `transport.realtime`. To wire it, pass `FrappeProvider realtime={transport.realtime}` and `createFrappeClient({ transport, files: transport.files })`. `transport.fileAt(url)` returns the stored file.
+- **Status Links are drawn as coloured pills (§7.5).** These Link fields get the same semantic pill as Select fields: a Link named `status` or `priority`, a Link to a DocType whose name ends in "Status", or a field the app mapped. The colour comes from the stored value (DocType State, else guess_colour). The label is the backend's (the linked record's title when titles are shown). Other Links (Customer, User, …) are never coloured. `selectColours` also accepts a map `{ fieldname: { value: colour } }`; `true` and `false` behave as before. The rule is one function, `semanticPill`, used by the list, report and kanban views.
+- **Select-only users see "Not permitted".** When rights are known and the user can select but not read (Frappe returns only record names), `FrappeListView` and `FrappeViews` show Desk's "Not permitted to view {doctype}" EmptyState in English and Arabic. Unknown rights behave as before.
+- Internal deduplication, no behaviour change: the letterhead loader is now a single `useLetterheads` hook in `print.ts`, used by FrappePrintDialog; list rows' Like goes through the `like.ts` helpers. `withSubmitRules` and `withSimulatedSidebar` now pass `realtime` and `fileAt` through.
+- Tests: bulk Submit / Cancel execution in the list (drafts, cancel, mixed selection, if_owner refusal, non-submittable DocType, unknown rights). The permissions-matrix now follows the record.3 rule that assignment needs read (Frappe `list_view.js:2095-2101`, `assign_to.py:67-68`).
+
+### Deduplication (dedup stream; inventory `docs/record5/dedup-inventory.tsv`, ledger `docs/record5/ledger-dedup.tsv`)
+- One rule for where a navigation group goes (`shell/nav.ts` `navItemHref`): Sidebar and MobileNav. Fix: on a phone a group whose only link is on a grandchild now navigates (it did nothing).
+- One hex colour parser (`lib/color.ts`) for the brand tokens and the workspace background. Fix: `hexToHsl("#fff")` reads white (3-digit colours were misread).
+- One "server messages, else the error's own text" rule in frappe/feedback (`describeError`, refusal texts) and one Error→text helper (`record/format` `errorText`); the message dots use the status-dot tone classes.
+- `htmlToText` (/frappe, ServerHtml) decodes an entity once: `&amp;lt;` reads `&lt;` (it read `<`).
+- One "is the user typing" check (`lib/typingTarget.ts`) for the global-search shortcut; it now also skips nodes inside a rich-text editor.
+- ThemeProvider's "auto" theme uses the shared media-query store (one `matchMedia` listener per query) instead of its own listener.
+- **Value change (own commit, can be dropped):** one rounding, Frappe's `_round` (`lib/rounding.ts`), behind both `roundNumber` exports. With the default legacy method above precision 0 an exact half now rounds up as on the server (2.345 → 2.35); `NumberInput` stored 2.34 while the read view showed 2.35.
+- Simulator: without Global Search Settings, `global_search.search` groups in the app's declared DocType order again (record.3's built-in ToDo meta came first; P36B.search.10/.11). `tests/import-ui` waits for the realtime unsubscribe (passive-effect cleanup) instead of reading it in the same tick.
+- No export, prop, import path or CSS class removed.
+
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)

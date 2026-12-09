@@ -601,3 +601,7 @@
   [data-sf-app-shell] { --sf-app-bottom: calc(var(--sf-m-bottom-nav-h, 4rem) + env(safe-area-inset-bottom, 0px)); }
 }
 .sf-app:has([data-record-page][data-record-back], [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }
+.sf-theme { --sf-page-px: 0.75rem; --sf-page-py: 0.75rem; }
+@media (min-width: 768px) { .sf-theme { --sf-page-px: 1.5rem; --sf-page-py: 1.5rem; } }
+:where(.sf-theme) [data-sf-page-padding] { padding: var(--sf-page-py) var(--sf-page-px); }
+:where(.sf-theme) [data-sf-page-padding] [data-record-page] { padding: 0; }

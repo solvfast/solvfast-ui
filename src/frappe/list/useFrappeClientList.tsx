@@ -15,6 +15,7 @@ import { useFrappeMeta } from "../useFrappeList";
 import { datetimeEpoch } from "../services/format";
 import type { FrappeBulkOptions } from "./FrappeBulkActions";
 import { RowActivity } from "./cells";
+import { likedByOf, toggleLikeArgs, TOGGLE_LIKE_METHOD } from "../record/like";
 import { commentCount, reportviewGet } from "./reportview";
 import { useFrappeSelectionActions } from "./useFrappeSelectionActions";
 
@@ -38,7 +39,8 @@ export interface FrappeClientList<T> {
   dialogs: React.ReactNode;
 }
 
-const likedBy = (v: unknown): string[] => { try { const l = JSON.parse(String(v || "[]")) as unknown; return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
+// record.5 dedup: the one `_liked_by` parser (like.ts likedByOf; an array value now counts too)
+const likedBy = (v: unknown): string[] => likedByOf({ _liked_by: v });
 
 export function useFrappeClientList<T>(o: FrappeClientListInput<T>): FrappeClientList<T> {
   const fallback = useFrappeClient();
@@ -78,7 +80,7 @@ export function useFrappeClientList<T>(o: FrappeClientListInput<T>): FrappeClien
     isLiked: (row) => likedBy(byName?.get(nameOf(row))?._liked_by).includes(user),
     likedByTitle: (row) => likedBy(byName?.get(nameOf(row))?._liked_by).join(", ") || undefined,
     onToggle: async (row, next) => {
-      await client.call("frappe.desk.like.toggle_like", { doctype: o.doctype, name: nameOf(row), add: next ? "Yes" : "No" });
+      await client.call(TOGGLE_LIKE_METHOD, toggleLikeArgs(o.doctype, nameOf(row), next));
       await refetch();
     },
   } : undefined), [user, byName, nameOf, client, o.doctype, refetch]);
