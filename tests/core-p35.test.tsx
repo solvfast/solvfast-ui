@@ -2,6 +2,7 @@
  * P35 "core" workstream — generic capabilities the CRM audit (docs/audit/p35/D-crm.md §3c) found missing.
  * Test names carry the gap id (CORE.G<n>; CORE.P34 = the AssigneeGroup role line lost in P34, D-crm row A18).
  */
+import { resolveAddress } from "../showcase/src/App";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -403,9 +404,11 @@ describe("CORE showcase pages (smoke)", () => {
   it("CORE.showcase the P35 core pages render in English and Arabic without errors", async () => {
     const pages = await import("../showcase/src/pages/p35-core");
     const routes = await import("../showcase/src/routes");
-    for (const id of ["core-fields", "file-dropzone", "combobox-p35", "empty-trend", "record-p35", "record-extras", "editor-stepper-p35"]) {
+    for (const id of ["core-fields", "file-dropzone", "combobox-p35", "empty-trend", "record-p35", "editor-stepper-p35"]) {
       expect(routes.PAGES.some((p) => p.id === id)).toBe(true);
     }
+    // record.5: Like & assign dialog is a part of Assignment, likes & comments (#frappe-assign), its address kept
+    expect(resolveAddress("record-extras")).toEqual(["frappe-assign", "record-extras"]);
     // PAGES follows the navigation order (rebuilt from GROUPS)
     expect(routes.PAGES.map((p) => p.id)).toEqual(routes.GROUPS.flatMap((g) => g.pages.map((p) => p.id)));
     const err = vi.spyOn(console, "error");

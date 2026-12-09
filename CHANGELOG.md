@@ -51,6 +51,34 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - Simulator: without Global Search Settings, `global_search.search` groups in the app's declared DocType order again (record.3's built-in ToDo meta came first; P36B.search.10/.11). `tests/import-ui` waits for the realtime unsubscribe (passive-effect cleanup) instead of reading it in the same tick.
 - No export, prop, import path or CSS class removed.
 
+### Showcase (stream "showcase")
+- One entry per experience: the Record Page (`#ref-record`) is the only record-page demonstration — a configuration switcher of the
+  same experience on the public APIs (RecordPage / FrappeRecordPage / SayrRecordPage + `@solvfast/ui/frappe/testing`): Binding,
+  the 8 profiles, Rights known / unknown / **denied** (a real 403 from the simulator), **Lifecycle on / off**, SLA clock and
+  **Playbook** availability, **submittable vs not**, Desktop / Tablet / Phone, ar / en, light / dark. The configuration is one
+  stored object (`sfui-showcase-record-config`), so deep links and the Tablet / Phone frames open the same one. A panel says which
+  component to use and which capabilities are available (and why not) for the configuration.
+- Merged into it: the Sayr record page (`#ref-sayr`), the Sayr new record (`#ref-sayr-create`) and the generic parts page
+  (`#record-page-crm`, whose quick-action menus, info tiles, interactions, articles and plain surface are now in the Generic
+  binding). The Sayr SLA / playbook pieces are `#sayr-parts`; the hand-composed record parts `#record-parts`.
+- List View and Form View: their former link-only scenario pages (12) are "Scenarios on other data" inside `#ref-list` /
+  `#ref-form` (one mounted at a time, under the old id). The Core ListView (3 entries) and the assignment docs (3 entries) are one
+  entry each. The link-only groups Advanced · List View / Form View / Record Page are gone; the Frappe field types are listed.
+- Every 11ae735 address keeps working: `showcase/src/doc/compat.json` (old address → page, anchor, preset), used by App.tsx, the
+  viewport switcher, `e2e/deeplinks.mjs` (new `redirect` kind and a TSV coverage mode) and the tests. Map: `docs/record5/showcase-map.tsv`.
+- Overview: "Which component for which experience". Permissions Playground: the Sayr part no longer adds its own padding around
+  SayrRecordPage (which pads itself).
+- A scenario or merged part keeps its old `<id>-content` root, and the chosen scenario is kept per tab (sessionStorage). The
+  unrouted page modules (RefSayrPage, RefSayrCreatePage, RecordPageDemoPage) are deleted. The coverage map still links merged
+  addresses. `e2e/showcase-smoke.mjs`, `responsive-matrix.mjs`, `final-perm-responsive.mjs`, `responsive-audit.mjs` and
+  `record-foundation-shots.mjs` are re-pointed at the canonical pages.
+- Dedup inventory (showcase groups): the generic LifecycleRail / LifecycleActions / ActionBar demo moved from the Frappe
+  Workflow page to `#record-p35`; Share, likes & comments (`#p36b-social`) is a part of `#frappe-form-sidebar` (one sidebar
+  entry; the old address opens the part); the saved-document-by-scenario form moved from the Frappe forms scenario to
+  `#frappe-permissions` (`#frappe-permissions-form`); the responsive list's Back is the DS `BackButton`. Kept, with reasons in
+  the ledger: the two forced-save helpers (different layers), the radiogroup switchers (the DS ToggleGroup has no radiogroup /
+  select-on-arrow) and the per-page demo scaffolding.
+
 ## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
 
 ### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)

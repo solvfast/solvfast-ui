@@ -480,7 +480,8 @@ describe("P36b social — Showcase", () => {
     expect(await screen.findByRole("button", { name: "Share this document" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Like" })).toBeTruthy();
     expect(await screen.findByRole("textbox", { name: "Comment" })).toBeTruthy();
-    const { PAGES } = await import("../showcase/src/routes");
-    expect(PAGES.some((p) => p.id === "p36b-social")).toBe(true);
+    // record.5: one sidebar entry — #p36b-social is a part of #frappe-form-sidebar (doc/compat.json)
+    const { resolveAddress } = await import("../showcase/src/App");
+    expect(resolveAddress("p36b-social")).toEqual(["frappe-form-sidebar", "p36b-social"]);
   });
 });

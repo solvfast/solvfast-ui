@@ -25,10 +25,10 @@ import { l, useTr, type L } from "../../i18n";
 import { Readout } from "../frappe/shared";
 import { AddressBar, Covers, RefProvider, RequestLog, SimulatedBackend, createMemoryNavigation, useLog } from "./shared";
 import {
-  AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, siteForDataState, useCanonicalProfile, type DataState,
+  AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, Scenarios, siteForDataState, useCanonicalProfile, type DataState,
 } from "../../demos/canonical";
 import { ADVANCED } from "./list/advanced";
-import { PAGES } from "../../routes";
+import { LIST_SCENARIOS } from "./scenarios";
 import { ListTogglesPanel, VIEWS_OF, listCode, useToggles } from "./list/toggles";
 import { LIST_PRESENT } from "./list/present";
 
@@ -118,7 +118,7 @@ export function RefListPage() {
     [profile, state, state === "error" ? errorStatus : 0], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const nav = React.useMemo(() => createMemoryNavigation(), [site]); // eslint-disable-line react-hooks/exhaustive-deps
-  const respPage = PAGES.find((pg) => pg.id.startsWith("responsive-list"));
+  const respPage = LIST_SCENARIOS.find((sc) => sc.id === "responsive-list");
   const [open, setOpen] = React.useState<string | null>(null);
   const { log, push } = useLog();
   const extra = { developerMode: p.developerMode, canSeeTraceback: tracebackRoleCheck() };
@@ -238,7 +238,9 @@ export function RefListPage() {
           <CodeBlock label={l("useFrappeList: a custom screen over a DocType", "useFrappeList: شاشة مخصّصة فوق نوع مستند")} code={HOOK} />
         </div>
       </Section>
-      <AdvancedExamples id="ref-list-advanced" items={ADVANCED} />
+      <Scenarios host="ref-list" items={LIST_SCENARIOS} />
+      <AdvancedExamples id="ref-list-advanced" items={ADVANCED} title={l("Related components", "مكوّنات ذات صلة")}
+        description={l("Building blocks and other components a list screen uses, each documented on its own.", "لبنات ومكوّنات أخرى تستخدمها شاشة القائمة، لكلٍّ توثيقه.")} />
     </div>
   );
 }

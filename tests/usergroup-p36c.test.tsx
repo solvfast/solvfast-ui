@@ -5,6 +5,7 @@
  * src/frappe/testing/handlers/sidebar.ts). Request shapes are asserted on `store.calls`; permission decisions are the
  * simulator's approximation — SIMULATED, never a real site.
  */
+import { resolveAddress } from "../showcase/src/App";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as React from "react";
 import { act, cleanup, configure as configureTL, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -298,7 +299,9 @@ describe("P36C.usergroup — helpers and simulator", () => {
   }, 20000);
 
   it("P36C.usergroup.14 the showcase page is registered and renders the SIMULATED Assign To User Group demo", async () => {
-    expect(PAGES.some((p) => p.id === "frappe-assign-user-group")).toBe(true);
+    // record.5: a part of Assignment, likes & comments (#frappe-assign), its address kept
+    expect(PAGES.some((p) => p.id === "frappe-assign")).toBe(true);
+    expect(resolveAddress("frappe-assign-user-group")).toEqual(["frappe-assign", "frappe-assign-user-group"]);
     render(<ThemeProvider defaultLanguage="en" storageKeys={null}><UserGroupAssignPage /></ThemeProvider>);
     expect((await screen.findAllByText(/SIMULATED/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Assign To User Group in Add to ToDo")).toBeTruthy();

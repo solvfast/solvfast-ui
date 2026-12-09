@@ -27,7 +27,8 @@ import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Readout } from "../frappe/shared";
 import { Covers, RefProvider, RequestLog, SimulatedBackend, simRights, useLog } from "./shared";
-import { AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, useCanonicalProfile, type DataState } from "../../demos/canonical";
+import { AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, Scenarios, useCanonicalProfile, type DataState } from "../../demos/canonical";
+import { FORM_SCENARIOS } from "./scenarios";
 import { createFormSite, FORM_PRESENT, RECORDS, simulateOtherUserSave, type RecordKey } from "./form/site";
 import { COMPLETE, GENERIC_FORM_CODE, IMPORT_LINE, LOCAL_CODE, MINIMAL, PROVIDER, VIEW_CODE, configCode, type FormConfig } from "./form/recipe";
 import { FORM_ADVANCED } from "./form/advanced";
@@ -273,7 +274,9 @@ export function RefFormPage() {
           "استخدم FrappeForm لكل مستند فرابيه؛ و FrappeFormView فقط إذا كانت البيانات لديك؛ و FrappeField مع FrappeLocalForm لحقول مفردة؛ والنموذج العام للنماذج غير فرابيه؛ و SayrRecordPage أو FrappeForm مع aside لصفحة سجل."))}</p>
       </Section>
 
-      <AdvancedExamples id="ref-form-advanced" items={FORM_ADVANCED} />
+      <Scenarios host="ref-form" items={FORM_SCENARIOS} />
+      <AdvancedExamples id="ref-form-advanced" items={FORM_ADVANCED} title={l("Related components", "مكوّنات ذات صلة")}
+        description={l("Field controls, pickers and specialised screens a form uses, each documented on its own.", "عناصر الحقول والمنتقيات والشاشات المتخصّصة، لكلٍّ توثيقه.")} />
     </div>
   );
 }

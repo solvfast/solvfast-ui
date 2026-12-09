@@ -3,7 +3,7 @@
  * (e2e/responsive-matrix.mjs) and for review at 360–430 px. Open the page at a phone width (or the browser's device mode):
  * every component switches at 768 px (lib/breakpoints.ts), exactly where Tailwind's `md:` does.
  * Sections: headers (Back · title · primary · ⋯), overlays (bottom sheets, full screen, opt-out, pickers, menus, selects),
- * dashboard (stat cards + charts). The record page and child tables are the existing #record-page-crm / #frappe-forms
+ * dashboard (stat cards + charts). The record page and child tables are the existing #ref-record / #ref-form
  * demos — their components carry the phone layout themselves. No backend.
  */
 import * as React from "react";

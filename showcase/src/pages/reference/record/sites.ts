@@ -67,14 +67,22 @@ export interface FrappeSiteInput {
   workflowState?: WorkflowStateKey;
   /** The rights are not known (no roles in the session, no docinfo.permissions): see `withUnknownRights`. */
   unknownRights?: boolean;
+  /** record.5: the session is `DENIED_USER` (no role on the DocType) — the simulated server refuses the read (403). */
+  denied?: boolean;
+  /** record.5: false serves Service Request with `is_submittable: 0` (no Submit / Cancel / Amend, no docstatus). */
+  submittable?: boolean;
 }
 
+/** record.5: "Rights: Denied" — a real user of the simulated site with no role that has a DocPerm on the DocType, so the
+ *  server answers 403 to its reads (Frappe's PermissionError), not a page-made error. */
+export const DENIED_USER = { user: "rana@example.com", fullName: "Rana Q", roles: ["Website Visitor"], clientRoles: "known" as const };
+
 /** The Frappe variant's reference site: the profile's session and DocPerms, the data state's transport, the workflow. */
-export function frappeRecordSite({ profile, state, errorKind = 500, workflow = false, record = "SR-0001", workflowState, unknownRights = false }: FrappeSiteInput): RefSite {
+export function frappeRecordSite({ profile, state, errorKind = 500, workflow = false, record = "SR-0001", workflowState, unknownRights = false, denied = false, submittable = true }: FrappeSiteInput): RefSite {
   const p = PROFILES[profile];
   const o = dataStateOptions(state, { scope: "doc", errorStatus: errorKind });
   const site = createReferenceSite({
-    permissions: p.permissions, srMeta: PLAYGROUND_SR, extraUsers: PLAYGROUND_USERS, workflow, workflowInfo: PLAYGROUND_WORKFLOW,
+    permissions: denied ? DENIED_USER : p.permissions, srMeta: submittable ? PLAYGROUND_SR : { ...PLAYGROUND_SR, is_submittable: 0 }, extraUsers: PLAYGROUND_USERS, workflow, workflowInfo: PLAYGROUND_WORKFLOW,
     ...o, handlers: { ...o.handlers },
   });
   if (state === "empty") emptyRecordActivity(site.transport.store, SR, record);
@@ -173,14 +181,16 @@ export interface SayrSiteInput {
   sla: SlaScenario;
   lifecycle: SayrStateKey;
   unknownRights?: boolean;
+  /** record.5: the session is `DENIED_USER` (no role on Repair Ticket) — the simulated server refuses the read (403). */
+  denied?: boolean;
 }
 
 /** The Sayr variant's site: the FAKE Sayr engine with the profile's session, DocPerms, can_act and can_tick (as the
  *  Permissions Playground's Sayr part), RT-0001 in the chosen lifecycle state, the chosen SLA clock, and the data state. */
-export function sayrRecordSite({ profile, state, errorKind = 500, sla, lifecycle, unknownRights = false }: SayrSiteInput): SayrSite {
+export function sayrRecordSite({ profile, state, errorKind = 500, sla, lifecycle, unknownRights = false, denied = false }: SayrSiteInput): SayrSite {
   const p = PROFILES[profile];
   // unknown rights: the engine reports no action and no tickable step, and the server no rights (withUnknownRights)
-  const site = createSayrSite({ sla, permissions: p.permissions, perms: PLAYGROUND_PERMS, canAct: unknownRights ? false : p.sayr.canAct, canTick: unknownRights ? false : p.sayr.canTick, extraUsers: PLAYGROUND_USERS });
+  const site = createSayrSite({ sla, permissions: denied ? DENIED_USER : p.permissions, perms: PLAYGROUND_PERMS, canAct: unknownRights ? false : p.sayr.canAct, canTick: unknownRights ? false : p.sayr.canTick, extraUsers: PLAYGROUND_USERS });
   const doc = site.transport.store.docs.get(REPAIR)?.get("RT-0001");
   if (doc) doc.workflow_state = lifecycle;
   withTypeTabs(site.transport.store);
@@ -206,14 +216,15 @@ const DRAFT_ONLY = new Set(["Submit", "اعتماد", "Delete", "حذف", "Renam
  *  - Sayr variant: the lifecycle action the fake engine lists for the profile in the default status (In Progress:
  *    Resolve for can_act, Ask the customer for "limited", none for no transitions); nothing in other statuses.
  */
-export function presentFor(variant: RecordVariant | "desk", profile: ProfileId, o: { record: FrappeRecordName | FrappeRecordChoice; workflow: boolean; lifecycle: SayrStateKey; unknownRights?: boolean }): string[] {
+export function presentFor(variant: RecordVariant | "desk", profile: ProfileId, o: { record: FrappeRecordName | FrappeRecordChoice; workflow: boolean; lifecycle: SayrStateKey; unknownRights?: boolean; denied?: boolean; submittable?: boolean }): string[] {
   const p = PROFILES[profile];
-  if (o.unknownRights) return [];
+  if (o.unknownRights || o.denied) return [];
   if (variant === "generic") return []; // the generic binding's names: GenericRecordDemo `genericPresent` (needs the stage)
   if (variant === "sayr") {
     if (o.lifecycle !== "In Progress") return [];
     return p.sayr.canAct === true ? ["Resolve", "حل"] : p.sayr.canAct === "limited" ? ["Ask the customer", "سؤال العميل"] : [];
   }
   const draft = (o.record === "SR-0001" || o.record === "new") && !o.workflow;
-  return p.present.filter((n) => !NOT_ON_A_RECORD.has(n) && (draft || !DRAFT_ONLY.has(n)));
+  const submitNames = new Set(["Submit", "اعتماد", "Cancel", "إلغاء", "Amend", "تعديل"]);
+  return p.present.filter((n) => !NOT_ON_A_RECORD.has(n) && (draft || !DRAFT_ONLY.has(n)) && (o.submittable !== false || !submitNames.has(n)));
 }

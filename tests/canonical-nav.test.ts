@@ -9,7 +9,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GROUPS, PAGES } from "../showcase/src/routes";
 import { ANCHOR_MAP, PAGE_ALIASES } from "../showcase/src/doc/anchor-map";
-import { aliasOf } from "../showcase/src/App";
+import { aliasOf, resolveAddress } from "../showcase/src/App";
+import { COMPAT } from "../showcase/src/doc/compat";
 import { ADVANCED as LIST_ADVANCED } from "../showcase/src/pages/reference/list/advanced";
 import { FORM_ADVANCED } from "../showcase/src/pages/reference/form/advanced";
 import { ADVANCED as RECORD_ADVANCED } from "../showcase/src/pages/reference/record/recipe";
@@ -33,15 +34,21 @@ const ids = PAGES.map((p) => p.id);
 const groupOf = (id: string) => PAGES.find((p) => p.id === id)?.group;
 
 describe("NAV.routes canonical navigation", () => {
-  it("NAV.routes.1 every 28c240c page id still opens (a route, or the dental alias), every id is unique, and only `dashboard` is new", () => {
+  it("NAV.routes.1 every 28c240c page id still opens (a route, or a redirect to a live page), every id is unique; only consolidated pages are new (record.5)", () => {
     expect(BASELINE_IDS).toHaveLength(105);
-    // the dental-patient example was removed on the owner's request (2026-12-05); its address opens the Record Page
-    for (const id of BASELINE_IDS) if (id === "record-page-dental") expect(aliasOf(id)).toBe("ref-record"); else expect(ids, id).toContain(id);
+    for (const id of BASELINE_IDS) {
+      if (ids.includes(id)) continue;
+      // record.5: a merged page opens its page now (doc/compat.json), or the dental alias the Record Page
+      const to = resolveAddress(id);
+      expect(to, `${id} opens a live page`).not.toBeNull();
+      expect(ids, id).toContain(to![0]);
+    }
     expect(new Set(ids).size).toBe(ids.length);
-    // new pages: the dashboard (canonical consolidation) and the Desk-style form (0.12.0 P2, moved out of the Record Page)
-    expect(ids.filter((id) => !BASELINE_IDS.includes(id))).toEqual(["dashboard", "desk-form"]);
-    // a group id never equals a page id (final-badge-wrap.mjs would drop the page)
+    // new pages: the dashboard, the Desk-style form (0.12.0 P2), and record.5's component docs split out of merged pages
+    expect(ids.filter((id) => !BASELINE_IDS.includes(id))).toEqual(["dashboard", "record-parts", "sayr-parts", "desk-form"]);
     for (const g of GROUPS) expect(ids, g.id).not.toContain(g.id);
+    // a removed page id is never also a route (one address, one place)
+    for (const old of Object.keys(COMPAT)) expect(ids, old).not.toContain(old);
   });
 
   it("NAV.routes.2 \"Build an Application\" is the first group, with exactly the six recommended pages in order", () => {
@@ -52,22 +59,19 @@ describe("NAV.routes canonical navigation", () => {
     ]);
   });
 
-  it("NAV.routes.3 the secondary groups: getting started, guides, the Component Library, the Advanced groups and the field types", () => {
-    expect(GROUPS.map((g) => g.id)).toEqual(["build", "foundations", "guides", "components", "data", "overlays", "navigation", "patterns", "desk", "adv-list", "frappe", "frappe-field-types", "adv-record", "responsive"]);
+  it("NAV.routes.3 the secondary groups: getting started, guides, the Component Library, the field types and the platform (record.5)", () => {
+    expect(GROUPS.map((g) => g.id)).toEqual(["build", "foundations", "guides", "components", "data", "overlays", "navigation", "patterns", "desk", "frappe-field-types", "responsive"]);
     expect(groupOf("overview")?.id).toBe("foundations");
     expect(groupOf("theming")?.id).toBe("foundations");
-    for (const id of ["ref-permissions", "ref-global", "ref-coverage", "ref-sayr-create", "ref-optional-fields", "ref-sayr"]) expect(groupOf(id)?.id, id).toBe("guides");
-    for (const id of ["list-features", "frappe-list"]) expect(groupOf(id)?.id, id).toBe("adv-list");
-    // part-level pages back in the Component Library (2026-12-05)
-    for (const id of ["list-view", "list-states", "filters", "export-import"]) expect(groupOf(id)?.id, id).toBe("data");
-    for (const id of ["frappe-assign", "type-config"]) expect(groupOf(id)?.id, id).toBe("patterns");
-    for (const id of ["responsive-headers", "responsive-overlays", "responsive-list", "release-010", "p36b-search", "frappe-gallery", "frappe-rtl", "frappe-themes"]) expect(groupOf(id)?.id, id).toBe("responsive");
+    for (const id of ["ref-permissions", "frappe-permissions", "ref-global", "ref-coverage", "ref-optional-fields"]) expect(groupOf(id)?.id, id).toBe("guides");
+    for (const id of ["list-view", "filters", "export-import"]) expect(groupOf(id)?.id, id).toBe("data");
+    for (const id of ["frappe-assign", "type-config", "record-parts", "sayr-parts", "frappe-workflow", "record-p35"]) expect(groupOf(id)?.id, id).toBe("patterns");
+    for (const id of ["responsive-headers", "responsive-overlays", "release-010", "p36b-search", "frappe-gallery", "frappe-rtl", "frappe-themes"]) expect(groupOf(id)?.id, id).toBe("responsive");
     expect(GROUPS.find((g) => g.id === "frappe-field-types")!.pages.map((p) => p.id)).toEqual(["fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout"]);
     for (const g of GROUPS.filter((x) => ["components", "data", "overlays", "navigation", "patterns", "desk"].includes(x.id))) expect(g.section?.en, g.id).toBe("Component Library");
-    // 0.12.0 (P2): the Desk-style form is a specialised Component Library group, not a competing record page
     expect(GROUPS.find((g) => g.id === "desk")!.title.en).toBe("Desk-style form (specialised)");
-    expect(GROUPS.find((g) => g.id === "desk")!.pages.map((p) => p.id)).toEqual(["desk-form", "frappe-form-sidebar"]);
-    for (const g of GROUPS.filter((x) => x.id.startsWith("adv-") || ["frappe", "frappe-field-types", "responsive"].includes(x.id))) expect(g.section?.en, g.id).toBe("Advanced");
+    expect(GROUPS.find((g) => g.id === "desk")!.pages.map((p) => p.id)).toEqual(["desk-form", "frappe-form-sidebar", "frappe-record-actions", "frappe-record"]);
+    for (const g of GROUPS.filter((x) => ["frappe-field-types", "responsive"].includes(x.id))) expect(g.section?.en, g.id).toBe("Advanced");
     expect(PAGES.map((p) => p.id)).toEqual(GROUPS.flatMap((g) => g.pages.map((p) => p.id)));
   });
 
@@ -78,7 +82,7 @@ describe("NAV.routes canonical navigation", () => {
   it("NAV.routes.5 the e2e text parsers of routes.ts (copied verbatim) see the runtime pages and groups", () => {
     // e2e/showcase-smoke.mjs
     const smoke = [...ROUTES.matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
-    const responsiveFiles = fs.readdirSync(path.resolve(__dirname, "../showcase/src/pages")).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id): id is string => !!id && id !== "responsive-layout" && !smoke.includes(id));
+    const responsiveFiles = fs.readdirSync(path.resolve(__dirname, "../showcase/src/pages")).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id): id is string => !!id && id !== "responsive-layout" && id !== "responsive-list" && !smoke.includes(id));
     expect([...smoke, ...responsiveFiles].sort()).toEqual([...ids].sort());
     // e2e/responsive-matrix.mjs
     const matrix: string[] = [];
@@ -111,7 +115,7 @@ describe("NAV.routes canonical navigation", () => {
       expect(aliasOf(alias)).toBe(page);
       expect(ids).toContain(page);
     }
-    for (const id of BASELINE_IDS) expect(aliasOf(id)).toBe(id === "record-page-dental" ? "ref-record" : id);
+    for (const id of BASELINE_IDS.filter((x) => ids.includes(x))) expect(aliasOf(id)).toBe(id);
     expect(aliasOf("vp390-ref-list")).toBe("viewport/ref-list?w=390");
     expect(aliasOf("ref-feedback-toast")).toBe("ref-feedback-toast");
   });
@@ -129,15 +133,15 @@ describe("NAV.routes canonical navigation", () => {
     }
   });
 
-  it("NAV.routes.8 link-only pages: the alternate List / Form / Record pages are out of the sidebar, each opens from a canonical page", () => {
-    const linkOnly = PAGES.filter((p) => p.navHidden || p.group.navHidden).map((p) => p.id);
-    expect(GROUPS.filter((g) => g.navHidden).map((g) => g.id)).toEqual(["adv-list", "frappe", "frappe-field-types", "adv-record"]);
-    expect(PAGES.filter((p) => p.navHidden).map((p) => p.id)).toEqual(["responsive-list"]);
-    const linked = new Set([...LIST_ADVANCED, ...FORM_ADVANCED, ...RECORD_ADVANCED].map((a) => a.id));
-    for (const id of linkOnly) expect(linked.has(id), `${id} is linked from a canonical page`).toBe(true);
-    // the visible sidebar keeps one List, one Form and one Record page (Build an Application), plus the Component Library parts
+  it("NAV.routes.8 record.5: no link-only page is left — one entry per experience; one List, one Form, one Record page in the sidebar", () => {
+    expect(GROUPS.filter((g) => g.navHidden).map((g) => g.id)).toEqual([]);
+    expect(PAGES.filter((p) => p.navHidden).map((p) => p.id)).toEqual([]);
     const visible = GROUPS.filter((g) => !g.navHidden).flatMap((g) => g.pages.filter((p) => !p.navHidden).map((p) => p.id));
-    for (const id of ["ref-list", "ref-form", "ref-record", "list-view", "filters", "type-config"]) expect(visible, id).toContain(id);
-    for (const id of linkOnly) expect(visible, id).not.toContain(id);
+    expect(visible).toEqual(ids);
+    for (const id of ["ref-list", "ref-form", "ref-record", "list-view", "filters", "type-config", "desk-form"]) expect(visible, id).toContain(id);
+    // no second page of the record or list experience under another name
+    for (const id of ["ref-sayr", "ref-sayr-create", "record-page-crm", "frappe-list-view", "frappe-list", "p35-list", "responsive-list"]) expect(visible, id).not.toContain(id);
+    // the advanced links of the canonical pages all open something
+    for (const a of [...LIST_ADVANCED, ...FORM_ADVANCED, ...RECORD_ADVANCED]) expect(resolveAddress(a.id), a.id).not.toBeNull();
   });
 });

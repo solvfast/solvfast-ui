@@ -10,6 +10,7 @@ import {
 } from "@ui";
 import { Example, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
+import { GenericLifecycleSection } from "./lifecycle-generic";
 
 const Out = ({ children }: { children: React.ReactNode }) => (
   <p className="mt-3 font-mono text-xs text-muted-foreground" dir="ltr">{children}</p>
@@ -203,6 +204,7 @@ export function RecordP35Page() {
       <Section title={l("LifecycleRail: where the record is and what can happen next", "LifecycleRail: أين السجل وما الذي يمكن أن يحدث تالياً")} description={l("The shared CRM / Tickets lifecycle card. Past states (success), the current state (primary, tinted row), then one way forward as a dashed row, several in a box (back-moves tagged), or End of lifecycle. The consumer walks its lifecycle graph and passes the view model; View full lifecycle opens LifecycleDiagramDialog.", "بطاقة دورة الحياة المشتركة في CRM والتذاكر. الحالات السابقة (نجاح)، والحالة الحالية (أساسي، صف مظلّل)، ثم طريق واحد للأمام كصف متقطّع، أو عدة طرق في صندوق (مع وسم الرجوع)، أو نهاية دورة الحياة. يمرّ المستهلك على مخطط دورة الحياة ويمرّر نموذج العرض؛ «عرض دورة الحياة كاملة» يفتح LifecycleDiagramDialog.")}>
         <LifecycleRailDemo />
       </Section>
+      <GenericLifecycleSection />
       <Section title={l("Timeline: icons, tone and onItemSelect (G13)", "Timeline: الأيقونات واللون و onItemSelect (G13)")} description={l("`item.icon` replaces the per-kind icon and `item.tone` tints it; `onItemSelect` turns summaries into buttons (click-to-open); `showActor` prefixes the actor.", "‏`item.icon` يحلّ محل أيقونة النوع و `item.tone` يلوّنها؛ و `onItemSelect` يجعل الملخّصات أزراراً (انقر للفتح)؛ و `showActor` يضيف اسم الفاعل.")}>
         <Example code={`<Timeline items={[{ id, kind: "communication", summary: "sent the proposal", icon: <Mail />, tone: "info", … }]}
   showActor onItemSelect={(item, e) => { e.preventDefault(); open(item); }} />`}>
