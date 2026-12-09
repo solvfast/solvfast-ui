@@ -34,6 +34,14 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 - **docs/final/showcase-map.tsv**: every former address (record.5's 191 rows + 8 record.5 addresses) → where it lands,
   whether it is interactive, and the test. `e2e/deeplinks.mjs` now also fails an address that logs a page error or a
   console error.
+- **Showcase timeout, root cause fixed.** A fresh `#address` keeps its section in view while the content above loads
+  (up to 3.5 s); it used to stop only on wheel / touch / key, so a click inside that window (tick rows, open Actions)
+  was followed by a re-scroll to the anchor and an open menu was scrolled away from under the pointer — the smoke's
+  dark-ar "mixed records — bulk Delete" 30 s click timeout under load (2 of 3 runs). A pointerdown now ends it too
+  (`SHOWCASE.final.pin.1`). No timeout raised for it.
+- **Tests: Testing Library's async wait is 5 s** (`tests/setup/async-timeout.ts`). The 1 s default was below what the
+  FrappeViews demos measure to first rows under a loaded machine (0.74–1.0 s of CPU, no simulated latency; 29 files
+  already set 3–8 s by hand); no assertion changed.
 
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
