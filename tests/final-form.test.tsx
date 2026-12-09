@@ -104,3 +104,34 @@ describe("FINAL.form — Not saved badge x3", () => {
     }
   });
 });
+
+describe("FINAL.form — Status indicator in FrappeFormView", () => {
+  const SUB: DocTypeMeta = { ...META, name: "Order", is_submittable: 1 };
+  const cases: Array<[string, FrappeDoc, string, string]> = [
+    // [case, doc, former words (Badge text), former Desk colour (data-color)]
+    ["Draft", { ...D1, doctype: "Order", docstatus: 0 }, "Draft", "red"],
+    ["Submitted", { ...D1, doctype: "Order", docstatus: 1 }, "Submitted", "blue"],
+    ["Cancelled", { ...D1, doctype: "Order", docstatus: 2 }, "Cancelled", "red"],
+  ];
+  it("FINAL.form.status.1 the standalone form's state chip IS the record header's FrappeStatusIndicator (same words and Desk colour as the former Badge)", async () => {
+    const { FrappeStatusIndicator } = await import("../src/frappe/record/FrappeStatusIndicator");
+    for (const [, doc, words, colour] of cases) {
+      render(view(doc, {}, SUB));
+      const chip = document.querySelector("[data-form-indicator]") as HTMLElement;
+      expect(chip.textContent).toBe(words);
+      const header = render(wrap(<div data-h=""><FrappeStatusIndicator doc={doc} bundle={{ doctype: "Order", meta: SUB, children: {} }} workflow={null} data-form-indicator="true" /></div>));
+      expect(chip.outerHTML).toBe((header.container.querySelector("[data-h]") as HTMLElement).innerHTML);
+      // the former Badge's Desk colour → the same themed palette colour on the pill
+      const { resolveStatusColor } = await import("../src/primitives/status-dot");
+      expect(chip.getAttribute("data-color")).toBe(resolveStatusColor(colour));
+      cleanup();
+    }
+  });
+  it("FINAL.form.status.2 a new / edited document still says Not Saved with the badge chip painted orange (never the state pill)", () => {
+    render(view({ ...D1, doctype: "Order", __unsaved: 1 }, {}, SUB));
+    const chip = document.querySelector("[data-form-indicator]") as HTMLElement;
+    expect(chip.textContent).toBe("Not Saved");
+    expect(chip.getAttribute("data-color")).toBe("orange");
+    expect(chip.hasAttribute("data-tone")).toBe(false);
+  });
+});

@@ -46,7 +46,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
-import { statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
@@ -61,7 +60,7 @@ import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
 import { FrappeError } from "../client";
 import { indicatorFor } from "../record/indicator";
-import { deskColour, FrappeNotSavedBadge, indicatorText } from "../record/FrappeStatusIndicator";
+import { deskColour, FrappeNotSavedBadge, FrappeStatusIndicator } from "../record/FrappeStatusIndicator";
 import { canCancelDocument, workflowFromMeta } from "../record/workflow";
 import { amendDoc, canAmend } from "./model/copy";
 import { createDocStore, type DocStore, type FieldChange } from "./model/docStore";
@@ -991,8 +990,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
   const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta));
-  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) and its words (indicatorText);
-  // the standalone form keeps its own chip look (Badge) — the StatusBadge pill is an owner decision (ledger)
+  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) decides Not Saved vs a state;
+  // 0.12.0 final: both are drawn by the record header's chips (stateChip below)
   const ind = indicatorFor({
     doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc,
     meta: { is_submittable: meta.is_submittable, fields: meta.fields ?? [], states: meta.states as { title: string; color?: string }[] | undefined },
@@ -1005,19 +1004,20 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
   // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
   const webRoute = websiteRoute(doc, meta);
-  const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
   const indColour = deskColour(ind?.color);
   // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
   // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
   const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
   const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
-  const indicator = ind ? { text: indicatorText(ind, t, (x) => s.translate(bundle, x)), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  const indicator = ind ? { colour: indColour } : null;
   // 0.12.0 final (dedup "Not saved badge x3"): Not Saved is the one chip (FrappeNotSavedBadge → core NotSavedChip), painted
   // with Desk's colour as before
   const stateChip = (className?: string) => !indicator ? null : ind?.builtin === "notSaved"
     ? <FrappeNotSavedBadge colour={indicator.colour} className={className} data-form-indicator="true" />
-    : <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className={className}>{indicator.text}</Badge>;
+    // 0.12.0 final (dedup "Status indicator in FrappeFormView"): every other state is the record header's chip
+    // (FrappeStatusIndicator: the StatusBadge pill), over the definition and translations this form already holds
+    : <FrappeStatusIndicator doc={doc} bundle={bundle} workflow={recWorkflow} translate={(x) => s.translate(bundle, x)} className={className} data-form-indicator="true" />;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {

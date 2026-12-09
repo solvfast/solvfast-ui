@@ -29,13 +29,16 @@ export interface StatusBadgeProps {
   variant?: "pill" | "dot";
   className?: string;
   title?: string;
+  /** 0.12.0 final: `data-*` attributes are written on the chip (e.g. the form's `data-form-indicator`). */
+  [data: `data-${string}`]: string | undefined;
 }
 
 /** Status chip. The colour is a semantic tone or a configured colour (never the only carrier: the label is always shown). */
-export function StatusBadge({ label, tone = "neutral", color, variant = "pill", className, title }: StatusBadgeProps) {
+export function StatusBadge({ label, tone = "neutral", color, variant = "pill", className, title, ...data }: StatusBadgeProps) {
   const custom = statusColorStyles(color);
   return (
     <span
+      {...data}
       title={title}
       data-tone={tone}
       data-color={custom ? resolveStatusColor(color) : undefined}

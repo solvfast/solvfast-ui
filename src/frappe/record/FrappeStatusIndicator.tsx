@@ -31,10 +31,12 @@ export interface FrappeStatusIndicatorProps {
   translate?: (text: string) => string;
   variant?: "pill" | "dot";
   className?: string;
+  /** 0.12.0 final: `data-*` attributes written on the chip (FrappeFormView's `data-form-indicator`). */
+  [data: `data-${string}`]: string | undefined;
 }
 
 /** The record’s status chip: `frappe.get_indicator` precedence (workflow state → Draft / Cancelled → meta.states → Submitted → status → enabled). */
-export function FrappeStatusIndicator({ doc, bundle, workflow, translate: translateProp, variant, className }: FrappeStatusIndicatorProps) {
+export function FrappeStatusIndicator({ doc, bundle, workflow, translate: translateProp, variant, className, ...data }: FrappeStatusIndicatorProps) {
   const { t } = useLocale();
   const tr = useFrappeTranslate(bundle);
   const translate = translateProp ?? ((s: string) => tr(s, null));
@@ -46,7 +48,7 @@ export function FrappeStatusIndicator({ doc, bundle, workflow, translate: transl
   if (!ind) return null;
   const label = indicatorText(ind, t, translate);
   // Run 1 D-64: Desk's colour (light-blue ≠ blue ≠ cyan) through the themed palette; the tone stays the data-tone
-  return <StatusBadge label={label} tone={ind.tone} color={deskColour(ind.color)} variant={variant} className={className} />;
+  return <StatusBadge {...data} label={label} tone={ind.tone} color={deskColour(ind.color)} variant={variant} className={className} />;
 }
 
 /**
