@@ -645,10 +645,10 @@
  },
  {
   "hash": "p36b-social",
-  "kind": "page",
+  "kind": "redirect",
   "ok": true,
-  "detail": "Share, Like and Comments of a document · dest p36b-social ✓",
-  "expect": "p36b-social"
+  "detail": "→ frappe-form-sidebar: Form Sidebar on a Travel Request #p36b-social · dest frappe-form-sidebar#p36b-social ✓",
+  "expect": "frappe-form-sidebar#p36b-social"
  },
  {
   "hash": "frappe-assign-user-group",
@@ -800,8 +800,8 @@
  {
   "hash": "ref-code-editor",
   "kind": "inner",
-  "ok": false,
-  "detail": " locator.waitFor: Timeout 15000ms exceeded.",
+  "ok": true,
+  "detail": "visible · dest ref-optional-fields#ref-code-editor ✓",
   "expect": "ref-optional-fields#ref-code-editor"
  },
  {
@@ -1270,70 +1270,70 @@
   "hash": "vp390-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26855 chars · section ref-record",
+  "detail": "iframe body 26627 chars · section ref-record",
   "expect": "viewport/ref-record?w=390"
  },
  {
   "hash": "vp768-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26889 chars · section ref-record",
+  "detail": "iframe body 26661 chars · section ref-record",
   "expect": "viewport/ref-record?w=768"
  },
  {
   "hash": "vp390-ref-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34430 chars · section ref-list",
+  "detail": "iframe body 34202 chars · section ref-list",
   "expect": "viewport/ref-list?w=390"
  },
  {
   "hash": "vp768-ref-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34464 chars · section ref-list",
+  "detail": "iframe body 34236 chars · section ref-list",
   "expect": "viewport/ref-list?w=768"
  },
  {
   "hash": "vp390-ref-form",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 35544 chars · section ref-form",
+  "detail": "iframe body 35316 chars · section ref-form",
   "expect": "viewport/ref-form?w=390"
  },
  {
   "hash": "vp1280-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 27918 chars · section ref-record",
+  "detail": "iframe body 27690 chars · section ref-record",
   "expect": "viewport/ref-record?w=1280"
  },
  {
   "hash": "vp390-p36b-bulk",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 29942 chars · section ref-list",
+  "detail": "iframe body 29714 chars · section ref-list",
   "expect": "viewport/ref-list?w=390"
  },
  {
   "hash": "vp390-ref-sayr",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26855 chars · section ref-record",
+  "detail": "iframe body 26627 chars · section ref-record",
   "expect": "viewport/ref-record?w=390"
  },
  {
   "hash": "vp768-record-page-crm",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26929 chars · section ref-record",
+  "detail": "iframe body 26701 chars · section ref-record",
   "expect": "viewport/ref-record?w=768"
  },
  {
   "hash": "vp390-responsive-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34430 chars · section ref-list",
+  "detail": "iframe body 34202 chars · section ref-list",
   "expect": "viewport/ref-list?w=390"
  }
 ]

@@ -553,9 +553,9 @@
  },
  {
   "hash": "p36b-social",
-  "kind": "page",
+  "kind": "redirect",
   "ok": true,
-  "detail": "Share, Like and Comments of a document"
+  "detail": "→ frappe-form-sidebar: Form Sidebar on a Travel Request #p36b-social"
  },
  {
   "hash": "frappe-assign-user-group",
@@ -1089,36 +1089,36 @@
   "hash": "vp390-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26855 chars"
+  "detail": "iframe body 26627 chars"
  },
  {
   "hash": "vp768-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 26889 chars"
+  "detail": "iframe body 26661 chars"
  },
  {
   "hash": "vp390-ref-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34430 chars"
+  "detail": "iframe body 34202 chars"
  },
  {
   "hash": "vp768-ref-list",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 34464 chars"
+  "detail": "iframe body 34236 chars"
  },
  {
   "hash": "vp390-ref-form",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 35544 chars"
+  "detail": "iframe body 35316 chars"
  },
  {
   "hash": "vp1280-ref-record",
   "kind": "viewport",
   "ok": true,
-  "detail": "iframe body 27918 chars"
+  "detail": "iframe body 27690 chars"
  }
 ]
