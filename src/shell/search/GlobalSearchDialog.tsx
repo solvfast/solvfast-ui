@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../pri
 import { Button } from "../../primitives/button";
 import { Skeleton } from "../../primitives/skeleton";
 import { ItemAvatar, ItemDescription, Marked, wantsNewTab } from "./parts";
+import { handleListKey } from "../../fields/autocomplete";
 import type { GlobalSearchSource, SearchItem, SearchResultGroup, SelectOptions } from "./types";
 
 export interface GlobalSearchDialogProps {
@@ -163,10 +164,9 @@ export function GlobalSearchDialog({
   }, [status, recents, active, groups, shown, sectionSize, pageSize]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!visible.length) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => (c < visible.length - 1 ? c + 1 : 0)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => (c > 0 ? c - 1 : visible.length - 1)); }
-    else if (e.key === "Enter" && cursor >= 0 && visible[cursor]) { e.preventDefault(); choose(visible[cursor], { newTab: wantsNewTab(e) }); }
+    // Escape stays the dialog's (it closes it); the rest is the one list-key handler (fields/autocomplete handleListKey)
+    if (!visible.length || e.key === "Escape") return;
+    handleListKey(e, { open: true, count: visible.length, active: cursor, setActive: setCursor, onEnter: (i) => choose(visible[i]!, { newTab: wantsNewTab(e) }), onOpen: () => {}, onClose: () => {} });
   };
 
   React.useEffect(() => {
