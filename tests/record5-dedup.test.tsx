@@ -216,3 +216,36 @@ describe("DEDUP.media ThemeProvider auto theme", () => {
     expect(screen.getByTestId("theme").textContent).toBe("light:light");
   });
 });
+
+// ---- D8 roundNumber: fields/lib/number (NumberInput's commit) vs frappe/services/format (Frappe's _round / flt) -------
+import { roundNumber as fieldsRound } from "../src/fields/lib/number";
+import { roundNumber as frappeRound } from "../src/frappe/services/format";
+
+describe("DEDUP.round one rounding (Frappe's number_format.js _round / utils/data.py rounded)", () => {
+  const METHODS = ["Banker's Rounding (legacy)", "Banker's Rounding", "Commercial Rounding"] as const;
+  const VALUES = [2.345, 2.355, 1.005, 2.5, 3.5, -2.5, -2.345, 0.125, 0.135, 1.115, 10.075, 123.456, -0.5, 0, 1e-7, 2.675];
+
+  it("DEDUP.round.1 fields' own guards: no precision → the value; not finite → the value; no -0; precision clamped", () => {
+    expect(fieldsRound(1.2345, null)).toBe(1.2345);
+    expect(fieldsRound(1.2345, undefined)).toBe(1.2345);
+    expect(fieldsRound(Number.NaN, 2)).toBeNaN();
+    expect(fieldsRound(Number.POSITIVE_INFINITY, 2)).toBe(Number.POSITIVE_INFINITY);
+    expect(Object.is(fieldsRound(-0.001, 2), -0)).toBe(false);
+    expect(fieldsRound(1.23456, 2.9)).toBe(1.23);
+  });
+
+  it("DEDUP.round.2 Banker's / Commercial and precision 0: the two copies already agree", () => {
+    for (const m of METHODS) for (const p of [0, 1, 2, 3]) for (const v of VALUES) {
+      if (m === "Banker's Rounding (legacy)" && p > 0) continue;
+      expect(fieldsRound(v, p, m) + 0, `${m} p${p} ${v}`).toBe(frappeRound(v, p, m) + 0); // +0: fields never returns -0
+    }
+  });
+
+  it.skip("DEDUP.round.3 (fix, Desk parity) legacy method at precision > 0 rounds an exact half UP like Frappe (2.345 → 2.35), so NumberInput stores what the server's flt() keeps", () => {
+    expect(frappeRound(2.345, 2)).toBe(2.35);
+    expect(frappeRound(1.005, 2)).toBe(1.01);
+    expect(frappeRound(0.125, 2)).toBe(0.13);
+    expect(frappeRound(-2.345, 2)).toBe(-2.35);
+    for (const p of [1, 2, 3]) for (const v of VALUES) expect(fieldsRound(v, p) + 0, `legacy p${p} ${v}`).toBe(frappeRound(v, p) + 0);
+  });
+});
