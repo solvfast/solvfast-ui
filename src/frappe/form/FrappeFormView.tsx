@@ -37,6 +37,7 @@
  * `realtime` port delivers it; without one it comes with the next read). Connections: an `extraTabs` slot hosts them. Workflow action buttons
  * come from A4's record layer (FrappeForm renders them; FrappeFormView takes `workflowActionsShown`).
  */
+import { useBeforeUnload } from "../../record/LeaveDialog";
 import { isFormDialogRefusal } from "../feedback/refusalModel";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -421,12 +422,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => { if (!store.isDirty()) savedRef.current = docProp; }, [docProp, store]);
   const unsaved = !!doc.__unsaved || !!props.alsoSave?.dirty;
   React.useEffect(() => { props.onDirtyChange?.(unsaved); }, [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    if (props.guardUnload === false || !unsaved || typeof window === "undefined") return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [unsaved, props.guardUnload]);
+  useBeforeUnload(props.guardUnload !== false && unsaved);
 
   // ---- effective fields and statuses ----
   const viewOnly = !!props.viewOnly;

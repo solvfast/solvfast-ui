@@ -15,6 +15,7 @@
  * `dirty` to drive an async dialog yourself). `beforeUnload` (default false — FrappeFormView already registers it unless
  * `guardUnload={false}`) adds the browser's own prompt for reloads / tab closes.
  */
+import { useBeforeUnload } from "../../record/LeaveDialog";
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";
 import { addLeaveGuard } from "../../navigation/leaveGuard";
@@ -40,12 +41,7 @@ export function useUnsavedChangesBlocker(dirty: boolean, opts: UnsavedChangesBlo
   const { t } = useLocale();
   const message = opts.message ?? t("formLeaveUnsaved");
   const ask = opts.confirm;
-  React.useEffect(() => {
-    if (!opts.beforeUnload || !dirty || typeof window === "undefined") return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [dirty, opts.beforeUnload]);
+  useBeforeUnload(!!opts.beforeUnload && dirty);
   const confirmLeave = React.useCallback(() => {
     if (!dirty) return true;
     if (ask) return ask(message);

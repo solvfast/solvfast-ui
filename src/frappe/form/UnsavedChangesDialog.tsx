@@ -3,8 +3,7 @@
  * react-router's `useBlocker` while the form is dirty) and what each answer does; `saving` keeps it open while the save
  * runs. Escape or closing it is Keep editing.
  */
-import { Button } from "../../primitives/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../primitives/dialog";
+import { RecordLeaveDialog } from "../../record/LeaveDialog";
 import { useLocale } from "../../theme/ThemeProvider";
 
 export interface UnsavedChangesDialogProps {
@@ -20,21 +19,11 @@ export interface UnsavedChangesDialogProps {
   canSave?: boolean;
 }
 
+/** 0.12.0-record.5: Frappe's labels on the one core leave prompt (`RecordLeaveDialog`). */
 export function UnsavedChangesDialog({ open, onSave, onDiscard, onStay, saving, canSave = true }: UnsavedChangesDialogProps) {
   const { t } = useLocale();
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onStay(); }}>
-      <DialogContent className="max-w-md" data-unsaved-dialog>
-        <DialogHeader>
-          <DialogTitle>{t("formLeaveTitle")}</DialogTitle>
-          <DialogDescription>{t("formLeaveBody")}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2">
-          <Button type="button" variant="ghost" disabled={saving} onClick={onStay} data-unsaved-stay>{t("formKeepEditing")}</Button>
-          <Button type="button" variant="outline" disabled={saving} onClick={onDiscard} data-unsaved-discard>{t("formDiscard")}</Button>
-          {canSave ? <Button type="button" loading={saving} onClick={onSave} data-unsaved-save>{t("formSaveAndLeave")}</Button> : null}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <RecordLeaveDialog open={open} title={t("formLeaveTitle")} body={t("formLeaveBody")} stayLabel={t("formKeepEditing")} discardLabel={t("formDiscard")}
+      saveLabel={t("formSaveAndLeave")} onStay={onStay} onDiscard={onDiscard} onSave={onSave} canSave={canSave} saving={saving} />
   );
 }
