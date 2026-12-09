@@ -28,6 +28,7 @@ import {
 } from "./fieldLayout";
 import { definitionProblem, ownKeys, type FieldDefinition, type FieldTypeRegistry } from "./fieldDefinition";
 import { FieldInspector, type LinkTargetField, type LinkTargetOption } from "./FieldInspector";
+import { errorText } from "../lib/errorText";
 
 /** What the designer shows: the form's items in order, or why it cannot be designed here. */
 export interface DesignerState {
@@ -99,7 +100,8 @@ type Selection =
   | { kind: "tab"; index: number }
   | { kind: "deploy"; where: { tab: number; section: number } };
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/<[^>]+>/g, "");
+/** The adapter's error as plain text (server messages may carry markup). */
+const errorPlainText = (e: unknown) => errorText(e, { stringify: true }).replace(/<[^>]+>/g, "");
 const signature = (items: DesignerItem[]) => JSON.stringify(items.map((i) => [i.id, i.label ?? "", i.definition ?? null]));
 const canMove = (i: DesignerItem) => !i.native || !!i.movable;
 let newIds = 0;
@@ -141,7 +143,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   React.useEffect(() => {
     let live = true;
     setState(null);
-    adapter.load().then((s) => live && apply(s), (e) => live && setError(errorText(e)));
+    adapter.load().then((s) => live && apply(s), (e) => live && setError(errorPlainText(e)));
     adapter.fieldTypes?.().then((r) => live && setRegistry(r), () => live && setRegistry(null));
     return () => { live = false; };
   }, [adapter]);
@@ -196,7 +198,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   const saveRef = React.useRef(save);
   saveRef.current = save;
   React.useEffect(() => { onPendingChange?.({ dirty, save: () => saveRef.current() }); }, [dirty, onPendingChange]);
-  const saveHere = async () => { try { await save(); } catch (e) { setError(errorText(e)); } };
+  const saveHere = async () => { try { await save(); } catch (e) { setError(errorPlainText(e)); } };
 
   const drop = (slot: DropSlot) => (e: React.DragEvent) => {
     e.preventDefault();
@@ -457,7 +459,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
                 setActiveTab(0);
                 setSelection({ kind: "none" });
               }
-              await Promise.resolve(wizard.onChange(on)).catch((e) => setError(errorText(e)));
+              await Promise.resolve(wizard.onChange(on)).catch((e) => setError(errorPlainText(e)));
             })()} />
         </div>
       )}
@@ -643,7 +645,7 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
   const [asSection, setAsSection] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => { adapter.listFieldSets().then(setSets, (e) => setError(errorText(e))); }, [adapter]);
+  React.useEffect(() => { adapter.listFieldSets().then(setSets, (e) => setError(errorPlainText(e))); }, [adapter]);
   React.useEffect(() => {
     if (!set) return;
     setFields(null);
@@ -651,7 +653,7 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
       const free = list.filter((f) => !present.has(f.id));
       setFields(free);
       setPicked(new Set(free.map((f) => f.id)));
-    }, (e) => setError(errorText(e)));
+    }, (e) => setError(errorPlainText(e)));
   }, [set, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 

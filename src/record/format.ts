@@ -8,7 +8,8 @@ export const fmt = (template: string, ...args: Array<string | number>): string =
  *  letters; "?" for none. 0.12.0 final: delegates to the one lib/initials.ts (`pick: "first-last"`). */
 export const initials = (name: string): string => initialsOf(name, { pick: "first-last" });
 
-export const errorText = (e: unknown): string => (e instanceof Error ? e.message : typeof e === "string" ? e : "");
+/** Error | string → text ("" otherwise; `{ stringify: true }` → String(e)). 0.12.0 final: lives in lib/errorText.ts. */
+export { errorText } from "../lib/errorText";
 
 /** 0.12.0-record.5 (dedup #13): the one HTML escaper (printDocument's), same output. */
 export { escapeHtml } from "./printDocument";

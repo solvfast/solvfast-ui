@@ -36,6 +36,7 @@ import { useFrappeMessages } from "./messages";
 import { markErrorShown, wasErrorShown } from "./shown";
 import { DEFAULT_BLOCKING_KINDS, buildRefusalMessages, isBlockingRefusalError, refusalTextsOf } from "./refusalModel";
 import { useDoctypeLabels } from "./doctypeNames";
+import { errorText } from "../../lib/errorText";
 
 export { DEFAULT_BLOCKING_KINDS } from "./refusalModel";
 
@@ -201,7 +202,7 @@ export function createRefusalDialogs(options: RefusalDialogsOptions = {}): Refus
     shownInDialog: (e) => wasErrorShown(e),
     reportInline(e, setInline) {
       if (refusalDialog(e)) { setInline(""); return; }
-      setInline(e instanceof Error ? e.message : String(e));
+      setInline(errorText(e, { stringify: true }));
     },
     notify(e, fallback, opts) { if (!refusalDialog(e, opts)) fallback(e); },
     withRefusalDialogs,

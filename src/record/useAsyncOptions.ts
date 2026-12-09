@@ -1,4 +1,5 @@
 import * as React from "react";
+import { errorText } from "../lib/errorText";
 
 export interface AsyncOptions<T> { options: T[]; loading: boolean; error: string }
 
@@ -13,7 +14,7 @@ export function useAsyncOptions<T>(search: ((q: string) => Promise<T[]>) | undef
     const timer = setTimeout(() => {
       search(query).then(
         (options) => { if (id === seq.current) setState({ options, loading: false, error: "" }); },
-        (e) => { if (id === seq.current) setState({ options: [], loading: false, error: e instanceof Error ? e.message : String(e) }); },
+        (e) => { if (id === seq.current) setState({ options: [], loading: false, error: errorText(e, { stringify: true }) }); },
       );
     }, debounceMs);
     return () => clearTimeout(timer);
