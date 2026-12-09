@@ -4,6 +4,11 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.12.0 — final consolidation (local RC, not published)
+
+### Core stream (lib / format / theme / shell / i18n dedup)
+- One avatar-initials function, `src/lib/initials.ts` `initials(name, { max, pick, separator, stripSymbols, fallback })`, replaces eight copies (record/format, RecordRail Seen-by, Timeline, FrappeFormView image, Frappe list assignee cells, ImageGrid `initialsOf`, UserMenu `userInitials`, global-search rows). Each site passes the options that keep its letters (`initialsOf`, `userInitials` and record `initials` stay public and unchanged). Fix on every site: bidi isolates are dropped and letters are taken by code point (an isolate-wrapped or emoji-led name no longer shows an invisible mark / half a surrogate pair). The record dialogs' `UserAvatar` was already one component (src/record/UserAvatar.tsx, record.5).
+
 ## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
 
 ### Visual (styles, shell)

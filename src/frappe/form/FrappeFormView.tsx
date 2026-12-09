@@ -91,6 +91,7 @@ import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
 import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
 import { WIDE_READ_TYPES } from "./ReadRow";
+import { initials } from "../../lib/initials";
 
 /** What the form needs from `usePermissions` (foundation). */
 export interface FormPermissions {
@@ -317,7 +318,6 @@ export interface FrappeFormMenuContext {
 type Overrides = Record<string, FieldOverrides>;
 /** Mounted forms with hotkeys, in mount order: only the last (topmost — e.g. a Quick Entry dialog over a form) answers. */
 const hotkeyStack: object[] = [];
-const initials = (text: string) => text.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const asList = (f: string | string[]) => (Array.isArray(f) ? f : [f]);
 /** The document's own values (no `__` bookkeeping keys), blank as blank: what "nothing changed" compares. */
 const plainValue = (v: unknown): unknown => {

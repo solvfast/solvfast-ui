@@ -12,10 +12,12 @@ import { commentCount, type ReportviewUser } from "./reportview";
 import { useLocale } from "../../theme/ThemeProvider";
 import { DOCSTATUS_DESCRIPTION_KEY, toDocStatus } from "../../record/docstatus";
 import { fmt } from "../../record/format";
+import { initials } from "../../lib/initials";
 import { absoluteTime } from "../../record/Timeline";
 
 const parseList = (v: unknown): string[] => { try { const l = JSON.parse(String(v || "[]")) as unknown; return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
-const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+/** Assignee initials: an e-mail splits on "@" and "." too (lib/initials.ts). */
+const userInitials = (s: string) => initials(s, { separator: /[\s@.]+/ });
 
 export function IndicatorCell({ row, config }: { row: Record<string, unknown>; config: IndicatorConfig }) {
   const actions = useListActions();
@@ -112,7 +114,7 @@ export function AssigneesCell({ value, userInfo }: { value: unknown; userInfo: R
           const avatar = (
             <Avatar className="h-6 w-6 border border-background">
               {userInfo[u]?.image ? <AvatarImage src={String(userInfo[u].image)} alt="" /> : null}
-              <AvatarFallback className="text-[10px]">{initials(name(u))}</AvatarFallback>
+              <AvatarFallback className="text-[10px]">{userInitials(name(u))}</AvatarFallback>
             </Avatar>
           );
           return (

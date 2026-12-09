@@ -14,6 +14,7 @@ import { Sheet, SheetContent } from "../primitives/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../primitives/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../primitives/dropdown-menu";
 import { loc, type Localized } from "../lib/localized";
+import { initials } from "../lib/initials";
 
 /**
  * RecordRail — a record page's right rail: "Customize sections", a pinned first card (e.g. the Lifecycle), the visible
@@ -394,7 +395,8 @@ export interface RecordRailFooterProps {
   children?: React.ReactNode;
 }
 
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+/** Seen-by avatars: first letters of the first two words, nothing for an empty name (lib/initials.ts). */
+const seenInitials = (name: string) => initials(name, { fallback: "" });
 
 /** The always-shown rail footer: Created by / Last edited by, and "Seen by" avatars. */
 export function RecordRailFooter({ lines, seenBy, className, children }: RecordRailFooterProps) {
@@ -416,7 +418,7 @@ export function RecordRailFooter({ lines, seenBy, className, children }: RecordR
             {seenBy.people.map((p) => (
               <span key={p.name} title={p.title ?? p.name}
                 className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary ring-1 ring-background">
-                {initials(p.name)}
+                {seenInitials(p.name)}
               </span>
             ))}
           </div>
