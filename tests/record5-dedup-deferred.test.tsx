@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cn } from "../src/lib/cn";
 import { Avatar, AvatarFallback, AvatarImage } from "../src/primitives/avatar";
 import { initials } from "../src/record/format";
@@ -334,6 +334,46 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
           expect(now).toEqual(dom(<Old value={value} three={three} group={group} />, open));
           if (open) expect(now[1]).toBe(three ? "Low|Medium|High" : "Default|Low|Medium|High");
         }
+  });
+
+  it("R5.dd.18 @mentions: the plain composer and the rich editor open the same list (options, group mark, keyboard) and store the same span", async () => {
+    const { render, cleanup, fireEvent, screen, waitFor } = await import("@testing-library/react");
+    const { ThemeProvider } = await import("../src/theme/ThemeProvider");
+    const { CommentComposer, draftToHtml } = await import("../src/record/CommentComposer");
+    const { CommentRichEditor } = await import("../src/record/CommentRichEditor");
+    const opts = [{ id: "ann@x", label: "Ann" }, { id: "sales-team", label: "Sales & Co", isGroup: true }];
+    const listOf = async () => {
+      await screen.findByRole("option", { name: "@Ann" });
+      const lb = screen.getByRole("listbox");
+      return lb.outerHTML.replace(/id="[^"]*"/g, "").replace(/aria-controls="[^"]*"/g, "");
+    };
+    render(<ThemeProvider defaultLanguage="en" storageKeys={null}><CommentComposer onSubmit={async () => {}} searchMentions={async () => opts} /></ThemeProvider>);
+    const ta = screen.getByRole("textbox");
+    fireEvent.change(ta, { target: { value: "hey @A" } });
+    const plain = await listOf();
+    fireEvent.keyDown(ta, { key: "ArrowDown" });
+    const plainMoved = screen.getAllByRole("option").map((o) => o.getAttribute("aria-selected")).join();
+    cleanup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ThemeProvider defaultLanguage="en" storageKeys={null}><CommentRichEditor initialHtml="<p>hi</p>" onSubmit={onSubmit} onCancel={() => {}} searchMentions={async () => opts} /></ThemeProvider>);
+    const box = screen.getByRole("textbox");
+    const text = box.querySelector("p")!.firstChild as Text;
+    text.nodeValue = "hi @A";
+    const sel = window.getSelection()!; const r = document.createRange(); r.setStart(text, 5); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+    fireEvent.input(box);
+    const rich = await listOf();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    const richMoved = screen.getAllByRole("option").map((o) => o.getAttribute("aria-selected")).join();
+    expect(rich).toBe(plain);
+    expect(plain).toContain("@Sales &amp; Co ·");
+    expect(richMoved).toBe(plainMoved);
+    expect(richMoved).toBe("false,true");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    // the rich editor inserts exactly the span the plain composer stores
+    const span = draftToHtml({ text: "@Sales & Co", mentions: [opts[1]] });
+    expect(String(onSubmit.mock.calls[0][0])).toContain(span);
   });
 });
 
