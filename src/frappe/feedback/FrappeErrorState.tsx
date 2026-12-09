@@ -22,6 +22,8 @@ import { ServerHtml } from "./ServerHtml";
 import { FrappeTracebackDialog } from "./FrappeTracebackDialog";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useDoctypeNameSwap } from "./doctypeNames";
+import { errorBodiesOf } from "./refusalModel";
+import { errorText } from "../../record/format";
 
 const TITLE: Record<FrappeErrorKind, keyof Messages> = {
   permission: "feErrPermission", not_found: "feErrNotFound", duplicate: "feErrDuplicate", timestamp: "feErrTimestamp",
@@ -43,11 +45,9 @@ export function describeError(error: unknown, t?: (key: keyof Messages) => strin
     return { kind: error.kind, bodies: [filled] };
   }
   if (error instanceof FrappeError) {
-    const shown = visibleMessages(error.messages).map((m) => m.message).filter(Boolean);
-    // a 403 with `_error_message` reads better than the generic server messages (Desk's 403 handler does the same)
-    return { kind: error.kind, bodies: error.status === 403 || !shown.length ? [error.message] : shown };
+    return { kind: error.kind, bodies: errorBodiesOf(error) }; // the one rule (refusalModel.ts)
   }
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const message = errorText(error);
   return { kind: "server", bodies: message ? [message] : [] };
 }
 
@@ -67,8 +67,7 @@ export function isRawServerFailure(error: unknown): boolean {
  *  for a raw server failure (`isRawServerFailure`) without an authorised viewer — `fallback` (e.g. "Server error"). */
 export function safeErrorText(error: unknown, fallback: string, authorised = false): string {
   if (isRawServerFailure(error) && !authorised) return fallback;
-  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  return text || fallback;
+  return errorText(error) || fallback;
 }
 
 export interface FrappeErrorStateProps {

@@ -65,6 +65,38 @@ export function deepestActive(items: NavItem[], currentPath: string): NavItem | 
     .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
 }
 
+/**
+ * 0.12.0-record.5 (§7.7): the item that names the page at `currentPath` in the top bar — the deepest match of the visible
+ * menu (`items`, already filtered with `visibleNavItems`) or of the app's other known pages (`routes`, filtered the same
+ * way: an unpermitted / hidden route still names nothing). The menu wins a tie. Being only "nested under" a home / base
+ * item — one whose href is the prefix of every other known page outside its children (`/`, or `/crm` next to
+ * `/crm/tasks` and `/crm/contacts`) — does not count: `/crm/requests` is not a page of Home, it is a page the menu does not list (e.g. outside the user's profile) —
+ * the title is then its route's, else the brand; never the first menu item. A record under a list (`/crm/tasks/T-1`)
+ * still takes its list's title.
+ */
+export function titleItem(items: NavItem[], currentPath: string, routes?: readonly NavItem[]): NavItem | undefined {
+  const flat = (list: readonly NavItem[]) => {
+    const out: NavItem[] = [];
+    const walk = (l: readonly NavItem[]) => l.forEach((i) => { out.push(i); if (i.children) walk(i.children); });
+    walk(list);
+    return out;
+  };
+  const menu = flat(items);
+  const known = routes?.length ? flat(visibleNavItems(routes)) : [];
+  const all = [...menu, ...known];
+  const below = (item: NavItem) => new Set(flat(item.children ?? []).map((c) => c.href));
+  // a home / base item: every other known page (outside its own children) lives under its href
+  const isBase = (item: NavItem) => {
+    const mine = below(item);
+    const others = all.filter((o) => o !== item && o.href && o.href !== item.href && !mine.has(o.href));
+    return others.length > 0 && others.every((o) => pathMatches(o.href!, item.href));
+  };
+  return all
+    .filter((i) => pathMatches(currentPath, i.href) && (currentPath === i.href || !isBase(i)))
+    .map((i, n) => ({ i, n }))
+    .sort((a, b) => (b.i.href?.length ?? 0) - (a.i.href?.length ?? 0) || a.n - b.n)[0]?.i;
+}
+
 /** The items from the top of the tree down to `target` (inclusive); empty when it is not in the tree. */
 export function chainTo(items: NavItem[], target: NavItem | undefined): NavItem[] {
   if (!target) return [];
@@ -74,4 +106,13 @@ export function chainTo(items: NavItem[], target: NavItem | undefined): NavItem[
     if (below.length) return [item, ...below];
   }
   return [];
+}
+
+/**
+ * 0.12.0-record.5 (dedup): where an item navigates — its own `href`, else the first `href` found depth-first in its
+ * sub-tree. ONE rule for the Sidebar (collapsed rail) and MobileNav (bar and "More" rows); MobileNav used to look one
+ * level down only, so a group whose only link was on a grandchild did nothing on a phone.
+ */
+export function navItemHref(item: NavItem): string | undefined {
+  return item.href ?? item.children?.map(navItemHref).find(Boolean);
 }

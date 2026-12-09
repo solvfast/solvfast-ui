@@ -23,7 +23,7 @@ import { saveFile } from "./export";
 import { PrintPreviewFrame } from "../../record/PrintPreviewFrame";
 import { PRINT_PREVIEW_METHOD, parsePrintPreview } from "../record/formPrint";
 import {
-  BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, letterheadOptions,
+  BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, useLetterheads,
   pdfOptions, printFormatOptions, type PrintSettingsInput, type PrintTaskSubscriber,
 } from "./print";
 
@@ -58,8 +58,6 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
   const s = { ...PRINT_SETTINGS_DEFAULTS, ...settings };
   const formats = React.useMemo(() => printFormatOptions(meta, settings), [meta, settings]);
   const forced = names.length > BACKGROUND_PRINT_THRESHOLD;
-  const [letterheads, setLetterheads] = React.useState<string[]>([NO_LETTERHEAD]);
-  const [letterheadError, setLetterheadError] = React.useState<string>("");
   const defaultFormat = typeof meta?.default_print_format === "string" && meta.default_print_format ? meta.default_print_format : formats[0];
   const initial = (): PrintDocumentsValue => ({
     letterhead: NO_LETTERHEAD, format: defaultFormat, pageSize: s.pdf_page_size || "A4",
@@ -71,15 +69,13 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
   const [error, setError] = React.useState<unknown>(null);
   const [phase, setPhase] = React.useState<Phase>({ kind: "form" });
   const unsubscribe = React.useRef<(() => void) | null>(null);
+  // record.5: the one letterhead loader (useLetterheads in print.ts; the record stream moves FrappeFormPrint onto it)
+  const { letterheads, error: letterheadError } = useLetterheads(api, open, (letterhead) => setValue((v) => ({ ...v, letterhead })));
 
   React.useEffect(() => {
     if (!open) return;
-    setError(null); setPhase({ kind: "form" }); setLetterheadError("");
+    setError(null); setPhase({ kind: "form" });
     setValue((v) => ({ ...v, background: forced, format: defaultFormat }));
-    let live = true;
-    letterheadOptions(api).then((opts) => { if (live) { setLetterheads(opts); setValue((v) => ({ ...v, letterhead: opts[0] })); } })
-      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); setValue((v) => ({ ...v, letterhead: NO_LETTERHEAD })); setLetterheadError(e instanceof Error ? e.message : String(e)); } });
-    return () => { live = false; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // the task subscription ends with the dialog (Desk unsubscribes after the event, :139-140)
   React.useEffect(() => () => { unsubscribe.current?.(); unsubscribe.current = null; }, []);

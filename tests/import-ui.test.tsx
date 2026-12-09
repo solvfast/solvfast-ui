@@ -731,6 +731,8 @@ describe("FrappeDataImport — start, progress, result (data_import.js:6-52, 85-
     await emit("data_import_refresh", { data_import: "DI-0001" });
     await screen.findByText("Successfully imported 10 records.");
     expect(sim.count(DATA_IMPORT_METHODS.status)).toBe(polls + 1);
-    expect(handlers.data_import_progress).toHaveLength(0); // unsubscribed once finished
+    // unsubscribed once finished: the unsubscribe is the realtime effect's cleanup (a passive effect, flushed after the
+    // result's commit), so under full-suite load it may land a tick after the text — wait for it, same assertion
+    await waitFor(() => expect(handlers.data_import_progress).toHaveLength(0));
   });
 });

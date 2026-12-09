@@ -1,5 +1,8 @@
 /** Chrome strings added by the P35 "list" workstream (en + ar; the ar object must have every en key). */
 export const listEn = {
+  // record.5: read refused, select allowed (Frappe answers names only) — Desk's list_view.js:47-52 "Not permitted to view {0}"
+  listNotPermittedView: "Not permitted to view {doctype}",
+  listNotPermittedSelectOnly: "Your role can look these records up by name but cannot read them. Ask your administrator for read access.",
   listAddDoctype: "Add {doctype}",
   listNoCreateRight: "You don't have permission to create {doctype}",
   listNoCreateRightAny: "You don't have permission to create",
@@ -59,6 +62,8 @@ export const listEn = {
   listPrintSubCappedMore: "First {cap} of more than {cap} matching records",
 };
 export const listAr: { [K in keyof typeof listEn]: string } = {
+  listNotPermittedView: "غير مسموح بعرض {doctype}",
+  listNotPermittedSelectOnly: "يمكن لدورك البحث عن هذه السجلات بالاسم لكنه لا يستطيع قراءتها. اطلب من المسؤول صلاحية القراءة.",
   listAddDoctype: "إضافة {doctype}",
   listNoCreateRight: "ليست لديك صلاحية إنشاء {doctype}",
   listNoCreateRightAny: "ليست لديك صلاحية الإنشاء",

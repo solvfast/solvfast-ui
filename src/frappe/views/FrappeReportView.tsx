@@ -19,6 +19,7 @@
  * `useFrappeSelectionActions`), with the same gates and selection outcomes.
  */
 import * as React from "react";
+import type { SelectColoursOption } from "../list/cells";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { Check, Pencil, Sigma, X } from "lucide-react";
 import { ListView, type ListViewProps } from "../../list/ListView";
@@ -74,7 +75,7 @@ type Managed = "rows" | "columns" | "rowKey" | "mode" | "total" | "onStateChange
 export interface FrappeReportViewProps extends Omit<ListViewProps<Row>, Managed> {
   doctype: string;
   /** 0.12.0-record.4: Select / `status` / `priority` cells in Desk's coloured pill (default true); `false` = neutral badge. */
-  selectColours?: boolean;
+  selectColours?: SelectColoursOption;
   client?: FrappeClient;
   baseFilters?: FrappeFilter[];
   /** Default 20. */
