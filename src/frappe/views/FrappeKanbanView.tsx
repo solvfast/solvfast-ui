@@ -36,14 +36,14 @@ import { useFrappeMeta } from "../useFrappeList";
 import { kanbanGroupFields } from "./availableViews";
 import { boardLayout, getKanbanBoard, getKanbanBoards, moveKanbanCard, type KanbanBoardDoc } from "./kanban";
 import { patchCachedRows, useFrappeViewList } from "./useFrappeViewList";
-import { SelectCell } from "../list/cells";
+import { coloursFor, SelectCell, semanticPill, type SelectColoursOption } from "../list/cells";
 
 type Row = Record<string, unknown>;
 
 export interface FrappeKanbanViewProps {
   doctype: string;
   /** 0.12.0-record.4: Select / `status` / `priority` card fields in Desk's coloured pill (default true); `false` = text. */
-  selectColours?: boolean;
+  selectColours?: SelectColoursOption;
   client?: FrappeClient;
   baseFilters?: FrappeFilter[];
   /** The Kanban Board to show. Default: the DocType's first board (`get_kanban_boards`). */
@@ -131,7 +131,8 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   React.useEffect(() => setBoard(p.boardDoc), [p.boardDoc]);
   const order = React.useMemo(() => (board ? boardLayout(board).order : undefined), [board]);
   const labelOf = (f: string) => v.meta?.filterFields.find((x) => x.name === f)?.label ?? f;
-  const colourOf = (f: string) => { if (p.selectColours === false) return false; const ft = v.meta?.fieldDefs[f]?.fieldtype; return ft === "Select" || ((f === "status" || f === "priority") && (ft === "Data" || ft === "Small Text")); };
+  // record.5: the one rule (cells.tsx semanticPill) — Select, status / priority text, a status Link, an app-mapped field
+  const colourOf = (f: string) => semanticPill(f, v.meta?.fieldDefs[f], p.selectColours);
 
   const columns = React.useMemo<KanbanColumn[]>(() => {
     if (layout) return (board ? boardLayout(board).columns : layout.columns).map((c) => ({ key: c.column_name, label: c.column_name, indicator: c.indicator }));
@@ -157,7 +158,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
     <dl className="space-y-0.5">{cardFields.filter((f) => row[f] !== null && row[f] !== undefined && row[f] !== "").map((f) => (
       <div key={f} className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-muted-foreground">{labelOf(f)}:</dt><dd className="min-w-0 truncate">{colourOf(f)
         // record.4: a Select card field (and `status` / `priority`) in Desk's coloured pill, as the List view; not a filter here
-        ? <SelectCell value={row[f]} label={String(row[f])} fieldname={f} states={v.meta?.states} filterable={false} /> : String(row[f])}</dd></div>
+        ? <SelectCell value={row[f]} label={String(row[f])} fieldname={f} states={v.meta?.states} filterable={false} colours={coloursFor(p.selectColours, f)} /> : String(row[f])}</dd></div>
     ))}</dl>
   ) : undefined);
 

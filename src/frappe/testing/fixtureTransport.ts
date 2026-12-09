@@ -25,6 +25,9 @@ import { createPermissionEngine, permissionError, type PermissionEngine, type Si
 import { workstreamHandlers } from "./handlers";
 import { USER_GROUP_MEMBER_META, userGroupMeta } from "./handlers/sidebar";
 import { parseCsv, parseTemplate, payloadsOf, previewOf, type ParsedTemplate } from "./importer";
+import { createManualRealtime, type RealtimeHub } from "../services/realtime";
+import { PRINT_PAGE_SIZE_MM } from "../../record/printDocument";
+import { buildSimulatedPdf, mmToPt, type SimPdfPage } from "./simPdf";
 import { fieldCurrency, formatDate, formatDatetime, formatDuration, formatNumber, formatTime, numberFormatPrecision, type FormatContext } from "../services/format";
 
 type Row = Record<string, unknown>;
@@ -128,6 +131,16 @@ export type FixtureTransport = FrappeTransport & {
   files: FrappeFilesTransport;
   /** The permission evaluator when `options.permissions` is given (tests / tooling), else null. */
   permissions: PermissionEngine | null;
+  /**
+   * record.5 (§7.4): the simulated site's realtime socket — pass it as `FrappeProvider realtime={transport.realtime}`.
+   * It delivers what the simulated server publishes to the user after answering: `task_complete:<task_id>` with
+   * `{ file_url }` of a background print (`download_multi_pdf_async`, print_format.py:206-222). An event nobody listens
+   * to yet is kept and delivered when its listener subscribes (the dialog subscribes once the task id has arrived).
+   * Nothing else is pushed (no list_update / doc_update): realtime list refreshes stay off as before.
+   */
+  realtime: RealtimeHub;
+  /** record.5: the file a simulated `file_url` points to (a background print's PDF), for tests and app tooling. */
+  fileAt(url: string): DownloadedFile | undefined;
   /** 0.12.0-record.3: what the simulated site advertises (`createFrappeClient` picks it up): `sayr` when its handlers
    *  answer Sayr's `record_page` (e.g. `sayrHandlers(...)`). */
   capabilities?: FrappeCapabilities;
@@ -1040,6 +1053,25 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     return { blob: new Blob([text], { type: "text/plain" }), filename, contentType: "text/plain" };
   };
   const slugName = (s: string) => s.replace(/[^\w-]+/g, "-");
+  // record.5: the simulated realtime socket (`transport.realtime`) and the background prints' files
+  const realtimeHub = createManualRealtime();
+  const listening = new Map<string, number>();
+  const unheard = new Map<string, unknown>();
+  const printedFiles = new Map<string, DownloadedFile>();
+  /** Publish after the HTTP answer (and its simulated latency), as an enqueued job does; kept until someone listens. */
+  const publishLater = (event: string, data: unknown) => {
+    setTimeout(() => { if ((listening.get(event) ?? 0) > 0) realtimeHub.emit(event, data); else unheard.set(event, data); }, (backend.latency ?? 0) + 20);
+  };
+  const realtime: RealtimeHub = {
+    ...realtimeHub,
+    on(event, listener) {
+      const off = realtimeHub.on(event, listener);
+      listening.set(event, (listening.get(event) ?? 0) + 1);
+      if (unheard.has(event)) { const data = unheard.get(event); unheard.delete(event); setTimeout(() => realtimeHub.emit(event, data), 0); }
+      let live = true;
+      return () => { if (!live) return; live = false; off(); listening.set(event, Math.max(0, (listening.get(event) ?? 1) - 1)); };
+    },
+  };
 
   const ctx: FixtureContext = {
     permissions: P,
@@ -1496,12 +1528,31 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
       if (ok.length) store.published.push({ event: "msgprint", title: "Workflow Status", message: `<h4>Successful Transactions</h4>${ok.map((f) => `<div>${f}</div>`).join("")} (${indicator})` });
       return names.length >= 20 ? { _server_messages: sm({ message: `Bulk ${String(a.action)} is enqueued in background.`, alert: 1 }) } : {};
     },
-    // print_format.py:40-70: a task id (HTTP 201); the job publishes task_complete:<id> — the simulator renders no PDF
+    // print_format.py:40-70, 206-222: a task id (HTTP 201); the job renders the printable documents (refused ones are left
+    // out), saves a private File `<doctype>_<task_id>.pdf` and publishes task_complete:<id> {file_url: unique_url} to the
+    // user. record.5: the simulator builds a SIMULATED PDF (one page per printable document) and delivers the event
+    // through `transport.realtime` after the answer.
     "frappe.utils.print_format.download_multi_pdf_async": (a) => {
+      const doctype = String(a.doctype ?? "");
+      requireMeta(doctype);
       const taskId = `sim-${hash()}`;
-      const names = (parse(a.name) as string[]) ?? [];
-      const left = names.filter((n) => printRefusal(String(a.doctype), n));
-      store.published.push({ event: `task_complete:${taskId}`, message: JSON.stringify({ simulated: true, file_url: null, note: `SIMULATED: no PDF is rendered in the browser simulator (${names.length - left.length} of ${names.length} document(s) printable)` }) });
+      const { file, printable, total } = simulatedMultiPdf(a);
+      const fileName = `${doctype}_${taskId}.pdf`;
+      const ts = stamp();
+      const fileDoc = { doctype: "File", name: hash(), file_name: fileName, file_url: `/private/files/${fileName}`, is_private: 1, file_size: file.blob.size, owner: user, creation: ts, modified: ts, modified_by: user, docstatus: 0, idx: 0 } as unknown as FrappeDoc;
+      table("File").set(fileDoc.name, fileDoc);
+      const uniqueUrl = `${String(fileDoc.file_url)}?fid=${fileDoc.name}`; // File.unique_url (file.py:840-847)
+      const stored = { ...file, filename: fileName };
+      printedFiles.set(uniqueUrl, stored);
+      printedFiles.set(String(fileDoc.file_url), stored);
+      // a browser cannot open /private/files/… of a simulated site: there the link is an object URL of the same PDF
+      let fileUrl = uniqueUrl;
+      if (typeof URL !== "undefined" && typeof (URL as { createObjectURL?: unknown }).createObjectURL === "function") {
+        try { fileUrl = URL.createObjectURL(file.blob); printedFiles.set(fileUrl, stored); } catch { fileUrl = uniqueUrl; }
+      }
+      const event = `task_complete:${taskId}`;
+      store.published.push({ event, message: JSON.stringify({ file_url: fileUrl, simulated: true, note: `SIMULATED PDF: ${printable} of ${total} document(s) printable` }) });
+      publishLater(event, { file_url: fileUrl });
       return { message: { task_id: taskId } };
     },
     // reportview.py:352-383: the background variant answers nothing but a msgprint (the e-mail goes nowhere here)
@@ -1573,19 +1624,41 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
    * The answer is a small text file that says it is simulated: the request echo and the column LABELS, never document
    * values. Every other download and every upload is refused (no file storage is simulated).
    */
-  /** `download_multi_pdf` (print_format.py:27-39, 72-225): documents `get_print` refuses are LEFT OUT silently (the
-   *  sync path swallows every exception). The answer is a text file labelled SIMULATED — never a PDF, never values. */
-  function printPdf(args: Record<string, unknown>): DownloadedFile {
+  /**
+   * record.5 (§7.4): the merged PDF of `_download_multi_pdf` (print_format.py:72-225), SIMULATED. Documents `get_print`
+   * refuses are LEFT OUT silently (the sync path swallows every exception, :145-147). Each printable document is one
+   * page: a SIMULATED banner, "<DocType> <name>", the Print Format, Letter Head and page size asked for, and the LABELS of
+   * the printable fields with "***" — the same content as the simulated preview (`get_html_and_style`): never document
+   * values. The page size follows `options` (`{"page-size"}` or `{"page-height","page-width"}` in mm).
+   */
+  function simulatedMultiPdf(args: Record<string, unknown>): { file: DownloadedFile; printable: number; total: number } {
     const doctype = String(args.doctype ?? "");
-    requireMeta(doctype);
+    const meta = requireMeta(doctype);
     const names = (parse(args.name) as string[]) ?? [];
-    const refused = names.map((n) => [n, printRefusal(doctype, n)] as const).filter(([, r]) => r);
-    return simulatedFile(`SIMULATED-${slugName(doctype)}-not-a-pdf.txt`, [
-      "NOT A PDF: the simulator renders nothing; on a site the merged PDF of the printable documents is streamed.",
-      `Printable (simulated decision): ${names.length - refused.length} of ${names.length}`,
-      `Left out silently by the server (simulated reasons): ${refused.map(([n, r]) => `${n} (${r})`).join(", ") || "—"}`,
-      `Request: ${PRINT_PDF} ${JSON.stringify(args)}`,
-    ]);
+    const ok = names.filter((n) => !printRefusal(doctype, n));
+    const format = String(args.format ?? "") || String((meta as { default_print_format?: unknown }).default_print_format ?? "") || "Standard";
+    const letterhead = Number(args.no_letterhead) === 1 || args.no_letterhead === true ? "No Letterhead" : String(args.letterhead ?? "") || "No Letterhead";
+    const opts = (parse(args.options) ?? {}) as Record<string, unknown>;
+    let size = "A4", w = mmToPt(210), h = mmToPt(297);
+    if (Number(opts["page-height"]) > 0 && Number(opts["page-width"]) > 0) { size = `${Number(opts["page-width"])} x ${Number(opts["page-height"])} mm`; w = mmToPt(Number(opts["page-width"])); h = mmToPt(Number(opts["page-height"])); }
+    else if (typeof opts["page-size"] === "string" && PRINT_PAGE_SIZE_MM[opts["page-size"]]) { size = opts["page-size"]; [w, h] = PRINT_PAGE_SIZE_MM[size].map(mmToPt) as [number, number]; }
+    const labels = meta.fields.filter((f) => !LAYOUT.has(f.fieldtype) && !Number(f.print_hide) && !Number(f.hidden)).map((f) => f.label || f.fieldname);
+    const pages: SimPdfPage[] = ok.map((n) => ({
+      heading: `${doctype} ${n}`,
+      lines: [
+        `Print Format: ${format} | Letter Head: ${letterhead} | Page: ${size}`,
+        "No print format was rendered; on a site the server renders it with Jinja. Field values are not reproduced.",
+        "",
+        ...labels.map((l) => `${l}: ***`),
+      ],
+    }));
+    const bytes = buildSimulatedPdf({ title: `SIMULATED ${doctype} (${ok.length} of ${names.length})`, pages, width: w, height: h });
+    const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+    // print_format.py:161-163: `<doctype>.pdf`, spaces and "/" as "-"
+    return { file: { blob, filename: `${doctype.replace(/ /g, "-").replace(/\//g, "-")}.pdf`, contentType: "application/pdf" }, printable: ok.length, total: names.length };
+  }
+  function printPdf(args: Record<string, unknown>): DownloadedFile {
+    return simulatedMultiPdf(args).file;
   }
   /** `export_query` → `_export_query` (reportview.py:393-466): an Access Log row FIRST (:410-415, a site write — kept in
    *  the store as "Access Log"), the query with the row filter (403 without read), `can_export` (403), then a text file
@@ -1690,6 +1763,8 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   transport.store = store;
   transport.files = files;
   transport.permissions = P;
+  transport.realtime = realtime;
+  transport.fileAt = (url: string) => printedFiles.get(url);
   if (handlers[RECORD_PAGE_METHOD]) transport.capabilities = { sayr: true };
   return transport;
 }

@@ -17,6 +17,7 @@
  * `download_multi_pdf_async`, which answers `{task_id}` (HTTP 201) and later publishes `task_complete:<task_id>` with
  * `{file_url}` to the user (`print_format.py:206-222`).
  */
+import * as React from "react";
 import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
 import type { Check } from "../contract";
 
@@ -116,6 +117,27 @@ export async function letterheadOptions(client: Pick<FrappeClient, "getList">): 
   const out = [NO_LETTERHEAD];
   for (const r of rows) if (on(r.is_default)) out.unshift(r.name); else out.push(r.name);
   return out;
+}
+
+/**
+ * record.5 (dedup "Letterhead loading effect x2"): the letterheads of a print dialog, loaded each time it opens
+ * (`letterheadOptions`). `onChosen` receives the first option (the default letterhead, else "No Letterhead") once they
+ * are known; a refused read leaves "No Letterhead" only and says why in `error`.
+ */
+export function useLetterheads(api: Pick<FrappeClient, "getList">, open: boolean, onChosen: (letterhead: string) => void): { letterheads: string[]; error: string } {
+  const [letterheads, setLetterheads] = React.useState<string[]>([NO_LETTERHEAD]);
+  const [error, setError] = React.useState("");
+  const chosen = React.useRef(onChosen);
+  chosen.current = onChosen;
+  React.useEffect(() => {
+    if (!open) return;
+    setError("");
+    let live = true;
+    letterheadOptions(api).then((opts) => { if (live) { setLetterheads(opts); chosen.current(opts[0]); } })
+      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); chosen.current(NO_LETTERHEAD); setError(e instanceof Error ? e.message : String(e)); } });
+    return () => { live = false; };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { letterheads, error };
 }
 
 /** `pdf_options` (`bulk_operations.js:103-114`): `{"page-size": X}`, or height / width in mm for "Custom" (both must be > 0). */
