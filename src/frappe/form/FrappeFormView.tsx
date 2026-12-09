@@ -815,6 +815,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       const late = new Map<string, unknown>();
       const stopLate = store.onFieldChange((c) => { if (!c.parentfield && !c.unchanged) late.set(c.fieldname, c.value); });
       let saved: FrappeDoc;
+      // Desk: savedocs answers its own "Saved" / "Submitted" alert (save.py:47, msgprint alert=True) — shown by the message
+      // host. The form's own alert is only the fallback when the response brought none (no double alert).
+      const alertsBefore = messages.alertCount?.();
       try {
         saved = action === "Save" && !store.isDirty() ? current : await onSave(current, action);
       } finally { stopLate(); }
@@ -825,7 +828,8 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       setOpenSections(new Set());
       if (also?.dirty) await also.save();
       const done = t(action === "Submit" ? "formSubmitted" : "formSaved");
-      if (messages.alert) messages.alert(done); else flash(done);
+      const serverAlerted = alertsBefore !== undefined && (messages.alertCount?.() ?? 0) > alertsBefore;
+      if (!serverAlerted) { if (messages.alert) messages.alert(done); else flash(done); }
       await trigger("after_save");
       latestProps.current.onSaved?.(saved, action);
       if (action === "Submit") await trigger("on_submit");
@@ -850,11 +854,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     setError(null);
     try {
       if (!(await trigger("before_cancel"))) return;
+      const alertsBefore = messages.alertCount?.();
       const saved = await onCancelDoc(store.getDoc());
       store.replace(saved);
       setVersion((v) => v + 1);
       latestProps.current.onSaved?.(saved, "Cancel");
-      messages.alert?.(t("feCancelled"));
+      // save.py:60 answers its own "Cancelled" alert: the form's only when none came
+      if (!(alertsBefore !== undefined && (messages.alertCount?.() ?? 0) > alertsBefore)) messages.alert?.(t("feCancelled"));
       await trigger("after_cancel");
     } catch (e) {
       if (latestProps.current.onSaveError?.(e, "Cancel") !== true) refused(e);
