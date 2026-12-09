@@ -24,3 +24,6 @@ export function useRecordMeta(doctype?: string, provided?: MetaBundle): { data?:
   const q = useMetaBundle(provided ? undefined : doctype);
   return provided ? { data: provided, isLoading: false, error: null } : { data: q.data, isLoading: q.isLoading, error: q.error };
 }
+
+/** 0.12.0-record.5 (dedup #44): a document name that is not saved yet (none, or Desk's local `new-…`). */
+export const isNewName = (name?: string): boolean => !name || name.startsWith("new-");

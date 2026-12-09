@@ -15,6 +15,7 @@
  * - variant "count": the number of comments (`docinfo.comments.length`); a click goes to the comment box (Desk scrolls
  *   to `.comment-box`, form_sidebar.js:51-55) — `onCountClick`, else the nearest `[data-sf-comment-box]` on the page.
  */
+import { isNewName } from "./data";
 import * as React from "react";
 import { MessageSquare } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,7 +60,6 @@ export interface FrappeCommentsProps {
   className?: string;
 }
 
-const isNewName = (name?: string) => !name || name.startsWith("new-");
 
 /** Scroll to and focus the page's comment box (form_sidebar.js:51-55). */
 export function focusCommentBox(root: ParentNode = document): boolean {

@@ -16,6 +16,7 @@
  *   The server decides in the end (share.py:216-244, docshare.py:57-69); its refusal is shown in the dialog.
  * - New (unsaved) documents: no "+" (share.js:16-18).
  */
+import { isNewName } from "./data";
 import * as React from "react";
 import { Plus, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,7 +61,6 @@ export interface FrappeSidebarShareProps {
 /** 0.11.0-rc.3: host replacements for Frappe's share methods (same arguments / answers). */
 export interface ShareMethods { getUsers?: string; add?: string; setPermission?: string }
 
-const isNewName = (name?: string) => !name || name.startsWith("new-");
 
 export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDisabled, searchUsers, maxAvatars = 5, heading = true, labels, className, methods }: FrappeSidebarShareProps) {
   const { t } = useLocale();

@@ -14,6 +14,7 @@
  * removes it, an options object configures it, any other node replaces it. The Connections tab (`FrappeConnections`)
  * is added through `extraTabs` when the DocType has a dashboard (`connectionsFromMeta`); `connections={false}` removes it.
  */
+import { isNewName } from "../record/data";
 import * as React from "react";
 import { isAdministrator, rolePermissions } from "../services/permissions";
 import type { DocTypeMeta, FrappeDoc, RealtimePort } from "../contract";
@@ -96,7 +97,6 @@ export interface FrappeFormProps extends Omit<FrappeFormViewProps, "bundle" | "d
   workflowActions?: boolean;
 }
 
-const isNewName = (name?: string) => !name || name.startsWith("new-");
 
 type SessionLike = { user?: string; roles?: string[] } | undefined;
 

@@ -11,6 +11,7 @@
  *   A failure leaves everything as it was (Desk's call is `quiet`, like.js:19; `onError` lets the host say something).
  * - Guests / no session user / `readOnly`: the heart is disabled; the count and the list stay.
  */
+import { isNewName } from "./data";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LikedBy, type LikedByProps } from "../../record/LikedBy";
@@ -34,7 +35,6 @@ export interface FrappeSidebarLikesProps {
   className?: string;
 }
 
-const isNewName = (name?: string) => !name || name.startsWith("new-");
 
 export function FrappeSidebarLikes({ doctype, name, readOnly, docinfo, onError, labels, className }: FrappeSidebarLikesProps) {
   const api = useRecordApi();

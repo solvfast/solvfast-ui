@@ -17,6 +17,7 @@
  * Permissions fail closed: the form and the leaves use the user's rights as `usePermissions` knows them (`permitted`,
  * `known`); a known refusal shows as the provider's `deniedControls` says (disabled with the reason by default).
  */
+import { isNewName } from "./data";
 import * as React from "react";
 import { ExternalLink, FileText, History, Link2, MessagesSquare, Settings2, UsersRound } from "lucide-react";
 import { RecordPage, RecordTabs, type RecordPageProps, type RecordPageSurface } from "../../record/RecordPage";
@@ -235,7 +236,6 @@ function commentGate(rights: PermissionsResult, denied: DeniedControls, reason: 
 }
 
 const noTabBreaks = (df: { fieldtype: string }) => df.fieldtype !== "Tab Break";
-const isNewName = (name?: string) => !name || name.startsWith("new-");
 
 /** A Frappe record as the canonical record page (see the module comment). */
 export function FrappeRecordPage(props: FrappeRecordPageProps) {
