@@ -8,6 +8,7 @@
  * seconds are hidden — this truncates.
  */
 import { normalizeDigits } from "./number";
+import { toTimeValue } from "../../lib/datetime";
 import { DURATION_UNITS_EN, durationParts, durationText, type DurationParts, type DurationUnits } from "../../lib/duration";
 
 export interface TimeParts { h: number; m: number; s: number }
@@ -47,7 +48,7 @@ export function parseTimeText(text: string | null | undefined): TimeParts | null
 }
 
 /** Parts → stored value: `HH:mm:ss` (or `HH:mm`). */
-export const toTimeString = (p: TimeParts, withSeconds = true) => (withSeconds ? `${pad(p.h)}:${pad(p.m)}:${pad(p.s)}` : `${pad(p.h)}:${pad(p.m)}`);
+export const toTimeString = (p: TimeParts, withSeconds = true) => (withSeconds ? `${toTimeValue(p.h, p.m)}:${pad(p.s)}` : toTimeValue(p.h, p.m)); // HH:mm: the one lib/datetime toTimeValue
 
 /** Display text for a stored time: 24-hour `HH:mm[:ss]`, or 12-hour with a localized AM/PM. */
 export function formatTimeText(value: string | null | undefined, opts: { withSeconds?: boolean; hour12?: boolean; language?: "en" | "ar" } = {}): string {
