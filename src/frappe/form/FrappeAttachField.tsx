@@ -32,6 +32,7 @@ import { useFrappeApi } from "../FrappeProvider";
 import { frappeKeys, type AttachmentInfo, type DocInfo, type FrappeDoc, type FrappeDocField, type MetaBundle } from "../contract";
 import { applyDocInfoChange } from "../services/cache";
 import { REMOVE_ATTACH_METHOD } from "../record/attachments";
+import { isNewName } from "../record/data";
 import { attachExistingFile, attachFileLink, fetchMaxFileSize, librarySearch, uploadAttachmentFile } from "../record/useFormSidebarActions";
 import { attachSaveAction, useAttachHost } from "./attachHost";
 
@@ -108,7 +109,7 @@ export function useFrappeAttach(o: UseFrappeAttachOptions) {
   latest.current = o;
 
   const refreshDocInfo = () => {
-    if (qc && target && !target.docname.startsWith("new-")) void applyDocInfoChange(qc, target.doctype, target.docname);
+    if (qc && target && !isNewName(target.docname)) void applyDocInfoChange(qc, target.doctype, target.docname);
   };
   const done = (doc: FrappeDoc | undefined): FrappeDoc => {
     const url = typeof doc?.file_url === "string" ? doc.file_url : "";

@@ -7,6 +7,7 @@ import type { FormController } from "../form/events";
 import type { DesignerPending } from "../../record/FieldDesigner";
 import { APPEARANCE_COLORS, IconColorPicker } from "../../fields/IconColorPicker";
 import { familyField, type FamilyDescriptor } from "./family";
+import { isNewName } from "../record/data";
 import { useLocale } from "../../theme/ThemeProvider";
 import { fmt } from "../../record/format";
 
@@ -84,7 +85,7 @@ export function FrappeTypeForm({ family, configuration = true, designer, default
     (df: FrappeDocField) => !hidden.has(df.fieldname) && (fieldFilter ? fieldFilter(df) : true),
     [hidden, fieldFilter],
   );
-  const name = form.name && !form.name.startsWith("new-") ? form.name : undefined;
+  const name = !isNewName(form.name) ? form.name : undefined; // dedup isNewName x5: the one rule (record/data)
   const link = familyField.typeDoctype(family);
   const key = ["sf-frappe", "family-type-doctype", family.registry, name];
   const typeRow = useQuery({

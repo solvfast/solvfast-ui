@@ -156,3 +156,17 @@ describe("FINAL.form — Tabs: record tab bar vs FrappeFormView tab bar", () => 
     expect(rt).toBe(old);
   });
 });
+
+describe("FINAL.form — isNewName x5 (the last two inline copies)", () => {
+  it("FINAL.form.isnew.1 FrappeTypeForm's and FrappeAttachField's inline new-… checks give the same answers as the one isNewName", async () => {
+    const { isNewName } = await import("../src/frappe/record/data");
+    for (const name of [undefined, "new-ticket-1", "new-", "Refund Request", "renew-1", "TKT-0001"]) {
+      // frozen: FrappeTypeForm.tsx:87 @1c8364e
+      expect(!isNewName(name) ? name : undefined).toBe(name && !name.startsWith("new-") ? name : undefined);
+    }
+    for (const docname of ["new-ticket-1", "TKT-0001", "renew-1"]) {
+      // frozen: FrappeAttachField.tsx:111 @1c8364e (a target always has a docname)
+      expect(!isNewName(docname)).toBe(!docname.startsWith("new-"));
+    }
+  });
+});
