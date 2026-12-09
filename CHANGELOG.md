@@ -18,6 +18,8 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   keys"); the list keeps its user_settings, `cached_timestamp` revalidation and the DocType's own `__messages`, so its
   labels and meta-cache payload are unchanged. Seeding the record's meta-bundle entry from a list load is NOT done (it
   would change the frozen Record Page's request count and first paint).
+- **The list's YYYY-MM-DD strings are `lib/datetime` `toDateValue`** (calendar model, filter timespans; dedup "Local
+  date / datetime string helpers", list half; same output).
 - Verified already done in record.5 (no change): the print dialog's preview (FrappePrintPreview by name), the letterhead
   loader, the draft / cancelled print rule, the like toggle, the Image / Report selection wiring, the List View Settings
   query and the browser saved filters (docs/final/ledger-list.tsv).
