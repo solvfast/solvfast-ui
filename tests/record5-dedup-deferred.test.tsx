@@ -68,5 +68,23 @@ describe("R5.dd — deferred dedup rows, consolidated", () => {
     }
     expect(clientWf(undefined)).toBeNull();
   });
+
+  it("R5.dd.49 the Frappe date / time strings: one formatter each in lib/datetime; the defaults and reminder names give the same strings", async () => {
+    const { todayString, nowTimeString, nowDatetimeString } = await import("../src/frappe/form/model/defaults");
+    const { toFrappeDatetime } = await import("../src/record/ReminderDialog");
+    const lib = await import("../src/lib/datetime");
+    const pad = (n: number) => String(n).padStart(2, "0"); // frozen former copies (defaults.ts:36-39, ReminderDialog.tsx:26-29, :34)
+    const oldDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const oldTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    const oldLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    for (const d of [new Date(2026, 0, 5, 3, 4, 5), new Date(1999, 11, 31, 23, 59, 59), new Date(2024, 1, 29, 0, 0, 0), new Date(987, 6, 1, 12, 30, 9)]) {
+      expect(todayString(d)).toBe(oldDay(d));
+      expect(nowTimeString(d)).toBe(oldTime(d));
+      expect(nowDatetimeString(d)).toBe(`${oldDay(d)} ${oldTime(d)}`);
+      expect(toFrappeDatetime(d)).toBe(`${oldDay(d)} ${oldTime(d)}`);
+      expect(lib.toDateTimeValue(d)).toBe(oldLocalInput(d)); // the reminder's custom datetime-local value
+    }
+    expect(toFrappeDatetime).toBe(lib.toFrappeDatetime);
+  });
 });
 
