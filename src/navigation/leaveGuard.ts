@@ -39,6 +39,18 @@ export function hasLeaveGuards(): boolean {
   return guards.size > 0;
 }
 
+const isEditing = (el: Element | null | undefined): el is HTMLElement =>
+  !!el && typeof (el as HTMLElement).blur === "function"
+  && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
+
+/** 0.12.0 final (acceptance: "leave guard registers late"): commit the field being typed in — fields write on blur (a text
+ *  field otherwise 500 ms after typing stops) — so a guard deciding NOW sees the edit, whether or not the navigation
+ *  itself moved the focus (a programmatic navigate, a link that takes no focus, a browser Back). */
+export function commitEditing(): void {
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  if (isEditing(active)) active.blur();
+}
+
 const wrapped = new WeakMap<NavigationAdapter, NavigationAdapter>();
 /** The adapter with its navigate / back asking the leave guards first (same object per adapter). */
 export function guardedAdapter(adapter: NavigationAdapter): NavigationAdapter {

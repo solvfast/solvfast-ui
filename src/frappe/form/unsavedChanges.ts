@@ -18,7 +18,7 @@
 import { useBeforeUnload } from "../../record/LeaveDialog";
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";
-import { addLeaveGuard } from "../../navigation/leaveGuard";
+import { addLeaveGuard, commitEditing } from "../../navigation/leaveGuard";
 
 export interface UnsavedChangesBlockerOptions {
   /** The prompt (default: the translated `formLeaveUnsaved`). */
@@ -90,7 +90,12 @@ export function useUnsavedChangesDialog(dirty: boolean, opts: UnsavedChangesDial
   // the user chose to leave (Discard / a saved Save and leave): no second question on the way out
   const released = React.useRef(false);
   React.useEffect(() => { if (dirty) released.current = false; }, [dirty]);
-  const wouldLose = () => !released.current && (dirtyRef.current || !!isDirtyRef.current?.());
+  // 0.12.0 final: the field still being typed in is committed first (no gap between the first keystroke and the guard)
+  const wouldLose = () => {
+    if (released.current) return false;
+    commitEditing();
+    return dirtyRef.current || !!isDirtyRef.current?.();
+  };
   const requestLeave = React.useCallback((proceed: () => void) => {
     if (!wouldLose()) { proceed(); return; }
     setPending(() => proceed);

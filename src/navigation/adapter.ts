@@ -14,7 +14,7 @@
  * `javascript:` / `data:` URLs, a path outside `basePath`) is refused, and `safeInAppHref` turns it into the app's root.
  */
 
-import { hasLeaveGuards, runGuarded } from "./leaveGuard";
+import { commitEditing, hasLeaveGuards, runGuarded } from "./leaveGuard";
 
 export interface NavigationLocation { pathname: string; search: string; hash: string }
 
@@ -100,10 +100,6 @@ export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOpt
   return browserAdapter(opts, true);
 }
 
-const isEditing = (el: Element | null | undefined): el is HTMLElement =>
-  !!el && typeof (el as HTMLElement).blur === "function"
-  && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
-
 function browserAdapter(opts: BrowserNavigationAdapterOptions, guardPop: boolean): NavigationAdapter {
   const win = opts.window ?? (typeof window === "undefined" ? undefined : window);
   const basePath = normalizeBasePath(opts.basePath);
@@ -137,8 +133,7 @@ function browserAdapter(opts: BrowserNavigationAdapterOptions, guardPop: boolean
     if (!hasLeaveGuards()) { accept(); return; }
     held = shown.loc; // first: a re-render during the blur below must still see the page being left
     // commit what is being typed (fields write on blur) before the guards look
-    const active = typeof document === "undefined" ? null : document.activeElement;
-    if (isEditing(active)) active.blur();
+    commitEditing();
     decide(delta);
   };
   return {
