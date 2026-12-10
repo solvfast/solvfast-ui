@@ -88,3 +88,44 @@ describe("acceptance A1 — a disabled control's reason reaches assistive techno
     expect(describedBy(edit)).toBe(reason);
   });
 });
+
+describe("acceptance R1 — a phone tab bar brings the selected tab into view", () => {
+  it("selecting a tab cut off at the bar's end scrolls only the bar by the hidden part; a tab in view or a bar that fits does not scroll", async () => {
+    const { RecordTabs } = await import("../src/record/RecordPage");
+    const { TabsContent } = await import("../src/primitives/tabs");
+    const { useState } = await import("react");
+    const scrolls: number[] = [];
+    // geometry of the 360 px phone bar measured in the app: list 12..348 (p-1 = 4 px), Activity 307..396
+    const X: Record<string, [number, number]> = { about: [16, 95], connections: [99, 215], history: [219, 303], activity: [307, 396] };
+    function Host() {
+      const [v, setV] = useState("about");
+      return <RecordTabs value={v} onValueChange={setV} overflow="scroll" listProps={{ "data-page-tabs": "" }}
+        tabs={Object.keys(X).map((k) => ({ value: k, label: k }))}>{Object.keys(X).map((k) => <TabsContent key={k} value={k}>{k}</TabsContent>)}</RecordTabs>;
+    }
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    const had = proto.scrollBy;
+    proto.scrollBy = function (this: HTMLElement, o: ScrollToOptions) { if (this.hasAttribute("data-page-tabs")) scrolls.push(Number(o.left)); };
+    const rect = (l: number, r: number) => ({ left: l, right: r, top: 0, bottom: 44, width: r - l, height: 44, x: l, y: 0, toJSON() {} }) as DOMRect;
+    try {
+      render(<Host />);
+      const list = document.querySelector<HTMLElement>("[data-page-tabs]")!;
+      Object.defineProperty(list, "scrollWidth", { configurable: true, value: 388 });
+      Object.defineProperty(list, "clientWidth", { configurable: true, value: 336 });
+      list.style.paddingLeft = "4px"; list.style.paddingRight = "4px";
+      list.getBoundingClientRect = () => rect(12, 348);
+      for (const tab of screen.getAllByRole("tab")) { const [l, r] = X[tab.textContent!]!; tab.getBoundingClientRect = () => rect(l, r); }
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "history" }), { button: 0 });
+      await waitFor(() => expect(screen.getByRole("tab", { name: "history" }).getAttribute("aria-selected")).toBe("true"));
+      expect(scrolls).toEqual([]); // in view: no scroll
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "activity" }), { button: 0 });
+      await waitFor(() => expect(screen.getByRole("tab", { name: "activity" }).getAttribute("aria-selected")).toBe("true"));
+      expect(scrolls).toEqual([52]); // 396 - (348 - 4)
+      // a bar that fits (desktop): nothing scrolls
+      Object.defineProperty(list, "scrollWidth", { configurable: true, value: 336 });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "about" }), { button: 0 });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "activity" }), { button: 0 });
+      await waitFor(() => expect(screen.getByRole("tab", { name: "activity" }).getAttribute("aria-selected")).toBe("true"));
+      expect(scrolls).toEqual([52]);
+    } finally { proto.scrollBy = had; }
+  });
+});
