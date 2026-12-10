@@ -30,7 +30,7 @@ const status = () => screen.getByTestId("sf-kanban-status").textContent;
 const MOVE = "frappe.desk.doctype.kanban_board.kanban_board.update_order_for_single_card";
 const msgs = (...m: object[]) => JSON.stringify(m.map((x) => JSON.stringify(x)));
 
-function mount(fail: (method: string) => unknown | undefined, props: Partial<React.ComponentProps<typeof FrappeKanbanView>> = {}) {
+function mount(fail: (method: string) => unknown | undefined, props: Partial<React.ComponentProps<typeof FrappeKanbanView>> = {}, onAlert?: (m: { message: string; indicator?: string }) => void) {
   const fixture = createFixtureTransport(viewsDemoBackend());
   const transport = Object.assign((method: string, args: Record<string, unknown>) => {
     const err = fail(method);
@@ -39,7 +39,7 @@ function mount(fail: (method: string) => unknown | undefined, props: Partial<Rea
   const client = createFrappeClient({ transport });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(theme(
-    <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }}>
+    <QueryClientProvider client={qc}><FrappeProvider client={client} session={{ user: "Administrator", roles: ["System Manager"] }} onAlert={onAlert as never}>
       <FrappeKanbanView doctype="Project Task" storage={null} {...props} />
     </FrappeProvider></QueryClientProvider>,
   ));
@@ -62,6 +62,19 @@ describe("FrappeKanbanView: a refused move announces the server's reason", () =>
     await waitFor(() => expect(status()).toBe("Task T-1 cannot start before its spec is approved"));
     expect(cardsIn("Open")).toContain("T-1");
     expect(cardsIn("Working")).not.toContain("T-1");
+  });
+
+  it("the reason is also SHOWN (one Desk alert), not only announced; no reason → the generic text is shown", async () => {
+    const shown: { message: string; indicator?: string }[] = [];
+    mount((m) => (m === MOVE ? toFrappeError(403, { exc_type: "PermissionError", _error_message: "Insufficient Permission for Project Task" }) : undefined), {}, (a) => shown.push(a));
+    await moveWriteSpecToWorking();
+    await waitFor(() => expect(shown.map((a) => a.message)).toEqual(["Insufficient Permission for Project Task"]));
+    expect(shown[0].indicator).toBe("red");
+    cleanup();
+    const shown2: { message: string }[] = [];
+    mount((m) => (m === MOVE ? new TypeError("Failed to fetch") : undefined), {}, (a) => shown2.push(a));
+    await moveWriteSpecToWorking();
+    await waitFor(() => expect(shown2.map((a) => a.message)).toEqual(["Could not move Write spec"]));
   });
 
   it("permission (403, _error_message) → the permission message", async () => {

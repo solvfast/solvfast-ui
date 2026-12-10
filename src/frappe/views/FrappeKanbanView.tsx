@@ -28,7 +28,7 @@ import type { SortState } from "../../list/model/sort";
 import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeProvider, useFrappeClient } from "../FrappeProvider";
 import { usePermissions } from "../hooks/usePermissions";
-import { errorMessages } from "../feedback/messages";
+import { errorMessages, useFrappeMessages } from "../feedback/messages";
 import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import type { FrappeClient } from "../client";
@@ -139,6 +139,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   const canWrite = perms.can("write", df?.permlevel ?? 0);
   const [board, setBoard] = React.useState(p.boardDoc);
   React.useEffect(() => setBoard(p.boardDoc), [p.boardDoc]);
+  const messages = useFrappeMessages();
   const order = React.useMemo(() => (board ? boardLayout(board).order : undefined), [board]);
   const labelOf = (f: string) => v.meta?.filterFields.find((x) => x.name === f)?.label ?? f;
   // record.5: the one rule (cells.tsx semanticPill) — Select, status / priority text, a status Link, an app-mapped field
@@ -164,7 +165,11 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
     } catch (e) {
       // 0.12.0 final: the board announces the server's refusal reason (permission / validation …); anything else
       // (network, server error) rejects without a reason, so the board's generic "Could not move …" is announced.
-      throw new Error(kanbanRefusalReason(e));
+      // The reason is also shown on screen as a Desk alert (show_alert, as bulk Submit/Cancel outcomes are): the card
+      // only snaps back, so a sighted user would otherwise not learn why.
+      const reason = kanbanRefusalReason(e);
+      messages.alert?.(reason || t("kanbanMoveFailed").replace("{title}", String(mv.row[titleField] ?? "") || name), "red");
+      throw new Error(reason);
     }
     patchCachedRows(v.queryClient, p.doctype, name, { [field]: mv.to });
     p.onCardMoved?.(mv.row, mv.to);
