@@ -326,7 +326,9 @@ export function ListView<T>(props: ListViewProps<T>) {
   const asideInSheet = !!aside && asideOpen !== false && compact;
 
   const body = (
-    <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}>
+    <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}
+      // 0.12.0 final (D5): AppShell's Back scroll restoration waits for a list's rows (attributes only, no style)
+      data-sf-list="" data-sf-list-loading={loading ? "" : undefined}>
       {compact ? (
         <>
           {/* the primary action moves to a second line when it does not fit beside a usable search box */}
