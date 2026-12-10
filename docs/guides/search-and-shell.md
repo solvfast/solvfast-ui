@@ -71,7 +71,7 @@ suggestions (`src/frappe/search/awesomebar.ts`).
 | `items` | `NavItem[]` | (required) | `{ id, label, icon?, href?, children?, exclude?, section? }`. `label` is a string or `{ en, ar }`. |
 | `currentPath` / `onNavigate` | `string` / `(href, item?) => void` | (required) | Your router. |
 | `title` | `Localized` | `PageHeader` title, else the deepest active item | A fixed page title. |
-| `search` | `NavbarSearch \| { slot } \| node \| false` | a search box with no behaviour | Use `{ slot: <GlobalSearchBar/> }` to render at every width. |
+| `search` | `NavbarSearch \| { slot } \| node \| false` | nothing (0.12.0 final: no search box is shown unless `onChange` or `onSubmit` is wired) | Use `{ slot: <GlobalSearchBar/> }` to render at every width. |
 | `notifications` | `NotificationPanelProps \| node \| false` | `false` (no bell) | `useFrappeNotifications().panel` fits here. |
 | `user` | `ShellUser` | none | `name`, `fullName`, `image?`, `onProfile`, `onLogout`, `menuItems?` (rc.3). |
 | `showThemeToggle` | `boolean \| "with-auto"` | `true` | `"with-auto"` adds Light, Dark and Automatic. |

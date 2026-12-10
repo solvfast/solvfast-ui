@@ -91,8 +91,8 @@ describe("FD.pill — Timeline status entries use StatusBadge's tone map (dedup:
       const badge = container.querySelector("span")!;
       const toneClasses = [...badge.classList].filter((c) => c.startsWith("bg-") || c.startsWith("text-["));
       expect(toneClasses.length).toBeGreaterThan(0);
-      // brand: StatusBadge's bg-primary/12 generates no CSS rule (not on Tailwind's opacity scale); the timeline keeps bg-primary/10
-      for (const c of toneClasses) expect(pill.classList.contains(c === "bg-primary/12" ? "bg-primary/10" : c), `${tone}: ${c}`).toBe(true);
+      // brand: StatusBadge is 12% (bg-primary/[0.12]); the timeline keeps its own bg-primary/10
+      for (const c of toneClasses) expect(pill.classList.contains(c === "bg-primary/[0.12]" ? "bg-primary/10" : c), `${tone}: ${c}`).toBe(true);
       // geometry stays the timeline's (compact), not the badge's
       for (const c of ["rounded-full", "px-2", "py-0.5", "text-[11px]", "font-medium"]) expect(pill.classList.contains(c)).toBe(true);
       cleanup();

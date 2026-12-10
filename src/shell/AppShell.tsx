@@ -23,6 +23,7 @@ import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives
 import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
 import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
 import { runGuarded } from "../navigation/leaveGuard";
+import { useListScrollRestoration } from "./scrollRestore";
 
 export interface AppShellProps
   extends Pick<NavbarProps, "help" | "search" | "notifications" | "showLanguageToggle" | "showThemeToggle" | "actions" | "companyLogo" | "user"> {
@@ -67,6 +68,10 @@ export interface AppShellProps
    *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
    *  `false` hides it. */
   assistant?: ShellAssistant | false;
+  /** 0.12.0 final (D5): Back / Forward to a list puts <main>'s scroll back where it was on that history entry (per
+   *  URL, so per list state), once the list has rendered its rows; a fresh navigation never moves it, and any user
+   *  scroll / input first cancels it. `false`: off (e.g. the app restores scroll itself). Default `true`. */
+  restoreListScroll?: boolean;
   /** 0.11.0-dev.13: a breadcrumb trail before the top bar's title (Desk's breadcrumbs): the menu path to the page, each
    *  step a link (`onNavigate`), and a record page's own title last (`useShellCrumb`, e.g. `SayrRecordPage`). Desktop
    *  / tablet; phones keep their one-line bar — the trail's last step becomes the phone Back target when no in-app
@@ -94,7 +99,8 @@ export function AppShell({
   brand, items, routes, currentPath, onNavigate: navigateTo, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
   mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
-  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, pagePadding = false, children,
+  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, pagePadding = false,
+  restoreListScroll = true, children,
 }: AppShellProps) {
   const phone = useIsPhone();
   // 0.12.0-rc.1 (acceptance D2): every shell link — sidebar, phone bottom nav, App Switcher, brand, breadcrumbs — asks
@@ -107,6 +113,7 @@ export function AppShell({
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();
   const mainRef = React.useRef<HTMLElement>(null);
+  useListScrollRestoration(mainRef, restoreListScroll);
   const { isDark } = useTheme();
   const [collapsedState, setCollapsedState] = React.useState<boolean>(() => readBool(collapsedStorageKey) ?? defaultCollapsed);
   const collapsed = collapsedProp ?? collapsedState;

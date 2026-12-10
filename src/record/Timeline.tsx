@@ -172,10 +172,9 @@ function CopyLinkButton({ link, label, copiedLabel }: { link: string; label: str
 
 /**
  * A status entry's pill: StatusBadge's tone map (the D-64 ≥ 4.5:1 contrast fix), with the timeline's own compact geometry.
- * Brand keeps the timeline's working tint: StatusBadge's `bg-primary/12` is not on Tailwind's opacity scale and generates no
- * rule (its brand pill has no tint; left as is so StatusBadge's look does not change — ledger-sidebar "Status pill classes").
+ * Brand keeps the timeline's own 10% tint (unchanged; StatusBadge's brand pill is 12% — `bg-primary/[0.12]`).
  */
-const STATUS_PILL: Record<Tone, string> = { ...(PILL as Record<Tone, string>), brand: PILL.brand.replace("bg-primary/12", "bg-primary/10") };
+const STATUS_PILL: Record<Tone, string> = { ...(PILL as Record<Tone, string>), brand: PILL.brand.replace("bg-primary/[0.12]", "bg-primary/10") };
 
 /**
  * Summaries carry U+2068 ... U+2069 around interpolated tokens (RTL word order). Rendered text turns each isolated span into a `<bdi>`

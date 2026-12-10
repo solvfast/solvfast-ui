@@ -356,9 +356,9 @@ describe("P36B.search — Core bar with an app source, and the Navbar slot", () 
     fireEvent.click(screen.getByTestId("global-search-mobile"));
     const dialog = await screen.findByTestId("global-search-dialog");
     expect(within(dialog).getByTestId("search-idle").textContent).toContain("Search for anything");
-    // default Navbar search is unchanged (negative control)
+    // the built-in (wired) Navbar search is unchanged (negative control)
     cleanup();
-    render(<ThemeProvider storageKeys={null}><Navbar title="T" /></ThemeProvider>);
+    render(<ThemeProvider storageKeys={null}><Navbar title="T" search={{ onSubmit: () => {} }} /></ThemeProvider>);
     expect(screen.getByRole("searchbox").parentElement?.className).toMatch(/hidden md:block/);
   });
 });

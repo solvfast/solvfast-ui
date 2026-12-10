@@ -81,7 +81,7 @@ describe("AppShell top bar on a phone", () => {
 
   it("language and theme move into ⋯; the search is an icon that expands into a field; Escape closes it", () => {
     viewport(390);
-    render(shell({ search: { placeholder: "Search records" } }));
+    render(shell({ search: { placeholder: "Search records", onSubmit: () => {} } }));
     const bar = document.querySelector("[data-sf-header=shell]") as HTMLElement;
     expect(within(bar).queryByRole("button", { name: "Toggle language" })).toBeNull();
     fireEvent.click(within(bar).getByRole("button", { name: "Search records" }));

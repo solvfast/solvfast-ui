@@ -28,6 +28,8 @@ import type { SortState } from "../../list/model/sort";
 import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeProvider, useFrappeClient } from "../FrappeProvider";
 import { usePermissions } from "../hooks/usePermissions";
+import { errorMessages, useFrappeMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import type { FrappeClient } from "../client";
 import type { FrappeDocField } from "../contract";
@@ -74,6 +76,14 @@ export interface FrappeKanbanViewProps {
   /** The applied list state after each change (to carry filters / sort to another view). */
   onQueryStateChange?: (state: ListQueryState) => void;
   className?: string;
+}
+
+/** 0.12.0 final: a refused move's reason as plain text — the server's visible messages (as the form's refusal dialog
+ *  reads them), only for refusals (permission, validation …); "" for anything else (network, server error). */
+function kanbanRefusalReason(e: unknown): string {
+  if (!isBlockingRefusalError(e)) return "";
+  const text = (errorMessages(e) ?? []).map((m) => m.message).join(" ");
+  return text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
 
 export function FrappeKanbanView(props: FrappeKanbanViewProps) {
@@ -129,6 +139,7 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
   const canWrite = perms.can("write", df?.permlevel ?? 0);
   const [board, setBoard] = React.useState(p.boardDoc);
   React.useEffect(() => setBoard(p.boardDoc), [p.boardDoc]);
+  const messages = useFrappeMessages();
   const order = React.useMemo(() => (board ? boardLayout(board).order : undefined), [board]);
   const labelOf = (f: string) => v.meta?.filterFields.find((x) => x.name === f)?.label ?? f;
   // record.5: the one rule (cells.tsx semanticPill) — Select, status / priority text, a status Link, an app-mapped field
@@ -144,11 +155,21 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
 
   const onMove = async (mv: KanbanMove<Row>) => {
     const name = String(mv.row.name);
-    if (board) {
-      const next = await moveKanbanCard(p.client, { board_name: board.name, docname: name, from_colname: mv.from, to_colname: mv.to, old_index: mv.fromIndex, new_index: mv.toIndex });
-      if (next && Array.isArray(next.columns)) { setBoard(next); v.queryClient.setQueryData(["sf-frappe", "kanban-board", board.name], next); }
-    } else {
-      await p.client.call("frappe.client.set_value", { doctype: p.doctype, name, fieldname: JSON.stringify({ [field]: mv.to }) });
+    try {
+      if (board) {
+        const next = await moveKanbanCard(p.client, { board_name: board.name, docname: name, from_colname: mv.from, to_colname: mv.to, old_index: mv.fromIndex, new_index: mv.toIndex });
+        if (next && Array.isArray(next.columns)) { setBoard(next); v.queryClient.setQueryData(["sf-frappe", "kanban-board", board.name], next); }
+      } else {
+        await p.client.call("frappe.client.set_value", { doctype: p.doctype, name, fieldname: JSON.stringify({ [field]: mv.to }) });
+      }
+    } catch (e) {
+      // 0.12.0 final: the board announces the server's refusal reason (permission / validation …); anything else
+      // (network, server error) rejects without a reason, so the board's generic "Could not move …" is announced.
+      // The reason is also shown on screen as a Desk alert (show_alert, as bulk Submit/Cancel outcomes are): the card
+      // only snaps back, so a sighted user would otherwise not learn why.
+      const reason = kanbanRefusalReason(e);
+      messages.alert?.(reason || t("kanbanMoveFailed").replace("{title}", String(mv.row[titleField] ?? "") || name), "red");
+      throw new Error(reason);
     }
     patchCachedRows(v.queryClient, p.doctype, name, { [field]: mv.to });
     p.onCardMoved?.(mv.row, mv.to);

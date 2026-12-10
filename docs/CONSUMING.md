@@ -144,7 +144,7 @@ const location = useLocation(); const navigate = useNavigate();      // e.g. rea
   switcher={{ sections, currentAppId: "sear-studio", home: { href: "/workspace" }, exit: { href: "/workspace", iconSrc } }}
   notifications={{ items: notifications, onItemClick: (n) => { markRead(n.id); navigate(n.link) }, onMarkAllRead }}
   help={<MyHelpLink />}            // per page, next to the title
-  search={{ value, onChange, onSubmit }}   // omit for Sear's search box with no behaviour; false hides it
+  search={{ value, onChange, onSubmit }}   // shown only when onChange/onSubmit is wired; omitted or false = no search box
   mobile={{ exit: { href: "/workspace" } }}
   collapsedStorageKey="studio_sidebar_collapsed"   // keep Sear users' rail state
 >

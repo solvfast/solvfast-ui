@@ -16,7 +16,9 @@ export const PILL: Record<string, string> = {
   warning: "bg-warning/15 text-[color-mix(in_oklab,hsl(var(--warning))_45%,hsl(var(--foreground)))]",
   danger: "bg-destructive/15 text-[color-mix(in_oklab,hsl(var(--destructive))_45%,hsl(var(--foreground)))]",
   info: "bg-info/15 text-[color-mix(in_oklab,hsl(var(--info))_45%,hsl(var(--foreground)))]",
-  brand: "bg-primary/12 text-[color-mix(in_oklab,hsl(var(--primary))_45%,hsl(var(--foreground)))]",
+  // 0.12.0 final: `bg-primary/12` is not on Tailwind's opacity scale and generated no rule (the brand pill had no tint);
+  // the arbitrary `/[0.12]` modifier generates the intended 12% brand tint.
+  brand: "bg-primary/[0.12] text-[color-mix(in_oklab,hsl(var(--primary))_45%,hsl(var(--foreground)))]",
 };
 
 export interface StatusBadgeProps {
