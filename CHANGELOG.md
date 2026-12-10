@@ -41,6 +41,15 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   nothing; they now run like the others (topmost menu, not while typing or in a dialog, only when offered and enabled).
   Test: frappe-form-integration "Shift+R opens Remind Me and Ctrl+B …" (fails on the old code).
 
+### Fix found by the blind Skill evaluation (lead)
+- **Your own Save no longer says "The document was modified after you opened it".** With a transport that answers
+  inside the click (the 0 ms simulator `createFixtureTransport` in a real browser, or any in-memory or cached client),
+  `FrappeForm`'s `setSaved` rendered the saved copy while the view's store was still dirty. The form then compared the save's
+  own `modified` with the opened copy's and raised the Reload banner, which stayed. After its save the view now drops a banner whose
+  copy is not newer than the save. A copy genuinely newer than the save still warns. Present since 0.10 (record.5 too); not seen
+  against a real network transport, where the response always arrives after the click. Root cause:
+  rc-artifacts/acceptance-final/BANNER-RCA.md. Tests: RE.dirty.8b (fails on the old code), RE.dirty.8c.
+
 ### Fix found by the consumer-compatibility check (lead)
 - **FrappeFormSidebar / FormSidebar keep the comment count without the comments part.** A host passing `sections` with
   "stats" and without "comments" (the 0.11 acceptance apps) lost the count in the adapter (record.5's Desk stats row showed it).

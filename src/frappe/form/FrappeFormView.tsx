@@ -820,6 +820,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
         saved = action === "Save" && !store.isDirty() ? current : await onSave(current, action);
       } finally { stopLate(); }
       store.replace(saved);
+      // A copy the host already rendered for THIS save (FrappeForm's setSaved can render before this line — at once with
+      // a 0 ms transport inside the click) is not "modified after you opened it"; only a copy newer than the save is.
+      setNewerOnServer((n) => (n && String(n.modified ?? "") > String(saved.modified ?? "") ? n : null));
       for (const [f, v] of late) store.setValue(f, v);
       savedRef.current = saved;
       setVersion((v) => v + 1);
