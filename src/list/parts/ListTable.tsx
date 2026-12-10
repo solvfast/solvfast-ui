@@ -26,6 +26,7 @@ import { fieldOf, type ColumnDef } from "../model/columns";
 import type { SortState } from "../model/sort";
 import type { RowGroup } from "../model/group";
 import { intlLocale } from "../../lib/intlLocale";
+import { htmlText } from "../../lib/htmlText";
 
 const fmtDate = (v: unknown, lang: string, withTime = false) => {
   const d = new Date(String(v));
@@ -53,10 +54,8 @@ function cellTitle<T>(c: ColumnDef<T>, row: T): string | undefined {
   return ft === "Text Editor" || ft === "Markdown Editor" || ft === "HTML Editor" ? htmlToText(String(v)) || undefined : String(v);
 }
 
-/** Rich-text field values (Frappe "Text Editor" stores HTML) as plain text. An inert parsed document: nothing runs. */
-const htmlToText = (html: string) =>
-  (typeof DOMParser === "undefined" ? html.replace(/<[^>]*>/g, " ") : new DOMParser().parseFromString(html, "text/html").body.textContent ?? "")
-    .replace(/\s+/g, " ").trim();
+/** Rich-text field values (Frappe "Text Editor" stores HTML) as one line of plain text: lib/htmlText's "cell" policy. */
+function htmlToText(html: string): string { return htmlText(html, { mode: "cell" }); }
 
 /** 0.12.0-record.3: the desktop table draws its cells on one line (the default) — `DefaultCell` then renders rich text
  *  inline, so the cell's ellipsis applies, instead of its 2-line clamp. */

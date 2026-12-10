@@ -71,10 +71,8 @@
   --t-base: 260ms;
   --t-slow: 400ms;
   --z-base: 1;
-  --z-sticky: 100;
   --z-dock: 200;
   --z-overlay: 300;
-  --z-tooltip: 400;
 
   color-scheme: light;
 }
