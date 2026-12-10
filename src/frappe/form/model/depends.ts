@@ -14,6 +14,7 @@
  */
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../../contract";
 import { compileExpression, DEFAULT_HELPERS, type EvalMode, type Scope } from "./expression";
+import { errorText } from "../../../lib/errorText";
 
 export type DependsProperty = "depends_on" | "mandatory_depends_on" | "read_only_depends_on" | "collapsible_depends_on";
 export const DEPENDS_PROPERTIES: DependsProperty[] = ["depends_on", "mandatory_depends_on", "read_only_depends_on", "collapsible_depends_on"];
@@ -67,7 +68,7 @@ export function evaluateDepends(expr: DependsValue, doc: FrappeDoc, parent: Frap
     try {
       return compiled.run({ ...DEFAULT_HELPERS, ...opts.globals, doc, parent });
     } catch (e) {
-      report("invalid", e instanceof Error ? e.message : String(e));
+      report("invalid", errorText(e, { stringify: true }));
       return false;
     }
   }
@@ -75,7 +76,7 @@ export function evaluateDepends(expr: DependsValue, doc: FrappeDoc, parent: Frap
     const name = text.slice(3).trim();
     const h = opts.fnHandlers?.[name];
     if (!h) { report("unsupported", `no handler registered for "fn:${name}"`); return true; }
-    try { return h(doc, parent); } catch (e) { report("invalid", e instanceof Error ? e.message : String(e)); return false; }
+    try { return h(doc, parent); } catch (e) { report("invalid", errorText(e, { stringify: true })); return false; }
   }
   return doc[text];
 }

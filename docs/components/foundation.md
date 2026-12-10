@@ -2,7 +2,7 @@
 
 `@solvfast/ui/frappe` (0.4.0). The pieces every Frappe-aware component of the package is built on, and that an app can
 use directly. Native behaviour reproduced here is traced from the Frappe 15.110.0 source (`ab7e5ae`) in
-`apps/serve_fast/docs/frappe-components/10–14`; section numbers below ("docs 11 §2.5") refer to those files. The record
+the internal Frappe trace notes (`frappe-components/10–14`); section numbers below ("docs 11 §2.5") refer to those files. The record
 components built on these pieces are documented in [record.md](record.md).
 
 > **Status.** Everything on this page is **Simulated & tested**: unit tests with stubbed `fetch`, recording transports,
@@ -227,8 +227,7 @@ format settings and the translations — without a new endpoint. `readFrappeBoot
 injected JSON to `{ session, lang, csrfToken, formatContext, translations, sysdefaults, isGuest }` (undefined when
 absent or unrendered, e.g. under Vite's dev server); pass it as `<FrappeProvider boot>`.
 
-Server side (reference implementation: CRM branch `crm/boot`, `serve_fast/www/serve_fast.py` and
-`docs/frappe-components/71-frappe-mode-boot.md`): `frappe.sessions.get_csrf_token()` + commit (as Desk's `www/app.py`),
+Server side: `frappe.sessions.get_csrf_token()` + commit (as Desk's `www/app.py`),
 the current user's id / full name / roles / lang, the display sysdefaults, time zones, enabled currencies and
 `frappe.translate.get_messages_for_boot()`; JSON via `frappe.as_json` with `<`, `>`, `&` escaped, in a
 `<script type="application/json">` block. Only the current user's own data; a guest gets `{"user": "Guest"}`.
@@ -317,3 +316,41 @@ to** `developerMode` (owner decision: tracebacks only for authorized developers 
 traceback any more (a change from rc.1 / rc.2). The Data Import log's traceback follows `canSeeTraceback` too
 (`FrappeDataImport showTraceback` overrides). Currency: `currencyInfoFromRecord`, `withCurrencyRecords`, `currencySymbolOf`
 build `formatContext.currencies` from Frappe `Currency` records the host sends (most users cannot read Currency).
+
+## Icon sizes and touch targets (0.12.0, core `@solvfast/ui`)
+
+**Scale.** CSS custom properties `--sf-icon-xs` … `--sf-icon-xl` and the classes `sf-icon-xs` … `sf-icon-xl` (in the
+package stylesheet). Exports: `ICON_SIZE` (px numbers), `ICON_CLASS` (class names), `ICON_BUTTON_CLASS`
+(`src/primitives/icon.ts`).
+
+| Token | px | Class | Use for |
+|---|---|---|---|
+| xs | 12 | `sf-icon-xs` | Inline meta, sort carets |
+| sm | 14 | `sf-icon-sm` | Rail / section headings, field status adornments, header facts |
+| md | 16 | `sf-icon-md` | The default: buttons, menus, toolbars, nav, field adornments, dialog close |
+| lg | 20 | `sf-icon-lg` | Phone bottom nav, inline empty state |
+| xl | 24 | `sf-icon-xl` | Record header icon, avatar glyph |
+
+A glyph's size never depends on the pointer or the viewport. Tailwind `size-N` is fine too; do not write `h-N w-N` for
+an icon.
+
+**Default inside controls.** `Button` and `DropdownMenuSubTrigger` size any `svg` inside them to 16px, and
+`DropdownMenuItem` its direct-child `svg`, through a zero-specificity rule (`[:where(&)_svg]:size-4`). An icon's own
+size class always wins. Lucide's `size={14}` prop still renders 16px inside these controls (an attribute loses to CSS).
+
+**Touch targets.** Icon-only controls carry the `sf-icon-button` hook. Button `size="icon"` / `"icon-sm"` sets it (not
+`variant="text"`); so do `LikeToggle`, the `LinkInput` open / clear adornments and the `AttachmentList` remove. On a
+coarse pointer (`@media (pointer: coarse)`) a hooked control keeps its visible size (e.g. 40 / 32 / 28px) and gets an
+invisible 44 × 44 hit area (`::after`). In flow it reserves inline margin so neighbouring hit areas never overlap. Text
+buttons, menu rows, tabs and inputs still grow to 44px. For your own icon-only control, add `sf-icon-button` to a
+positioned element (e.g. `relative`).
+
+**What an app must check when it upgrades to 0.12.0:**
+- Until 0.11 an icon inside `Button`, `DropdownMenuItem` or `DropdownMenuSubTrigger` was forced to 16px. Now it renders
+  at its own size. `<Button><X className="h-3.5 w-3.5" /></Button>` now renders 14px. To keep 16px, write
+  `className="size-4"` (or `sf-icon-md`). The same applies to icons you pass to `RecordMenu` items, header actions and
+  `RecordQuickAction`.
+- Icon-only buttons on phones no longer look 44px wide; their hit area is still 44 × 44.
+- The package's own lint `npm run check:icons` (`scripts/check-icons.mjs`, not shipped in the npm package) flags new
+  `h-N w-N` icon spellings in the package source. Apply the same rule in your app: `size-N` or `sf-icon-*`.
+- Evidence (desktop pixel identity, glyph sizes, touch sweep): `e2e/icon-standard/README.md` in the repository.

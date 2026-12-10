@@ -1,17 +1,18 @@
+import { initials as initialsOf } from "../lib/initials";
+import { fillPositional } from "../lib/positional";
+
 /** `fmt("{0} changed {1}", a, b)` — positional placeholders for the message catalogue. */
-export const fmt = (template: string, ...args: Array<string | number>): string =>
-  template.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ""));
+export const fmt = (template: string, ...args: Array<string | number>): string => fillPositional(template, args); // lib/positional.ts
 
-export const initials = (name: string): string => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
+/** Record avatars / header tile: one word → its first two letters ("Ali" → "AL"), several → first + last word's first
+ *  letters; "?" for none. 0.12.0 final: delegates to the one lib/initials.ts (`pick: "first-last"`). */
+export const initials = (name: string): string => initialsOf(name, { pick: "first-last" });
 
-export const errorText = (e: unknown): string => (e instanceof Error ? e.message : typeof e === "string" ? e : "");
+/** Error | string → text ("" otherwise; `{ stringify: true }` → String(e)). 0.12.0 final: lives in lib/errorText.ts. */
+export { errorText } from "../lib/errorText";
 
-const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ESC[c]);
+/** 0.12.0-record.5 (dedup #13): the one HTML escaper (printDocument's), same output. */
+export { escapeHtml } from "./printDocument";
 
 /** First-strong isolate (U+2068 ... U+2069): the token takes its own direction and cannot reorder the surrounding sentence. */
 export const isolate = (s: string): string => (s ? `\u2068${s}\u2069` : s);

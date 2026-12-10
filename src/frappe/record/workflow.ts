@@ -27,21 +27,25 @@ type Row = Record<string, unknown>;
 const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
 const chk = (v: unknown): Check | undefined => (v === 1 || v === "1" || v === true ? 1 : v === 0 || v === "0" || v === false ? 0 : undefined);
 
-/** Build the definition from `meta.__workflow_docs`; `null` when the DocType has no active workflow. */
+/**
+ * Build the definition from `meta.__workflow_docs`; `null` when the DocType has no active workflow. The ONE parser of
+ * the Workflow doc (dedup row 99): the client's public `workflowFromMeta` / `workflowInfoFromMeta` is this result over
+ * the raw rows (it keeps the server's other keys).
+ */
 export function workflowFromMeta(meta: Pick<DocTypeMeta, "name"> & { __workflow_docs?: unknown }): RecordWorkflow | null {
   const docs = Array.isArray(meta.__workflow_docs) ? (meta.__workflow_docs as Row[]) : [];
-  const wf = docs.find((d) => d.doctype === "Workflow");
+  const wf = docs.find((d) => d?.doctype === "Workflow");
   if (!wf) return null;
   const stateDocs = new Map<string, Row>();
-  for (const d of docs) if (d.doctype === "Workflow State") stateDocs.set(String(d.name ?? d.workflow_state_name), d);
-  const states: RecordWorkflowState[] = ((wf.states as Row[]) ?? []).map((r) => {
+  for (const d of docs) if (d?.doctype === "Workflow State") stateDocs.set(String(d.name ?? d.workflow_state_name), d);
+  const states: RecordWorkflowState[] = (Array.isArray(wf.states) ? (wf.states as Row[]) : []).map((r) => {
     const sd = stateDocs.get(String(r.state));
     return {
       state: String(r.state), doc_status: String(r.doc_status ?? "0"), allow_edit: str(r.allow_edit), update_field: str(r.update_field),
-      update_value: str(r.update_value), avoid_status_override: chk(r.avoid_status_override), style: str(sd?.style), icon: str(sd?.icon),
+      update_value: str(r.update_value), avoid_status_override: chk(r.avoid_status_override), style: str(r.style) ?? str(sd?.style), icon: str(sd?.icon),
     };
   });
-  const transitions: WorkflowTransition[] = ((wf.transitions as Row[]) ?? []).map((r) => ({
+  const transitions: WorkflowTransition[] = (Array.isArray(wf.transitions) ? (wf.transitions as Row[]) : []).map((r) => ({
     state: String(r.state), action: String(r.action), next_state: String(r.next_state), allowed: String(r.allowed),
     allow_self_approval: chk(r.allow_self_approval), condition: str(r.condition),
   }));

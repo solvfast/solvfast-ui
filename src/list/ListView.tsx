@@ -26,6 +26,7 @@ import { useListState, type UseListStateOptions } from "./useListState";
 import type { FiscalYear, Operator } from "./model/filters";
 import { ListActionsContext } from "./ListActionsContext";
 import { EMPTY_QUERY } from "./model/filters";
+import { intlLocale } from "../lib/intlLocale";
 
 export interface RowAction<T> {
   key: string;
@@ -53,7 +54,8 @@ export interface ListViewControls {
   savedFilters?: boolean;
   filter?: boolean;
   columns?: boolean;
-  /** PMO's "Sort by" menu (with Clear). Default off — header sorting is always there. */
+  /** PMO's "Sort by" menu (with Clear). **Default on since 0.12.0-record.3** (it was off; header sorting is always there
+   *  too); `false` hides it. */
   sortMenu?: boolean;
   /** Run 1 (B-26, Desk sort_selector.js): the Sort-by menu's options independent of the visible columns (e.g. modified,
    *  name, creation, the title field — `frappeSortOptions(meta)`); a separate direction button; `clearable: false` drops
@@ -178,6 +180,10 @@ export interface ListViewProps<T> extends UseListStateOptions<T> {
   layout?: "table" | "cards" | "auto";
   /** 0.11.0-rc.4: label / value lines per card (`ListTable` `cardFields`). Default 4. */
   cardFields?: number;
+  /** 0.12.0-record.3: desktop / tablet cells wrap onto several lines, as before record.3. Default false: one line per
+   *  cell (ellipsis, full value in the tooltip, ids never wrap), so rows have one height. Per column:
+   *  `ColumnDef.multiline`. */
+  multiline?: boolean;
   /**
    * 0.11.0-rc.4 (R3): on phones (< 768 px) the toolbar is the search, ONE "Filters" button (with the active-filter count)
    * and the primary action / Actions menu; the button opens a bottom sheet with the quick filters, the filter editor,
@@ -206,7 +212,7 @@ function RowActionsCell<T>({ row, actions }: { row: T; actions: RowAction<T>[] }
           <Button key={a.key} aria-label={loc(a.label, language)} variant="outline" size="icon-sm"
             className={cn("!rounded-lg", a.tone === "destructive" && "!border-destructive/25 text-destructive")}
             onClick={() => (a.confirm ? setAsking(a) : a.onSelect(row))}>
-            <Icon className="h-3.5 w-3.5" />
+            <Icon className="size-4" />
           </Button>
         );
       })}
@@ -237,7 +243,7 @@ export function ListView<T>(props: ListViewProps<T>) {
   const { t, language } = useLocale();
   const {
     like, activity: activityProp, count, onRowClick, rowHref, rowClassName, rowActions, selectable, bulkActions, renderBulkActions, loading, error, onRetry,
-    emptyMessage, toolbarActions, toolbarLeading, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true,
+    emptyMessage, toolbarActions, toolbarLeading, primaryAction, permissions, selectionMode = "header", renderActionsMenu, onActionsOpenChange, actionsLabel, controls = {}, loadOptions, onLoadMore, searchHint, className, totalLabel, totalPending, hasMore, onTotalClick, onSelectionChange, belowToolbar, emptyAction, emptyFilteredMessage, emptyFilteredAction, emptyDescription, emptyIllustration, pageSizes, aside, asideOpen, selectAllMatching, layout = "auto", savedFiltersGlobal, cardFields, phoneControls = true, multiline,
   } = props;
   const createDenied = permissions?.create === false ? (permissions.createDeniedReason ?? t("listNoCreateRightAny")) : undefined;
   const phone = useIsPhone();
@@ -245,7 +251,7 @@ export function ListView<T>(props: ListViewProps<T>) {
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const totalsCfg = props.totals ? (props.totals === true ? {} : props.totals) : null;
   const s = useListState({ ...props, totalsDefaultShown: totalsCfg?.defaultShown });
-  const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: false, quickFiltersCustomizable: false, ...controls };
+  const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: true, quickFiltersCustomizable: false, ...controls };
 
   // Row actions stay the last column and are not offered in the column manager, filters or sort (Sear's Field Library
   // modelled them as an `actions` field, so it could be hidden, moved, filtered and sorted — docs/FEATURES.md, fixes).
@@ -256,7 +262,7 @@ export function ListView<T>(props: ListViewProps<T>) {
     : s.visibleColumns, [s.visibleColumns, rowActions, anyRowAction, t]);
 
   const filtered = s.activeCount > 0 || !!s.search.trim();
-  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const countNumber = (n: number) => n.toLocaleString(intlLocale(language));
   const activity = count && !activityProp?.header && !loading
     ? { ...activityProp, header: <span className="whitespace-nowrap text-xs font-normal normal-case tracking-normal tabular-nums" data-list-count={s.total}>{t("listCountOf").replace("{shown}", countNumber(s.rows.length)).replace("{total}", countNumber(s.total))}</span> }
     : activityProp;
@@ -265,7 +271,7 @@ export function ListView<T>(props: ListViewProps<T>) {
       count: s.selected.size, onClear: s.clearSelection,
       matching: selectAllMatching && !s.grouped && !totalPending ? { total: s.total, label: totalLabel || undefined, active: s.allMatching, onSelect: s.selectAllMatching } : undefined,
     } : undefined,
-    layout, cardFields,
+    layout, cardFields, multiline,
     totals: totalsCfg && s.showTotals ? { rows: s.totalRows, label: totalsCfg.label } : undefined,
     columns, rowKey: s.rowKey, sort: s.sort, onSortToggle: s.toggleSort, onRowClick, rowHref, rowClassName, like, activity,
     selection: selectable ? { isSelected: s.isSelected, toggleRow: s.toggleRow, setRowsSelected: s.setRowsSelected } : undefined,
@@ -320,7 +326,9 @@ export function ListView<T>(props: ListViewProps<T>) {
   const asideInSheet = !!aside && asideOpen !== false && compact;
 
   const body = (
-    <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}>
+    <div className={cn("space-y-3 sf-datagrid", showAside && "min-w-0 flex-1", className)}
+      // 0.12.0 final (D5): AppShell's Back scroll restoration waits for a list's rows (attributes only, no style)
+      data-sf-list="" data-sf-list-loading={loading ? "" : undefined}>
       {compact ? (
         <>
           {/* the primary action moves to a second line when it does not fit beside a usable search box */}
@@ -332,12 +340,14 @@ export function ListView<T>(props: ListViewProps<T>) {
                 <Input className="h-11 ps-9" type="search" placeholder={t("listSearch")} aria-label={t("listSearch")} value={s.search} onChange={(e) => s.setSearch(e.target.value)} />
               </div>
             )}
-            <Button type="button" variant="outline" className="relative h-11 shrink-0 gap-1.5 px-3" onClick={() => setSheetOpen(true)}
+            {/* 0.12.0-record.3: beside the search box the Filters button is icon-only: a 32 px `sf-icon-button` (44 px hit
+                area on touch) with the active-filter count as a corner badge; without a search box it keeps its label. */}
+            <Button type="button" variant="outline" size={c.search ? "icon-sm" : "default"} className={c.search ? "relative shrink-0" : "relative h-11 shrink-0 gap-1.5 px-3"} onClick={() => setSheetOpen(true)}
               aria-haspopup="dialog" aria-expanded={sheetOpen} data-testid="sf-list-controls"
               aria-label={s.activeCount ? `${t("filters")} (${s.activeCount})` : t("filters")}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden />
               {!c.search && <span>{t("filters")}</span>}
-              {s.activeCount > 0 && <Badge variant="info" className="h-5 px-1.5" data-active-filters={s.activeCount}>{s.activeCount}</Badge>}
+              {s.activeCount > 0 && <Badge variant="info" className={c.search ? "pointer-events-none absolute -top-1.5 -end-1.5 h-4 min-w-4 justify-center px-1 text-[10px] leading-none" : "h-5 px-1.5"} data-active-filters={s.activeCount}>{s.activeCount}</Badge>}
             </Button>
             {header && selectedKeys.length > 0 && renderBulkActions?.(actionCtx)}
             {hasActions

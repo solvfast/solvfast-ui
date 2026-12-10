@@ -8,10 +8,68 @@ Two layers (`docs/CONTRACT-0.4.md` §1):
 | Frappe list | `src/frappe/{FrappeListView.tsx,useFrappeList.tsx,query.ts,meta.ts}`, `src/frappe/list/` | `@solvfast/ui/frappe` | Yes. Builds the requests, decodes the answers, plugs the generic list into a site. |
 
 **Status (CONTRACT §4):** *Implemented* and *Simulated & tested* (recorded payload shapes, the playground mock, `createFixtureTransport`).
-Nothing here is *Verified against real Frappe*. Native behaviour is traced from Frappe 15.110 source (`apps/serve_fast/docs/frappe-components/13`);
+Nothing here is *Verified against real Frappe*. Native behaviour is traced from Frappe 15.110 source (the internal Frappe trace notes, `frappe-components/13`);
 points not traced are **UNVERIFIED**. Strings come from the `frappe:list` message block (English and Arabic); logical utilities and tokens only.
 
 ---
+
+## 0.12.0-record.4 — list notes (read with the record.3 table below)
+
+**Bulk Submit / Cancel.** Offered automatically, exactly as Desk (`list_view.js:2108-2120`): the DocType is
+`is_submittable`, the user has the `submit` (resp. `cancel`) right on the DocType, no active Frappe **Workflow** (a
+Workflow's own transitions replace them, Desk's rule; a Sayr lifecycle is NOT a Frappe Workflow and hides nothing), and
+— `docstatusAware`, the default — at least one checked document is a draft (Submit) / submitted (Cancel). They run
+through `frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs`, Desk's bulk route. A list that shows
+Edit / Assign / Print / Delete but no Submit (the reported demo; its app was not available here, so the cause is inferred
+from the rule) is a DocType whose meta is not submittable or a role without the right:
+check `is_submittable` and the DocPerm `submit` / `cancel` columns in the app's (simulated) meta — that is Frappe's own
+rule, not something to work around. The simulator (`createFixtureTransport`) performs them with the server's checks:
+draft → submitted → cancelled only, write + submit / cancel rights per document (`permissions` option on), mandatory
+fields on Submit, back-links on Cancel; any other move is reported as failed and nothing changes. Sayr lifecycle
+transitions stay on the record page / the host's actions, side by side.
+
+**⋯ menu.** Remind, Undo and Redo were never offered by a DS list menu (history of `FrappeListView.tsx`; inventory rows
+FV-019, RP-042, RP-120 are form / record features) and Desk offers them only on the form toolbar
+(`form/toolbar.js:474-500`), not in `list/`. Nothing was dropped from the list menu; nothing added.
+
+**Semantic colours.** A Select value (and a `status` / `priority` Data field) is drawn as Desk's coloured pill
+(`list_view.js:866-872`: `frappe.utils.guess_colour` — Open / Urgent / High red, Pending / Medium orange, Closed /
+Completed / Approved green, Submitted blue, anything else gray); for `status` a DocType State row (`meta.states`) wins.
+The pill keeps its colour when it is truncated to one line (clicking it still opens the row; `SelectCell filterable` opts into
+Desk's click-to-filter), and is used in the
+List, Report (also beside inline editing) and Kanban card fields. A curated column's own `ColumnDef.status` colouring
+is kept. Opt-out: `selectColours={false}` on `FrappeViews` / `FrappeListView` / `FrappeReportView` / `FrappeKanbanView`, or `useFrappeViewList({ selectColours: false })`. The status
+indicator column is unchanged (`get_indicator`). `SelectCell` / `selectColour` are exported from `@solvfast/ui/frappe`.
+
+**⋯ Print scope.** `ListPrintDialog` asks what to print: **Current page** (the loaded rows), **Selected records** (when
+rows are checked; read by name, in the list's sort) or **All matching records** (the list's own `reportview.get` request:
+same fields, filters, sort, server-side permissions). At most 500 records print (`LIST_PRINT_CAP`, the same practical limit
+as Desk's bulk print); when more match, the dialog and the printout's heading say "First 500 of N" — never a silent subset.
+Print is unavailable while the records load; a refused load shows the server's error and prints nothing. The browser's
+print dialog is still only the last step after the DS preview. Bulk Print (per-document print format) is unchanged.
+Core: `ListPrintDialog scope={{ selected?, all?, cap?, initial? }}` (`ListPrintSource = { count?, load(limit) }`);
+without `scope` the dialog is as in record.3.
+
+## 0.12.0-record.3 — complete list by default (read this first)
+
+Standard capabilities are ON by default; each has an explicit opt-out. The approved design is unchanged.
+
+| Capability | Default now | Opt-out / extend |
+|---|---|---|
+| ⋯ menu | New {DocType} (the list's create path: `create` / `onCreate`; create right, known-refused = disabled with the reason), Reload (rows + count, filters kept), Print (list printout), Import, Export, Export as report (opt-in as before), User / Role Permissions, Customize, Toggle Sidebar, List Settings — each as the user's rights allow | `menu={{ new: false, reload: false, print: false, … }}`, `menu={false}`; the app's own entries: `menuExtra` (Core `RecordMenuItem` shape, added after the standard ones) |
+| ⋯ Print | `ListPrintDialog` (Core): Print Format "List (visible columns)", Page Size (Custom = height / width), a live preview of exactly what prints, then the browser's print dialog as the last step. Prints the rows loaded in the list with its visible columns (server mode: the current page). Needs the level-0 `print` right (Desk's report view, `report_view.js:1557-1558`) | `menu={{ print: false }}` |
+| Bulk Actions | Desk's Actions (Edit, Export, Assign To, Clear Assignment, Apply Assignment Rule, Add Tags, Print, Submit, Cancel, Delete, workflow) always — an app's `bulkActions` / `renderBulkActions` / `renderActionsMenu` are ADDED next to them (before: they replaced them). `FrappeViews` turns them on in the Report and Image views too | `bulk={false}`, `bulk={{ exclude: [...] }}` / `only` |
+| Assign To / Clear Assignment | need READ (Frappe's `assign_to.add` / `set_status` check read; the record rail does the same). Apply Assignment Rule / Add Tags keep WRITE | `bulk={{ rights: { assign: "write", clear_assignment: "write" } }}` |
+| Submit / Cancel eligibility | `bulk.docstatusAware` on: Submit only drafts, Cancel only submitted documents; not offered when no checked document is eligible | `bulk={{ docstatusAware: false }}` (Desk: every name sent) |
+| Bulk Print | Desk's checks, then `FrappePrintDialog` (letter head, print format, page size, background print) — now with a preview of the first selected document rendered by the server (`get_html_and_style`) — and the server's PDF | `bulk={{ exclude: ["print"] }}`; `FrappePrintDialog preview={false}` |
+| Sort by | `controls.sortMenu` on (`ListView`, so every wrapper); `FrappeListView` fills it with Desk's sort options | `controls={{ sortMenu: false }}` |
+| Rows (desktop / tablet table) | one line per cell: long text, links, ids, badges and tags end in an ellipsis, the full value is the cell's tooltip, rows have one height. Phone cards unchanged | `multiline` (list) or `ColumnDef.multiline` (one column) |
+| Views | `FrappeViews` (the canonical wrapper) already offers List, Report, Image, Kanban (a Kanban Board or a Select field) and Calendar (a Date / Datetime field) whenever the DocType supports them (`availableViews`) | `views={["list", "report"]}`, `calendar={false}` |
+
+New, additive: `FrappeListView menuExtra`, `menu.new / reload / print`; `ListView multiline`, `ColumnDef.multiline`;
+`useListState onVisibleColumnsChange`; Core `ListPrintDialog`, `listCellText`; `FrappeViews bulk={false}`.
+Not offered in the list menu: Remind, Undo / Redo — they act on one document (`FrappeReminder`, the form's history) and
+stay on the record page.
 
 ## 1. `FrappeListView`
 
@@ -256,7 +314,7 @@ above the table (sticky, so it never scrolls away) — **in Desk's order** (`:20
 | Export | always (Desk, `:2092`; section 6a) | opens the Export dialog on the checked names |
 | Assign to | `read` (Desk offers it to everyone, `list_view.js:2095`; the server requires read on each document, `assign_to.py:67-68`) | `frappe.desk.form.assign_to.add_multiple` (`bulk_assign`, `re_assign`); user picked with `AssignPicker` (searches `search_link` on `User`) with comment, due date, priority |
 | Clear Assignment | `read` (Desk: everyone, `:2097`) — confirms with Desk's "Are you sure you want to clear the assignments?" | `frappe.desk.form.assign_to.remove_multiple` (`names`, and Desk's `ignore_permissions: true` — the server then checks no permission; at most 5 open assignments per document are cancelled, `assign_to.py:25-38, 182-192`) |
-| Apply Assignment Rule | `read` (Desk: everyone, `:2099`); no confirmation | `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply` (more than 5 → one background job per document; no rule → nothing happens) |
+| Apply Assignment Rule | `read` (Desk: everyone, `:2099`); no confirmation | `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply` (more than 5 → one background job per document; no rule → nothing happens). `bulk.assignmentRuleMethod` (0.12.0-dev.3) calls the host's method instead, same arguments; the line stays "N requested", its `failed` names reach `onDone`. On a Sayr site pass `SAYR_BULK_DEFAULTS` (`@solvfast/ui/sayr`) as `FrappeProvider bulkDefaults`: "Apply Assignment Profile" on Sayr's assignment profiles, with `write` |
 | Add Tags | `read` (Desk: everyone, `:2101`) — dialog with `TagInput` over `search_link` on `Tag`; a new tag is accepted (the server creates the Tag) | `frappe.desk.doctype.tag.tag.add_tags` (`tags`, `dt`, `docs`) |
 | Print | level-0 `print` (`frappe.model.can_print`, `model.js:452-455`) | see below |
 | Submit / Cancel | submittable and level-0 `submit` (`has_perm(doctype, 0, "submit")`) / `cancel` (`can_cancel`), and **no active Workflow** (`list_view.js:2108-2120`). Offered whatever the checked documents' docstatus — Desk does not filter the menu by the selection | `submit_cancel_or_update_docs` with `doctype`, `docnames` (every checked name, once), `action: "submit"` / `"cancel"` (`bulk_operations.js:275-285`). The server takes drafts only for Submit and submitted documents only for Cancel and answers the names it could not process (`bulk_update.py:85-100`): wrong docstatus, no right on the document, a validation error, a submitted document linking to it (Cancel). Fewer than 20 names are processed in the request; 20–500 are enqueued (no answer: "queued"); more than 500 are refused |

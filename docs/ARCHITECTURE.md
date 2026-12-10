@@ -35,7 +35,7 @@ evidence alone; completion without a consumer needs approval (Run 1 decision 1).
   <FrappeProvider client={client} boot={boot}>      {/* Frappe: session, translations, formats, boot.lang, server messages */}
     <AppShell brand={…} items={nav} currentPath={path} onNavigate={go}>   {/* Core: skip link, tab title, nav links */}
       <FrappeListView doctype="Deal" create={{}} />                      {/* Frappe list over Core ListView */}
-      {/* or a record page composed from Core parts + Frappe adapters (docs/components/record.md §11.5) */}
+      {/* or a record page: <FrappeRecordPage doctype="Deal" name={name} /> (docs/guides/record-page.md) */}
     </AppShell>
   </FrappeProvider>
 </ThemeProvider>
@@ -73,8 +73,10 @@ Before a component is offered to apps (and to an AI skill that composes them):
 
 ## 6. Pointers
 
-- Record page: `docs/components/record.md` §11 (Core), the Frappe RecordPage adapter proposal
-  `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md` (awaiting the owner's review — no hooks yet).
+- Record page: generic data → `RecordPage` + `RecordRail` (`docs/components/record.md` §10–§11); a Frappe document →
+  `FrappeRecordPage` (0.12.0, design B of `docs/specs/FRAPPE-RECORDPAGE-BOUNDARY.md`; design A deferred); Sayr →
+  `SayrRecordPage`. `FrappeForm` + `FrappeFormSidebar` is the specialised Desk-style form. Guide:
+  `docs/guides/record-page.md`.
 - List View: `docs/components/list.md`, `docs/specs/LISTVIEW-API.md`.
 - Lifecycle: `docs/components/record.md` §9 (contract, rail, Actions menu) and §9.6 (the diagram entry).
 - Limits and what still needs a real site: `docs/LIMITATIONS.md`.

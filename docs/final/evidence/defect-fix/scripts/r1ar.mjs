@@ -1,0 +1,16 @@
+import { chromium } from "/home/frappe/sfui-dev/rc6-fix/node_modules/playwright-core/index.mjs";
+const base = process.argv[2]; const tag = process.argv[3];
+const b = await chromium.launch({ executablePath: process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome" });
+const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+await ctx.addInitScript(() => { if (!sessionStorage.getItem("i")) { localStorage.setItem("sf-lang", "ar"); localStorage.setItem("sf-theme", "dark"); sessionStorage.setItem("i", "1"); } });
+const p = await ctx.newPage();
+await p.goto(base + "/requests/SR-00012"); await p.waitForTimeout(2500);
+const info = () => p.evaluate(() => { const tabs = [...document.querySelectorAll("[data-page-tabs] [role=tab]")]; const l = tabs[0].closest("[role=tablist]").getBoundingClientRect(); return { bar: [Math.round(l.left), Math.round(l.right)], tabs: tabs.map((t) => { const r = t.getBoundingClientRect(); return `${t.innerText.trim()}:${Math.round(r.left)}..${Math.round(r.right)}:${t.getAttribute("aria-selected")}`; }), dir: document.documentElement.dir || getComputedStyle(tabs[0]).direction }; });
+const before = await info(); console.log(tag, "before", JSON.stringify(before));
+const last = (await p.locator("[data-page-tabs] [role=tab]").all()).pop();
+const box = await last.boundingBox();
+const x = Math.max(box.x, before.bar[0]) + 12;
+await p.touchscreen.tap(x, box.y + box.height / 2); await p.waitForTimeout(700);
+console.log(tag, "after", JSON.stringify(await info()));
+await p.screenshot({ path: `/home/frappe/sfui-dev/rc6-fix/docs/final/evidence/defect-fix/r1-tabs-360-ar-dark-${tag}.png`, clip: { x: 0, y: 250, width: 360, height: 150 } });
+await b.close();

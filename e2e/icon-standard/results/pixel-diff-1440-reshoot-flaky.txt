@@ -1,0 +1,14 @@
+SAME ref-list-ar-dark.png
+SAME ref-list-ar-light.png
+SAME ref-list-en-dark.png
+SAME ref-list-menu-ar-dark.png
+SAME ref-list-menu-ar-light.png
+SAME ref-list-menu-en-dark.png
+SAME ref-record-ar-dark.png
+SAME ref-record-ar-light.png
+SAME ref-record-en-dark.png
+DIFF type-config-ar-dark.png 2 px outside masks (total 2) bbox (482, 519, 488, 523)
+DIFF type-config-ar-light.png 3 px outside masks (total 3) bbox (482, 519, 488, 523)
+SAME type-config-en-dark.png
+
+12 images: 10 identical, 0 differ only inside masks, 2 differ; missing pairs: []

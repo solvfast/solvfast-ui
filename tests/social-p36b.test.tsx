@@ -480,7 +480,81 @@ describe("P36b social — Showcase", () => {
     expect(await screen.findByRole("button", { name: "Share this document" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Like" })).toBeTruthy();
     expect(await screen.findByRole("textbox", { name: "Comment" })).toBeTruthy();
-    const { PAGES } = await import("../showcase/src/routes");
-    expect(PAGES.some((p) => p.id === "p36b-social")).toBe(true);
+    // record.5: one sidebar entry; 0.12.0 final: no separate sidebar entry — #p36b-social is a part of #desk-form (doc/compat.json)
+    const { resolveAddress } = await import("../showcase/src/App");
+    expect(resolveAddress("p36b-social")).toEqual(["desk-form", "p36b-social"]); // 0.12.0 final: a part of #desk-form
+  });
+});
+
+describe("R5.comments — FrappeComments fails closed: FrappeTimeline's comment rule (useCommentRight)", () => {
+  const mountAs = (t: FixtureTransport, session: { user: string; roles?: string[] }, ui: React.ReactElement) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><FrappeProvider client={createFrappeClient({ transport: t, session })} queryClient={qc} session={session} serverMessages={false}><ThemeProvider defaultLanguage="en" storageKeys={null}>{ui}</ThemeProvider></FrappeProvider></QueryClientProvider>);
+  };
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  const noActions = () => {
+    expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Edit|Delete|Publish|Unpublish)/ })).toBeNull();
+  };
+  it("R5.comments.unknown rights unknown (no roles in the session): the comments list, no box, no Edit / Delete / Publish", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x" }, <FrappeComments doctype="Deal" name="D-1" />);
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    await settle();
+    noActions();
+  });
+  it("R5.comments.denied rights known without read: no box, no actions, no add_comment possible", async () => {
+    const t = site(as("me@x", ["Memo Writer"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Memo Writer"] }, <FrappeComments doctype="Deal" name="D-1" />);
+    await settle(); await settle();
+    noActions();
+    expect(callsOf(t, "frappe.desk.form.utils.add_comment")).toHaveLength(0);
+  });
+  it("R5.comments.allowed read known: the box and the author's Edit (unchanged)", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Sales User"] }, <FrappeComments doctype="Deal" name="D-1" />);
+    await screen.findByRole("textbox", { name: "Comment" });
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    expect(within(commentEl("C-ME")).queryAllByRole("button").length).toBeGreaterThan(0);
+  });
+  it("R5.comments.readOnly an explicit readOnly wins over a known right", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedComment(t, "C-ME", "me@x", "mine");
+    mountAs(t, { user: "me@x", roles: ["Sales User"] }, <FrappeComments doctype="Deal" name="D-1" readOnly />);
+    await waitFor(() => expect(commentEl("C-ME")).toBeTruthy());
+    await settle();
+    noActions();
+    expect(within(commentEl("C-ME")).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("FD.share — the standalone share heading is the canonical SidebarSection (dedup: ShareDialog / FrappeSidebarShare heading row)", () => {
+  it("FD.share.1 heading drawn: a SidebarSection (h3 + labelled section + its '+' action opening the dialog); without a heading (the rail card) no second heading", async () => {
+    const t = site(as("me@x", ["Sales User"]));
+    seedShare(t, { user: "bob@x" });
+    const a = mount(t, <FrappeSidebarShare doctype="Deal" name="D-1" />);
+    await screen.findByRole("button", { name: "Shared with Bob Ray" });
+    const section = a.container.querySelector("[data-sidebar-section=share]") as HTMLElement;
+    expect(section).toBeTruthy();
+    expect(section.closest("[data-sf-sidebar-share]")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Share" })).toBe(section);
+    expect(within(section).getByRole("heading", { level: 3, name: "Share" })).toBeTruthy();
+    expect(section.contains(screen.getByRole("button", { name: "Shared with Bob Ray" }))).toBe(true);
+    fireEvent.click(within(section).getByRole("button", { name: "Share this document" }));
+    expect(await screen.findByTestId("sf-share-dialog")).toBeTruthy();
+    cleanup();
+    // read-only: the heading stays, no "+"
+    const r = mount(site(as("viewer@x", ["Viewer"])), <FrappeSidebarShare doctype="Deal" name="D-1" />);
+    await waitFor(() => expect(r.container.querySelector("[data-sidebar-section=share]")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Share this document" })).toBeNull();
+    cleanup();
+    // the rail card (heading={false}): no section heading of its own, the explicit open button stays
+    const b = mount(site(as("me@x", ["Sales User"])), <FrappeSidebarShare doctype="Deal" name="D-1" heading={false} />);
+    await waitFor(() => expect(b.container.querySelector("[data-share-open]")).toBeTruthy());
+    expect(b.container.querySelector("[data-sidebar-section]")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });

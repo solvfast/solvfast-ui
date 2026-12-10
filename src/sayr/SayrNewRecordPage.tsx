@@ -17,11 +17,19 @@ import { TYPE_PREVIEW_METHOD, type TypePreviewData } from "./recordPage";
 import { LifecycleGraphDialog } from "./LifecycleGraphDialog";
 import { openLifecycleHref, warnLifecycleHrefDeprecated } from "./lifecycleModel";
 import { useSayrCall } from "./SayrRecordPage";
+import { slaLevelLabel } from "./railCards";
+import { useFrappeTranslate } from "../frappe/services/useTranslate";
 import { SayrTypeFinder } from "./SayrTypeFinder";
 import {
-  CustomizeSections, Empty, PHASE_VARIANT, RailCard, railOrder, duration, railStorageKeyOf, useHiddenCards,
-  type RecordRailExtraCard, type T,
+  Empty, PHASE_VARIANT, railLabel, railOrder, duration, railStorageKeyOf,
+  type RecordRailExtraCard, type SayrRailCardId, type T,
 } from "./rail";
+import { RecordRail, RecordRailCard, useRecordRailPreferences } from "../record/RecordRail";
+
+/** The canonical rail card with the Sayr card's props (`id` → `data-rail-card`); its look follows the rail's `look`. */
+function RailCard({ id, icon, title, action, children }: { id: string; icon: React.ComponentType<{ className?: string }>; title: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode }) {
+  return <RecordRailCard cardId={id} icon={icon} title={title} action={action}>{children}</RecordRailCard>;
+}
 import { Skeleton } from "../primitives/skeleton";
 
 export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps, "layout" | "aside" | "typeHelp"> {
@@ -33,9 +41,11 @@ export interface SayrNewRecordPageProps extends Omit<FrappeNewFamilyRecordProps,
   decisionTree?: string | null;
   /** The app's own rail cards, as on SayrRecordPage; here they wait for the record. */
   extraCards?: readonly RecordRailExtraCard[];
+  /** @deprecated 0.12.0 final — accepted and ignored: the rail has one look (the canonical rail cards). */
+  railStyle?: "crm" | "sayr";
 }
 
-export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, ...props }: SayrNewRecordPageProps) {
+export function SayrNewRecordPage({ lifecycleHref, decisionTree, extraCards, railStyle: _railStyle, ...props }: SayrNewRecordPageProps) {
   return (
     <FrappeNewFamilyRecord {...props} layout="record"
       typeHelp={decisionTree ? ({ types, choose }) => (
@@ -52,7 +62,8 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
   const { t, isRTL } = useLocale();
   const doctype = type?.doctype ?? "";
   const preview = useSayrCall<TypePreviewData>(TYPE_PREVIEW_METHOD, { doctype }, doctype, !!doctype);
-  const { hidden, toggle } = useHiddenCards(railStorageKeyOf(doctype));
+  // 0.12.0-record.5: the canonical rail and its one customization state (show / hide and order, same storage)
+  const prefs = useRecordRailPreferences(doctype ? railStorageKeyOf(doctype) : undefined);
   const p = doctype ? preview.data : undefined;
   const loading = !!doctype && preview.pending;
   const later = <Empty>{t("rpAfterCreate")}</Empty>;
@@ -86,12 +97,7 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
     attachments: <RailCard id="attachments" icon={Paperclip} title={t("rpAttachments")}>{doctype ? later : choose}</RailCard>,
   };
 
-  return (
-    <>
-      {doctype ? <CustomizeSections hidden={hidden} onToggle={toggle} extra={extraCards} /> : null}
-      {/* 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
-          its own (no permission-reason placeholder); any other failure without the raw server text */}
-      {preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null}
+  const lifecycleCard = (
       <RailCard id="lifecycle" icon={GitBranch} title={lc?.title ? `${t("rpLifecycle")} · ${lc.title}` : t("rpLifecycle")}>
         {!doctype ? choose : loading ? <Skeleton className="h-16" /> : !lc ? <Empty>{t("rpNoLifecycle")}</Empty> : (
           <div className="space-y-2">
@@ -114,14 +120,29 @@ function TypePreviewRail({ type, lifecycleHref, extraCards }: {
           </div>
         )}
       </RailCard>
-      {railOrder(extraCards).filter((card) => !doctype || !hidden.has(card)).map((card) => <div key={card}>{cards[card]}</div>)}
-    </>
+  );
+  const labelOf = (id: string) => extraCards?.find((c) => c.id === id)?.label ?? railLabel(id as SayrRailCardId, t);
+  return (
+    <RecordRail className="contents"
+      sections={[
+        { id: "lifecycle", label: t("rpLifecycle"), pinned: true, render: () => lifecycleCard },
+        ...railOrder(extraCards).map((id) => ({ id, label: labelOf(id), render: () => <div>{cards[id]}</div> })),
+      ]}
+      // nothing is hidden before a type is chosen (the cards say "choose a type")
+      hidden={doctype ? prefs.hidden : new Set<string>()} onHiddenChange={prefs.setHidden}
+      order={doctype ? prefs.order : undefined} onOrderChange={doctype ? prefs.setOrder : undefined}
+      customize={!!doctype} customizeLabels={{ trigger: t("rpCustomize"), heading: t("rpVisibleSections") }}
+      // 0.11.0: a refused preview (no create right on the type — type_preview checks it, tickets.py:105) is not a line of
+      // its own (no permission-reason placeholder); any other failure without the raw server text
+      before={preview.error && (preview.error as { kind?: string }).kind !== "permission" ? <p role="alert" className="text-xs text-destructive">{safeErrorText(preview.error, t("rpLoadFailed"))}</p> : null} />
   );
 }
 
 function SlaPreview({ sla, t }: { sla?: TypePreviewData["sla"]; t: T }) {
+  const frappeTr = useFrappeTranslate();
   if (!sla || !sla.deployed) return <Empty>{t("rpNoSla")}</Empty>;
-  const level = sla.level ? t(`rpLevel${sla.level}` as Parameters<T>[0]) || sla.level : null;
+  // 0.12.0-record.4: any level — the server's label, the package's words, else humanised (never a message key)
+  const level = slaLevelLabel(sla, t, (x) => frappeTr(x, null));
   const pr = { urgent: t("rpPrUrgent"), high: t("rpPrHigh"), medium: t("rpPrMedium"), low: t("rpPrLow") };
   return (
     <div className="space-y-2 text-xs" data-sla-preview={sla.policy}>

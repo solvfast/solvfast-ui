@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Calendar, FileText, User } from "lucide-react";
+import { AlertTriangle, Calendar, FileText, User } from "lucide-react";
 import { Button } from "../../primitives/button";
 import { Label } from "../../primitives/label";
 import { Skeleton } from "../../primitives/skeleton";
@@ -7,6 +7,7 @@ import { Stepper } from "../../primitives/stepper";
 import { LinkInput } from "../../fields/LinkInput";
 import type { Suggestion } from "../../fields/autocomplete";
 import { RecordHeaderCard } from "../../record/RecordHeaderCard";
+import { RecordPage, type RecordPageSurface } from "../../record/RecordPage";
 import { fmt } from "../../record/format";
 import { useLocale } from "../../theme/ThemeProvider";
 import { loc, type Localized } from "../../lib/localized";
@@ -23,6 +24,9 @@ import { buildDocPermissions, permissionsKnown } from "../services/permissions";
 import { useFamilyTypes, type FamilyDescriptor, type FamilyType } from "./family";
 import { Denied } from "../../primitives/denied";
 import { useCan } from "../hooks/useCan";
+import { FrappeCreateBlockedNote, type CreateBlockedState } from "../record/FrappeCreateBlocked";
+import { useFrappeTranslate } from "../services/useTranslate";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface FrappeNewFamilyRecordLabels {
   type: Localized;
@@ -61,6 +65,8 @@ export interface FrappeNewFamilyRecordProps {
    *  a side rail. Default "default" (one column). In both, a wizard type walks its steps (Back / Next), any other type
    *  is one form. */
   layout?: "default" | "record";
+  /** 0.12.0, `record` layout: the page's surfaces (RecordPage `surface`): "plain" (default, as before) or "glass". */
+  surface?: RecordPageSurface;
   /** `record` layout: the side rail for the chosen type (undefined until one is chosen). */
   aside?: (type: FamilyType | undefined) => React.ReactNode;
   /** `record` layout: the Back button's label (it calls `onCancel`). */
@@ -89,8 +95,8 @@ function Dot({ color }: { color?: string }) {
 }
 
 /** A new record of a family: the type first, then that type's form. Changing the type after filling fields asks first. */
-export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType, renderTypeIcon, createClassName, labels, className, layout = "default", aside, backLabel, typeHelp, formProps, canCreate }: FrappeNewFamilyRecordProps) {
-  const { t, language, isRTL } = useLocale();
+export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType, renderTypeIcon, createClassName, labels, className, layout = "default", surface = "plain", aside, backLabel, typeHelp, formProps, canCreate }: FrappeNewFamilyRecordProps) {
+  const { t, language } = useLocale();
   const { session } = useFrappeSettings();
   const L = (key: keyof FrappeNewFamilyRecordLabels, fallback: keyof typeof familyEn) => loc(labels?.[key], language) || t(fallback);
   const allTypes = useFamilyTypes(family);
@@ -108,6 +114,12 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
   const rightsPending = !canCreate && metas.some((q) => q.isPending);
   const creatable = (allTypes.data ?? []).filter((x) => createRight(x) === true);
   const types = { ...allTypes, data: allTypes.data ? creatable : undefined, isPending: allTypes.isPending || rightsPending };
+  // 0.12.0-record.5: there are types, none creatable — say why (the DS create-blocked note, as FrappeRecordPage), not an
+  // empty picker: "unknown" while some type's right is not known (no roles, a host `canCreate` answering undefined),
+  // "denied" when every type's `create` is known refused
+  const createBlocked: CreateBlockedState | null = types.isPending || !allTypes.data?.length || creatable.length ? null
+    : allTypes.data.some((x) => createRight(x) === undefined) ? "unknown" : "denied";
+  const trFrappe = useFrappeTranslate();
   const [typeName, setTypeName] = React.useState(defaultType ?? "");
   const [pending, setPending] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -167,7 +179,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
       )}
     </div>
   );
-  const picker = (
+  const picker = createBlocked ? null : (
     <div className="space-y-1.5">
       <Label htmlFor="sf-family-type" className="text-sm font-semibold">
         {L("type", "famType")} <span className="text-destructive">*</span>
@@ -204,7 +216,7 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
     </div>
 
   );
-  const formBlock = !type ? (
+  const formBlock = createBlocked ? <FrappeCreateBlockedNote state={createBlocked} doctype={trFrappe(family.parent, null)} /> : !type ? (
     <p className="text-sm text-muted-foreground">{L("chooseTypeFirst", "famChooseTypeFirst")}</p>
   ) : (
     <div className="space-y-6">
@@ -240,31 +252,33 @@ export function FrappeNewFamilyRecord({ family, onCreated, onCancel, defaultType
     const title = loc(labels?.title, language) || t("famNewRecord");
     const now = Date.now();
     return (
-      <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", className)} data-new-record-page>
-        <div className="min-w-0 space-y-5 lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {onCancel ? (
-              <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onCancel}>
-                {isRTL ? <ArrowRight className="h-4 w-4" aria-hidden /> : <ArrowLeft className="h-4 w-4" aria-hidden />}{backLabel ?? L("cancel", "famCancel")}
-              </Button>
-            ) : <span />}
-            {actionButtons}
-          </div>
+      // 0.12.0 (P1): hosted on the canonical RecordPage — Back (Cancel) at the toolbar's start, Save / Cancel at its end,
+      // the header card, the form, the type's rail beside it (in a Details sheet on phones). The host's padding stays
+      // the host's (the page adds none, as before).
+      <RecordPage
+        back={onCancel ? { label: backLabel ?? L("cancel", "famCancel"), onClick: onCancel } : undefined}
+        actions={actionButtons}
+        header={
           <RecordHeaderCard
             title={title}
             avatar={type ? icon(type) : <FileText className="h-6 w-6" />}
-            status={{ label: t("formNotSaved"), variant: "warning" }}
+            // blocked (no creatable type): nothing is being made — no "Not Saved", no type rail (as FrappeRecordPage)
+            status={createBlocked ? undefined : { label: t("formNotSaved"), variant: "warning" }}
             facts={[
               ...(session?.fullName || session?.user ? [{ icon: User, text: session.fullName || session.user }] : []),
-              { icon: Calendar, text: new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(now)) },
+              { icon: Calendar, text: new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium" }).format(new Date(now)) },
             ]}
           >
-            <div className="max-w-md pt-2">{picker}</div>
+            {picker ? <div className="max-w-md pt-2">{picker}</div> : null}
           </RecordHeaderCard>
-          {formBlock}
-        </div>
-        {aside ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : null}
-      </div>
+        }
+        aside={aside && !createBlocked ? <aside className="space-y-4 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">{aside(type)}</aside> : undefined}
+        surface={surface}
+        className={cn("p-0 md:p-0 max-w-none mx-0", className)}
+        rootProps={{ "data-new-record-page": "" }}
+      >
+        {formBlock}
+      </RecordPage>
     );
   }
 

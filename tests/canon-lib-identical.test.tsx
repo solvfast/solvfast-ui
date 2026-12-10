@@ -20,6 +20,7 @@ import * as sayrEntry from "../src/sayr";
 import * as recordPageModule from "../src/sayr/recordPage";
 import { polyfills } from "./helpers/form-harness";
 import { PAGE, mountPage } from "./sayr-parity.test";
+import { undoIconStandard } from "./helpers/icon-standard";
 
 beforeAll(polyfills);
 afterEach(() => { cleanup(); window.localStorage.clear(); });
@@ -68,7 +69,8 @@ function page(fr: Record<string, unknown> = {}, res: Record<string, unknown> = {
   return p;
 }
 async function slaCard(p: RecordPageData, countdown: Record<string, unknown> | undefined, lang: "en" | "ar" = "en") {
-  const { container } = mountPage({ page: p, tz: "UTC", lang, props: countdown ? { slaCountdown: countdown } : {} });
+  // "countdown off" is the explicit `slaCountdown={false}` since 0.12.0-record.3 (the default is on)
+  const { container } = mountPage({ page: p, tz: "UTC", lang, props: { slaCountdown: countdown ?? false } });
   await waitFor(() => expect(container.querySelectorAll("[data-sla-target]").length).toBeGreaterThan(0));
   return container.querySelector("[data-sla-status]")!.outerHTML;
 }
@@ -179,7 +181,11 @@ describe("RP F-8: RecordHeaderCard existing output is unchanged", () => {
   for (const [name, ui, lang] of HEADERS) {
     it(name, () => {
       const { container } = wrap(ui(), lang);
-      expect(container.innerHTML).toMatchSnapshot();
+      // 0.12 icon standard: the Button's deliberate class changes are mapped back (tests/helpers/icon-standard.ts)
+      // + RecordQuickAction's icon: `h-3.5 w-3.5` → `size-4` (Button drew it at 16 px before and after; spelling only)
+      // + 0.12.0-record.3 (G): the record ID's LTR isolation (`data-record-id`, `<bdi dir="ltr">`) mapped back (deliberate)
+      const html = container.innerHTML.replace(/<span class="font-mono text-xs text-muted-foreground" data-record-id=""><bdi dir="ltr">([^<]*)<\/bdi><\/span>/g, '<span class="font-mono text-xs text-muted-foreground">$1</span>');
+      expect(undoIconStandard(html, [['lucide-phone-call h-3.5 w-3.5"', 'lucide-phone-call size-4"']])).toMatchSnapshot();
     });
   }
 });

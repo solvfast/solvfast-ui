@@ -27,6 +27,8 @@ export { formMenuItems, printAllowedForStatus, customizeHref, FORM_MENU_ORDER, r
 export type { FormMenuId, FormMenuEntry, FormMenuInput, MenuDestination, MenuTarget } from "./formMenu";
 export { FrappeRecordMenu } from "./FrappeRecordMenu";
 export type { FrappeRecordMenuProps } from "./FrappeRecordMenu";
+export { FrappeRenameDialog } from "./FrappeRenameDialog";
+export type { FrappeRenameDialogProps, FrappeRenameTitlePolicy, FrappeRenameArgs } from "./FrappeRenameDialog";
 export { PRINT_PREVIEW_METHOD, DOWNLOAD_PDF_METHOD, printPreviewArgs, downloadPdfUrl, printViewUrl, downloadPdfArgs, parsePrintPreview } from "./formPrint";
 export type { FormPrintChoice } from "./formPrint";
 export { FrappePrintPreview } from "./FrappePrintPreview";
@@ -84,3 +86,11 @@ export { deliveryStatusTone } from "./timeline";
 // 0.11.0-rc.4 (DSGAPS, SHOWCASE B-05 / B-10 / A-19) — Followed by, Seen by / views, web route for any Frappe form
 export { FrappeSidebarFollowers, FrappeSidebarSeenBy, FrappeFollowersBody, FrappeSeenByBody, canFollow, canSeeViews, websiteRoute, seenUsers, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD } from "./followSeen";
 export type { FrappeFollowersBodyProps, FrappeSeenByBodyProps } from "./followSeen";
+
+// 0.12.0 (P1 record foundation): the canonical Frappe record page and its reusable parts
+export { FrappeRecordPage, useFrappeRecordHeader } from "./FrappeRecordPage";
+export type { FrappeRecordPageProps, FrappeRecordPageTab, FrappeRecordHeaderOptions } from "./FrappeRecordPage";
+export { useFrappeRecordSections, FRAPPE_RECORD_SECTIONS, DEFAULT_FRAPPE_RECORD_SECTIONS, LEGACY_FRAPPE_RECORD_SECTIONS } from "./recordSections";
+export { FrappeRecordTasks, useRecordTasks } from "./FrappeRecordTasks";
+export type { FrappeRecordTasksProps, RecordTaskRow, RecordTaskMethods } from "./FrappeRecordTasks";
+export type { FrappeRecordSectionId, FrappeRecordSectionsOptions, UseFrappeRecordSectionsArgs, FrappeRecordSections } from "./recordSections";

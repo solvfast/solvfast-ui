@@ -3,7 +3,7 @@ export { createSayrFieldDesignerAdapter, sayrToken } from "./fieldDesignerAdapte
 export type { SayrApi, SayrFieldDesignerOptions, SayrNewType } from "./fieldDesignerAdapter";
 export { SayrFieldDesigner } from "./SayrFieldDesigner";
 export type { SayrFieldDesignerProps } from "./SayrFieldDesigner";
-export { SayrRecordPage } from "./SayrRecordPage";
+export { SayrRecordPage, DEFAULT_SAYR_RAIL_EXTRAS } from "./SayrRecordPage";
 export type { RecordPageTab, SayrRecordPageProps, SlaCountdownOptions } from "./SayrRecordPage";
 export { FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, seenUsers, websiteRoute } from "./railExtras";
 export type { SayrRailExtras } from "./railExtras";
@@ -26,3 +26,8 @@ export type { TreeStep } from "./recordPage";
 export { SlaStateBadge, SlaCountdown, PlaybookChecklist, slaRemainingText } from "./presentational";
 export type { SlaStateBadgeProps, SlaCountdownProps, PlaybookChecklistProps, SlaClockStatus } from "./presentational";
 export type { SlaTargetClock } from "./recordPage";
+// 0.12.0-dev.3 — Apply Assignment Profile: Sayr's bulk assignment for every list below a FrappeProvider
+export { SAYR_ASSIGNMENT_METHOD, SAYR_BULK_DEFAULTS } from "./bulk";
+// 0.12.0-record.4: the record page's ONE lifecycle transition controller (the rail card and the toolbar's Actions share it)
+export { useSayrLifecycle, SayrLifecycleToolbarActions, slaLevelLabel } from "./railCards";
+export type { SayrLifecycleController, SayrLifecycleAction, UseSayrLifecycleArgs } from "./railCards";

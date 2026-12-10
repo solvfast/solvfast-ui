@@ -20,10 +20,10 @@ import { Card } from "../../primitives/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
 import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
+import { errorText } from "../../lib/errorText";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useIsPhone } from "../../theme/breakpoints";
-import { pluralText } from "../model/pluralText";
 
 /** Kanban Board Column `indicator` options (kanban_board_column.json) → a dot colour. */
 export const KANBAN_INDICATOR_COLORS: Record<string, string> = {
@@ -46,7 +46,8 @@ export interface KanbanBoardProps<T> {
   renderCard?: (row: T) => React.ReactNode;
   /** Card order per column (row keys); cards not listed follow in `rows` order. */
   order?: Record<string, string[]>;
-  /** Perform a move. Omit for a read-only board. A rejection takes the move back. */
+  /** Perform a move. Omit for a read-only board. A rejection takes the move back and is announced: the rejection's
+   *  text (an Error's message or a string — e.g. the server's refusal reason) when it has one, else "Could not move …". */
   onMove?: (move: KanbanMove<T>) => void | Promise<unknown>;
   /** Per card (e.g. a submitted document cannot move). Default: every card when `onMove` is given. */
   canMove?: (row: T) => boolean;
@@ -69,7 +70,7 @@ export interface KanbanBoardProps<T> {
 
 export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
   const { columns, rows, rowKey, columnOf, title, renderCard, order, onMove, onOpen, onAddCard, loading, error, onRetry, readOnlyReason, className } = p;
-  const { t, language, direction } = useLocale();
+  const { t, tn, language, direction } = useLocale();
   const [pending, setPending] = React.useState<Record<string, { to: string; index: number }>>({});
   const [announce, setAnnounce] = React.useState("");
   const [over, setOver] = React.useState<string | null>(null);
@@ -123,13 +124,14 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
     if (from === to && index === fromIndex) return;
     const name = title(row) || key;
     setPending((pnd) => ({ ...pnd, [key]: { to, index } }));
-    const done = (ok: boolean) => {
+    const done = (ok: boolean, reason = "") => {
       setPending((pnd) => { const n = { ...pnd }; delete n[key]; return n; });
-      setAnnounce((ok ? t("kanbanMoved") : t("kanbanMoveFailed")).replace("{title}", name).replace("{column}", colLabel(to)));
+      // 0.12.0 final: a refused move announces the refusal's reason (e.g. the server's message); the generic text is the fallback
+      setAnnounce(reason || (ok ? t("kanbanMoved") : t("kanbanMoveFailed")).replace("{title}", name).replace("{column}", colLabel(to)));
     };
     let result: unknown;
     try { result = onMove({ row, key, from, to, fromIndex: Math.max(0, fromIndex), toIndex: index }); } catch (e) { result = Promise.reject(e); }
-    Promise.resolve(result).then(() => done(true), () => done(false));
+    Promise.resolve(result).then(() => done(true), (e: unknown) => done(false, errorText(e).trim()));
   };
 
   const onCardKey = (e: React.KeyboardEvent, row: T) => {
@@ -216,7 +218,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
               <header className="flex items-center gap-2 px-1 pb-2">
                 {dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}
                 <h3 className="truncate text-sm font-semibold">{label}</h3>
-                <Badge variant="secondary" className="ms-auto font-normal" aria-label={pluralText(t as never, "kanbanCardCount", cards.length, language)}>{cards.length}</Badge>
+                <Badge variant="secondary" className="ms-auto font-normal" aria-label={tn("kanbanCardCount", cards.length)}>{cards.length}</Badge>
               </header>
               <ul className="flex min-h-[3rem] flex-col gap-2" aria-label={label}>
                 {loading && !rows.length
@@ -241,7 +243,7 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
                             {movable && targetsOf(row).length > 0 && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="h-3.5 w-3.5" /></Button>
+                                  <Button variant="ghost" size="icon" className={cn("shrink-0", phone ? "h-11 w-11" : "h-6 w-6")} aria-label={t("kanbanMoveCard").replace("{title}", name)}><ArrowRightLeft className="size-4" /></Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuLabel>{t("kanbanMoveTo")}</DropdownMenuLabel>

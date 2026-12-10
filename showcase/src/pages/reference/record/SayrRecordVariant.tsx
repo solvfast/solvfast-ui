@@ -5,17 +5,19 @@
 import { Building2, MessageSquareText, Phone } from "lucide-react";
 import { Button } from "@ui";
 import { FrappeProvider, type FrappeDoc } from "@ui/frappe";
-import type { RecordPageTab, RecordRailExtraCard, SayrRecordPageProps } from "../../../../../src/sayr";
-import type { SayrSite } from "../../../../../playground/src/demo/sayr-site";
+import { SayrNewRecordPage, type RecordPageTab, type RecordRailExtraCard, type SayrRecordPageProps } from "../../../../../src/sayr";
+import { FAMILY, type SayrSite } from "../../../../../playground/src/demo/sayr-site";
 import { l, useTr } from "../../../i18n";
 import { SayrRecordDemo } from "./SayrRecordDemo";
 import type { EditMode } from "./FrappeRecordDemo";
 
 export interface SayrRecordOptions {
+  /** "new": SayrNewRecordPage (pick a type; the type preview rail, in a Details sheet on phones). Default: RT-0001. */
+  record?: "new" | "saved";
   editMode: EditMode;
   /** `railExtras` all on (Tags, Shared With, Followed By, Seen By, Likes, See on Website, header image) or none. */
   railExtras: boolean;
-  /** `pageTabs`: About · History · an app tab. */
+  /** `pageTabs`: the standard About · History · Activity, plus an app tab when on. */
   pageTabs: boolean;
   /** `extraCards`: one app card after Playbook. */
   extraCards: boolean;
@@ -44,7 +46,7 @@ export function sayrProps(o: SayrRecordOptions, tr: (x: { en: string; ar: string
     headerLine: o.headerSlots ? (doc: FrappeDoc) => <span data-testid="sayr-header-line" dir="auto">{String(doc.customer ?? "")} · <span dir="ltr">{String(doc.asset_tag ?? "")}</span></span> : undefined,
     headerActions: o.headerSlots ? <Button size="sm" variant="outline" className="gap-1.5 max-md:min-h-11" data-testid="sayr-header-action" onClick={() => push("headerActions → call the customer")}><Phone className="size-4" aria-hidden />{tr(l("Call customer", "اتصل بالعميل"))}</Button> : undefined,
     oneForm: o.oneForm || undefined,
-    surface: o.surface === "glass" ? "glass" : undefined,
+    surface: o.surface,
   };
 }
 
@@ -55,9 +57,15 @@ export function SayrRecordVariant({ site, options, push }: { site: SayrSite; opt
   // railExtras: undefined keeps SayrRecordDemo's default (all on); {} turns every extra off
   const { railExtras, ...rest } = props;
   return (
-    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s?.user ?? "Administrator", fullName: s?.fullName ?? "Administrator", roles: s?.roles ?? ["System Manager", "All"] }} deniedControls="hide">
-      <div data-testid="ref-record-sayr" data-record-variant="sayr">
-        <SayrRecordDemo push={push} railStorageKey="sfui-showcase-record-sayr-rail" {...rest} {...(railExtras ? { railExtras } : {})} />
+    <FrappeProvider client={site.client} queryClient={site.qc} session={{ user: s?.user ?? "Administrator", fullName: s?.fullName ?? "Administrator", roles: s ? s.roles : ["System Manager", "All"] }} deniedControls="hide">
+      <div data-testid="ref-record-sayr" data-record-variant="sayr" data-record-state={options.record ?? "saved"}>
+        {options.record === "new" ? (
+          <SayrNewRecordPage family={FAMILY} decisionTree="DT-SERVICE"
+            onCreated={(d) => push(`onCreated → ${String(d.doctype)} ${String(d.name)} (SIMULATED insert)`)} onCancel={() => push("onCancel → back")} backLabel={tr(l("Tickets", "التذاكر"))}
+            labels={{ title: { en: "New Ticket", ar: "تذكرة جديدة" }, create: { en: "Create Ticket", ar: "إنشاء التذكرة" } }} />
+        ) : (
+          <SayrRecordDemo push={push} railStorageKey="sfui-showcase-record-sayr-rail" {...rest} {...(railExtras ? { railExtras } : {})} />
+        )}
       </div>
     </FrappeProvider>
   );

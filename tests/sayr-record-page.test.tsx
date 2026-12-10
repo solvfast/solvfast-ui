@@ -66,8 +66,9 @@ const PAGE = (over: Partial<RecordPageData> = {}): RecordPageData => ({
   ...over,
 });
 
+let lastTransport: ReturnType<typeof createFixtureTransport> | undefined; // the last site's transport (its store.calls)
 function site(page: RecordPageData, calls: string[] = []) {
-  const t = createFixtureTransport(
+  const t = lastTransport = createFixtureTransport(
     { meta: { "Ticket Bug": [BUG] }, docs: { "Ticket Bug": [doc] } },
     {
       handlers: {
@@ -79,13 +80,17 @@ function site(page: RecordPageData, calls: string[] = []) {
   return createFrappeClient({ transport: t });
 }
 
+/** The record.2 rail (placeholder cards, no default extras, no countdown): these tests pin that behaviour; the record.3
+ *  defaults are pinned by RP.r3 below. */
+// record.3's rail defaults; record.4: the standalone "Customize sections" button and no page tabs, as these tests were written
+const LEGACY_RAIL = { railPlaceholders: true, railExtras: false, slaCountdown: false, customizeButton: true, pageTabs: false } as const;
 function mount(page: RecordPageData, language: "en" | "ar" = "en", calls: string[] = [], extraCards?: RecordRailExtraCard[], tabs?: Partial<Omit<SayrRecordPageProps, "doctype" | "name">>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <FrappeProvider client={site(page, calls)} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
         <ThemeProvider defaultLanguage={language} storageKeys={null}>
-          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...tabs} />
+          <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} extraCards={extraCards} {...LEGACY_RAIL} {...tabs} />
         </ThemeProvider>
       </FrappeProvider>
     </QueryClientProvider>,
@@ -154,7 +159,7 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(container.querySelector('[data-section][aria-label="Details"] [data-read-row="summary"]')?.textContent).toContain("Fails on Chrome");
   });
 
-  it("RP.view.2 one section at a time, each with its own Save and Not saved in its header; switching with changes asks first", async () => {
+  it("RP.view.2 one section at a time, Not saved in its header and ONE Save (the toolbar's, record.3 B); switching with changes asks first", async () => {
     const dirty: boolean[] = [];
     const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: true, onDirtyChange: (d) => dirty.push(d) });
     const edits = await waitFor(() => {
@@ -165,15 +170,17 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     fireEvent.click(edits[0]);
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     expect(screen.queryByDisplayValue("Fails on Chrome")).toBeNull();
-    // Opening is not a change (A-3): the section's own Save shows (clickable); no Not saved, no onDirtyChange(true).
+    // Opening is not a change (A-3): the page's Save shows in the toolbar (clickable), the section keeps Cancel only;
+    // no Not saved, no onDirtyChange(true).
     const first = container.querySelectorAll("[data-section]")[0] as HTMLElement;
-    expect(first.querySelector("[data-section-save]")).not.toBeNull();
+    expect(first.querySelector("[data-section-save]")).toBeNull();
+    expect(container.querySelector("[data-page-save]")).not.toBeNull();
     expect(screen.queryByText("Not Saved")).toBeNull();
     expect(dirty.includes(true)).toBe(false);
     fireEvent.change(title, { target: { value: "Changed, then discarded" } });
     fireEvent.blur(title);
     expect(within(first).getByText("Not Saved")).toBeTruthy();
-    // No Save and no Not saved at the top: only in the section being edited.
+    // One Save (the toolbar's) and Not saved only in the section being edited.
     expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
     expect(screen.getAllByText("Not Saved")).toHaveLength(1);
     // Another section while this one has changes: Save / Discard / Keep editing. Discard puts this one back and opens it.
@@ -197,8 +204,8 @@ describe("RP.view — read first, each section's own Edit; the header's key line
     expect(screen.queryByRole("tab", { name: "Booking Change Request" })).toBeNull();
   });
 
-  it("RP.view.3 without viewFirst the page stays editable as before", async () => {
-    const { container } = mount(PAGE());
+  it("RP.view.3 viewFirst={false} keeps the page editable as before (the default is read-first since 0.12.0-record.3)", async () => {
+    const { container } = mount(PAGE(), "en", [], undefined, { viewFirst: false });
     await waitFor(() => expect(screen.getByDisplayValue("Login does nothing")).toBeTruthy());
     expect(container.querySelector("[data-section-edit]")).toBeNull();
   });
@@ -286,7 +293,7 @@ describe("RP.state — where the state shows (C4-1): by the title only with a Sa
     return render(
       <QueryClientProvider client={qc}>
         <FrappeProvider client={createFrappeClient({ transport: t })} queryClient={qc} session={{ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] }}>
-          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...opts.props} /></ThemeProvider>
+          <ThemeProvider defaultLanguage="en" storageKeys={null}><SayrRecordPage doctype="Ticket Bug" name="TKT-00008" {...LEGACY_RAIL} {...opts.props} /></ThemeProvider>
         </FrappeProvider>
       </QueryClientProvider>,
     );
@@ -407,11 +414,14 @@ describe("RP.cards — empty states, tasks, customize", () => {
     await waitFor(() => expect(many.container.querySelector("[data-tasks-scroll]")).toBeTruthy());
   });
 
-  it("RP.cards.3 Customize sections hides a card, and the choice is kept for the DocType", async () => {
-    const { container, unmount } = mount(PAGE());
+  it("RP.cards.3 Customize sections (record.4: the ⋯ menu entry, a dialog) hides a card, and the choice is kept for the DocType", async () => {
+    const { container, unmount } = mount(PAGE(), "en", [], undefined, { customizeButton: false });
     await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
-    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+    expect(screen.queryByRole("button", { name: "Customize sections" })).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Customize sections" }));
+    expect(document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='lifecycle']")).toBeNull();
+    fireEvent.click(await waitFor(() => document.querySelector("[data-rail-customize-dialog] [data-rail-toggle='sla']") as HTMLElement));
     await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeNull());
     expect(container.querySelector("[data-rail-card='lifecycle']")).toBeTruthy();
     unmount();
@@ -451,7 +461,9 @@ describe("RP.cards — empty states, tasks, customize", () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: (d) => <p>Activities of {String(d?.name ?? "")}</p> };
     const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities] });
     await waitFor(() => expect(container.querySelector("[data-page-tabs]")).toBeTruthy());
-    expect([...container.querySelectorAll("[data-page-tab]")].map((tab) => tab.getAttribute("data-page-tab"))).toEqual(["about", "history", "activities"]);
+    // record.4: one bar — About · the DocType's own tabs · History · Activity · the app's
+    const ids = [...container.querySelectorAll("[data-page-tab]")].map((tab) => tab.getAttribute("data-page-tab"));
+    expect(ids.filter((id) => !id!.startsWith("form:"))).toEqual(["about", "history", "activity", "activities"]);
     expect(container.querySelector("[data-page-tab-panel]")).toBeNull();
     fireEvent.mouseDown(container.querySelector("[data-page-tab='activities']") as HTMLElement);
     await waitFor(() => expect(screen.getByText("Activities of TKT-00008")).toBeTruthy());
@@ -464,7 +476,7 @@ describe("RP.cards — empty states, tasks, customize", () => {
 
   it("RP.tabs.3 an unsaved edit stays while another page tab is open, even typed just before the click", async () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: () => <p>Activities panel</p> };
-    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities] });
+    const { container } = mount(PAGE(), "en", [], undefined, { pageTabs: [activities], viewFirst: false });
     const title = await waitFor(() => screen.getByDisplayValue("Login does nothing") as HTMLInputElement);
     title.focus();
     fireEvent.change(title, { target: { value: "Edited, not saved" } });
@@ -478,9 +490,12 @@ describe("RP.cards — empty states, tasks, customize", () => {
     const activities: RecordPageTab = { id: "activities", label: "Activities", icon: User, render: () => <p>Opened from the rail</p> };
     mount(PAGE(), "en", [], undefined, { pageTabs: [activities], pageTab: "activities" });
     await waitFor(() => expect(screen.getByText("Opened from the rail")).toBeTruthy());
-    const plain = mount(PAGE());
+    const plain = mount(PAGE(), "en", [], undefined, { pageTabs: false });
     await waitFor(() => expect(plain.container.querySelector("[data-record-header]")).toBeTruthy());
     expect(plain.container.querySelector("[data-page-tabs]")).toBeNull();
+    // record.4: by default the standard tabs show
+    const std = mount(PAGE(), "en", [], undefined, { pageTabs: undefined });
+    await waitFor(() => expect(std.container.querySelector("[data-page-tab='activity']")).toBeTruthy());
   });
 
   it("RP.cards.4 Arabic labels", async () => {
@@ -546,20 +561,30 @@ describe("RP.sayrLabels — the fields Sayr adds to a lifecycle DocType, on a si
   });
 });
 
-describe("RP.surface — opt-in glass surfaces (0.10.0)", () => {
-  const BEFORE = "grid grid-cols-1 items-start gap-5 lg:grid-cols-4"; // the root's classes up to 0.10.0-rc.5
-  it("RP.surface.1 default (no surface): the page root is exactly as before — no glass class, no data-surface", async () => {
+describe("RP.surface — glass surfaces (0.10.0 opt-in; 0.12.0: the default)", () => {
+  // 0.12.0 (P1 record foundation): a LISTED default change — the page is the canonical record page, glass by default.
+  // Up to 0.11 the default was "plain" and the root's classes were exactly "grid grid-cols-1 items-start gap-5 lg:grid-cols-4";
+  // `surface="plain"` (and `railStyle="sayr"`, the 0.11 rail kept for one release) still give no glass class.
+  it("RP.surface.1 default (no surface): the canonical glass page — sf-record-page, data-surface=glass, the canonical rail", async () => {
     const { container } = mount(PAGE());
     const root = await waitFor(() => { const r = container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
-    expect(root.className).toBe(BEFORE);
-    expect(root.hasAttribute("data-surface")).toBe(false);
-    expect(container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    expect(root.hasAttribute("data-record-page")).toBe(true);
+    expect(root.classList.contains("sf-record-page")).toBe(true);
+    expect(root.classList.contains("sf-sayr-record-glass")).toBe(false);
+    expect(root.getAttribute("data-surface")).toBe("glass");
+    expect(root.getAttribute("data-rail-style")).toBe("crm");
   });
-  it("RP.surface.2 surface=\"plain\" is the default; surface=\"glass\" adds the record page's glass surfaces", async () => {
+  it("RP.surface.2 surface=\"plain\" gives no glass class; railStyle=\"sayr\" keeps the 0.11 default (plain) and its glass (sf-sayr-record-glass)", async () => {
     const plain = mount(PAGE(), "en", [], undefined, { surface: "plain" });
-    await waitFor(() => expect(plain.container.querySelector("[data-sayr-record-page]")?.className).toBe(BEFORE));
+    const p = await waitFor(() => { const r = plain.container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
+    expect(plain.container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    expect(p.hasAttribute("data-surface")).toBe(false);
     cleanup();
-    const glass = mount(PAGE(), "en", [], undefined, { surface: "glass", viewFirst: true });
+    const legacy = mount(PAGE(), "en", [], undefined, { railStyle: "sayr" });
+    await waitFor(() => expect(legacy.container.querySelector("[data-sayr-record-page]")).toBeTruthy());
+    expect(legacy.container.querySelector(".sf-record-page, .sf-sayr-record-glass")).toBeNull();
+    cleanup();
+    const glass = mount(PAGE(), "en", [], undefined, { railStyle: "sayr", surface: "glass", viewFirst: true });
     const root = await waitFor(() => { const r = glass.container.querySelector("[data-sayr-record-page]") as HTMLElement; expect(r).toBeTruthy(); return r; });
     expect(root.classList.contains("sf-record-page")).toBe(true);
     expect(root.classList.contains("sf-sayr-record-glass")).toBe(true);
@@ -568,16 +593,44 @@ describe("RP.surface — opt-in glass surfaces (0.10.0)", () => {
     await waitFor(() => expect(root.querySelector("section[data-section]")).toBeTruthy());
     expect(root.querySelector("[data-record-header]")).toBeTruthy();
   });
-  it("RP.surface.3 glass.css: every Sayr glass rule is scoped to sf-sayr-record-glass (nothing for a page that does not opt in)", async () => {
+  it("RP.surface.4 (0.12.0 final, one rail look) railStyle=\"sayr\" (deprecated) draws the canonical rail cards — no 0.11 card chrome", async () => {
+    const legacy = mount(PAGE(), "en", [], undefined, { railStyle: "sayr" });
+    await waitFor(() => expect(legacy.container.querySelectorAll("[data-rail-card]").length).toBeGreaterThan(2));
+    expect(legacy.container.querySelector("[data-rail-look]")).toBeNull();
+    const html = (c: Element) => [...c.querySelectorAll("[data-rail-card]")].map((x) => `${x.getAttribute("data-rail-card")}|${x.className}|${x.firstElementChild?.outerHTML.replace(/ (id|aria-controls|aria-labelledby)="[^"]*"/g, "")}`);
+    const sayr = html(legacy.container);
+    cleanup();
+    const crm = mount(PAGE(), "en", [], undefined, { railStyle: "crm" });
+    await waitFor(() => expect(crm.container.querySelectorAll("[data-rail-card]").length).toBe(sayr.length));
+    expect(html(crm.container)).toEqual(sayr);
+  });
+  // 0.12.0 final (ONE record glass): `sf-sayr-record-glass` is an ALIAS of the record page's glass — the class keeps
+  // producing the glass surface (an app puts it on its own root, sear_product StudioRecordPage), from the same rules.
+  // Before: its own pane rules (styles/src/sf-sayr-record-page.css, scoped to the class) — the scoping this test pinned
+  // still holds (nothing for a page that does not opt in): every selector naming the class is under it.
+  it("RP.surface.3 glass.css: every .sf-record-page rule has its sf-sayr-record-glass twin, and the 0.10 Sayr pane rules stay (consumer compatibility)", async () => {
     const fs = await import("node:fs"); const path = await import("node:path"); const postcss = (await import("postcss")).default;
-    const read = (f: string) => postcss.parse(fs.readFileSync(path.join(__dirname, "..", "styles", f), "utf8"));
-    const own: string[] = [];
-    read("src/sf-sayr-record-page.css").walkRules((r) => { own.push(...r.selectors); });
-    expect(own.length).toBeGreaterThanOrEqual(7);                       // 2+1+2 top-level + 2 under @media
-    for (const sel of own) expect(sel, sel).toContain(".sf-sayr-record-glass");
-    const shipped: string[] = [];
-    read("glass.css").walkRules((r) => { if (r.selector.includes("sf-sayr-record-glass")) shipped.push(...r.selectors); });
-    expect(shipped.sort()).toEqual([...own].sort());                    // shipped in glass.css as authored, nothing else
+    const css = postcss.parse(fs.readFileSync(path.join(__dirname, "..", "styles", "glass.css"), "utf8"));
+    const srcFile = path.join(__dirname, "..", "styles", "src", "sf-sayr-record-page.css");
+    // final (lead): the pane rules are kept for apps that put the class on their own page root (sear_product) and for
+    // SayrRecordPage's legacy surface="glass" — they must still be in the built glass.css, unchanged
+    expect(fs.existsSync(srcFile)).toBe(true);
+    const legacy: string[] = [];
+    postcss.parse(fs.readFileSync(srcFile, "utf8")).walkRules((r) => { legacy.push(r.selector); });
+    expect(legacy.length).toBeGreaterThanOrEqual(3);
+    const built: string[] = [];
+    let rules = 0;
+    css.walkRules((r) => {
+      built.push(r.selector);
+      const page = r.selectors.filter((x) => x.startsWith(".sf-record-page "));
+      if (!page.length) return;
+      rules++;
+      const alias = r.selectors.filter((x) => x.includes("sf-sayr-record-glass"));
+      expect(alias.sort()).toEqual(page.map((x) => ".sf-sayr-record-glass" + x.slice(".sf-record-page".length)).sort());
+    });
+    expect(rules).toBeGreaterThanOrEqual(7);
+    const norm = (x: string) => x.replace(/\s+/g, " ").trim();
+    for (const sel of legacy) expect(built.map(norm), sel).toContain(norm(sel));
   });
 });
 
@@ -680,6 +733,20 @@ describe("RP.new — a new record laid out like the record page", () => {
   });
 });
 
+describe("RP.new.frame — 0.12.0: the new record is hosted on the canonical RecordPage", () => {
+  it("RP.new.3 one page root (data-record-page + data-new-record-page), one Back, the header above the form, the rail in an aside; plain by default", async () => {
+    const { container } = mountNew("Bug");
+    await waitFor(() => expect(screen.getByText("Test Support SLA")).toBeTruthy());
+    const root = container.querySelector("[data-new-record-page]") as HTMLElement;
+    expect(root.hasAttribute("data-record-page")).toBe(true);
+    expect(root.classList.contains("sf-record-page")).toBe(false);
+    expect(container.querySelectorAll("[data-record-page]")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Tickets" })).toHaveLength(1);
+    expect(container.querySelectorAll("[data-record-header]")).toHaveLength(1);
+    expect(screen.getByText("Test Support SLA").closest("aside")).toBeTruthy();
+  });
+});
+
 describe("RP.oneForm — the record page follows the type's wizard mode", () => {
   it("RP.oneForm.1 oneForm: every field in one form, no tab bar", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -724,3 +791,166 @@ describe("RP.finder — Not sure? Find the right type", () => {
   });
 });
 
+
+describe("RP.store — 0.12.0: the hidden cards saved before carry over (canonical rail and railStyle=\"sayr\")", () => {
+  const KEY = "sf-record-rail:Ticket Bug"; // the key 0.11 wrote (railStorageKeyOf), a JSON array of hidden ids
+  const shown = (c: HTMLElement) => [...c.querySelectorAll("[data-rail-card]")].map((x) => x.getAttribute("data-rail-card"));
+  for (const railStyle of ["crm", "sayr"] as const) {
+    it(`RP.store.a (${railStyle}) a hidden set saved by 0.11 is honoured; Lifecycle stays (pinned)`, async () => {
+      window.localStorage.setItem(KEY, JSON.stringify(["sla", "tasks"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='attachments']")).toBeTruthy());
+      expect(shown(container)).toEqual(["lifecycle", "assignment", "playbook", "notes", "attachments"]);
+    });
+    it(`RP.store.b (${railStyle}) an id of a card not shown now is kept through a toggle; a card never hidden shows`, async () => {
+      window.localStorage.setItem(KEY, JSON.stringify(["contact", "sla"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='notes']") as HTMLElement));
+      await waitFor(() => expect(container.querySelector("[data-rail-card='notes']")).toBeNull());
+      expect(new Set(JSON.parse(window.localStorage.getItem(KEY)!))).toEqual(new Set(["contact", "sla", "notes"]));
+      cleanup();
+      // the app card appears later: still hidden (its choice kept); a new card (not in the set) is visible
+      const contact: RecordRailExtraCard = { id: "contact", label: "Contact", icon: User, render: () => <p>c</p> };
+      const org: RecordRailExtraCard = { id: "org", label: "Organization", icon: User, render: () => <p>Org card</p> };
+      const again = mount(PAGE(), "en", [], [contact, org], { railStyle });
+      await waitFor(() => expect(screen.getByText("Org card")).toBeTruthy());
+      expect(again.container.querySelector("[data-rail-card='contact']")).toBeNull();
+    });
+    it(`RP.store.c (${railStyle}) railStorageKey is the full key (not prefixed again); the two rail styles share the choice`, async () => {
+      window.localStorage.setItem("my-rail", JSON.stringify(["playbook"]));
+      const { container } = mount(PAGE(), "en", [], undefined, { railStyle, railStorageKey: "my-rail" });
+      await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+      expect(container.querySelector("[data-rail-card='playbook']")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+      await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeNull());
+      expect(window.localStorage.getItem("sf-record-rail:my-rail")).toBeNull();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+      cleanup();
+      const other = mount(PAGE(), "en", [], undefined, { railStyle: railStyle === "crm" ? "sayr" : "crm", railStorageKey: "my-rail" });
+      await waitFor(() => expect(other.container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      expect(other.container.querySelector("[data-rail-card='sla']")).toBeNull();
+      expect(other.container.querySelector("[data-rail-card='playbook']")).toBeNull();
+    });
+  }
+});
+
+describe("RP.frame — 0.12.0: one page (the canonical frame), nothing drawn twice", () => {
+  it("RP.frame.1 one header card, one Back, one Save, one ⋯ menu; the form's toolbar is in the page toolbar; the rail in an aside", async () => {
+    const { container } = mount(PAGE());
+    await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-form-toolbar='frame']")).toBeTruthy());
+    expect(container.querySelectorAll("[data-record-header]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-record-page]")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Back/ })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: "Save" }).length).toBeLessThanOrEqual(1);
+    expect(container.querySelectorAll("[data-record-toolbar-target] [data-form-toolbar='frame']")).toHaveLength(1);
+    const aside = container.querySelector("[data-rail-card='sla']")!.closest("aside") as HTMLElement;
+    expect(aside.getAttribute("aria-label")).toBe("Visible sections");
+    expect(aside.querySelector("[data-rail-footer]")).toBeTruthy();
+  });
+});
+
+describe("RP.store.sla — a hidden SLA card stays hidden after visiting a record without a lifecycle", () => {
+  for (const railStyle of ["crm", "sayr"] as const) {
+    it(`RP.store.c2 (${railStyle})`, async () => {
+      const KEY = "sf-record-rail:Ticket Bug";
+      const first = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(first.container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='sla']") as HTMLElement));
+      await waitFor(() => expect(first.container.querySelector("[data-rail-card='sla']")).toBeNull());
+      cleanup();
+      // a record without a lifecycle: no Lifecycle / SLA / Playbook card; a toggle there keeps the SLA choice
+      const plain = mount(PAGE({ lifecycle_deployed: false, lifecycle: null }), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(plain.container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+      expect(plain.container.querySelector("[data-rail-card='lifecycle']")).toBeNull();
+      expect(plain.container.querySelector("[data-rail-card='sla']")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Customize sections" }));
+      fireEvent.click(await waitFor(() => document.querySelector("[data-rail-toggle='notes']") as HTMLElement));
+      await waitFor(() => expect(plain.container.querySelector("[data-rail-card='notes']")).toBeNull());
+      expect(new Set(JSON.parse(window.localStorage.getItem(KEY)!))).toEqual(new Set(["sla", "notes"]));
+      cleanup();
+      const back = mount(PAGE(), "en", [], undefined, { railStyle });
+      await waitFor(() => expect(back.container.querySelector("[data-rail-card='lifecycle']")).toBeTruthy());
+      expect(back.container.querySelector("[data-rail-card='playbook']")).toBeTruthy();
+      expect(back.container.querySelector("[data-rail-card='sla']")).toBeNull();
+    });
+  }
+});
+
+describe("RP.calls — 0.12.0: the canonical frame adds no request", () => {
+  it("RP.calls.1 on mount: the requests of 0.12.0-dev.2's page (measured at ea643c2) minus its duplicate getdoctype — no workflow / transition call added", async () => {
+    const calls: string[] = [];
+    const { container } = mount(PAGE(), "en", calls);
+    await waitFor(() => expect(container.querySelector("[data-rail-card='sla']")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-rail-footer]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 300));
+    const methods = lastTransport!.store.calls.map((c) => c.method).sort();
+    // ea643c2 made five: getdoctype twice (the second was the workflow definition's own meta read), getdoc, get_docinfo
+    // and record_page once each. 0.12.0-record.2: the definition reads the cached meta — one getdoctype, four requests.
+    // 0.12.0-record.5: the rail is the one section provider, drawn once getdoc answered (its docinfo seeds every leaf):
+    // the separate get_docinfo a leaf made while the record was still loading is gone — three requests.
+    expect(methods).toEqual([
+      "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype",
+      RECORD_PAGE_METHOD,
+    ].sort());
+  });
+});
+
+describe("RP.r3 — 0.12.0-record.3 defaults: complete rail, no placeholder cards", () => {
+  it("RP.r3.1 no SLA deployed → no SLA card (not a placeholder); railPlaceholders keeps record.2's", async () => {
+    const { container } = mount(PAGE({ sla: { deployed: false } }), "en", [], undefined, { railPlaceholders: false });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='tasks']")).toBeTruthy());
+    expect(container.querySelector("[data-rail-card='sla']")).toBeNull();
+  });
+});
+
+describe("RP.r4 — 0.12.0-record.4: toolbar Actions and unknown rights on SayrRecordPage", () => {
+  const mountAs = (session: { user: string; roles?: string[] }, seedTodo = false) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = site(PAGE(), []);
+    if (seedTodo) lastTransport!.store.todos.set("TD-own", { doctype: "ToDo", name: "TD-own", allocated_to: session.user, reference_type: "Ticket Bug", reference_name: "TKT-00008", status: "Open", description: "Mine", owner: "Administrator", creation: "2026-11-10 09:00:00.000000", modified: "2026-11-10 09:00:00.000000" });
+    return render(
+      <QueryClientProvider client={qc}>
+        <FrappeProvider client={client} queryClient={qc} session={session}>
+          <ThemeProvider defaultLanguage="en" storageKeys={null}>
+            <SayrRecordPage doctype="Ticket Bug" name="TKT-00008" typeLabel="Bug" onBack={() => {}} />
+          </ThemeProvider>
+        </FrappeProvider>
+      </QueryClientProvider>,
+    );
+  };
+  it("RP.r4.1 the toolbar has the lifecycle Actions (same transitions as the rail card)", async () => {
+    const { container } = mountAs({ user: "Administrator", fullName: "Administrator", roles: ["System Manager"] } as never);
+    // record.5: the rail is drawn once the record is read (one section provider) — wait for the card itself
+    const lc = await waitFor(() => { const el = container.querySelector("[data-rail-card='lifecycle']") as HTMLElement | null; if (!el) throw new Error("no card yet"); return el; });
+    const toolbar = container.querySelector("[data-record-toolbar]") as HTMLElement;
+    const trigger = await waitFor(() => within(toolbar).getByRole("button", { name: /Actions/ }));
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const labels = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) expect(lc.textContent).toContain(l);
+  });
+  it("RP.r4.2 unknown roles: no Actions, no transition in the card", async () => {
+    const { container } = mountAs({ user: "someone@x.test" });
+    await waitFor(() => expect(container.querySelector("[data-rail-card='lifecycle'] [data-lifecycle-rail]")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(container.querySelector("[data-record-toolbar]") as HTMLElement).queryByRole("button", { name: /Actions/ })).toBeNull();
+    expect(container.querySelector("[data-rail-card='lifecycle']")?.textContent).not.toContain("Start Work");
+  });
+  it("RP.r4.3 (E10) the assignee's own assignment: Done / Remove with known rights; none while rights are unknown", async () => {
+    const known = mountAs({ user: "omar@x.test", roles: ["System Manager"] }, true);
+    const card = () => known.container.querySelector("[data-rail-card='assignment']") as HTMLElement | null;
+    await waitFor(() => expect(card()?.querySelector("[aria-label^='Remove']")).toBeTruthy());
+    cleanup();
+    const unknown = mountAs({ user: "omar@x.test" }, true);
+    const card2 = () => unknown.container.querySelector("[data-rail-card='assignment']") as HTMLElement | null;
+    await waitFor(() => expect(card2()?.textContent).toContain("omar"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(card2()!.querySelectorAll("li button").length).toBe(0);
+    expect(card2()!.querySelector("[aria-label^='Remove'], [aria-label*='Done']")).toBeNull();
+  });
+});

@@ -332,3 +332,43 @@ describe("FAM.screens — the Frappe family screens (SIMULATED)", () => {
     expect(await screen.findByText(`new type of ${FAMILY.parent}`, {}, { timeout: 3000 })).toBeTruthy();
   });
 });
+
+describe("FAM.record — FrappeNewFamilyRecord layout=\"record\" (CL-r1-11, SIMULATED)", () => {
+  it("FAM.record.1 a record page: Back (onCancel) and Create in the one toolbar, the header card holding the title, Not Saved and the type picker, the type's rail beside the form; Create inserts in the type's DocType", async () => {
+    const s = site();
+    const onCreated = vi.fn();
+    const onCancel = vi.fn();
+    const aside = vi.fn((type?: { name: string }) => <div data-test-aside="">{type ? `Rail for ${type.name}` : "Pick a type"}</div>);
+    mount(s, <FrappeNewFamilyRecord family={FAMILY} layout="record" defaultType="Refund Request" onCreated={onCreated} onCancel={onCancel}
+      backLabel="Tickets" aside={aside} labels={{ title: { en: "New Ticket", ar: "تذكرة جديدة" } }} />);
+    const page = await waitFor(() => { const p = document.querySelector<HTMLElement>("[data-record-page][data-new-record-page]"); if (!p) throw new Error("no record page"); return p; });
+    // the header card: title, Not Saved, the type picker inside it
+    const header = page.querySelector<HTMLElement>("[data-record-header]")!;
+    expect(header.textContent).toContain("New Ticket");
+    expect(header.textContent).toContain("Not Saved");
+    const picker = await waitFor(() => { const e = page.querySelector("#sf-family-type"); if (!e) throw new Error("no picker"); return e; });
+    expect(header.contains(picker)).toBe(true);
+    // the one toolbar: Back (the host's label → onCancel) and Create
+    const toolbar = page.querySelector<HTMLElement>("[data-record-toolbar]")!;
+    const back = Array.from(toolbar.querySelectorAll("button")).find((b) => b.textContent?.includes("Tickets"))!;
+    fireEvent.click(back);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    const create = Array.from(toolbar.querySelectorAll("button")).find((b) => b.textContent === "Create")!;
+    expect(create).toBeTruthy();
+    // the type's rail (aside) beside the form, for the chosen type
+    await waitFor(() => expect(page.querySelector("[data-test-aside]")?.textContent).toBe("Rail for Refund Request"));
+    // the form, then Create inserts in the type's DocType
+    const booking = await screen.findByRole("textbox", { name: /Booking Reference/ }, { timeout: 3000 });
+    fireEvent.focus(booking); fireEvent.change(booking, { target: { value: "BK-7100" } }); fireEvent.blur(booking);
+    fireEvent.click(create);
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(onCreated.mock.calls[0][0]).toMatchObject({ doctype: "Ticket Refund Request", booking: "BK-7100" });
+  });
+  it("FAM.record.2 the default layout is not a record page (no frame, Cancel / Create at the bottom)", async () => {
+    mount(site(), <FrappeNewFamilyRecord family={FAMILY} defaultType="Refund Request" onCreated={() => {}} onCancel={() => {}} />);
+    await screen.findByRole("textbox", { name: /Booking Reference/ }, { timeout: 3000 });
+    expect(document.querySelector("[data-record-page]")).toBeNull();
+    expect(document.querySelector("[data-record-toolbar]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  });
+});

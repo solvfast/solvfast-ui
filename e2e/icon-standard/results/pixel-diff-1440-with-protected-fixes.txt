@@ -1,0 +1,37 @@
+SAME frappe-forms-ar-dark.png
+SAME frappe-forms-ar-light.png
+SAME frappe-forms-en-dark.png
+DIFF frappe-forms-en-light.png 173278 px outside masks (total 173278) bbox (0, 0, 1088, 804)
+SAME record-page-crm-ar-dark.png
+SAME record-page-crm-ar-light.png
+SAME record-page-crm-en-dark.png
+SAME record-page-crm-en-light.png
+DIFF record-page-crm-menu-ar-dark.png 5 px outside masks (total 5) bbox (141, 589, 301, 848)
+SAME record-page-crm-menu-ar-light.png
+SAME record-page-crm-menu-en-dark.png
+SAME record-page-crm-menu-en-light.png
+SAME ref-form-ar-dark.png
+SAME ref-form-ar-light.png
+SAME ref-form-en-dark.png
+SAME ref-form-en-light.png
+SAME ref-record-ar-dark.png
+SAME ref-record-ar-light.png
+SAME ref-record-en-dark.png
+SAME ref-record-en-light.png
+SAME ref-sayr-ar-dark.png
+SAME ref-sayr-ar-light.png
+SAME ref-sayr-en-dark.png
+SAME ref-sayr-en-light.png
+SAME release-010-ar-dark.png
+SAME release-010-ar-light.png
+SAME release-010-en-dark.png
+SAME release-010-en-light.png
+
+28 images: 26 identical, 0 differ only inside masks, 2 differ; missing pairs: []
+--- reshoot of the 2 differing images:
+SAME frappe-forms-ar-dark.png
+SAME frappe-forms-en-light.png
+SAME record-page-crm-menu-ar-dark.png
+SAME record-page-crm-menu-en-light.png
+
+4 images: 4 identical, 0 differ only inside masks, 0 differ; missing pairs: []

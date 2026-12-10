@@ -13,6 +13,7 @@
  */
 import type { Tone } from "./types";
 import type { LifecycleNodeKind, LifecyclePhase } from "./LifecycleDiagram";
+import { hexToRgb } from "../lib/color";
 
 export interface LifecycleStateDef {
   id: string;
@@ -56,11 +57,13 @@ export interface LifecycleGraph {
   edges: { id: string; from: string; to: string; label?: string; taken: boolean }[];
 }
 
+/** Hue and saturation of a "#RGB" / "#RRGGBB" colour; anything else → undefined (strict: no lenient parse here).
+ *  0.12.0 final: parsing is the one lib/color.ts hexToRgb. The hue keeps this function's own arithmetic on purpose:
+ *  lib rgbToHsl's equivalent formula rounds differently in floating point, which flips the tone of 2317 of the 16.7M
+ *  colours that sit exactly on a threshold (e.g. #F0DCD2, hue 20°) — characterization tests/final012-core-record-remainders. */
 const hexHueSat = (hex?: string): { h: number; s: number } | undefined => {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex ?? "");
-  if (!m) return undefined;
-  const v = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255);
+  if (!/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) return undefined;
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255) as [number, number, number];
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
   if (d === 0) return { h: 0, s: 0 };
   const s = d / (1 - Math.abs(2 * l - 1));

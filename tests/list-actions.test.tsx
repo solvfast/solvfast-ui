@@ -13,6 +13,7 @@ import { ThemeProvider } from "../src";
 import { FrappeListView, FrappeProvider, createFrappeClient, FrappeError, type FrappeTransport } from "../src/frappe";
 import type { FrappeFilesTransport } from "../src/frappe/client";
 import { bulkAddTags, bulkApplyAssignmentRule, bulkClearAssignment } from "../src/frappe/list/bulk";
+import { PRINT_PREVIEW_METHOD } from "../src/frappe/record/formPrint";
 import {
   BACKGROUND_PRINT_THRESHOLD, MAX_PRINT_LIMIT, NO_LETTERHEAD, PRINT_METHODS, checkPrintable, downloadMultiPdf, downloadMultiPdfAsync, letterheadOptions,
   multiPdfArgs, pdfOptions, printFormatOptions,
@@ -190,11 +191,12 @@ describe("the selection bar: Desk's order and gates (list_view.js:2088-2128)", (
     expect(labels.slice(labels.indexOf("Print"), labels.indexOf("Delete") + 1)).toEqual(["Print", "Submit", "Cancel documents", "Delete"]);
   });
 
-  it("0.11.0 final: a read-only role (no export / print / write right) may do nothing with a selection — no checkboxes, no bar; a writer gets Edit and the assignment / tag group (no Export without its right, no Print, no Delete)", async () => {
+  it("record.3: a read-only role (no export / print / write right) gets Assign to / Clear Assignment only (Frappe's assign_to needs read); a writer gets Edit and the assignment / tag group (no Export without its right, no Print, no Delete)", async () => {
     const r = mountList(["Reader"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByRole("region", { name: /selected/ })).toBeNull();
+    check(1);
+    await screen.findByRole("button", { name: "Clear Assignment" });
+    expect(within(bar()).getAllByRole("button").map((b) => b.textContent?.trim()).filter((l) => l !== en("clearSelection"))).toEqual(["Assign to", "Clear Assignment"]);
     r.unmount();
     const { unmount } = mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -282,7 +284,9 @@ describe("Clear Assignment / Apply Assignment Rule / Add Tags in the list", () =
     fireEvent.click(await screen.findByRole("button", { name: en("listBulkAssignmentRule") }));
     await waitFor(() => expect(seen).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(en("listBulkQueued")));
-  });
+  // record.5: no timer is involved — the ~2 s alone are the 20-row list re-rendering on each checkbox click and the
+  // refresh after the first run; under the full suite's CPU load that crossed vitest's 5 s default. Same assertions.
+  }, 20000);
 
   it("Add Tags: Tag suggestions from search_link, a new tag is accepted (the server creates it, tag.py:92-93), Add is disabled until a tag is chosen", async () => {
     const seen: Record<string, unknown>[] = [];
@@ -390,7 +394,8 @@ describe("Print in the list (bulk_operations.js:7-167)", () => {
     const calls: { method: string; args: Record<string, unknown> }[] = [];
     const api = {
       download: vi.fn(async () => { throw new Error("must not download"); }),
-      call: (async (method: string, args: Record<string, unknown>) => { calls.push({ method, args }); return { message: { task_id: "task-9" } }; }) as never,
+      // record.3: the dialog's preview asks get_html_and_style for the first document — not counted here
+      call: (async (method: string, args: Record<string, unknown>) => { if (method === PRINT_PREVIEW_METHOD) return { message: { html: "<p>n0</p>", style: "" } }; calls.push({ method, args }); return { message: { task_id: "task-9" } }; }) as never,
       getList: (async () => []) as never,
     };
     const names = Array.from({ length: 30 }, (_, i) => `n${i}`);
@@ -440,7 +445,8 @@ describe("Print in the list (bulk_operations.js:7-167)", () => {
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
     expect(within(dialog).getByText(en("listPrintSizeZero"))).toBeTruthy();
     expect(api.download).not.toHaveBeenCalled();
-    expect(api.call).not.toHaveBeenCalled();
+    // record.3: only the preview (get_html_and_style) was asked — no print request
+    expect(api.call.mock.calls.every((c) => (c as unknown[])[0] === PRINT_PREVIEW_METHOD)).toBe(true);
   });
 });
 
@@ -486,7 +492,8 @@ describe("workflow bulk approval in the list (list_view.js:1802-1853)", () => {
   it("an empty answer (no transition the user may perform for this selection): NO Workflow control and no 'no actions' placeholder (0.11.0 final, owner task §5.6 in list form); a new selection asks again", async () => {
     const common: Record<string, unknown>[] = [];
     const approved: unknown[] = [];
-    mountList(["Reader"], WF_META(), {}, (m, a) => {
+    // record.3: a Reader may Assign To / Clear Assignment by default — excluded so the selection has nothing else to offer
+    mountList(["Reader"], WF_META(), { bulk: { exclude: ["assign", "clear_assignment"] } } as never, (m, a) => {
       if (m === WORKFLOW_BULK_METHODS.commonActions) { common.push(a); return ok([]); }
       if (m === WORKFLOW_BULK_METHODS.approve) { approved.push(a); return ok(); }
       return undefined;

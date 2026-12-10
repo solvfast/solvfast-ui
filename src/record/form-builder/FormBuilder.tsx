@@ -1,12 +1,12 @@
 import * as React from "react";
+import { DesignerField, DesignerPanel, DesignerSwitchRow } from "../designer-parts";
 import {
-  Ban, ChevronDown, ChevronRight, Columns2, Columns3, Columns4, GripVertical, Lock, Plus, Search, Square, Trash2, X,
+  Ban, ChevronDown, ChevronRight, Columns2, Columns3, Columns4, GripVertical, Lock, Plus, Search, Square, Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "../../primitives/button";
 import { Input } from "../../primitives/input";
 import { Label } from "../../primitives/label";
-import { Switch } from "../../primitives/switch";
 import { Textarea } from "../../primitives/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../primitives/select";
 import { APPEARANCE_ICONS } from "../../fields/IconColorPicker";
@@ -261,9 +261,9 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
   const panel = (): React.ReactNode => {
     if (adding) {
       return (
-        <PanelShell title={L("fbAddAField")} onClose={() => setAdding(null)} closeLabel={L("fbClose")}>
+        <DesignerPanel title={L("fbAddAField")} onClose={() => setAdding(null)} closeLabel={L("fbClose")}>
           <FieldTypePicker key={adding.n} fieldTypes={fieldTypes} advanced={advancedFieldTypes} onPick={pickType} labels={labels} />
-        </PanelShell>
+        </DesignerPanel>
       );
     }
     if (sel.kind === "field") {
@@ -272,7 +272,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
       const info = fieldTypeInfo(f.type, fieldTypes);
       const Icon = info?.icon;
       return (
-        <PanelShell
+        <DesignerPanel
           title={<span className="inline-flex items-center gap-1.5">{Icon ? <Icon className="h-4 w-4 text-primary" aria-hidden /> : null}{loc(info?.label, language)}</span>}
           onClose={() => setSel({ kind: "none" })} closeLabel={L("fbClose")}
           action={!f.core ? (
@@ -292,7 +292,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
             onMove={(sectionId, column) => commit(moveField(steps, f.id, sectionId, column))} />
           <FormFieldInspector key={f.id} field={f} siblings={sectionOfField(steps, f.id)?.fields ?? []} fieldTypes={fieldTypes} advanced={advancedFieldTypes} labels={labels}
             onChange={(patch) => commit(updateField(steps, f.id, patch as Partial<S["fields"][number]>, lockCore))} {...ext} />
-        </PanelShell>
+        </DesignerPanel>
       );
     }
     if (sel.kind === "section") {
@@ -300,7 +300,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
       if (!s) return <EmptyPanel text={L("fbSelectElement")} />;
       if (deleting && deleting.sectionId === s.id) {
         return (
-          <PanelShell title={L("fbSection")} onClose={() => { setSel({ kind: "none" }); setDeleting(null); }} closeLabel={L("fbClose")}>
+          <DesignerPanel title={L("fbSection")} onClose={() => { setSel({ kind: "none" }); setDeleting(null); }} closeLabel={L("fbClose")}>
             <div className="space-y-3" role="group" aria-label={L("fbDeleteSection")}>
               <p className="text-xs text-foreground">{L("fbSectionHasFields", { n: s.fields.length })}</p>
               {s.fields.length > 0 && otherSectionId(s.id) ? (
@@ -316,13 +316,13 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
               <Button type="button" size="sm" variant="destructive" className="w-full" onClick={() => { commit(deleteSection(steps, s.id, "with-fields")); setDeleting(null); setSel({ kind: "none" }); }}>{L("fbDeleteSectionFields")}</Button>
               <Button type="button" size="sm" variant="ghost" className="w-full" onClick={() => setDeleting(null)}>{L("fbCancel")}</Button>
             </div>
-          </PanelShell>
+          </DesignerPanel>
         );
       }
       const step = steps.find((x) => x.sections.some((y) => y.id === s.id));
       const capCols = COLS.filter((c) => c <= maxFieldCols(step ? rowCountOf(step.sections, s.id) : 1) && c <= cap);
       return (
-        <PanelShell title={L("fbSection")} onClose={() => setSel({ kind: "none" })} closeLabel={L("fbClose")}>
+        <DesignerPanel title={L("fbSection")} onClose={() => setSel({ kind: "none" })} closeLabel={L("fbClose")}>
           <div className="space-y-3">
             <TitleInput label={L("fbSectionTitle")} value={(ar ? s.titleAr : s.title) ?? ""} onChange={(v) => update(s.id, (ar ? { titleAr: v } : { title: v }) as Partial<S>)} />
             <TextArea label={L("fbDescription")} value={(ar ? s.descriptionAr : s.description) ?? ""} placeholder={L("fbOptionalHelper")}
@@ -356,7 +356,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
             <SwitchRow label={L("fbCollapsible")} checked={!!s.collapsible} onChange={(v) => update(s.id, { collapsible: v } as Partial<S>)} />
             {s.collapsible ? <SwitchRow label={L("fbStartsCollapsed")} checked={!!s.startCollapsed} onChange={(v) => update(s.id, { startCollapsed: v } as Partial<S>)} /> : null}
           </div>
-        </PanelShell>
+        </DesignerPanel>
       );
     }
     if (sel.kind === "step") {
@@ -365,7 +365,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
       const close = () => { setSel({ kind: "none" }); setDeletingStep(null); };
       if (deletingStep && deletingStep.stepId === st.id) {
         return (
-          <PanelShell title={L("fbDeleteStep")} onClose={close} closeLabel={L("fbClose")}>
+          <DesignerPanel title={L("fbDeleteStep")} onClose={close} closeLabel={L("fbClose")}>
             <div className="space-y-3">
               <p className="text-xs text-foreground">{L("fbStepHasSections", { n: st.sections.length })}</p>
               {st.sections.length > 0 && otherStepId(st.id) ? (
@@ -381,12 +381,12 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
               <Button type="button" size="sm" variant="destructive" className="w-full" onClick={() => deleteStep(st.id, "with-sections")}>{L("fbDeleteStepSections")}</Button>
               <Button type="button" size="sm" variant="ghost" className="w-full" onClick={() => setDeletingStep(null)}>{L("fbCancel")}</Button>
             </div>
-          </PanelShell>
+          </DesignerPanel>
         );
       }
       const Condition = (p: FormBuilderConditionProps) => (ext.renderCondition ? ext.renderCondition(p) : <DefaultStepCondition {...p} />);
       return (
-        <PanelShell title={L("fbStep")} onClose={close} closeLabel={L("fbClose")}>
+        <DesignerPanel title={L("fbStep")} onClose={close} closeLabel={L("fbClose")}>
           <TitleInput required label={L("fbStepTitle")} value={(ar ? st.titleAr : st.title) ?? ""} onChange={(v) => commit(updateStep(steps, st.id, ar ? { titleAr: v } : { title: v }))} />
           <div className="mt-3"><TextArea label={L("fbDescription")} value={st.description ?? ""} onChange={(v) => commit(updateStep(steps, st.id, { description: v }))} /></div>
           <div className="space-y-1.5 mt-3">
@@ -402,7 +402,7 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
               <Trash2 className="h-4 w-4" aria-hidden />{L("fbDeleteStep")}
             </Button>
           ) : null}
-        </PanelShell>
+        </DesignerPanel>
       );
     }
     return <EmptyPanel text={L("fbSelectElement")} />;
@@ -489,18 +489,6 @@ export function FormBuilder<S extends FormBuilderSection = FormBuilderSection>(p
 }
 
 // ── small parts ──
-function PanelShell({ title, onClose, closeLabel, action, children }: { title: React.ReactNode; onClose?: () => void; closeLabel: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div role="region" aria-label={typeof title === "string" ? title : undefined}>
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
-        <h3 className="text-sm font-semibold flex-1 min-w-0">{title}</h3>
-        {action}
-        {onClose ? <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X className="h-4 w-4" aria-hidden /></button> : null}
-      </div>
-      <div className="p-4 max-h-[calc(100dvh-10rem)] overflow-y-auto">{children}</div>
-    </div>
-  );
-}
 function EmptyPanel({ text }: { text: string }) {
   return <div className="p-8 text-center text-sm text-muted-foreground">{text}</div>;
 }
@@ -515,41 +503,33 @@ function AsideZone({ side, onDrop }: { side: "start" | "end"; onDrop: () => void
     </div>
   );
 }
+// 0.12.0 final: the form builder's switch rows and labelled panel controls are the shared designer parts
+// (designer-parts DesignerSwitchRow / DesignerField tone="panel"; same markup as the former local copies)
 function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const id = React.useId();
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-border p-2.5 mb-3 last:mb-0">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </div>
-  );
+  return <DesignerSwitchRow className="mb-3 last:mb-0" label={label} checked={checked} onCheckedChange={onChange} />;
 }
 function TitleInput({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}{required ? <span className="text-destructive" aria-hidden> *</span> : null}</Label>
+    <DesignerField tone="panel" id={id} label={label} required={required}>
       <Input id={id} value={value} required={required} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    </DesignerField>
   );
 }
 function TextArea({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
+    <DesignerField tone="panel" id={id} label={label}>
       <Textarea id={id} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    </DesignerField>
   );
 }
 function DefaultStepCondition({ label, helper, value, onChange }: FormBuilderConditionProps) {
   const id = React.useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">{label}</Label>
+    <DesignerField tone="panel" id={id} label={label} hint={helper} hintId={`${id}-h`}>
       <Textarea id={id} rows={2} dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} className="font-mono text-xs" aria-describedby={`${id}-h`} />
-      <p id={`${id}-h`} className="text-[11px] text-muted-foreground">{helper}</p>
-    </div>
+    </DesignerField>
   );
 }
 function StepIconPicker({ value, icons, onChange, labels }: { value?: string; icons: Readonly<Record<string, LucideIcon>>; onChange: (name: string | undefined) => void; labels?: FormBuilderLabels }) {

@@ -136,7 +136,7 @@ export function AttachInput({
           {...(aria["aria-label"] ? { "aria-label": `${aria["aria-label"]} ${isBusy ? L.uploading : L.attach}` } : {})}
           {...(!aria["aria-label"] && aria["aria-labelledby"] ? { "aria-labelledby": aria["aria-labelledby"] } : {})}
           onClick={onAttach}>
-          <Paperclip className="h-3.5 w-3.5" aria-hidden />
+          <Paperclip className="size-4" aria-hidden />
           <span id={id ? `${id}-attach-text` : undefined}>{isBusy ? L.uploading : L.attach}</span>
         </Button>
       )}

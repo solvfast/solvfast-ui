@@ -78,6 +78,11 @@ import "@solvfast/ui/glass.css";
 ```
 Put package additions in `theme.extend`: a top-level `theme` key in your config replaces the preset's.
 
+*Load order matters for four tokens.* `--z-base`, `--z-overlay`, `--ease-out` and `--font-mono` are declared on `.sf-theme`
+by both theme.css (DS values `0`, `550`, `ease-out`, Geist Mono) and glass.css (`1`, `300`, `cubic-bezier(0.5, 0, 0, 1)`,
+`ui-monospace…`). Loaded as documented (glass.css after the Tailwind stylesheet; or `full.css`) the glass values apply.
+Loading glass.css first, or theme.css alone, gives the DS values. Every other token is declared in one sheet only.
+
 **Existing apps (verified on a copy of Sear, 2026-10-17):**
 - *Already using `tailwindcss-animate`?* Remove it from your own `plugins` — the preset includes it. Registered twice,
   Tailwind finds some utilities ambiguous and drops them (in Sear: the dialog's `slide-in-from-top-[48%]` and
@@ -144,7 +149,7 @@ const location = useLocation(); const navigate = useNavigate();      // e.g. rea
   switcher={{ sections, currentAppId: "sear-studio", home: { href: "/workspace" }, exit: { href: "/workspace", iconSrc } }}
   notifications={{ items: notifications, onItemClick: (n) => { markRead(n.id); navigate(n.link) }, onMarkAllRead }}
   help={<MyHelpLink />}            // per page, next to the title
-  search={{ value, onChange, onSubmit }}   // omit for Sear's search box with no behaviour; false hides it
+  search={{ value, onChange, onSubmit }}   // shown only when onChange/onSubmit is wired; omitted or false = no search box
   mobile={{ exit: { href: "/workspace" } }}
   collapsedStorageKey="studio_sidebar_collapsed"   // keep Sear users' rail state
 >

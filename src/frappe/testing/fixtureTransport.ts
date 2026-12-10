@@ -17,13 +17,17 @@
  * the client's own parser (`toFrappeError`), exactly like the HTTP transport.
  */
 import { validateDocumentFields } from "./validateDoc";
-import { toFrappeError, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
+import { RECORD_PAGE_METHOD } from "../record/lifecycleCards/recordPage";
+import { toFrappeError, type FrappeCapabilities, type DownloadedFile, type FrappeFilesTransport, type FrappeResponse, type FrappeTransport } from "../client";
 import type { DocTypeMeta, FixtureBackend, FrappeDoc, FrappeDocField, PermType, WorkflowInfo } from "../contract";
 import type { FrappeSession } from "../services/permissions";
 import { createPermissionEngine, permissionError, type PermissionEngine, type SimulatedPermissions } from "./permissions";
 import { workstreamHandlers } from "./handlers";
 import { USER_GROUP_MEMBER_META, userGroupMeta } from "./handlers/sidebar";
 import { parseCsv, parseTemplate, payloadsOf, previewOf, type ParsedTemplate } from "./importer";
+import { createManualRealtime, type RealtimeHub } from "../services/realtime";
+import { PRINT_PAGE_SIZE_MM } from "../../record/printDocument";
+import { buildSimulatedPdf, mmToPt, type SimPdfPage } from "./simPdf";
 import { fieldCurrency, formatDate, formatDatetime, formatDuration, formatNumber, formatTime, numberFormatPrecision, type FormatContext } from "../services/format";
 
 type Row = Record<string, unknown>;
@@ -104,6 +108,10 @@ export interface FixtureCall { method: string; args: Record<string, unknown> }
 export interface FixtureStore {
   docs: Map<string, Map<string, FrappeDoc>>;
   meta: Record<string, DocTypeMeta[]>;
+  /** 0.12.0-record.5: the DocTypes in the backend's declared order, then the built-in ones it does not ship (`meta`'s
+   *  own key order puts the built-ins first, which a lookup by name relies on). Where the simulator lists DocTypes in
+   *  "the app's order" — `global_search.search` without Global Search Settings — it follows this. */
+  metaOrder?: string[];
   workflows: Record<string, WorkflowInfo>;
   comments: Map<string, Row>;
   /** The `ToDo` documents (the same Map as `docs.get("ToDo")`): open ToDos drive assignments and `_assign`. */
@@ -121,12 +129,33 @@ export interface FixtureStore {
 
 export type FixtureTransport = FrappeTransport & {
   store: FixtureStore;
-  /** The SIMULATED file server for `createFrappeClient({ files })`: `download_template` answers a small text file that
-   *  says it is simulated (labels and the request echo — never data); uploads are refused (417). With
-   *  `options.permissions` the download is permission-checked first (data_import.py:188, exporter.py:116-126). */
+  /** The SIMULATED file server. `createFrappeClient` does NOT pick it up from the transport — pass it:
+   *  `createFrappeClient({ transport, files: transport.files })`. `download_template` answers a small text file that
+   *  says it is simulated (labels and the request echo — never data); `download_multi_pdf` answers a SIMULATED PDF with
+   *  the documents' printable values (record.5); uploads are refused (417). With `options.permissions` the download is
+   *  permission-checked first (data_import.py:188, exporter.py:116-126). */
   files: FrappeFilesTransport;
   /** The permission evaluator when `options.permissions` is given (tests / tooling), else null. */
   permissions: PermissionEngine | null;
+  /**
+   * record.5 (§7.4): the simulated site's realtime socket — pass it as `FrappeProvider realtime={transport.realtime}`.
+   * It delivers what the simulated server publishes to the user after answering: `task_complete:<task_id>` with
+   * `{ file_url }` of a background print (`download_multi_pdf_async`, print_format.py:206-222). An event nobody listens
+   * to yet is kept and delivered when its listener subscribes (the dialog subscribes once the task id has arrived).
+   * Nothing else is pushed (no list_update / doc_update): realtime list refreshes stay off as before.
+   *
+   * Wiring a demo app so bulk Print → PDF works on the simulator (sync download and background "Download PDF"):
+   *   const transport = createFixtureTransport(backend, options);
+   *   const client = createFrappeClient({ transport, files: transport.files }); // files: NOT picked up automatically
+   *   <FrappeProvider client={client} realtime={transport.realtime}>…</FrappeProvider>
+   */
+  realtime?: RealtimeHub;
+  /** record.5: the file a simulated `file_url` points to (a background print's PDF), for tests and app tooling.
+   *  Optional in the type (a hand-built transport may lack it, like `realtime`); `createFixtureTransport` always sets both. */
+  fileAt?(url: string): DownloadedFile | undefined;
+  /** 0.12.0-record.3: what the simulated site advertises (`createFrappeClient` picks it up): `sayr` when its handlers
+   *  answer Sayr's `record_page` (e.g. `sayrHandlers(...)`). */
+  capabilities?: FrappeCapabilities;
 };
 
 const DOWNLOAD_TEMPLATE = "frappe.core.doctype.data_import.data_import.download_template";
@@ -230,6 +259,22 @@ function splitField(field: string): [string | undefined, string] {
  * lets every Desk User search users (select) and keep saved filters.
  */
 export const BUILTIN_FIXTURE_META: Record<string, DocTypeMeta[]> = {
+  // desk/doctype/todo (0.12.0-record.3): the record's tasks and assignments are ToDos; SIMULATED rights (All may read and
+  // write; Frappe narrows non-managers to their own ToDos with a permission query — not simulated)
+  ToDo: [{
+    name: "ToDo", autoname: "hash", title_field: "description",
+    permissions: [{ role: "All", permlevel: 0, read: 1, write: 1, create: 1, delete: 1, report: 1, print: 1, email: 1, share: 1 }],
+    fields: [
+      { fieldname: "status", fieldtype: "Select", label: "Status", options: "Open\nClosed\nCancelled", default: "Open", in_list_view: 1 },
+      { fieldname: "priority", fieldtype: "Select", label: "Priority", options: "High\nMedium\nLow", default: "Medium" },
+      { fieldname: "date", fieldtype: "Date", label: "Due Date" },
+      { fieldname: "allocated_to", fieldtype: "Link", label: "Allocated To", options: "User" },
+      { fieldname: "description", fieldtype: "Text Editor", label: "Description", reqd: 1, in_list_view: 1 },
+      { fieldname: "reference_type", fieldtype: "Link", label: "Reference Type", options: "DocType" },
+      { fieldname: "reference_name", fieldtype: "Dynamic Link", label: "Reference Name", options: "reference_type" },
+      { fieldname: "assigned_by", fieldtype: "Link", label: "Assigned By", options: "User" },
+    ],
+  }],
   // core/doctype/user_group + user_group_member (Frappe 15.110 ships them on every site; P36c "Assign To User Group")
   "User Group": [userGroupMeta()],
   "User Group Member": [USER_GROUP_MEMBER_META],
@@ -301,11 +346,14 @@ const DI = "frappe.core.doctype.data_import.data_import";
 const PRINT_PDF = "frappe.utils.print_format.download_multi_pdf";
 const EXPORT_QUERY = "frappe.desk.reportview.export_query";
 
-export function createFixtureTransport(backend: FixtureBackend, options: FixtureOptions = {}): FixtureTransport {
+/** What `createFixtureTransport` returns: a FixtureTransport whose realtime socket and file lookup are always there. */
+export type SimulatedFixtureTransport = FixtureTransport & { realtime: RealtimeHub; fileAt(url: string): DownloadedFile | undefined };
+
+export function createFixtureTransport(backend: FixtureBackend, options: FixtureOptions = {}): SimulatedFixtureTransport {
   const now = options.now ?? (() => new Date());
   const user = options.permissions?.user ?? backend.user ?? "Administrator";
   const store: FixtureStore = {
-    docs: new Map(), meta: { ...clone(BUILTIN_FIXTURE_META), ...clone(backend.meta) }, workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
+    docs: new Map(), meta: { ...clone(BUILTIN_FIXTURE_META), ...clone(backend.meta) }, metaOrder: [...Object.keys(backend.meta ?? {}), ...Object.keys(BUILTIN_FIXTURE_META).filter((k) => !(k in (backend.meta ?? {})))], workflows: clone(backend.workflows ?? {}), comments: new Map(), todos: new Map(),
     userSettings: {}, user, calls: [], published: [],
   };
   store.docs.set("ToDo", store.todos as Map<string, FrappeDoc>);
@@ -524,11 +572,12 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     if (!doctype || !name) return;
     const doc = store.docs.get(doctype)?.get(name);
     if (!doc) return;
-    const users = [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && t.status === "Open").map((t) => String(t.allocated_to));
+    // todo.py update_in_reference: open ToDos WITH an allocated user (a ToDo without one is a task, not an assignment)
+    const users = [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && t.status === "Open" && !!t.allocated_to).map((t) => String(t.allocated_to));
     doc._assign = JSON.stringify(users);
   }
   const openAssignments = (doctype: string, name: string) =>
-    [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && !["Cancelled", "Closed"].includes(String(t.status))).slice(0, 5).map((t) => ({ owner: t.allocated_to, name: t.name }));
+    [...store.todos.values()].filter((t) => t.reference_type === doctype && t.reference_name === name && !!t.allocated_to && !["Cancelled", "Closed"].includes(String(t.status))).slice(0, 5).map((t) => ({ owner: t.allocated_to, name: t.name }));
   /**
    * The comment ToDo.validate / on_update write on the referenced doc (desk/doctype/todo/todo.py:39-69), with full names
    * (get_fullname): new → "Assigned": "{by} assigned {to}: {description}" or "{by} self assigned this task: {description}";
@@ -1019,6 +1068,25 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
     return { blob: new Blob([text], { type: "text/plain" }), filename, contentType: "text/plain" };
   };
   const slugName = (s: string) => s.replace(/[^\w-]+/g, "-");
+  // record.5: the simulated realtime socket (`transport.realtime`) and the background prints' files
+  const realtimeHub = createManualRealtime();
+  const listening = new Map<string, number>();
+  const unheard = new Map<string, unknown>();
+  const printedFiles = new Map<string, DownloadedFile>();
+  /** Publish after the HTTP answer (and its simulated latency), as an enqueued job does; kept until someone listens. */
+  const publishLater = (event: string, data: unknown) => {
+    setTimeout(() => { if ((listening.get(event) ?? 0) > 0) realtimeHub.emit(event, data); else unheard.set(event, data); }, (backend.latency ?? 0) + 20);
+  };
+  const realtime: RealtimeHub = {
+    ...realtimeHub,
+    on(event, listener) {
+      const off = realtimeHub.on(event, listener);
+      listening.set(event, (listening.get(event) ?? 0) + 1);
+      if (unheard.has(event)) { const data = unheard.get(event); unheard.delete(event); setTimeout(() => realtimeHub.emit(event, data), 0); }
+      let live = true;
+      return () => { if (!live) return; live = false; off(); listening.set(event, Math.max(0, (listening.get(event) ?? 1) - 1)); };
+    },
+  };
 
   const ctx: FixtureContext = {
     permissions: P,
@@ -1475,12 +1543,31 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
       if (ok.length) store.published.push({ event: "msgprint", title: "Workflow Status", message: `<h4>Successful Transactions</h4>${ok.map((f) => `<div>${f}</div>`).join("")} (${indicator})` });
       return names.length >= 20 ? { _server_messages: sm({ message: `Bulk ${String(a.action)} is enqueued in background.`, alert: 1 }) } : {};
     },
-    // print_format.py:40-70: a task id (HTTP 201); the job publishes task_complete:<id> — the simulator renders no PDF
+    // print_format.py:40-70, 206-222: a task id (HTTP 201); the job renders the printable documents (refused ones are left
+    // out), saves a private File `<doctype>_<task_id>.pdf` and publishes task_complete:<id> {file_url: unique_url} to the
+    // user. record.5: the simulator builds a SIMULATED PDF (one page per printable document) and delivers the event
+    // through `transport.realtime` after the answer.
     "frappe.utils.print_format.download_multi_pdf_async": (a) => {
+      const doctype = String(a.doctype ?? "");
+      requireMeta(doctype);
       const taskId = `sim-${hash()}`;
-      const names = (parse(a.name) as string[]) ?? [];
-      const left = names.filter((n) => printRefusal(String(a.doctype), n));
-      store.published.push({ event: `task_complete:${taskId}`, message: JSON.stringify({ simulated: true, file_url: null, note: `SIMULATED: no PDF is rendered in the browser simulator (${names.length - left.length} of ${names.length} document(s) printable)` }) });
+      const { file, printable, total } = simulatedMultiPdf(a);
+      const fileName = `${doctype}_${taskId}.pdf`;
+      const ts = stamp();
+      const fileDoc = { doctype: "File", name: hash(), file_name: fileName, file_url: `/private/files/${fileName}`, is_private: 1, file_size: file.blob.size, owner: user, creation: ts, modified: ts, modified_by: user, docstatus: 0, idx: 0 } as unknown as FrappeDoc;
+      table("File").set(fileDoc.name, fileDoc);
+      const uniqueUrl = `${String(fileDoc.file_url)}?fid=${fileDoc.name}`; // File.unique_url (file.py:840-847)
+      const stored = { ...file, filename: fileName };
+      printedFiles.set(uniqueUrl, stored);
+      printedFiles.set(String(fileDoc.file_url), stored);
+      // a browser cannot open /private/files/… of a simulated site: there the link is an object URL of the same PDF
+      let fileUrl = uniqueUrl;
+      if (typeof URL !== "undefined" && typeof (URL as { createObjectURL?: unknown }).createObjectURL === "function") {
+        try { fileUrl = URL.createObjectURL(file.blob); printedFiles.set(fileUrl, stored); } catch { fileUrl = uniqueUrl; }
+      }
+      const event = `task_complete:${taskId}`;
+      store.published.push({ event, message: JSON.stringify({ file_url: fileUrl, simulated: true, note: `SIMULATED PDF: ${printable} of ${total} document(s) printable` }) });
+      publishLater(event, { file_url: fileUrl });
       return { message: { task_id: taskId } };
     },
     // reportview.py:352-383: the background variant answers nothing but a msgprint (the e-mail goes nowhere here)
@@ -1552,19 +1639,74 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
    * The answer is a small text file that says it is simulated: the request echo and the column LABELS, never document
    * values. Every other download and every upload is refused (no file storage is simulated).
    */
-  /** `download_multi_pdf` (print_format.py:27-39, 72-225): documents `get_print` refuses are LEFT OUT silently (the
-   *  sync path swallows every exception). The answer is a text file labelled SIMULATED — never a PDF, never values. */
-  function printPdf(args: Record<string, unknown>): DownloadedFile {
+  /**
+   * record.5 (§7.4): the merged PDF of `_download_multi_pdf` (print_format.py:72-225), SIMULATED. Documents `get_print`
+   * refuses are LEFT OUT silently (the sync path swallows every exception, :145-147). Each printable document is one
+   * page (continued on more pages when long): a SIMULATED banner, the document's title and name, the Print Format, Letter
+   * Head and page size asked for, then `Label: value` per printable field in field order, child tables as one line per
+   * row (`printLines`). Fields at permlevels the user cannot read are left out (`stripDoc`). Arabic / non-Latin text is
+   * replaced by a marker (no embedded font, see simPdf.ts). The page size follows `options` (`{"page-size"}` or
+   * `{"page-height","page-width"}` in mm).
+   */
+  /** The printable fields of a document in the DocType's field order (the Standard print format's order): `Label: value`
+   *  for each field with a value (not print_hide / hidden, no layout fields); a child table as its label and one line per
+   *  row with its first columns (`in_list_view` ones, else the first four printable ones). */
+  function printLines(meta: DocTypeMeta, doc: Row): string[] {
+    const shown = (f: FrappeDocField) => !LAYOUT.has(f.fieldtype) && !Number(f.print_hide) && !Number(f.hidden);
+    const out: string[] = [];
+    for (const f of meta.fields.filter(shown)) {
+      const v = doc[f.fieldname];
+      if (TABLES.has(f.fieldtype)) {
+        const rows = Array.isArray(v) ? (v as Row[]) : [];
+        if (!rows.length) continue;
+        const cm = f.options ? metaOf(String(f.options)) : undefined;
+        const cf = (cm?.fields ?? []).filter((c) => shown(c) && !TABLES.has(c.fieldtype));
+        // a column at a permlevel the user cannot read was stripped from every row (stripDoc): not printed
+        const readable = cf.filter((c) => !Number(c.permlevel) || rows.some((r) => c.fieldname in r));
+        const cols = (readable.some((c) => Number(c.in_list_view)) ? readable.filter((c) => Number(c.in_list_view)) : readable).slice(0, 4);
+        out.push(`${f.label || f.fieldname}:`);
+        rows.forEach((r, i) => out.push(`  ${i + 1}. ${cols.map((c) => `${c.label || c.fieldname}: ${printValue(c, r[c.fieldname])}`).join(" | ")}`));
+        continue;
+      }
+      if (v === null || v === undefined || v === "") continue;
+      out.push(`${f.label || f.fieldname}: ${printValue(f, v)}`);
+    }
+    return out;
+  }
+  const printValue = (f: FrappeDocField, v: unknown): string => {
+    if (v === null || v === undefined || v === "") return "-";
+    if (f.fieldtype === "Check") return Number(v) ? "Yes" : "No";
+    if (["Text Editor", "HTML Editor", "Markdown Editor", "Small Text", "Text", "Long Text"].includes(f.fieldtype)) return String(v).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  };
+  function simulatedMultiPdf(args: Record<string, unknown>): { file: DownloadedFile; printable: number; total: number } {
     const doctype = String(args.doctype ?? "");
-    requireMeta(doctype);
+    const meta = requireMeta(doctype);
     const names = (parse(args.name) as string[]) ?? [];
-    const refused = names.map((n) => [n, printRefusal(doctype, n)] as const).filter(([, r]) => r);
-    return simulatedFile(`SIMULATED-${slugName(doctype)}-not-a-pdf.txt`, [
-      "NOT A PDF: the simulator renders nothing; on a site the merged PDF of the printable documents is streamed.",
-      `Printable (simulated decision): ${names.length - refused.length} of ${names.length}`,
-      `Left out silently by the server (simulated reasons): ${refused.map(([n, r]) => `${n} (${r})`).join(", ") || "—"}`,
-      `Request: ${PRINT_PDF} ${JSON.stringify(args)}`,
-    ]);
+    const ok = names.filter((n) => !printRefusal(doctype, n));
+    const format = String(args.format ?? "") || String((meta as { default_print_format?: unknown }).default_print_format ?? "") || "Standard";
+    const letterhead = Number(args.no_letterhead) === 1 || args.no_letterhead === true ? "No Letterhead" : String(args.letterhead ?? "") || "No Letterhead";
+    const opts = (parse(args.options) ?? {}) as Record<string, unknown>;
+    let size = "A4", w = mmToPt(210), h = mmToPt(297);
+    if (Number(opts["page-height"]) > 0 && Number(opts["page-width"]) > 0) { size = `${Number(opts["page-width"])} x ${Number(opts["page-height"])} mm`; w = mmToPt(Number(opts["page-width"])); h = mmToPt(Number(opts["page-height"])); }
+    else if (typeof opts["page-size"] === "string" && PRINT_PAGE_SIZE_MM[opts["page-size"]]) { size = opts["page-size"]; [w, h] = PRINT_PAGE_SIZE_MM[size].map(mmToPt) as [number, number]; }
+    const pages: SimPdfPage[] = ok.map((n) => {
+      const stored = store.docs.get(doctype)!.get(n)!;
+      const doc = (P ? P.stripDoc(stored as Row) : stored) as Row; // permlevels the user cannot read are left out
+      const title = meta.title_field && doc[meta.title_field] != null && String(doc[meta.title_field]) !== n ? String(doc[meta.title_field]) : "";
+      return {
+        heading: title ? `${title} (${n})` : `${doctype} ${n}`,
+        lines: [`${doctype} | Print Format: ${format} | Letter Head: ${letterhead} | Page: ${size}`, "", ...printLines(meta, doc)],
+      };
+    });
+    const bytes = buildSimulatedPdf({ title: `SIMULATED ${doctype} (${ok.length} of ${names.length})`, pages, width: w, height: h });
+    const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+    // print_format.py:161-163: `<doctype>.pdf`, spaces and "/" as "-"
+    return { file: { blob, filename: `${doctype.replace(/ /g, "-").replace(/\//g, "-")}.pdf`, contentType: "application/pdf" }, printable: ok.length, total: names.length };
+  }
+  function printPdf(args: Record<string, unknown>): DownloadedFile {
+    return simulatedMultiPdf(args).file;
   }
   /** `export_query` → `_export_query` (reportview.py:393-466): an Access Log row FIRST (:410-415, a site write — kept in
    *  the store as "Access Log"), the query with the row filter (403 without read), `can_export` (403), then a text file
@@ -1669,7 +1811,10 @@ export function createFixtureTransport(backend: FixtureBackend, options: Fixture
   transport.store = store;
   transport.files = files;
   transport.permissions = P;
-  return transport;
+  transport.realtime = realtime;
+  transport.fileAt = (url: string) => printedFiles.get(url);
+  if (handlers[RECORD_PAGE_METHOD]) transport.capabilities = { sayr: true };
+  return transport as SimulatedFixtureTransport;
 }
 
 /** Helper for authored metas: a Link / Table field list → `FrappeDocField[]` with sane defaults. */

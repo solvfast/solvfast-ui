@@ -591,10 +591,12 @@ describe("review R3 items", () => {
     });
     expect(await screen.findByRole("heading", { name: "Plan" })).toBeTruthy();
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-    expect(defCalls).toBe(2);
-    expect(screen.queryByRole("button", { name: en.formCancelDoc })).toBeNull(); // definition pending
-    await act(async () => { releaseDef(null); await new Promise((r) => setTimeout(r, 30)); });
+    // 0.12.0-record.2: the stock client's workflow definition comes from the meta the form has already loaded (one
+    // getdoctype; it was a second, separate read) — so only the transitions are pending here
+    expect(defCalls).toBe(1);
     expect(screen.queryByRole("button", { name: en.formCancelDoc })).toBeNull(); // transitions pending
+    await act(async () => { releaseDef(null); await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByRole("button", { name: en.formCancelDoc })).toBeNull(); // transitions still pending
     await act(async () => { releaseTr(null); await new Promise((r) => setTimeout(r, 30)); });
     expect(await screen.findByRole("button", { name: en.formCancelDoc })).toBeTruthy();
   });

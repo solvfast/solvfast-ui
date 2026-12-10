@@ -1,6 +1,18 @@
 # Frappe RecordPage adapter — boundary document (Run 1, item I2)
 
-Status: **proposal for the owner's review. No hooks are implemented until this document is approved.**
+Status (0.12.0, owner decisions of the record experience review, D2 / D5):
+- **Design B ("wrap") is implemented** as `FrappeRecordPage` (`@solvfast/ui/frappe`): `FrappeForm` inside the core
+  `RecordPage`, every section a card (`FrappeFormView sectionStyle="card"`), the form's toolbar controls drawn into the
+  frame's toolbar (`toolbarContainer`, one save pipeline), the header from `useFrappeRecordHeader`, the rail from
+  `useFrappeRecordSections`. D2 supersedes §1's "no monolith" rule: `FrappeRecordPage` is one component, built only from
+  exported hooks and parts, with every section configurable.
+- **Design A (`useFrappeFormController`, card-per-region editing with a page-level Save) is deferred by the owner.** No
+  controller hooks are implemented.
+- §3 B said the wrap design keeps Desk's section layout. 0.12.0 adds `sectionStyle="card"`, so each section is a
+  record page card; what B still cannot do is card-per-region editing with one page-level Save (design A).
+- The text below is the original proposal (Run 1, I2), kept as written.
+
+Original status: proposal for the owner's review.
 Package 0.8.0-dev.5 (`feat/0.8.x/record-page`). Reference: `docs/components/record.md` §11 (RecordPage, Core) and §10.6
 (`FrappeFormView aside`); §11.6 lists the adapter as "Not yet".
 

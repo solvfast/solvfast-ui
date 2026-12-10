@@ -26,6 +26,8 @@ export { cn } from "./lib/cn";
 
 // Primitives (vendored from DS v0.3.0 with Sear's effective look — VENDORED.md)
 export { Button, buttonVariants } from "./primitives/button";
+export { ICON_SIZE, ICON_CLASS, ICON_BUTTON_CLASS } from "./primitives/icon";
+export type { IconSize } from "./primitives/icon";
 export type { ButtonProps } from "./primitives/button";
 export { Denied } from "./primitives/denied";
 export { Input } from "./primitives/input";
@@ -125,6 +127,9 @@ export type { StatCardProps, IconStatCardProps } from "./cards/StatCard";
 export { AppShell } from "./shell/AppShell";
 export type { AppShellProps } from "./shell/AppShell";
 export { useShellCrumb, ShellCrumbContext, useShellCrumbHost } from "./primitives/shell-crumb";
+// 0.12.0-record.3 (L): a page with its own Back makes the shell's phone Back yield (one Back)
+export { useShellOwnBack, useShellOwnBackHost, ShellOwnBackContext } from "./primitives/shell-back";
+export type { ShellOwnBackApi } from "./primitives/shell-back";
 export { AssistantLauncher, readShellAssistant } from "./shell/AssistantLauncher";
 export type { AssistantLauncherProps, ShellAssistant } from "./shell/AssistantLauncher";
 export { Navbar } from "./shell/Navbar";
@@ -198,6 +203,8 @@ export { ExportDialog, useExportDialogLabels } from "./list/io/ExportDialog";
 export type { ExportDialogProps, ExportDialogLabels } from "./list/io/ExportDialog";
 export { mandatorySelection, orderedSelection, buildCsv, parseCsv, saveBlob } from "./list/io/export";
 export type { ExportFileType, ExportRecords, ExportField, ExportGroup, ExportRequest } from "./list/io/export";
+export { ListPrintDialog, listCellText, LIST_PRINT_CAP } from "./list/io/ListPrintDialog";
+export type { ListPrintDialogProps, ListPrintScope, ListPrintScopeKind, ListPrintSource } from "./list/io/ListPrintDialog";
 export { DataImportDialog } from "./list/io/DataImportDialog";
 export type { DataImportDialogProps, DataImportAdapter, ImportRunInput, ImportRunResult } from "./list/io/DataImportDialog";
 export { ImportPreviewTable, ImportWarningsPanel, ColumnMappingForm, DONT_IMPORT, useDataImportLabels, useImportDialogLabels } from "./list/io/ImportParts";
@@ -226,7 +233,8 @@ export type { LifecycleStep } from "./record";
 // Lifecycle — the shared record lifecycle rail + diagram look (CRM, Tickets). docs/components/record.md §9
 export { RecordHeaderCard, RecordHeaderIcon, FieldPreview, previewKind } from "./record";
 // RecordPage — the CRM record page layout and header quick actions (0.8.0-dev.2). docs/components/record.md §11
-export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs } from "./record";
+export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs, recordRailCustomizeOptions } from "./record";
+export type { RecordPageRail } from "./record";
 export type { RecordPageProps, RecordPageSurface, RecordQuickActionProps, RecordQuickActionMenuProps, RecordQuickActionMenuItem, RecordTab, RecordTabsProps } from "./record";
 // The record page's edit session and About cards (0.8.0-dev.2). docs/components/record.md §11
 export { RecordEditSession, RecordEditableCard, RecordNotSavedPill, RecordSaveButton, useRecordEditSession, RecordInfoTile, RecordInfoRow, RecordScoreRing, RecordFieldList, RecordInsightCard, RecordClosedNotice, RecordInteractions, RecordField, RecordFieldGrid, RecordSectionCard } from "./record";
@@ -269,10 +277,17 @@ export { EmptyState } from "./primitives/empty-state";
 export type { EmptyStateProps } from "./primitives/empty-state";
 export type { RichTextEditorHandle } from "./primitives/rich-text-editor";
 // RecordRail — the CRM record page's right rail (Customize sections, cards, Assignment / Organization / Tasks / Articles
-// modules, footer). NOT the Desk form sidebar (FormSidebar). docs/components/record.md §10
-export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./record";
+// modules, footer). 0.12.0 final: the ONE visual record sidebar — FormSidebar / FrappeFormSidebar are thin adapters that
+// draw it. docs/components/record.md §10
+export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailCustomizeList, RecordRailCustomizeDialog, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./record";
+// 0.12.0: the rail's hidden-set (kept unknown ids, late sections visible) and the section composition of record pages
+export { useRecordRailHidden, recordRailStorageName, composeRecordSections } from "./record";
+// 0.12.0-record.5: the rail's order (Customize sections reorder) and its one customization controller
+export { useRecordRailOrder, useRecordRailPreferences, applyRecordRailOrder, recordRailOrderStorageName, moveRecordRailId } from "./record";
+export type { RecordRailOrderState, RecordRailPreferences, RecordRailLook } from "./record";
+export type { RecordRailHiddenState, RecordSectionsOptions } from "./record";
 export type {
-  RecordRailProps, RecordRailSectionDef, RecordRailCardProps, RecordRailDragHandle, RecordRailSectionProps, RecordRailSectionSpec, RecordRailSectionLabels, RecordRailSectionIcons, RecordRailRowProps, RecordRailCustomizeProps, RecordRailCustomizeOption, RecordRailFooterProps, RecordRailFooterLine, RecordRailAssignmentProps, RecordRailLinkedRecordProps, RecordRailTasksProps, RecordRailTask, RecordRailArticlesProps, RecordRailArticle, RecordRailArticleReaderProps,
+  RecordRailProps, RecordRailSectionDef, RecordRailCardProps, RecordRailDragHandle, RecordRailSectionProps, RecordRailSectionSpec, RecordRailSectionLabels, RecordRailSectionIcons, RecordRailRowProps, RecordRailCustomizeProps, RecordRailCustomizeDialogProps, RecordRailCustomizeOption, RecordRailFooterProps, RecordRailFooterLine, RecordRailAssignmentProps, RecordRailLinkedRecordProps, RecordRailTasksProps, RecordRailTask, RecordRailArticlesProps, RecordRailArticle, RecordRailArticleReaderProps,
 } from "./record";
 
 // P35 views — Core list views (Frappe-free): view switcher, Image, Kanban, Calendar
@@ -373,6 +388,9 @@ export { parseShortcut, shortcutMatches } from "./record";
 export type { ParsedShortcut } from "./record";
 // S-07: Desk's fuzzy ranking and a framework-free route history (the Frappe entry re-exports the same fuzzy functions)
 export { fuzzyMatch, fuzzySearch, fillTemplate } from "./lib/fuzzy";
+/** 0.12.0 final: the UI language → an Intl locale tag (numerals "arab" | "latn"). */
+export { intlLocale } from "./lib/intlLocale";
+export type { IntlLocaleOptions, NumeralSystem } from "./lib/intlLocale";
 export type { FuzzyHit } from "./lib/fuzzy";
 export { createRouteHistory } from "./lib/routeHistory";
 export type { RouteHistory, RouteHistoryOptions, RouteHistoryStorage } from "./lib/routeHistory";
@@ -391,7 +409,7 @@ export type { PhonePresentation } from "./primitives/phone-sheet";
 export { DateDisplayProvider, useDateDisplay } from "./primitives/date-time-field";
 export type { DateDisplay } from "./primitives/date-time-field";
 // 0.11.0-rc.4 (R3 RESPLAYOUT): phone headers — Back through the navigation contract, primary + overflow actions
-export { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack } from "./primitives/header-actions";
+export { BackButton, HeaderIconButton, HeaderOverflowMenu, HeaderPrimaryButton, HeaderSecondaryButtons, useHeaderBack } from "./primitives/header-actions";
 export type { HeaderAction, HeaderBack } from "./primitives/header-actions";
 export { RecordAsideButton, RecordAsideSheet, RecordToolbar } from "./record";
 export type { RecordToolbarProps } from "./record";

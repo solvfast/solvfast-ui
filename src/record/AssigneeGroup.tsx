@@ -1,20 +1,19 @@
 import * as React from "react";
 import { Check, Plus, X } from "lucide-react";
 import { cn } from "../lib/cn";
-import { Avatar, AvatarFallback, AvatarImage } from "../primitives/avatar";
+import { UserAvatar } from "./UserAvatar";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
-import { DateField } from "../primitives/date-time-field";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../primitives/select";
-import { Textarea } from "../primitives/textarea";
+import { AssignDetailFields } from "./AssignDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover";
 import { Skeleton } from "../primitives/skeleton";
 import { useLocale } from "../theme/ThemeProvider";
-import { fmt, initials } from "./format";
+import { fmt } from "./format";
 import type { AssignDetails, Assignee, UserOption } from "./types";
 import { useAsyncOptions } from "./useAsyncOptions";
+import { errorText } from "../lib/errorText";
 
 export interface AssignLabels {
   assignedTo?: string; none?: string; add?: string; search?: string; toMe?: string; confirm?: string; description?: string; due?: string;
@@ -35,14 +34,6 @@ const useAssignLabels = (l?: AssignLabels) => {
   };
 };
 
-function UserAvatar({ name, image, className }: { name: string; image?: string | null; className?: string }) {
-  return (
-    <Avatar aria-hidden className={cn("h-7 w-7 text-[10px]", className)}>
-      {image ? <AvatarImage src={image} alt="" /> : null}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
 
 export interface AssignPickerProps {
   searchUsers: (query: string) => Promise<UserOption[]>;
@@ -63,7 +54,6 @@ export interface AssignPickerProps {
 
 /** Popover to choose users (searched through a callback) and assign them. */
 /** Radix Select needs a non-empty value for "nothing chosen": that option sends no `priority` (the server's default). */
-const DEFAULT_PRIORITY = "__default";
 
 export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, withDetails, labels, trigger, disabled, disabledReason }: AssignPickerProps) {
   const L = useAssignLabels(labels);
@@ -89,7 +79,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
     if (!users.length) return;
     setSubmitting(true); setError("");
     try { await onAssign(users, details); setOpen(false); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    catch (e) { setError(errorText(e, { stringify: true })); }
     finally { setSubmitting(false); }
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -129,7 +119,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
               <div key={u.id} id={`${listId}-${i}`} role="option" aria-selected={sel} aria-disabled={taken || undefined}
                 onMouseEnter={() => setActive(i)} onClick={() => toggle(u)}
                 className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs", i === active && "bg-accent", taken && "opacity-50")}>
-                <UserAvatar name={u.label} image={u.image} className="h-5 w-5" />
+                <UserAvatar size={7} name={u.label} image={u.image} className="h-5 w-5" />
                 <span className="flex-1 truncate">{u.label}</span>
                 {sel || taken ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
               </div>
@@ -140,41 +130,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
           // Desk's Assign To dialog (form/sidebar/assign_to.js:50-90): "Complete By" (Date → the ToDo's `date`), "Priority"
           // (Low / Medium / High → the ToDo's `priority`), "Comment" (→ `description`). Left empty, nothing is sent and the
           // server uses today and Medium (desk/form/assign_to.py:73-90: `args.get("date", nowdate())`, `args.get("priority", "Medium")`).
-          <div className="space-y-2.5 border-t border-border pt-2.5 text-xs">
-            <div className="space-y-1">
-              <Label htmlFor={`${fieldId}-comment`} className="text-xs">{L.description}</Label>
-              <Textarea id={`${fieldId}-comment`} rows={2} value={details.description ?? ""} className="min-h-0 text-xs"
-                onChange={(e) => setDetails((d) => ({ ...d, description: e.target.value }))} />
-            </div>
-            <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2">
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor={`${fieldId}-due`} className="text-xs">{L.due}</Label>
-                <div className="flex items-center gap-1">
-                  <DateField id={`${fieldId}-due`} value={details.date ?? ""} onChange={(v) => setDetails((d) => ({ ...d, date: v || undefined }))}
-                    className="min-w-0 flex-1 [&>button]:h-8 [&>button]:text-xs" />
-                  {details.date ? (
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={L.clearDate} title={L.clearDate}
-                      onClick={() => setDetails((d) => ({ ...d, date: undefined }))}><X className="h-3.5 w-3.5" aria-hidden /></Button>
-                  ) : null}
-                </div>
-                <p id={`${fieldId}-due-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.dueHint}</p>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor={`${fieldId}-priority`} className="text-xs">{L.priority}</Label>
-                <Select value={details.priority ?? DEFAULT_PRIORITY}
-                  onValueChange={(v) => setDetails((d) => ({ ...d, priority: v === DEFAULT_PRIORITY ? undefined : (v as AssignDetails["priority"]) }))}>
-                  <SelectTrigger id={`${fieldId}-priority`} className="h-8 text-xs" aria-describedby={`${fieldId}-priority-hint`}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT_PRIORITY}>{L.priorityDefault}</SelectItem>
-                    <SelectItem value="Low">{L.low}</SelectItem>
-                    <SelectItem value="Medium">{L.medium}</SelectItem>
-                    <SelectItem value="High">{L.high}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p id={`${fieldId}-priority-hint`} className="text-[11px] leading-tight text-muted-foreground">{L.priorityHint}</p>
-              </div>
-            </div>
-          </div>
+          <AssignDetailFields id={fieldId} layout="compact" value={details} onChange={setDetails} L={L} />
         ) : null}
         {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
         <div className="flex justify-end gap-2">
@@ -217,12 +173,12 @@ export function AssigneeGroup({
   const remove = async (a: Assignee) => {
     if (!onRemove) return;
     setRemoving(a.id); setError("");
-    try { await onRemove(a); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setRemoving(""); }
+    try { await onRemove(a); } catch (e) { setError(errorText(e, { stringify: true })); } finally { setRemoving(""); }
   };
   const complete = async (a: Assignee) => {
     if (!onComplete) return;
     setRemoving(a.id); setError("");
-    try { await onComplete(a); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setRemoving(""); }
+    try { await onComplete(a); } catch (e) { setError(errorText(e, { stringify: true })); } finally { setRemoving(""); }
   };
   const { t } = useLocale();
   const picker_ = onAssign ? (
@@ -233,7 +189,7 @@ export function AssigneeGroup({
   const names = assignees.map((a) => a.name).join(language === "ar" ? "، " : ", ");
   const row = (a: Assignee) => (
             <li key={a.id} className="flex items-center gap-2 text-xs" title={a.description}>
-              <UserAvatar name={a.name} image={a.image} />
+              <UserAvatar size={7} name={a.name} image={a.image} />
               {a.description ? (
                 // P35 (P34 follow-up): like Desk's sidebar assignment list, a second line under the name carries the
                 // assignee's role / the assignment's details. Without a description the row is unchanged.
@@ -279,7 +235,7 @@ export function AssigneeGroup({
                 className="flex items-center -space-x-2 rounded-full rtl:space-x-reverse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {assignees.slice(0, maxVisible).map((a) => (
                   <span key={a.id} className="relative" title={a.name}>
-                    <UserAvatar name={a.name} image={a.image} className="ring-2 ring-background" />
+                    <UserAvatar size={7} name={a.name} image={a.image} className="ring-2 ring-background" />
                   </span>
                 ))}
                 {assignees.length > maxVisible ? (

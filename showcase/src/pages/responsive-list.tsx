@@ -8,8 +8,7 @@
  * list state beside it (`status=Open&_q=…`), so the browser's Back / Forward / refresh behave exactly as in an app.
  */
 import * as React from "react";
-import { ArrowLeft } from "lucide-react";
-import { Badge, Button, Card, KanbanBoard, NavigationProvider, createBrowserNavigationAdapter, useBackAction, useIsPhone, useNavigation, useNavigationLocation, type KanbanMove } from "@ui";
+import { BackButton, Badge, Card, KanbanBoard, NavigationProvider, createBrowserNavigationAdapter, useBackAction, useIsPhone, useNavigation, useNavigationLocation, type KanbanMove } from "@ui";
 import { FrappeListView, useDoc } from "@ui/frappe";
 import { Example, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
@@ -25,13 +24,15 @@ function routeHref(route: string | null, keepListState: boolean): string {
   return `${u.pathname}${s ? `?${s}` : ""}${u.hash}`;
 }
 
-function BackButton({ fallback }: { fallback: string }) {
+/** record.5 (dedup): the DS BackButton (`@solvfast/ui`, points the reading direction's way, 44 × 44 on a coarse pointer) on
+ *  `useBackAction`; the wrapper keeps the e2e hooks (rl-back, data-can-go-back). */
+function RouteBack({ fallback }: { fallback: string }) {
   const tr = useTr();
   const { goBack, canGoBack } = useBackAction({ fallbackHref: fallback });
   return (
-    <Button variant="outline" className="min-h-11 gap-1.5" onClick={goBack} data-testid="rl-back" data-can-go-back={String(canGoBack)}>
-      <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {tr(l("Back", "رجوع"))}
-    </Button>
+    <span className="inline-flex" data-testid="rl-back" data-can-go-back={String(canGoBack)}>
+      <BackButton onClick={goBack} label={tr(l("Back", "رجوع"))} />
+    </span>
   );
 }
 
@@ -43,7 +44,7 @@ function TodoRecord({ name }: { name: string }) {
   const user = doc ? String(doc.allocated_to ?? "") : "";
   return (
     <Card className="space-y-3 p-4" data-testid="rl-record">
-      <div className="flex flex-wrap items-center gap-2"><BackButton fallback={routeHref(null, false)} /><h4 className="text-base font-semibold">{name}</h4>{doc && <Badge variant="secondary">{String(doc.status)}</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><RouteBack fallback={routeHref(null, false)} /><h4 className="text-base font-semibold">{name}</h4>{doc && <Badge variant="secondary">{String(doc.status)}</Badge>}</div>
       {doc ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-muted-foreground">{tr(l("Description", "الوصف"))}</dt><dd className="[overflow-wrap:anywhere]">{String(doc.description ?? "").replace(/<[^>]+>/g, "")}</dd>
@@ -61,7 +62,7 @@ function UserRecord({ name }: { name: string }) {
   const doc = d.data?.doc as Record<string, unknown> | undefined;
   return (
     <Card className="space-y-3 p-4" data-testid="rl-linked-record">
-      <div className="flex flex-wrap items-center gap-2"><BackButton fallback={routeHref(null, false)} /><h4 className="text-base font-semibold">{String(doc?.full_name ?? name)}</h4></div>
+      <div className="flex flex-wrap items-center gap-2"><RouteBack fallback={routeHref(null, false)} /><h4 className="text-base font-semibold">{String(doc?.full_name ?? name)}</h4></div>
       <p className="text-sm text-muted-foreground" dir="ltr">{name}</p>
     </Card>
   );

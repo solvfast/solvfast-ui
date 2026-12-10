@@ -1,0 +1,15 @@
+import { chromium } from "/home/frappe/sfui-dev/rc6-fix/node_modules/playwright-core/index.mjs";
+const base = process.argv[2] ?? "http://127.0.0.1:5185";
+const w = Number(process.argv[3] ?? 1440);
+const b = await chromium.launch({ executablePath: process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome" });
+const ctx = await b.newContext({ viewport: { width: w, height: 900 }, hasTouch: w < 768, isMobile: w < 768 });
+const p = await ctx.newPage();
+await p.goto(base + "/customers/CUST-0003"); await p.waitForTimeout(2500);
+await p.getByRole("button", { name: "Menu", exact: true }).click(); await p.waitForTimeout(400);
+await p.getByRole("menuitem", { name: /^Remind Me/ }).click(); await p.waitForTimeout(600);
+await p.getByRole("dialog").getByLabel("Description").fill("ACC reminder");
+await p.getByRole("dialog").getByRole("button", { name: "Create" }).click(); await p.waitForTimeout(1200);
+console.log("reminders", await p.evaluate(() => window.__simStore.docs.get("Reminder")?.size));
+console.log(await p.evaluate(() => [...document.querySelectorAll("[role=status]")].map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return `${JSON.stringify(e.innerText)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} vis=${s.visibility} disp=${s.display}`; }).join("\n")));
+await p.screenshot({ path: "d8-" + w + ".png" });
+await b.close();

@@ -7,13 +7,11 @@
  * data model; it only answers in the shapes the DS reads (src/sayr/recordPage.ts). Showcase / playground only.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { createFrappeClient, toFrappeError, type DocPerm, type DocTypeMeta, type FrappeDoc } from "@ui/frappe";
-import { createFixtureTransport, withSimulatedSidebar, type FixtureHandler, type FixtureStore, type FixtureTransport, type SimulatedPermissions } from "../../../src/frappe/testing";
-import { RECORD_PAGE_METHOD, TRANSITION_METHOD, TYPE_PREVIEW_METHOD, WALK_TREE_METHOD, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, type ChecklistData, type RecordPageData, type TreeStep, type TypePreviewData } from "../../../src/sayr";
+import { createFrappeClient, type DocPerm, type DocTypeMeta, type FrappeDoc } from "@ui/frappe";
+import { createFixtureTransport, sayrHandlers, withSimulatedSidebar, type FixtureHandler, type FixtureTransport, type SimSayrLifecycle, type SimulatedPermissions } from "../../../src/frappe/testing";
+import { TYPE_PREVIEW_METHOD, WALK_TREE_METHOD, FOLLOW_USERS_METHOD, UPDATE_FOLLOW_METHOD, type RecordPageData, type TreeStep, type TypePreviewData } from "../../../src/sayr";
 import { REAL_META, SM, userDocs } from "./sim-site";
 
-const OPEN_CHECKLIST = "sear_product.apis.sear_playbook_checklist.sear_playbook_checklist.open_checklist";
-const TICK_STEP = "sear_product.apis.sear_playbook_checklist.sear_playbook_checklist.tick_step";
 const ALL: DocPerm = { ...SM, role: "All", delete: 0, submit: 0, cancel: 0, amend: 0 };
 
 export const REPAIR = "Repair Ticket";
@@ -122,75 +120,32 @@ export interface SayrSiteOptions {
   extraUsers?: string[];
 }
 
-const refuse = (message: string) => toFrappeError(403, { exc_type: "PermissionError", _server_messages: JSON.stringify([JSON.stringify({ message, indicator: "red", title: "Not Permitted" })]) });
-
-/** One fresh simulated Sayr site. `sla` picks the SLA clock the fake engine reports for RT-0001. */
+/** One fresh simulated Sayr site. `sla` picks the SLA clock the fake engine reports for RT-0001. 0.12.0-record.3: the engine is
+ *  the package's doctype-agnostic `sayrHandlers` (src/frappe/testing/simLifecycleEngine.ts) over this demo's config — one engine, not two. */
 export function createSayrSite(o: SayrSiteOptions = {}): SayrSite {
   const scenario = o.sla ?? "running";
-  const canAct = o.canAct ?? true;
-  const canTick = o.canTick ?? true;
-  const allowed = (cur: string) => {
-    const all = TRANSITIONS.filter((t) => t.from_state === cur);
-    return canAct === true ? all : canAct === "limited" ? all.slice(0, 1) : [];
-  };
-  const checklists = new Map<string, ChecklistData>();
   const following = new Set<string>(["khaled@example.com"]);
   const T0 = stamp(SAYR_NOW - 26 * H);
-  const docOf = (store: FixtureStore, dt: string, name: string) => store.docs.get(dt)?.get(name);
-  const keyOf = (doc: FrappeDoc | undefined) => STATES.find((s) => s.name_en === doc?.workflow_state)?.state_key ?? "new";
+  const lifecycle: SimSayrLifecycle = {
+    name: "LC-SERVICE", title: "Service lifecycle",
+    states: STATES.map((s) => ({ key: s.state_key, en: s.name_en, ar: s.name_ar, phase: s.phase as SimSayrLifecycle["states"][number]["phase"], color: s.color })),
+    initial: "new",
+    transitions: TRANSITIONS.map((t) => ({ key: t.transition_key, from: t.from_state, to: t.to_state, en: t.action_en, ar: t.action_ar })),
+    playbooks: Object.fromEntries(Object.entries(PLAYBOOK).map(([k, pb]) => [k, { title: pb.title, steps: pb.steps.map((st, i) => (i === 0 ? { title: st, instruction: "Read the tag on the unit's front panel." } : st)) }])),
+  };
+  const sla = slaOf(scenario);
+  const sayr = sayrHandlers({
+    canAct: o.canAct ?? true, canTick: o.canTick ?? true,
+    assignmentNote: "Please handle this ticket (assigned by the Gold support profile)",
+    doctypes: {
+      [REPAIR]: { lifecycle, ...(sla.deployed ? { sla: { policy: sla.policy, policyName: sla.policy_name, level: sla.level, calendar: sla.calendar_name, targets: sla.targets!, clock: () => sla.clock } } : {}) },
+      [INSTALL]: { lifecycle },
+    },
+  });
 
   const handlers: Record<string, FixtureHandler> = {
-    [RECORD_PAGE_METHOD]: (a, store, ctx) => {
-      const doc = docOf(store, String(a.doctype), String(a.name));
-      if (doc) ctx?.assertDoc(doc, "read");
-      const cur = keyOf(doc);
-      const state = STATES.find((s) => s.state_key === cur)!;
-      const todos = [...(store.docs.get("ToDo")?.values() ?? [])].filter((t) => t.reference_type === a.doctype && t.reference_name === a.name);
-      const data: RecordPageData = {
-        header: { owner: "sara@example.com", owner_name: "Sara Q", creation: String(doc?.creation ?? T0), modified_by: "Administrator", modified_by_name: "Administrator", modified: String(doc?.modified ?? T0) },
-        lifecycle_deployed: true,
-        lifecycle: {
-          lifecycle: "LC-SERVICE", title: "Service lifecycle", status: state.state_key, phase: state.phase, status_label_en: state.name_en, status_label_ar: state.name_ar,
-          playbook: PLAYBOOK[cur] ? `PB-${cur}` : null,
-          states: STATES.map((s) => ({ ...s, is_current: s.state_key === cur })),
-          actions: allowed(cur).map((t) => ({ transition_key: t.transition_key, action_en: t.action_en, action_ar: t.action_ar, to_state: t.to_state, to_phase: STATES.find((s) => s.state_key === t.to_state)!.phase })),
-          initial_state: "new", transitions: TRANSITIONS,
-        },
-        sla: a.doctype === REPAIR ? slaOf(scenario) : { deployed: false },
-        assignment: { todo_description: "Please handle this ticket (assigned by the Gold support profile)" },
-        tasks: todos.map((t) => ({ name: String(t.name), allocated_to: String(t.allocated_to), allocated_to_name: null, status: String(t.status), priority: String(t.priority ?? "Medium"), date: (t.date as string) ?? null, description: String(t.description ?? "").replace(/<[^>]+>/g, "") })),
-      };
-      return { message: data };
-    },
-    [TRANSITION_METHOD]: (a, store) => {
-      const doc = docOf(store, String(a.doctype), String(a.name));
-      if (doc && TRANSITIONS.some((x) => x.transition_key === a.transition_key && x.from_state === keyOf(doc)) && !allowed(keyOf(doc)).some((x) => x.transition_key === a.transition_key)) throw refuse("You are not permitted to perform this action.");
-      const t = TRANSITIONS.find((x) => x.transition_key === a.transition_key && x.from_state === keyOf(doc));
-      if (!doc || !t) throw toFrappeError(417, { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "This action is not available from the current status." })]) });
-      const prev = doc.workflow_state;
-      doc.workflow_state = STATES.find((s) => s.state_key === t.to_state)!.name_en;
-      doc.modified = stamp(Date.now());
-      const versions = store.docs.get("Version") ?? store.docs.set("Version", new Map()).get("Version")!;
-      const vn = `V-${versions.size + 1}`;
-      versions.set(vn, { doctype: "Version", name: vn, ref_doctype: a.doctype, docname: a.name, owner: "Administrator", creation: doc.modified, modified: doc.modified, data: JSON.stringify({ changed: [["workflow_state", prev, doc.workflow_state]], added: [], removed: [], row_changed: [] }) } as FrappeDoc);
-      return { message: { ok: true, state: doc.workflow_state } };
-    },
-    [OPEN_CHECKLIST]: (a, store) => {
-      const cur = keyOf(docOf(store, String(a.doctype), String(a.name)));
-      const pb = PLAYBOOK[cur];
-      if (!pb) return { message: null };
-      const key = `${String(a.name)}:${cur}`;
-      if (!checklists.has(key)) checklists.set(key, { name: `CL-${key}`, playbook_title: pb.title, checks_done: 0, checks_total: pb.steps.length, can_tick: canTick, steps: pb.steps.map((s, i) => ({ name: `${key}-${i}`, step_title: s, instruction: i === 0 ? "Read the tag on the unit's front panel." : null, done_check: true, done: false, done_by: null })) });
-      return { message: checklists.get(key) };
-    },
-    [TICK_STEP]: (a) => {
-      if (!canTick) throw refuse("You are not permitted to tick this playbook's steps.");
-      const cl = [...checklists.values()].find((c) => c.name === a.checklist)!;
-      const st = cl.steps.find((s) => s.name === a.step)!;
-      st.done = !!Number(a.done); st.done_by = st.done ? "Administrator" : null;
-      cl.checks_done = cl.steps.filter((s) => s.done).length;
-      return { message: cl };
-    },
+    ...sayr,
+    // the demo's own type preview (per-priority targets, an assignment profile): kept as before
     [TYPE_PREVIEW_METHOD]: (a) => {
       const data: TypePreviewData = {
         lifecycle: { lifecycle: "LC-SERVICE", title: "Service lifecycle", states_count: STATES.length, initial: STATES[0], states: STATES, initial_state: "new", transitions: TRANSITIONS },

@@ -1,0 +1,261 @@
+/* 0.12.0-record.3 — the compact phone density standard (package-authored, plain CSS). Appended LAST to glass.css by
+ * scripts/extract-css.mjs: several rules here lighten the glass engine (.sf-glass) and the record page's glass, which
+ * live in glass.css, so they must come after them. The tokens (--sf-m-*) are defined in sf-components.css (theme.css).
+ *
+ * Two media conditions, never a fine-pointer desktop at ≥ 768 px:
+ *   PHONE  = (max-width: 767.98px), (pointer: coarse)  — the VISIBLE density (heights, paddings, shadows, focus);
+ *   COARSE = (pointer: coarse)                          — the 44 × 44 touch target, as an invisible ::after hit area.
+ * A compact control opts out of the 0.11 min-size growth (sf-components.css) by setting --sf-touch-min-h / -w on itself.
+ * The ::after of a compact TEXT control is as wide as the control and 44 px tall (it never grows sideways, so neighbours
+ * in a row never overlap); its row is at least 44 px tall so an overflow (sideways-scrolling) row never clips it. */
+
+/* ── 1. Glass controls: a lighter bevel and lift; no hover lift on touch (hover sticks after a tap) ───────────────── */
+@media (max-width: 767.98px), (pointer: coarse) {
+  :where(.sf-theme) .sf-glass { --_bevel: var(--glass-bevel-sm); --_lift: var(--glass-lift-1); }
+  :where(.sf-theme) .sf-glass--interactive:hover { --_lift: var(--glass-lift-1); }
+}
+
+/* ── 2. Focus: a thin outline with an offset (the glass engine's own --c-focus look), no Tailwind ring glow ───────── */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .sf-theme :is(button, a, summary, [role="button"], [role="tab"], [role="link"], [role="radio"], [role="checkbox"], [role="switch"]):focus-visible:focus-visible {
+    outline: var(--sf-m-focus-width) solid var(--sf-m-focus-color);
+    outline-offset: var(--sf-m-focus-offset);
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+  /* a tab fills its (sideways-scrolling) bar: the outline goes inside, around the visible bar */
+  .sf-theme [role="tablist"] > [role="tab"]:focus-visible:focus-visible { outline-offset: -0.375rem; }
+  /* a sheet / dialog focuses its × when it opens; after a tap that focus is not :focus-visible — no ring then */
+  .sf-theme .sf-dialog-close:focus:not(:focus-visible) { --tw-ring-offset-shadow: 0 0 #0000; --tw-ring-shadow: 0 0 #0000; }
+}
+
+/* ── 3. Compact text controls (visible size) ───────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767.98px), (pointer: coarse) {
+  /* card-level: a section's Edit (Frappe / Sayr forms, the generic record cards), Customize sections, header quick actions */
+  :where(.sf-theme) :is(
+    [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
+    section[data-record-card] > header .sf-button:not(.sf-icon-button),
+    [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
+    [data-record-actions] .sf-button:not(.sf-icon-button)
+  ) {
+    height: var(--sf-m-control-h-sm);
+    padding-inline: var(--sf-m-control-px-sm);
+    font-size: var(--sf-m-control-text-sm);
+    gap: 0.25rem;
+  }
+  /* page-level: the record toolbar's text buttons (Save / Submit / lifecycle Actions / a labelled Details) */
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button) {
+    height: var(--sf-m-control-h);
+    padding-inline: var(--sf-m-control-px);
+    font-size: var(--sf-m-control-text);
+    gap: 0.25rem;
+  }
+  /* the fullest phone row — Back · Details · Actions · Save · ⋯ — fits 360 px (en and ar) without scrolling sideways: the
+     icon buttons' P0 margins already keep 44 px hit areas apart, and text buttons' hit areas never grow sideways */
+  :where(.sf-theme) :is([data-sf-header="record-toolbar"], [data-record-toolbar-sticky]),
+  :where(.sf-theme) [data-record-toolbar-actions] { column-gap: var(--sf-m-row-gap); }
+}
+@media (pointer: coarse) {
+  :where(.sf-theme) :is(
+    [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
+    section[data-record-card] > header .sf-button:not(.sf-icon-button),
+    section[data-section] > header > button[aria-expanded],
+    [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
+    [data-record-actions] .sf-button:not(.sf-icon-button),
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
+  ) {
+    --sf-touch-min-h: 0px;
+    --sf-touch-min-w: 0px;
+    position: relative;
+  }
+  :where(.sf-theme) :is(
+    [data-section-edit],
+    section[data-section] > header .sf-button:not(.sf-icon-button),
+    section[data-record-card] > header .sf-button:not(.sf-icon-button),
+    section[data-section] > header > button[aria-expanded],
+    [data-record-rail] > div:first-child > .sf-button:not(.sf-icon-button),
+    [data-record-actions] .sf-button:not(.sf-icon-button),
+    :is([data-sf-header="record-toolbar"], [data-record-toolbar], [data-record-toolbar-sticky]) .sf-button:not(.sf-icon-button)
+  )::after {
+    content: ""; position: absolute; inset-inline: 0; top: 50%; height: max(100%, var(--sf-m-hit));
+    transform: translateY(-50%);
+  }
+  /* the header's quick-action row scrolls sideways (so it clips vertically): 44 px tall, its buttons centred */
+  :where(.sf-theme) [data-record-actions] { min-height: calc(var(--sf-m-hit) + 0.25rem); align-items: center; } /* + its pb-1 */
+  /* Customize sections sits alone at the rail's top: its row keeps the 44 px hit area clear of the first card */
+  :where(.sf-theme) [data-record-rail] > div:first-child:has(> .sf-button) { min-height: var(--sf-m-hit); align-items: center; }
+}
+
+/* ── 4. Tab bars (About / History, a form's section tabs, every TabsList): the SAME glass bar at every size ─────────── */
+/* 0.12.0-record.5: a tab bar is the canonical TabsList glass (tint, backdrop blur, bevel border, lift shadow, round ends,
+ * the active tab in primary text with no fill) on desktop, tablet and phone alike. Responsive rules change only size,
+ * spacing and scrolling. (record.3 / record.4 replaced it on touch with a painted muted bar — no blur, no bevel, no lift,
+ * square — and, on phones, a solid card pill under the active tab and an edge-fade mask over the whole bar: that was the
+ * "opaque mobile tabs". All removed.)
+ * Phone width: the bar keeps the desktop bevel and lift (§1 lightens the other glass controls only).
+ * Coarse pointer: the bar scrolls sideways, so it clips, and a tab's hit area cannot reach past it: each trigger is
+ * 36 px tall inside the bar's own 4 px padding (p-1, as on desktop), its square ::after spans the padding too — a 44 px
+ * hit area inside the bar's padding box — so the glass bar is 44 px tall there (a size change only). */
+@media (max-width: 767.98px), (pointer: coarse) {
+  :where(.sf-theme) [role="tablist"].sf-glass { --_bevel: var(--glass-bevel-md); --_lift: var(--glass-lift-2); }
+}
+@media (pointer: coarse) {
+  :where(.sf-theme) [role="tablist"].sf-glass > [role="tab"] { --sf-touch-min-h: calc(var(--sf-m-hit) - 0.5rem); position: relative; }
+  /* the trigger is rounded-full and hit testing follows the radius: a square ::after keeps its corners tappable */
+  :where(.sf-theme) [role="tablist"].sf-glass > [role="tab"]::after { content: ""; position: absolute; inset-inline: 0; inset-block: -0.25rem; }
+}
+
+/* ── 5. The sheet / dialog × : 32 px visible, a 44 px hit area ─────────────────────────────────────────────────────── */
+@media not all and (min-width: 768px) {
+  :where(.sf-theme) .sf-dialog-close {
+    width: var(--sf-m-icon-button); height: var(--sf-m-icon-button);
+    top: 0.75rem; inset-inline-end: 0.75rem; border-radius: 9999px;
+  }
+  :where(.sf-theme) .sf-glass-dialog.p-0 > .sf-dialog-close { top: 0.375rem; }
+}
+@media (pointer: coarse) {
+  :where(.sf-theme) .sf-dialog-close { --sf-touch-min-h: 0px; --sf-touch-min-w: 0px; }
+  :where(.sf-theme) .sf-dialog-close::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--sf-m-hit)); height: max(100%, var(--sf-m-hit));
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* ── 6. Record header card: smaller icon tile, title and padding ───────────────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-record-header="page"] > div { padding: var(--sf-m-card-pad); }
+  :where(.sf-theme) [data-record-header="page"] .items-start.gap-4 { gap: var(--sf-m-gap); }
+  :where(.sf-theme) [data-record-header] h1 { font-size: 1.125rem; line-height: 1.5rem; }
+  :where(.sf-theme) [data-record-header] { border-radius: var(--sf-m-radius); }
+  /* the avatar tile (initials / photo: FrappeRecordPage, RecordHeaderCard) */
+  :where(.sf-theme) [data-record-header] .h-14.w-14 {
+    width: var(--sf-m-header-icon); height: var(--sf-m-header-icon); border-radius: 0.75rem; font-size: 0.9375rem;
+  }
+  /* RecordHeaderIcon (68 px tile + halo + 32 px glyph): scaled as a whole, so the glyph keeps its proportion (an svg is
+     never sized inside a media query — icon standard) */
+  :where(.sf-theme) [data-record-header-icon] { zoom: calc(44 / 68); }
+}
+
+/* ── 7. Cards: compact header strip ────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) :is(section[data-section], section[data-record-card]) > header {
+    padding-block: var(--sf-m-card-head-py); padding-inline: var(--sf-m-card-pad); min-height: var(--sf-m-hit);
+  }
+  :where(.sf-theme) section[data-record-card] > header + div.p-4 { padding: var(--sf-m-card-pad); }
+}
+
+/* ── 8. The phone record toolbar is sticky, below the app's top bar ───────────────────────────────────────────────── */
+/* RecordPage marks the phone row `[data-record-toolbar-sticky]` (record.3; older builds: `[data-sf-header="record-toolbar"]`).
+ * Offset: --sf-record-toolbar-top, default 0. NOT the shell bar's height: a sticky offset counts from INSIDE the scroller's
+ * padding, and AppShell's <main> (the scroller) already pads its top by the overlaying bar (pt-14), so 0 sits the row right
+ * under the bar (measured 56 px at 390; the bar's height as offset left a 56 px gap). This rule sets `top` itself, so a
+ * `top-[var(--sf-shell-header-h)]` utility on the row is overridden. An app whose WINDOW scrolls under its own fixed
+ * header sets --sf-record-toolbar-top to that header's height. z 30: above the content, under the top bar (50), the bottom
+ * nav (50) and the Details sheet (a portal, 50, after both). Surface: the page colour, translucent with a blur, bleeding
+ * 12 px sideways (the frame's phone padding) as a shadow, which never widens the page; a hairline at its bottom edge. */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-record-page] :is([data-record-toolbar-sticky], [data-sf-header="record-toolbar"]) {
+    position: sticky;
+    top: var(--sf-record-toolbar-top, 0px);
+    z-index: 30;
+    background-color: color-mix(in srgb, hsl(var(--background)) 72%, transparent);
+    box-shadow: 0 1px 0 0 hsl(var(--border) / 0.55), 0 0 0 0.75rem color-mix(in srgb, hsl(var(--background)) 72%, transparent);
+    clip-path: inset(0 -0.75rem -1px);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+  }
+}
+
+/* ── 9. The phone Details sheet (RecordAsideSheet): its rail cards are the desktop rail cards (the record page's glass,
+ *       given to the sheet by extract-css.mjs). The sheet itself is a little more opaque in dark, so the glass cards
+ *       read on it whatever is behind the overlay (light: the pane is already solid). ─────────────────────────────── */
+.sf-theme.dark [data-record-aside-sheet].sf-glass-pane, .sf-theme[data-theme="dark"] [data-record-aside-sheet].sf-glass-pane { --pane-tint: 22%; --pane-blur: 16px; }
+
+/* ── 10. Top bar: app-provided controls (AppShell / Navbar `actions`) get the standard compact slot ────────────────── */
+@media (max-width: 767.98px), (pointer: coarse) {
+  :where(.sf-theme) [data-sf-header-slot] > :is(button, a, [role="button"]):not(.sf-icon-button) {
+    height: var(--sf-m-icon-button); min-width: var(--sf-m-icon-button); padding-inline: 0.5rem; border-radius: 0.5rem;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+}
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-sf-header-slot] > :is(button, a, [role="button"]):not(.sf-icon-button) {
+    --sf-touch-min-h: 0px; --sf-touch-min-w: 0px; position: relative; margin-inline: 0.375rem;
+  }
+  :where(.sf-theme) [data-sf-header-slot] > :is(button, a, [role="button"]):not(.sf-icon-button)::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--sf-m-hit)); height: max(100%, var(--sf-m-hit));
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* ── 11. Type configuration / form builder on touch: drag handles and the "Add section here" strip ─────────────────── */
+/* (0.12.0-record.3, touch sweep) A drag handle (a 44 px [role=button] span) sat 8 px from the field preview, whose check box
+ * has its own 44 px hit area: 6 px of the two overlapped. The handle keeps 6 px more room after it. The "Add section here"
+ * strip between sections was 8 px tall with a 44 px button in it, covering the section header's column buttons: the strip
+ * is 44 px tall on touch. Layout otherwise unchanged. */
+@media (pointer: coarse) {
+  :where(.sf-theme) span[draggable="true"][role="button"] { margin-inline-end: 0.375rem; }
+  :where(.sf-theme) [data-fb-section] > div:first-child:has(> button:only-child) { height: var(--sf-m-hit); margin-block: 0; }
+}
+
+/* ── 12. (record.4) Record page tabs on phones: compact, one row, scrolling inside themselves ─────────────────────── */
+/* Every tab bar of a record page (RecordTabs — About · History · … — in "fill" or "scroll" mode, and a form's section
+ * tabs): the tab list itself is the one scroller (a RecordTabs "scroll" wrapper stops scrolling and lets it); the tabs
+ * keep their content width (never truncated, never wrapped) and share any spare width; no visible scrollbar. Size,
+ * spacing and scrolling only: the bar is §4's glass, the active tab the desktop one (record.5 removed record.4's solid
+ * active pill and its edge-fade mask, which faded the glass bar's own ends, bevel and shadow away). */
+/* record.5: the scrolling / never-truncated part also on tablets (below 1024 px: 768 px in Arabic truncated "سجل التغييرات"
+ * in "fill" mode); the compact type and spacing stay phone-only. */
+@media (max-width: 1023.98px) {
+  :where(.sf-theme) [data-record-page] div.overflow-x-auto:has(> [role="tablist"]) { overflow: visible; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] {
+    width: 100%; min-width: 0; max-width: 100%;
+    flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  :where(.sf-theme) [data-record-page] [role="tablist"]::-webkit-scrollbar { display: none; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] { flex: 1 0 auto; min-width: max-content; white-space: nowrap; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] .truncate { overflow: visible; text-overflow: clip; }
+}
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-record-page] [role="tablist"] { gap: 0.125rem; }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] {
+    position: relative;
+    padding-inline: 0.75rem; gap: 0.375rem;
+    font-size: var(--sf-m-control-text); line-height: 1.25rem;
+  }
+  :where(.sf-theme) [data-record-page] [role="tablist"] > [role="tab"] > svg { width: 0.875rem; height: 0.875rem; }
+}
+
+/* ── 13. (record.4) Card bodies and page rhythm on phones ──────────────────────────────────────────────────────────── */
+/* record.3 compacted the card HEADERS (§7); the bodies too now: a Frappe / Sayr section's body, the rail cards (in the
+ * page or in the Details sheet) and their stacks, and the gaps between the page's blocks (header card · tabs · sections). */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) section[data-section] > header + div.p-4 { padding: var(--sf-m-card-pad); }
+  :where(.sf-theme) [data-record-rail-card].p-4 { padding: var(--sf-m-card-pad); }
+  :where(.sf-theme) [data-record-rail-card].space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
+  :where(.sf-theme) [data-record-rail].space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: var(--sf-m-gap); }
+  :where(.sf-theme) [data-record-page] > .grid { gap: var(--sf-m-gap); }
+  :where(.sf-theme) [data-record-page] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: var(--sf-m-gap); }
+}
+/* the read view's rows (ReadRow): a 28 px icon tile (32 on desktop) and a tighter row */
+@media (max-width: 767.98px) {
+  :where(.sf-theme) [data-read-row] { padding-block: 0.5rem; padding-inline-start: 2.375rem; }
+  :where(.sf-theme) [data-read-row] [data-read-tone] { top: 0.5rem; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; }
+}
+/* the lifecycle card's list of next steps (LifecycleRail, 2 or more): 32 px rows were stacked closer than a finger, each
+ * option's 44 px hit area reached into its neighbour — on touch the rows are 44 px tall */
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-next="box"] li { height: var(--sf-m-hit); }
+}
+/* the header card's image menu trigger ("Change": FrappeHeaderImageMenu, a text link) grew to a 44 px box and made the
+ * header's chip row 44 px tall; on touch it keeps its text size with the 44 px hit area as an invisible ::after */
+@media (pointer: coarse) {
+  :where(.sf-theme) [data-header-image-menu] > button { --sf-touch-min-h: 0px; --sf-touch-min-w: 0px; position: relative; min-height: 1.5rem; }
+  :where(.sf-theme) [data-header-image-menu] > button::after {
+    content: ""; position: absolute; inset-inline: 0; top: 50%; height: var(--sf-m-hit); transform: translateY(-50%);
+  }
+}

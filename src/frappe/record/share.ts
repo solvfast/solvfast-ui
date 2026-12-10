@@ -9,6 +9,7 @@
  */
 import type { ShareEntry, ShareRight, ShareRights } from "../../record/ShareDialog";
 import type { UserInfo } from "../contract";
+import { on } from "./formMenu";
 
 export const SHARE_GET_USERS_METHOD = "frappe.share.get_users";
 export const SHARE_ADD_METHOD = "frappe.share.add";
@@ -28,7 +29,6 @@ export interface DocShareRow {
   [key: string]: unknown;
 }
 
-const on = (v: unknown) => v === true || v === 1 || v === "1";
 
 /** `frappe.model.can_share(null, frm)` (model.js:462-473): `frm.perm[0].share`, and never when the site disables
  *  document sharing (System Settings `disable_document_sharing`) unless the user is the Administrator. */

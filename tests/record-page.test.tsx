@@ -35,7 +35,7 @@ describe("RecordPage", () => {
       </RecordPage>,
     );
     const root = container.querySelector("[data-record-page]")!;
-    expect(has(root, "sf-record-page p-4 md:p-6 max-w-[1600px] mx-auto")).toBe(true);
+    expect(has(root, "sf-record-page px-[var(--sf-page-px,0.75rem)] py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto")).toBe(true);
     const [toolbar, between, grid] = Array.from(root.children);
     expect(has(toolbar, "flex items-center justify-between mb-4")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Back to Deals" }));
@@ -46,7 +46,12 @@ describe("RecordPage", () => {
     const main = grid.children[0];
     expect(has(main, "lg:col-span-3 min-w-0 space-y-5")).toBe(true);
     expect(Array.from(main.children).map((c) => c.getAttribute("data-testid"))).toEqual(["header", "tabs"]);
-    expect(grid.children[1].getAttribute("data-testid")).toBe("aside");
+    // 0.12.0: the rail is the grid's second item through a `display: contents` slot (it stays one mounted tree across
+    // the phone breakpoint and the Details sheet — useRecordAsideHost); no box of its own around it
+    const slot = grid.children[1] as HTMLElement;
+    expect(slot.style.display).toBe("contents");
+    expect((slot.firstElementChild as HTMLElement).style.display).toBe("contents");
+    expect(slot.firstElementChild!.children[0].getAttribute("data-testid")).toBe("aside");
   });
 
   it("Back points the other way in RTL; a host icon wins", () => {
@@ -130,7 +135,7 @@ describe("RecordQuickAction / RecordQuickActionMenu", () => {
     ]} />);
     const t = screen.getByRole("button", { name: "Meeting" });
     expect(has(t, "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-colors border border-border/70 bg-card/60 text-foreground/80")).toBe(true);
-    expect(t.querySelectorAll("svg")[1].getAttribute("class")).toContain("h-3 w-3 opacity-60");
+    expect(t.querySelectorAll("svg")[1].getAttribute("class")).toContain("size-4 opacity-60"); // 0.12 icon standard: was `h-3 w-3`, which Button drew at 16 px — same glyph, explicit spelling
     fireEvent.pointerDown(t, { button: 0, ctrlKey: false }); fireEvent.keyDown(t, { key: "Enter" });
     const item = screen.getByRole("menuitem", { name: "Schedule meeting" });
     expect(item.querySelector("svg")?.getAttribute("class")).toContain("text-brand-violet");
@@ -216,7 +221,7 @@ describe("T3 neutral naming — the deprecated alias variant=\"crm\" is variant=
 });
 
 describe("T4 RecordPage surface — glass (default) | plain", () => {
-  const ROOT = "sf-record-page p-4 md:p-6 max-w-[1600px] mx-auto";
+  const ROOT = "sf-record-page px-[var(--sf-page-px,0.75rem)] py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto";
   const page = (props: Partial<React.ComponentProps<typeof RecordPage>>) => (
     <RecordPage back={{ label: "Back", onClick: () => {} }} actions={<button>Save</button>} between={<i />}
       header={<RecordHeaderCard variant="page" title="Annual contract" name="1" facts={[{ icon: Building2, text: "Org", onClick: () => {} }]} />}
@@ -238,16 +243,16 @@ describe("T4 RecordPage surface — glass (default) | plain", () => {
     it(`surface="plain" omits sf-record-page and changes nothing else (${theme}, ${language})`, () => {
       const g = render2(page({ surface: "glass" }), language, theme).container.innerHTML; cleanup();
       const p = render2(page({ surface: "plain" }), language, theme).container;
-      expect(rootOf(p).getAttribute("class")).toBe("p-4 md:p-6 max-w-[1600px] mx-auto");
+      expect(rootOf(p).getAttribute("class")).toBe("px-[var(--sf-page-px,0.75rem)] py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto");
       expect(p.querySelector(".sf-record-page")).toBeNull();
-      expect(p.innerHTML).toBe(g.replace('class="sf-record-page p-4', 'class="p-4'));
+      expect(p.innerHTML).toBe(g.replace('class="sf-record-page px-[', 'class="px-['));
     });
   }
   it("className merges in both surfaces (and can still override the padding)", () => {
     const g = wrap(page({ className: "px-2 extra" })).container;
-    expect(rootOf(g).getAttribute("class")).toBe("sf-record-page p-4 md:p-6 max-w-[1600px] mx-auto px-2 extra"); cleanup();
+    expect(rootOf(g).getAttribute("class")).toBe("sf-record-page py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto px-2 extra"); cleanup();
     const p = wrap(page({ surface: "plain", className: "px-2 extra" })).container;
-    expect(rootOf(p).getAttribute("class")).toBe("p-4 md:p-6 max-w-[1600px] mx-auto px-2 extra");
+    expect(rootOf(p).getAttribute("class")).toBe("py-[var(--sf-page-py,0.75rem)] md:px-[var(--sf-page-px,1.5rem)] md:py-[var(--sf-page-py,1.5rem)] max-w-[1600px] mx-auto px-2 extra");
   });
   it("plain and glass expose the same accessible structure (roles, names, focus order)", () => {
     const tree = (surface: "glass" | "plain") => {

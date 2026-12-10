@@ -12,8 +12,11 @@ import { useLocale } from "../theme/ThemeProvider";
 import { CommentComposer, type CommentComposerLabels } from "./CommentComposer";
 import { CommentRichEditor } from "./CommentRichEditor";
 import { errorText, fmt, stripIsolates } from "./format";
+import { initials } from "../lib/initials";
 import { sanitizeCommentHtml } from "./sanitize";
+import { PILL } from "./StatusBadge";
 import type { MentionOption, TimelineItem, TimelineKind, Tone } from "./types";
+import { browserLocale, intlLocale } from "../lib/intlLocale";
 
 export type TimelineFilter = "all" | "comments" | "changes";
 
@@ -140,16 +143,15 @@ export function deskRelativeTime(at: number, t: (key: "hisJustNow" | "hisMinuteA
 /** The absolute date and time in the active language (Latin digits, like the CRM's other dates). */
 export function absoluteTime(at: number, language?: string): string {
   try {
-    return new Intl.DateTimeFormat(language === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
-  } catch { return new Date(at).toLocaleString(); }
+    return new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
+  } catch { return new Date(at).toLocaleString(browserLocale()); }
 }
 
-const initialsOf = (name?: string) => (name ?? "").replace(/[\u2068\u2069]/g, "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 function ActorAvatar({ item }: { item: TimelineEntry }) {
   return (
     <Avatar className="h-6 w-6 text-[10px] font-medium" data-avatar="" aria-hidden>
       {item.actorImage ? <AvatarImage src={item.actorImage} alt="" /> : null}
-      <AvatarFallback className="bg-primary/10 text-primary">{initialsOf(item.actor)}</AvatarFallback>
+      <AvatarFallback className="bg-primary/10 text-primary">{initials(item.actor)}</AvatarFallback>
     </Avatar>
   );
 }
@@ -168,10 +170,11 @@ function CopyLinkButton({ link, label, copiedLabel }: { link: string; label: str
   );
 }
 
-const STATUS_PILL: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning", danger: "bg-destructive/10 text-destructive",
-  info: "bg-info/10 text-info", brand: "bg-primary/10 text-primary",
-};
+/**
+ * A status entry's pill: StatusBadge's tone map (the D-64 ≥ 4.5:1 contrast fix), with the timeline's own compact geometry.
+ * Brand keeps the timeline's own 10% tint (unchanged; StatusBadge's brand pill is 12% — `bg-primary/[0.12]`).
+ */
+const STATUS_PILL: Record<Tone, string> = { ...(PILL as Record<Tone, string>), brand: PILL.brand.replace("bg-primary/[0.12]", "bg-primary/10") };
 
 /**
  * Summaries carry U+2068 ... U+2069 around interpolated tokens (RTL word order). Rendered text turns each isolated span into a `<bdi>`

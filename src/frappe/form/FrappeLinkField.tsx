@@ -40,7 +40,7 @@ import type { Suggestion, SuggestionAction } from "../../fields/autocomplete";
 import type { FieldDisplayStatus, FrappeDoc, FrappeDocField, SearchLinkOptions, ValidateLinkResult } from "../contract";
 import { evaluateDepends, type DependsIssue } from "./model/depends";
 import { resolveLinkQuery, type LinkQuery } from "./events";
-import { useFormServices } from "./services";
+import { useFormServices, usePendingLinkWork } from "./services";
 import { useLinkTitles } from "./linkTitles";
 import { FrappeError } from "../client";
 import { useFrappeMessages } from "../feedback/messages";
@@ -49,6 +49,7 @@ import { useMetaBundle } from "../hooks/useDoc";
 import { isAdministrator, rolePermissions } from "../services/permissions";
 import { quickEntryFields } from "./model/quickEntry";
 import { FrappeLinkSearchDialog } from "../search/FrappeLinkSearchDialog";
+import { errorText } from "../../lib/errorText";
 
 
 type FilterDict = Record<string, unknown>;
@@ -172,7 +173,7 @@ export function FrappeLinkField({
     return translatedDoctypes?.includes(target) ? res.map((r) => ({ ...r, label: r.label ?? s.translate(undefined, r.value) })) : res;
   }, [target, s, searchOptions, titles, translatedDoctypes]);
 
-  const commit = React.useCallback(async (v: string | null) => {
+  const runCommit = React.useCallback(async (v: string | null) => {
     const id = ++req.current;
     if (!v) { setBusy(false); onChange(null); onValidated?.(null); return; }
     if (!target) { onChange(null); onValidated?.(null); return; }
@@ -188,11 +189,18 @@ export function FrappeLinkField({
     } catch (e) {
       // R1-F11: Desk shows the request error (e.g. the 403 "You do not have Read or Select Permissions" dialog,
       // client.py:443-454); the typed value stays — the server re-validates links on save
-      if (id === req.current) messages.show(e instanceof FrappeError && e.messages.length ? e.messages : [{ message: e instanceof Error ? e.message : String(e), indicator: "red" }]);
+      if (id === req.current) messages.show(e instanceof FrappeError && e.messages.length ? e.messages : [{ message: errorText(e, { stringify: true }), indicator: "red" }]);
     } finally {
       if (id === req.current) setBusy(false);
     }
   }, [target, df, fetchFields, onChange, onValidated, s, messages]);
+  // D9: the form's Save waits for this round trip (the validated value is what gets saved)
+  const pendingWork = usePendingLinkWork();
+  const commit = React.useCallback((v: string | null) => {
+    const work = runCommit(v);
+    pendingWork?.track(work);
+    return work;
+  }, [runCommit, pendingWork]);
 
   const knownTitle = value ? titles.get(target, value) ?? s.formatContext.linkTitles?.[`${target}::${value}`] : undefined;
   const [fetchedTitle, setFetchedTitle] = React.useState<{ key: string; title: string } | null>(null);

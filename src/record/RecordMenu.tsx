@@ -19,6 +19,7 @@ import { cn } from "../lib/cn";
 import { useLocale } from "../theme/ThemeProvider";
 import { errorText, fmt } from "./format";
 import { visibleActions } from "../lib/actions";
+import { isTypingTarget } from "../lib/typingTarget";
 
 export interface RecordMenuConfirm { title?: string; body?: string; confirmLabel?: string }
 
@@ -77,8 +78,10 @@ export interface RecordMenuProps {
    * menu is `disabled` or busy, and for `hidden` or `disabled` items; the modifiers must match exactly ("Shift+D" does not
    * fire on Shift+Ctrl+D); "Ctrl" matches Ctrl or ⌘. With several bound menus mounted, the last mounted answers. Removed
    * on unmount. Default false (hints only). Do not enable it on a menu whose keys the host already binds.
+   * 0.12.0-record.5: a list of item ids binds only those items' keys (the others stay hints — e.g. a form's Ctrl+Z that
+   * its editor owns).
    */
-  bindShortcuts?: boolean;
+  bindShortcuts?: boolean | readonly string[];
 }
 
 /** A parsed `shortcut` ("Shift+Ctrl+D" → { mod, shift, alt, key: "d" }); null when it cannot be bound. */
@@ -109,12 +112,6 @@ export function shortcutMatches(s: ParsedShortcut, e: Pick<KeyboardEvent, "key" 
   if (/^[0-9]$/.test(s.key)) return e.code === `Digit${s.key}`;
   return false;
 }
-const typingIn = (el: EventTarget | null): boolean => {
-  const n = el as HTMLElement | null;
-  if (!n || typeof n.closest !== "function") return false;
-  if (n.tagName === "INPUT" || n.tagName === "TEXTAREA" || n.tagName === "SELECT" || n.isContentEditable) return true;
-  return !!n.closest('[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]');
-};
 /** Bound menus in mount order: only the last (topmost) answers. */
 const boundMenus: object[] = [];
 
@@ -158,18 +155,19 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
   const choose = (it: RecordMenuItem) => { if (it.confirm) setPending(it); else void run(it); };
 
   // M-07: the items' shortcuts, through the same `choose` (confirm first) as a click
-  const latest = React.useRef({ items, choose, blocked: !!disabled || isBusy, hasDefault: !!onSelect });
-  latest.current = { items, choose, blocked: !!disabled || isBusy, hasDefault: !!onSelect };
+  const latest = React.useRef({ items, choose, blocked: !!disabled || isBusy, hasDefault: !!onSelect, bind: bindShortcuts });
+  latest.current = { items, choose, blocked: !!disabled || isBusy, hasDefault: !!onSelect, bind: bindShortcuts };
   React.useEffect(() => {
     if (!bindShortcuts || typeof document === "undefined") return;
     const token = {};
     boundMenus.push(token);
     const onKey = (e: KeyboardEvent) => {
-      if (boundMenus[boundMenus.length - 1] !== token || e.defaultPrevented || e.repeat || typingIn(e.target)) return;
+      if (boundMenus[boundMenus.length - 1] !== token || e.defaultPrevented || e.repeat || isTypingTarget(e.target)) return;
       const cur = latest.current;
       if (cur.blocked) return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
-      const it = visibleActions(cur.items).find((x) => { const s = parseShortcut(x.shortcut); return !!s && shortcutMatches(s, e); });
+      const only = Array.isArray(cur.bind) ? cur.bind : null;
+      const it = visibleActions(cur.items).find((x) => { if (only && !only.includes(x.id)) return false; const s = parseShortcut(x.shortcut); return !!s && shortcutMatches(s, e); });
       if (!it || it.disabled || (!it.onSelect && !cur.hasDefault)) return;
       e.preventDefault();
       cur.choose(it);
@@ -180,7 +178,7 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
       const i = boundMenus.indexOf(token);
       if (i >= 0) boundMenus.splice(i, 1);
     };
-  }, [bindShortcuts]);
+  }, [!!bindShortcuts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirm = pending?.confirm;
   const c: RecordMenuConfirm = typeof confirm === "object" ? confirm : typeof confirm === "string" ? { body: confirm } : {};
@@ -205,7 +203,7 @@ export function RecordMenu({ items, onSelect, onError, disabled, busy, align = "
                   className={it.destructive ? "text-destructive focus:text-destructive" : undefined} onSelect={() => choose(it)}>
                   {it.icon}
                   <span>{it.label}</span>
-                  {it.disabled && it.denied ? <><Lock className="ms-auto h-3.5 w-3.5" aria-hidden />{it.disabledReason ? <span className="sr-only">{it.disabledReason}</span> : null}</> : null}
+                  {it.disabled && it.denied ? <><Lock className="ms-auto size-4" aria-hidden />{it.disabledReason ? <span className="sr-only">{it.disabledReason}</span> : null}</> : null}
                   {it.shortcut ? <DropdownMenuShortcut dir={shortcutDir === "ltr" ? "ltr" : undefined}>{it.shortcut}</DropdownMenuShortcut> : null}
                 </DropdownMenuItem>
               ))}

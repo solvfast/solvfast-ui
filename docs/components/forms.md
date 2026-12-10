@@ -1,7 +1,7 @@
 # Forms — `@solvfast/ui` 0.4.0 (A3), updated 0.7.x (P35 form)
 
 Generic field controls (core entry `@solvfast/ui`) and Frappe forms (`@solvfast/ui/frappe`). Native behaviour is that
-of Frappe 15.110 (`ab7e5ae`) as traced in `apps/serve_fast/docs/frappe-components/11-native-form.md` and
+of Frappe 15.110 (`ab7e5ae`) as traced in the internal Frappe trace notes `frappe-components/11-native-form.md` and
 `12-native-controls.md`; section references below (`11 §2.4`, `12 §4`) point there.
 
 **Status (CONTRACT §4).**
@@ -78,6 +78,10 @@ import { FrappeProvider, FrappeForm } from "@solvfast/ui/frappe";
   <FrappeForm doctype="ToDo" newDocDefaults={{ routeOptions: { description: "From the list" } }} onSaved={(d) => navigate(d.name)} />
 </FrappeProvider>
 ```
+
+> **Record pages: use `FrappeRecordPage`** (`@solvfast/ui/frappe`, 0.12.0; `docs/components/record.md` §11.6), or
+> `SayrRecordPage` for a Sayr record. `FrappeForm` / `FrappeFormView` is the form engine inside both, and on its own the
+> specialised Desk-style form (Desk parity). Showcase: `#ref-record` (record page), `#desk-form` (Desk-style form).
 
 `FrappeForm` connects `FrappeFormView` to the foundation hooks (`useMetaBundle`, `useDoc`, `usePermissions`, `useSaveDoc`, `useDocAction`) and to A4's workflow layer.
 - Without `name`, or with a `new-…` name, it opens a new document using Desk's defaults.
@@ -261,7 +265,7 @@ nothing was changed just refreshes the values — open sections stay open, no "m
 after a change the banner shows as before. Save saves all open sections and closes them; a field to fix (mandatory,
 server error) opens its section (in `"record"` scope: the record).
 
-The look is the CRM reference's read view: each section a card (icon tile, title or "Details", Edit / Cancel in its
+The look is the record page's read view: each section a card (icon tile, title or "Details", Edit / Cancel in its
 header in `"section"` scope); a section that reads shows its fields as read rows (internal) in a description list (`<dl>`, each row
 a `dt` label with the icon tile and a `dd` value; `data-read-row`, `data-not-provided`). Desk's columns stay columns
 (`data-read-column`, each read top to bottom, side by side from `sm` up); a one-column section lays its rows two to a
@@ -271,7 +275,9 @@ value is FrappeField's read rendering, "— Not provided" when empty; help texts
 
 `stateInHeader`: no state indicator in the toolbar (and, in `FrappeForm`, no state badge in the workflow bar —
 `FrappeWorkflowActions` `hideCurrent`); Not Saved / Draft / Submitted / Cancelled stay. `SayrRecordPage` sets it only
-when the record has a Sayr lifecycle (see record.md).
+when the record has a Sayr lifecycle (see record.md). 0.12.0: `stateInHeader="all"` — the host shows Draft / Submitted /
+Cancelled too, and only Not Saved stays in the toolbar (`FrappeRecordPage` sets it). On a phone inside a record frame
+(`toolbarContainer`) Not Saved moves to the header as well (`FrappeFormHeaderContext.notSaved`).
 
 ### 2.3 User defaults (P35)
 
@@ -714,3 +720,17 @@ const source: LocalLinkSource = (doctype) =>
   generate`), Select `sort_options`, Date `options` `minDate` / `maxDate` and DocField `min_date` / `max_date`
   (`DateField minDate / maxDate`).
 - Not yet: syntax-highlighting code editor, Geolocation map, Link Advanced Search (see LIMITATIONS).
+
+## 0.12.0 additions (all opt-in; the default form is unchanged)
+`FrappeFormView` / `FrappeForm` props used by the record page bindings (`FrappeRecordPage`, `SayrRecordPage`):
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `toolbarContainer` | omitted (the form's own toolbar) | Draw the toolbar's controls (state, Save / Submit / Update / Cancel / Amend, Edit, workflow actions, `toolbarExtra`, custom buttons, the ⋯ `menu`) into this element, e.g. a record frame's toolbar. No title block, no `toolbarStart`. `null`: nothing drawn until the element exists. Same controls, same save pipeline. |
+| `sectionStyle` | `"plain"` | `"card"`: every section is a record page card (icon chip, title, body), also while editing and on a new record. A one-column section lays its fields two to a line from `md` up. How the form edits and saves does not change. |
+| `phoneAside` / `asideLabel` | `"stack"` / "Details" | `"sheet"`: below 768px the `aside` is behind a Details button (`data-record-aside-open`) in a bottom sheet. Tablets and desktops unchanged. |
+| `menuTakesOverflow` | `false` (FrappeForm sets it for its own menu) | With `toolbarContainer`, the `menu` function lists the phone toolbar's ⋯ actions (`FrappeFormMenuContext.overflow`), so the phone toolbar has one ⋯. |
+| `stateInHeader` | `false` | Now also `"all"` (see §2.2). |
+
+`FrappeFormHeaderContext` gained `doc` (the document as the form holds it, unsaved edits included) and `notSaved`.
+`FrappeFormMenuContext` gained `overflow` (with `menuTakesOverflow`).

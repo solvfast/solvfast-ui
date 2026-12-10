@@ -17,7 +17,7 @@ const PAGES = [...fs.readFileSync(new URL("../showcase/src/routes.ts", import.me
   .matchAll(/\bid: "([a-z0-9-]+)",(?:(?!\bid: ")[\s\S])*?Component: from\(/g)].map((m) => m[1]);
 // responsive pages (RESPLIST / RESPLAYOUT files, wired by import.meta.glob in routes.ts): their ids come from the file names
 // (responsive-layout.tsx's three sections are listed in routes.ts with their ids and found by the regex above)
-PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && !PAGES.includes(id)));
+PAGES.push(...fs.readdirSync(new URL("../showcase/src/pages/", import.meta.url)).map((f) => /^(responsive-[a-z0-9-]+)\.tsx$/.exec(f)?.[1]).filter((id) => id && id !== "responsive-layout" && id !== "responsive-list" && !PAGES.includes(id))); // record.5: responsive-list is a List View scenario
 // Link-only pages (routes.ts `navHidden`, on the page line or on its group's line): no sidebar item, so no current nav item.
 const LINK_ONLY = new Set();
 { let hidden = false;
@@ -33,6 +33,20 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 if (ONLY) PAGES.splice(0, PAGES.length, ...PAGES.filter((id) => ONLY.test(id)));
 const wanted = (id) => !ONLY || ONLY.test(id);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+
+// record.5: known denied → disabled with the reason (RECORD5-COMMON). A read-only role may see the DISABLED Save that
+// carries its reason; it must never see an ENABLED one.
+async function assertNoEnabledSave(scope, T, what) {
+  const saves = scope.getByRole("button", { name: T("Save", "حفظ"), exact: true, includeHidden: true });
+  const n = await saves.count();
+  for (let i = 0; i < n; i++) {
+    const b = saves.nth(i);
+    const disabled = await b.evaluate((el) => el.disabled || el.getAttribute("aria-disabled") === "true");
+    if (!disabled) throw new Error(`${what}: an enabled Save`);
+    const reason = await b.evaluate((el) => el.closest("[data-denied]")?.getAttribute("data-denied") || el.getAttribute("title") || "");
+    if (!reason.trim()) throw new Error(`${what}: a disabled Save without its reason`);
+  }
+}
 
 const failures = [];
 const fail = (where, what) => failures.push(`${where}: ${what}`);
@@ -55,9 +69,19 @@ async function open(theme, lang, viewport = { width: 1440, height: 900 }) {
 }
 
 /** A fresh load at `#id`: only that section is open. Returns the section. */
+// record.5: addresses merged into another page (showcase/src/doc/compat.json) — the section is where they now land
+const COMPAT = JSON.parse(fs.readFileSync(new URL("../showcase/src/doc/compat.json", import.meta.url), "utf8"));
 async function go(page, id) {
   await page.goto("about:blank");
   await page.goto(`${BASE}#${id}`);
+  const moved = COMPAT[id];
+  if (moved) {
+    const sec = page.locator(`#${moved.inner ?? moved.page}`);
+    await sec.waitFor({ timeout: 15_000 });
+    if (moved.record) await sec.getByTestId("record-binding").waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    return sec;
+  }
   const sec = page.locator(`#${id}`);
   await sec.locator(id === HERO ? "h3" : `#${id}-content h3`).first().waitFor({ timeout: 15_000 });
   await page.waitForTimeout(250);
@@ -79,7 +103,7 @@ for (const theme of ["light", "dark"]) {
         const s = await page.evaluate(() => ({
           dark: document.documentElement.classList.contains("dark"), dir: document.documentElement.dir, lang: document.documentElement.lang,
           current: document.querySelectorAll('nav a[aria-current="true"]').length,
-          open: document.querySelectorAll('[id$="-content"]').length,
+          open: document.querySelectorAll('[id$="-content"]:not([data-compat-root])').length, // record.5: a merged part's / scenario's old root is not a section
         }));
         if (s.dark !== (theme === "dark")) fail(where, `theme ${s.dark ? "dark" : "light"}`);
         if (s.dir !== (lang === "ar" ? "rtl" : "ltr") || s.lang !== lang) fail(where, `dir ${s.dir} lang ${s.lang}`);
@@ -523,8 +547,8 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   });
   // Phase 27 D — the seven SIMULATED permission scenarios drive the client session and the simulator's server-side evaluation
   const permissionPicker = (demo) => demo.locator(`[aria-label="${T("Permission scenario", "سيناريو الأذونات")}"]`);
-  await check("frappe forms: permission scenarios — read-only form, forced save 403, restricted DocType 403", async () => {
-    const sec = await go(page, "frappe-forms");
+  await check("frappe permissions: saved document by scenario — read-only form, forced save 403, restricted DocType 403", async () => {
+    const sec = await go(page, "frappe-permissions");
     const demo = sec.getByTestId("scenario-form-demo");
     const picker = permissionPicker(demo);
     if ((await picker.getByRole("radio").count()) !== 7) throw new Error("not seven scenarios");
@@ -533,7 +557,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await picker.getByRole("radio", { name: T("Read-only role", "دور للقراءة فقط"), exact: true }).click();
     await demo.getByText("Riyadh offsite").first().waitFor({ timeout: 10_000 });
     await page.waitForTimeout(300);
-    if (await demo.getByRole("button", { name: T("Save", "حفظ"), exact: true }).count()) throw new Error("Save offered without write");
+    await assertNoEnabledSave(demo, T, "Save offered without write");
     if (await demo.getByText(/^Internal notes/).count()) throw new Error("permlevel-1 field shown to the read-only role");
     await demo.getByTestId("forced-save").click();
     await demo.getByText(/savedocs TR-0001 → 403 PermissionError/).waitFor({ timeout: 5000 });
@@ -551,15 +575,17 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await sec.getByRole("button", { name: T("Comment", "تعليق") }).first().click();
     await sec.getByText("Smoke comment Q7").waitFor({ timeout: 10_000 });
   });
-  await check("frappe workflow: stepper, Approve through the simulator, generic lifecycle", async () => {
+  await check("frappe workflow: stepper, Approve through the simulator; generic lifecycle in #record-p35", async () => {
     const sec = await go(page, "frappe-workflow");
     await sec.locator('li[aria-current="step"]').first().waitFor({ timeout: 15_000 });
     await sec.getByRole("button", { name: T("Actions", "الإجراءات") }).first().click();
     await page.getByRole("menuitem", { name: "Approve" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: T("Confirm", "تأكيد") }).click();
     await sec.getByText(/onApplied: Approve → Approved/).waitFor({ timeout: 10_000 });
-    await sec.getByRole("button", { name: /Move to Proposal sent|نقل إلى أُرسل العرض/ }).click();
-    await sec.getByText("onAction: proposal").waitFor();
+    // record.5 (dedup): the generic LifecycleRail / LifecycleActions demo is in the component library (#record-p35)
+    const lib = await go(page, "record-p35");
+    await lib.getByRole("button", { name: /Move to Proposal sent|نقل إلى أُرسل العرض/ }).click();
+    await lib.getByText("onAction: proposal").waitFor();
   });
   await check("frappe assign: add through the simulator, generic picker, composer mention", async () => {
     const sec = await go(page, "frappe-assign");
@@ -591,7 +617,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await probe.getByText(/keys: name, purpose$/).waitFor({ timeout: 10_000 });               // read-only: permlevel column dropped
     if (!(await probe.innerText()).includes("403")) throw new Error("read-only role: no 403 from the simulated server");
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-list"] tbody tr').length === 3, null, { timeout: 10_000 });
-    if (await demo.getByTestId("scenario-form").getByRole("button", { name: T("Save", "حفظ"), exact: true }).count()) throw new Error("read-only role offered Save");
+    await assertNoEnabledSave(demo.getByTestId("scenario-form"), T, "read-only role offered Save");
     await picker.getByRole("radio", { name: T("User Permissions", "أذونات المستخدم"), exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-list"] tbody tr').length === 2 && /TR-0002, TR-0003/.test(document.querySelector('[data-testid="server-probe"]')?.textContent ?? ""), null, { timeout: 10_000 });
     await picker.getByRole("radio", { name: T("Restricted DocType", "نوع مستند مقيّد"), exact: true }).click();
@@ -707,8 +733,10 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await form.getByText("Pending Approval").first().waitFor({ timeout: 15_000 });
     if (await form.getByRole("button", { name: T("Submit", "اعتماد"), exact: true }).count()) throw new Error("Submit shown on a workflow document");
   });
-  await check("ref-record: sidebar, seeded timeline, a new comment", async () => {
-    const sec = await go(page, "ref-record");
+  // 0.12.0 (P2): the Desk-style composition moved from #ref-record to #desk-form (unchanged); #ref-record is the canonical
+  // page with the Binding switch (e2e/record-experience/canonical-bindings.mjs)
+  await check("desk-form: sidebar, seeded timeline, a new comment", async () => {
+    const sec = await go(page, "desk-form");
     const rec = sec.getByTestId("ref-record");
     await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
     await rec.getByText("quote-SR-0001.pdf").first().waitFor();
@@ -771,13 +799,13 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
   });
   await check("ref-sayr: lifecycle action, At Risk → Breached, playbook tick", async () => {
     const sec = await go(page, "ref-sayr");
-    const rec = sec.getByTestId("ref-sayr-record");
+    const rec = sec.getByTestId("record-binding");
     await rec.locator('[data-sla-at-risk]').first().waitFor({ timeout: 15_000 });
     await rec.locator('[data-rail-card="lifecycle"]').getByText(T("Resolve", "حل"), { exact: true }).click();
     await rec.locator('[data-rail-card="lifecycle"]').getByText(T("Reopen", "إعادة فتح"), { exact: true }).waitFor({ timeout: 10_000 });
-    await sec.getByRole("radio", { name: /Breached|متجاوزة/ }).click();
-    await sec.getByTestId("ref-sayr-record").locator('[data-sla-status="breached"]').waitFor({ timeout: 15_000 });
-    const pb = sec.getByTestId("ref-sayr-record").locator('[data-rail-card="playbook"]');
+    await sec.getByTestId("record-sla").getByRole("radio", { name: /Overdue|متأخرة/ }).click();
+    await rec.locator('[data-sla-status="breached"]').waitFor({ timeout: 15_000 });
+    const pb = rec.locator('[data-rail-card="playbook"]');
     await pb.getByRole("checkbox").first().click();
     await pb.getByText(/1 of 4|1 من 4/).waitFor({ timeout: 5000 });
   });
@@ -812,12 +840,33 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await dlg.getByText("Mona Haddad").first().click({ timeout: 10_000 });
     await sec.getByText(/Advanced search → customer = Mona Haddad/).waitFor({ timeout: 5000 });
   });
-  await check("ref-record-social: Followed By, Seen By, See on Website", async () => {
-    const sec = await go(page, "ref-record");
+  await check("desk-form-social: Followed By, Seen By, See on Website", async () => {
+    const sec = await go(page, "desk-form");
     const side = sec.getByTestId("ref-sidebar");
     await side.getByTestId("see-on-website").waitFor({ timeout: 15_000 });
     await side.getByText("Omar Q").first().waitFor();
     if ((await side.getByText("Sara Q").count()) < 2) throw new Error("Followed By (Sara Q) missing");
+  });
+  // 0.12.0 final (§5): no separate legacy sidebar entry — the former #frappe-form-sidebar page and #p36b-social are parts
+  // of #desk-form; their addresses land there and the parts stay interactive
+  await check("desk-form#frappe-form-sidebar: the old address lands; the session switch reaches the simulated server", async () => {
+    const sec = await go(page, "frappe-form-sidebar");
+    if (!(await page.locator("#desk-form-content #frappe-form-sidebar").count())) throw new Error("not inside #desk-form");
+    await sec.getByText("itinerary.pdf").first().waitFor({ timeout: 15_000 });
+    const attach = sec.getByRole("button", { name: new RegExp(`^${T("Attach", "إرفاق")}`) });
+    await attach.first().waitFor({ timeout: 10_000 });
+    await sec.getByRole("radio", { name: T("Sales User", "مستخدم المبيعات") }).click();
+    await page.waitForFunction(() => ![...document.querySelectorAll("#frappe-form-sidebar button")].some((b) => /^(Attach|إرفاق)/.test(b.textContent?.trim() ?? "") || /^(Attach|إرفاق)/.test(b.getAttribute("aria-label") ?? "")), null, { timeout: 10_000 });
+    await sec.getByText("itinerary.pdf").first().waitFor({ timeout: 10_000 });
+  });
+  await check("desk-form#p36b-social: the old address lands; Like toggles on the simulator", async () => {
+    const sec = await go(page, "p36b-social");
+    if (!(await page.locator("#desk-form-content #p36b-social").count())) throw new Error("not inside #desk-form");
+    const like = sec.getByRole("button", { name: T("Like", "إعجاب"), exact: true }).first();
+    await like.waitFor({ timeout: 15_000 });
+    const before = await like.getAttribute("aria-pressed");
+    await like.click();
+    await page.waitForFunction((b) => [...document.querySelectorAll("#p36b-social button[aria-pressed]")].find((x) => /^(Like|إعجاب)$/.test((x.getAttribute("aria-label") ?? x.textContent ?? "").trim()))?.getAttribute("aria-pressed") !== b, before, { timeout: 10_000 });
   });
   await check("ref-list-url: search and view go to the URL; Back restores", async () => {
     const sec = await go(page, "ref-list");
@@ -839,7 +888,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     if (!tiles.length || tiles.some((t) => !t.startsWith("data:"))) throw new Error(`non-local tile: ${tiles.find((t) => !t.startsWith("data:"))}`);
   });
   await check("ref-sayr-parts: SLA badges, My Work countdowns, standalone checklist", async () => {
-    const sec = await go(page, "ref-sayr");
+    const sec = await go(page, "sayr-parts");
     if ((await sec.getByTestId("sla-badges").locator("> *").count()) !== 5) throw new Error("SLA badges");
     await sec.getByTestId("my-work").locator("li").nth(3).waitFor();
     const pb = sec.getByTestId("playbook-standalone");
@@ -952,9 +1001,10 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     const list = page.locator('[data-perm-profile="mixed-records"]').getByTestId("perm-list");
     await list.getByRole("checkbox").nth(1).waitFor({ timeout: 20_000 });
     // SR-0004 (his own) and SR-0005 (not his), by subject
-    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await list.locator("tr", { hasText: subject }).getByRole("checkbox").click();
-    await list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click();
-    await page.getByRole("menuitem", { name: T("Delete", "حذف") }).click();
+    const step = async (what, fn) => { try { await fn(); } catch (e) { if (process.env.DIAG) await page.screenshot({ path: `${process.env.DIAG}/mixed-${theme}-${lang}.png`, fullPage: false }); throw new Error(`${what}: ${e.message.split("\n")[0]}`); } };
+    for (const subject of ["صيانة مولد الطاقة الاحتياطي", "Fire-alarm panel shows fault 12"]) await step(`select ${subject}`, () => list.locator("tr", { hasText: subject }).getByRole("checkbox").click());
+    await step("Actions", () => list.getByRole("button", { name: T("Actions", "الإجراءات"), exact: true }).first().click());
+    await step("Delete item", () => page.getByRole("menuitem", { name: T("Delete", "حذف") }).click());
     const confirm = page.getByRole("alertdialog");
     await confirm.waitFor({ timeout: 5000 });
     await confirm.getByRole("button", { name: T("Confirm", "تأكيد") }).click();
@@ -976,8 +1026,9 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
     await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app`);
     await page.locator("[data-perm-app]").waitFor({ timeout: 20_000 });
     // an inner section whose page id is not its prefix (override map)
+    // record.5: an old inner address redirected with its configuration (compat.json): Sayr binding, new record
     await page.goto("about:blank"); await page.goto(`${BASE}#ref-sayr-new`);
-    await page.locator("#ref-sayr-create-content #ref-sayr-new").waitFor({ timeout: 20_000 });
+    await page.locator('#ref-record-page [data-testid="record-binding"][data-binding="sayr"] [data-type-finder]').waitFor({ timeout: 20_000 });
     // the frame carries its profile in the address (no storage needed)
     await page.goto("about:blank"); await page.goto(`${BASE}#demo-perm-app-read-only`);
     await page.locator('[data-perm-app="read-only"]').waitFor({ timeout: 20_000 });
@@ -1001,7 +1052,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "ar"]]) {
       await go(page, id);
       const over = await overflow(page);
       if (over > 0) fail(`phone-ar #${id}`, `horizontal overflow ${over}px`);
-      if (SHOTS && ["overview", "list-view", "frappe-list", "date-time-fields", "frappe-list-view", "frappe-forms", "frappe-rtl"].includes(id)) await page.screenshot({ path: `${SHOTS}/phone-ar-${id}.png` });
+      if (SHOTS && ["overview", "list-view", "ref-list", "date-time-fields", "ref-form", "frappe-rtl"].includes(id)) await page.screenshot({ path: `${SHOTS}/phone-ar-${id}.png` });
     } catch (e) { fail(`phone-ar #${id}`, e.message.split("\n")[0]); }
     for (const e of errors) fail(`phone-ar #${id}`, e);
   }

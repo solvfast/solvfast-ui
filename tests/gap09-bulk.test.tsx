@@ -35,7 +35,9 @@ const WRITER = { read: true, write: true, print: true, delete: true };
 
 describe("GAP-09 bulk options", () => {
   it("B9.1 default unchanged; exclude removes; rights add a right (Apply Assignment Rule only with write); labels replace", () => {
-    expect(kindsOf({ permissions: { read: true, print: true } }).kinds).toEqual(["print"]); // read alone: no assignment / tags
+    // record.3: Assign To / Clear Assignment need READ (Frappe's assign_to rule); Apply Assignment Rule / Add Tags keep write
+    expect(kindsOf({ permissions: { read: true, print: true } }).kinds).toEqual(["assign", "clear_assignment", "print"]);
+    expect(kindsOf({ permissions: { read: true, print: true }, rights: { assign: "write", clear_assignment: "write" } }).kinds).toEqual(["print"]);
     expect(kindsOf({ permissions: READER }).kinds).toEqual(["edit", "assign", "clear_assignment", "assignment_rule", "add_tags", "print"]);
     expect(kindsOf({ permissions: READER, exclude: ["add_tags", "print"] }).kinds).toEqual(["edit", "assign", "clear_assignment", "assignment_rule"]);
     expect(kindsOf({ permissions: READER, rights: { assignment_rule: "delete" } }).kinds).not.toContain("assignment_rule");

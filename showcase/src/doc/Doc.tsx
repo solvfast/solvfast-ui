@@ -49,19 +49,23 @@ export function Section({ id, title, description, children }: { id?: string; tit
 }
 
 /** A live example. `code` is shown on demand (the snippet for this example, kept short). */
-export function Example({ title, code, children, className, center = false }: {
+export function Example({ title, code, children, className, center = false, sticky = false }: {
   title?: L; code?: string; children: React.ReactNode; className?: string; center?: boolean;
+  /** record.4: below 768 px clip the frame with `overflow: clip` instead of `hidden` — the corners stay clipped, but the
+   *  frame is no scroll container, so a `position: sticky` child (the record page's phone toolbar) sticks to the page as
+   *  it scrolls. Wider screens keep `hidden` (a desktop rail's own sticky would slide under the Showcase header). */
+  sticky?: boolean;
 }) {
   const tr = useTr();
   const [show, setShow] = React.useState(false);
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-sm">
+    <div className={cn(sticky ? "overflow-clip md:overflow-hidden" : "overflow-hidden", "rounded-2xl border border-border bg-card/60 backdrop-blur-sm")} data-example-sticky={sticky ? "" : undefined}>
       {(title || code) && (
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
           <span className="text-xs font-medium text-muted-foreground">{title ? tr(title) : ""}</span>
           {code && (
             <Button variant="ghost" size="xs" className="gap-1.5" aria-expanded={show} onClick={() => setShow((s) => !s)}>
-              <Code2 className="h-3.5 w-3.5" /> {show ? tr({ en: "Hide code", ar: "إخفاء الشيفرة" }) : tr({ en: "Show code", ar: "عرض الشيفرة" })}
+              <Code2 className="size-4" /> {show ? tr({ en: "Hide code", ar: "إخفاء الشيفرة" }) : tr({ en: "Show code", ar: "عرض الشيفرة" })}
             </Button>
           )}
         </div>
@@ -109,4 +113,10 @@ export function Cell({ label, children }: { label: string; children: React.React
       {children}
     </div>
   );
+}
+
+/** A one-line callback / value readout under an example. 0.12.0 final: the ONE copy (was in merged.tsx, p35-core.tsx and
+ *  p36b-linkinput.tsx; merged.tsx's had a larger top margin, kept with `className`). */
+export function Out({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("mt-3 font-mono text-xs text-muted-foreground", className)} dir="ltr">{children}</p>;
 }

@@ -27,7 +27,8 @@ import { Example, Props, Section } from "../../doc/Doc";
 import { l, useTr } from "../../i18n";
 import { Readout } from "../frappe/shared";
 import { Covers, RefProvider, RequestLog, SimulatedBackend, simRights, useLog } from "./shared";
-import { AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, useCanonicalProfile, type DataState } from "../../demos/canonical";
+import { AdvancedExamples, CanonicalControls, CodeBlock, PermissionScope, Recipe, Scenarios, useCanonicalProfile, type DataState } from "../../demos/canonical";
+import { FORM_SCENARIOS } from "./scenarios";
 import { createFormSite, FORM_PRESENT, RECORDS, simulateOtherUserSave, type RecordKey } from "./form/site";
 import { COMPLETE, GENERIC_FORM_CODE, IMPORT_LINE, LOCAL_CODE, MINIMAL, PROVIDER, VIEW_CODE, configCode, type FormConfig } from "./form/recipe";
 import { FORM_ADVANCED } from "./form/advanced";
@@ -43,7 +44,7 @@ function CustomActions({ onLog }: { onLog: (s: string) => void }) {
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" className="gap-1.5"><Plus className="size-4" aria-hidden />{tr(l("Create", "إنشاء"))}<ChevronDown className="size-3.5" aria-hidden /></Button>
+          <Button size="sm" variant="outline" className="gap-1.5"><Plus className="size-4" aria-hidden />{tr(l("Create", "إنشاء"))}<ChevronDown className="size-4" aria-hidden /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{tr(l("Create from this request", "إنشاء من هذا الطلب"))}</DropdownMenuLabel>
@@ -242,7 +243,7 @@ export function RefFormPage() {
           ["doctype / name", "string", l("The DocType and document; no name = new document with Desk defaults (newDocDefaults for route options).", "نوع المستند والمستند؛ دون اسم = مستند جديد بقيم ديسك الافتراضية.")],
           ["menu", "boolean | FrappeFormMenuOptions | ReactNode", l("The ⋯ menu (default on); host callbacks replace built-in wiring (route on Duplicate / New / Rename / Delete); a node replaces the menu.", "قائمة ⋯ (مفعّلة افتراضياً)؛ استدعاءات المضيف تستبدل السلوك المدمج.")],
           ["connections", "boolean | { hideWhenEmpty, canRead, canCreate, onOpenList, onNew }", l("Connections tab from the DocType dashboard; hideWhenEmpty hides it with no linked records; without canRead it fails closed.", "تبويب الارتباطات من لوحة نوع المستند.")],
-          ["toolbarExtra / header / aside", "ReactNode", l("Custom buttons, your own header, a side column (e.g. FrappeFormSidebar — see #ref-record).", "أزرار مخصّصة ورأس خاص وعمود جانبي.")],
+          ["toolbarExtra / header / aside", "ReactNode", l("Custom buttons, your own header, a side column (for a record page use FrappeRecordPage — #ref-record; FrappeFormSidebar is the Desk-style aside — #desk-form).", "أزرار مخصّصة ورأس خاص وعمود جانبي.")],
           ["gridBulkEdit · gridParity · fieldTypeParity · liveCollapsible", "boolean", l("Opt-ins (default off; the apps switch the first three on in FrappeFormServices): CSV for allow_bulk_edit tables, paste + drag reorder, field-control parity, collapsible_depends_on while editing.", "خيارات اختيارية (معطّلة افتراضياً؛ التطبيقات تفعّل الثلاثة الأولى).")],
           ["viewOnly", "boolean", l("Every field read-only and no Save / Update / Ctrl+S; Submit, Cancel, workflow actions and the menu stay.", "كل الحقول للقراءة ولا حفظ؛ يبقى الاعتماد والإلغاء وسير العمل والقائمة.")],
           ["sectionEdit · editScope", "boolean · \"section\" | \"record\"", l("Read-first forms: each section (or the whole record) reads until Edit.", "نماذج للقراءة أولاً: كل قسم يُقرأ حتى «تعديل».")],
@@ -273,7 +274,9 @@ export function RefFormPage() {
           "استخدم FrappeForm لكل مستند فرابيه؛ و FrappeFormView فقط إذا كانت البيانات لديك؛ و FrappeField مع FrappeLocalForm لحقول مفردة؛ والنموذج العام للنماذج غير فرابيه؛ و SayrRecordPage أو FrappeForm مع aside لصفحة سجل."))}</p>
       </Section>
 
-      <AdvancedExamples id="ref-form-advanced" items={FORM_ADVANCED} />
+      <Scenarios host="ref-form" items={FORM_SCENARIOS} />
+      <AdvancedExamples id="ref-form-advanced" items={FORM_ADVANCED} title={l("Related components", "مكوّنات ذات صلة")}
+        description={l("Field controls, pickers and specialised screens a form uses, each documented on its own.", "عناصر الحقول والمنتقيات والشاشات المتخصّصة، لكلٍّ توثيقه.")} />
     </div>
   );
 }

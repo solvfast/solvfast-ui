@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { DocInfo } from "../contract";
 import { useRecordApi, useRecordDocInfo } from "./data";
+import { errorText } from "../../lib/errorText";
 
 const PAGE = 20;
 
@@ -40,7 +41,7 @@ export function useCommunications(doctype?: string, name?: string, docinfo?: Doc
       const got = ((res.message as unknown[] | undefined) ?? []) as Row[];
       setExtra((e) => [...e, ...got.slice(0, PAGE)]);
       setMore(got.length > PAGE);
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setLoadingMore(false); }
+    } catch (e) { setError(errorText(e, { stringify: true })); } finally { setLoadingMore(false); }
   }, [api, doctype, name, all.length]);
   return { communications: communications as unknown[], automatedMessages: automatedMessages as unknown[], hasMore: more ?? baseMore, loadMore, loadingMore, error, isLoading: info.isLoading };
 }

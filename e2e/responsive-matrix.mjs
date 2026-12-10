@@ -52,7 +52,7 @@ const TARGETS = [
   { id: "responsive-dashboard" },
   { id: "responsive-list" }, { id: "ref-permissions", others: true },
   { id: "page-header", e: true },
-  { id: "record-page-crm", e: true },
+  { id: "record-page-crm", root: "ref-record", e: true },
   { id: "ref-form" },
   { id: "ref-record" },
   { id: "dialog", e: true, open: "[aria-haspopup=dialog]", sheet: true },
@@ -63,8 +63,8 @@ const TARGETS = [
   // attachments) — phone-only openers
   { id: "frappe-forms" },
   { id: "frappe-forms", key: "frappe-forms:row", open: "[data-grid-card]", sheet: true, phoneOnly: true },
-  { id: "ref-sayr" },
-  { id: "ref-sayr", key: "ref-sayr:details", open: "[data-record-aside-open]", sheet: true, phoneOnly: true },
+  { id: "ref-sayr", root: "ref-record" },
+  { id: "ref-sayr", root: "ref-record", key: "ref-sayr:details", open: "[data-record-aside-open]", sheet: true, phoneOnly: true },
   // other owners' components under the global coarse-pointer rule (lists, type configuration, form builder layout)
   { id: "ref-list", others: true },
   { id: "list-view", others: true },
@@ -166,14 +166,14 @@ for (const t of TARGETS) {
       else {
         try {
           if (t.open) {
-            const trig = page.locator(t.route ? t.open : `#${t.id}-content ${t.open}`).first();
+            const trig = page.locator(t.route ? t.open : `#${t.root ?? t.id}-content ${t.open}`).first();
             await trig.scrollIntoViewIfNeeded();
             await trig.click({ timeout: 8000 });
             await page.waitForTimeout(600);
             fails.push(...(await overlay(page, !!t.sheet, width < 768)));
           }
           if (coarse && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) fails.push("emulation: no coarse pointer");
-          const r = await check(page, t.route ? null : t.id, coarse, t.all, width < 768);
+          const r = await check(page, t.route ? null : (t.root ?? t.id), coarse, t.all, width < 768);
           if (r.missing) fails.push("section missing"); else { fails.push(...r.fails); warns = r.warns; }
           if (OUT && (width === 390 || width === 1280 || token === "1024t") && theme === "light") await page.screenshot({ path: path.join(OUT, `${key.replace(/:/g, "-")}-${token}-${lang}-${theme}.png`) });
         } catch (e) { fails.push(`error ${String(e).slice(0, 120)}`); }
@@ -200,8 +200,8 @@ for (const bl of baselines) {
     for (const lang of LANGS) {
       const a = await open(bl.url, t, 1280, lang, "light");
       const b = await open(BASE, t, 1280, lang, "light");
-      if (t.open) for (const x of [a, b]) { const trig = x.page.locator(`#${t.id}-content ${t.open}`).first(); await trig.scrollIntoViewIfNeeded(); await trig.click({ timeout: 8000 }); await x.page.waitForTimeout(600); }
-      const ga = t.open ? await overlayGeometry(a.page) : await geometry(a.page, t.route ? "" : t.id), gb = t.open ? await overlayGeometry(b.page) : await geometry(b.page, t.route ? "" : t.id);
+      if (t.open) for (const x of [a, b]) { const trig = x.page.locator(`#${t.root ?? t.id}-content ${t.open}`).first(); await trig.scrollIntoViewIfNeeded(); await trig.click({ timeout: 8000 }); await x.page.waitForTimeout(600); }
+      const ga = t.open ? await overlayGeometry(a.page) : await geometry(a.page, t.route ? "" : (t.root ?? t.id)), gb = t.open ? await overlayGeometry(b.page) : await geometry(b.page, t.route ? "" : (t.root ?? t.id));
       if (OUT) { await a.page.screenshot({ path: path.join(OUT, `E-${(t.key ?? t.id).replace(/:/g, "-")}-${lang}-${bl.label}.png`) }); await b.page.screenshot({ path: path.join(OUT, `E-${(t.key ?? t.id).replace(/:/g, "-")}-${lang}-now.png`) }); }
       await a.ctx.close(); await b.ctx.close();
       let moved = 0;

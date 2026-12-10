@@ -8,7 +8,8 @@ import { PAGES } from "./routes";
 import { Layout } from "./layout/Layout";
 import { DocSection } from "./doc/Doc";
 import { PROFILE_ORDER, storeProfile, type ProfileId } from "../../playground/src/demo/permission-profiles";
-import { PAGE_ALIASES } from "./doc/anchor-map";
+import { PAGE_ALIASES, RECORD_BINDING_ALIASES, RECORD_BINDING_STORAGE_KEY } from "./doc/anchor-map";
+import { COMPAT, applyPreset, compatOf } from "./doc/compat";
 
 const AppShellDemo = React.lazy(() => import("./demos/AppShellDemo"));
 const PermAppDemo = React.lazy(() => import("./demos/PermAppDemo"));
@@ -39,6 +40,9 @@ const PERM_PROFILES = new Set<string>(PROFILE_ORDER);
  *  - `#perm-<profile>` → the Permissions Playground (`#ref-permissions`) with that simulated profile selected;
  *  - `#demo-app-shell`, `#demo-app-shell-breadcrumbs`, `#demo-perm-app` → the full-screen demos;
  *  - `#list-view-canonical`, `#form-view`, `#record-page`, `#build-app-shell` → the canonical pages (doc/anchor-map.ts);
+ *  - `#record-page-generic` / `-frappe` / `-sayr` → the Record Page in that binding; `#desk-style-form` → `#desk-form`;
+ *  - record.5: a former address of a merged page or section (doc/compat.json, e.g. `#p36b-bulk`, `#ref-sayr`,
+ *    `#list-states`) → its page now, with its configuration preselected (stored, then PRESET_EVENT) and its anchor;
  *  - `#<inner-section-id>` (e.g. `#ref-feedback-traceback`) → opens the page whose id is its longest prefix and scrolls
  *    to the inner section once it has rendered.
  * The `#/…` forms keep working.
@@ -56,6 +60,13 @@ export function aliasOf(raw: string): string {
   const app = /^demo-perm-app-([a-z-]+)$/.exec(raw);
   if (app && PERM_PROFILES.has(app[1])) { storeProfile(app[1] as ProfileId); return "demo/perm-app"; }
   if (raw === "demo-assistant-panel") return "demo/assistant-panel";
+  // 0.12.0 (P2): #record-page-generic / -frappe / -sayr open the Record Page in that binding (stored first)
+  if (Object.prototype.hasOwnProperty.call(RECORD_BINDING_ALIASES, raw)) {
+    try { localStorage.setItem(RECORD_BINDING_STORAGE_KEY, RECORD_BINDING_ALIASES[raw]); } catch { /* storage blocked */ }
+  }
+  // record.5: merged pages and sections (doc/compat.json) → the page that shows them now, configuration preselected
+  const moved = compatOf(raw);
+  if (moved) { applyPreset(moved); return moved.inner ?? moved.page; }
   // descriptive aliases of the canonical pages; checked before pageOf (whose prefix match would open e.g. #form for #form-view)
   if (Object.prototype.hasOwnProperty.call(PAGE_ALIASES, raw)) return PAGE_ALIASES[raw];
   return raw;
@@ -64,30 +75,42 @@ const readHash = () => aliasOf(decodeURIComponent(location.hash.replace(/^#\/?/,
 /** A plain inner-section id → [page id, inner id] (the longest page id that prefixes it). */
 /** Inner sections whose page id is not their prefix. */
 const INNER: Record<string, string> = {
-  "ref-sayr-new": "ref-sayr-create", "ref-code-editor": "ref-optional-fields", "ref-geolocation-map": "ref-optional-fields",
+  "ref-code-editor": "ref-optional-fields", "ref-geolocation-map": "ref-optional-fields",
   "form-builder": "type-config", "type-field-picker": "type-config",
 };
 function pageOf(id: string): [string, string | null] | null {
   if (IDS.has(id)) return [id, null];
   if (INNER[id] && IDS.has(INNER[id])) return [INNER[id], id];
+  // record.5: a merged section's former id, now an anchor inside its new page (doc/compat.json)
+  const moved = Object.prototype.hasOwnProperty.call(COMPAT, id) ? COMPAT[id] : undefined;
+  if (moved?.inner === id && IDS.has(moved.page)) return [moved.page, id];
   let best = "";
   for (const p of IDS) if (id.startsWith(`${p}-`) && p.length > best.length) best = p;
   return best ? [best, id] : null;
 }
 
+/** record.5: where an address opens — [page id, inner anchor | null], or null (no content). The same resolution as a
+ *  typed `#address` (aliases, compat redirects with their presets, inner anchors). */
+export function resolveAddress(raw: string): [string, string | null] | null {
+  return pageOf(aliasOf(raw));
+}
+
 /** Scroll to a section and keep it in place while the content above it loads (sections render lazily), for up to
- *  2 s or until the reader scrolls or types. */
+ *  3.5 s or until the reader scrolls, types, touches or clicks. final: pointerdown stops it too — a click (open a menu,
+ *  tick a row) used to be followed by a re-scroll to the anchor while the page was still loading (the Showcase smoke's
+ *  dark-ar "mixed records — bulk Delete" timeout under load: the Actions menu scrolled away from under the pointer). */
+const PIN_STOP = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 let unpin = () => {};
-function pin(id: string) {
+export function pin(id: string) {
   unpin();
   const scroll = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
   const ro = new ResizeObserver(scroll);
   const stop = () => {
     ro.disconnect(); clearTimeout(timer);
-    for (const e of ["wheel", "touchstart", "keydown"]) window.removeEventListener(e, stop);
+    for (const e of PIN_STOP) window.removeEventListener(e, stop);
   };
   const timer = setTimeout(stop, 3500);
-  for (const e of ["wheel", "touchstart", "keydown"]) window.addEventListener(e, stop, { passive: true });
+  for (const e of PIN_STOP) window.addEventListener(e, stop, { passive: true });
   ro.observe(document.body);
   requestAnimationFrame(scroll);
   unpin = stop;

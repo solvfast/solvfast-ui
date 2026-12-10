@@ -1,5 +1,8 @@
 /** Chrome strings added by the P35 "list" workstream (en + ar; the ar object must have every en key). */
 export const listEn = {
+  // record.5: read refused, select allowed (Frappe answers names only) — Desk's list_view.js:47-52 "Not permitted to view {0}"
+  listNotPermittedView: "Not permitted to view {doctype}",
+  listNotPermittedSelectOnly: "Your role can look these records up by name but cannot read them. Ask your administrator for read access.",
   listAddDoctype: "Add {doctype}",
   listNoCreateRight: "You don't have permission to create {doctype}",
   listNoCreateRightAny: "You don't have permission to create",
@@ -42,8 +45,25 @@ export const listEn = {
   // P36b bulk — Desk's failure sentences of bulk Submit / Cancel (bulk_operations.js:291, :294)
   listBulkCannotSubmit: "Cannot submit {names}.",
   listBulkCannotCancel: "Cannot cancel {names}.",
+  // 0.12.0-record.4: the list printout's scope (⋯ → Print)
+  listPrintScope: "Records to print",
+  listPrintListColumns: "The list with its visible columns.",
+  listPrintScopePage: "Current page ({n})",
+  listPrintScopeSelected: "Selected records ({n})",
+  listPrintScopeAll: "All matching records (up to {cap})",
+  listPrintScopeAllCount: "All matching records ({n}, up to {cap})",
+  listPrintScopeLoading: "Loading the records to print…",
+  listPrintScopeCapped: "More than {cap} records match: only the first {cap} will print. Narrow the filters to print the rest.",
+  listPrintScopeCappedOf: "{total} records match: only the first {cap} will print. Narrow the filters to print the rest.",
+  listPrintSubPage: "Current page: {n} records",
+  listPrintSubSelected: "Selected records: {n}",
+  listPrintSubAll: "All matching records: {n}",
+  listPrintSubCapped: "First {cap} of {total} matching records",
+  listPrintSubCappedMore: "First {cap} of more than {cap} matching records",
 };
 export const listAr: { [K in keyof typeof listEn]: string } = {
+  listNotPermittedView: "غير مسموح بعرض {doctype}",
+  listNotPermittedSelectOnly: "يمكن لدورك البحث عن هذه السجلات بالاسم لكنه لا يستطيع قراءتها. اطلب من المسؤول صلاحية القراءة.",
   listAddDoctype: "إضافة {doctype}",
   listNoCreateRight: "ليست لديك صلاحية إنشاء {doctype}",
   listNoCreateRightAny: "ليست لديك صلاحية الإنشاء",
@@ -85,4 +105,18 @@ export const listAr: { [K in keyof typeof listEn]: string } = {
   listSettingsSaved: "تم حفظ إعدادات القائمة",
   listBulkCannotSubmit: "تعذّر إرسال {names}.",
   listBulkCannotCancel: "تعذّر إلغاء {names}.",
+  listPrintScope: "السجلات المطلوب طباعتها",
+  listPrintListColumns: "القائمة بأعمدتها الظاهرة.",
+  listPrintScopePage: "الصفحة الحالية ({n})",
+  listPrintScopeSelected: "السجلات المحدّدة ({n})",
+  listPrintScopeAll: "كل السجلات المطابقة (حتى {cap})",
+  listPrintScopeAllCount: "كل السجلات المطابقة ({n}، حتى {cap})",
+  listPrintScopeLoading: "جارٍ تحميل السجلات المطلوب طباعتها…",
+  listPrintScopeCapped: "أكثر من {cap} سجل مطابق: ستُطبع أول {cap} فقط. ضيّق عوامل التصفية لطباعة البقية.",
+  listPrintScopeCappedOf: "{total} سجل مطابق: ستُطبع أول {cap} فقط. ضيّق عوامل التصفية لطباعة البقية.",
+  listPrintSubPage: "الصفحة الحالية: {n} سجل",
+  listPrintSubSelected: "السجلات المحدّدة: {n}",
+  listPrintSubAll: "كل السجلات المطابقة: {n}",
+  listPrintSubCapped: "أول {cap} من {total} سجل مطابق",
+  listPrintSubCappedMore: "أول {cap} من أكثر من {cap} سجل مطابق",
 };

@@ -4,6 +4,7 @@
  * writes the same layers for pages outside its SPA (`engines/appearance.py` `css()`): keep the three in step.
  */
 import type * as React from "react";
+import { hexToRgb } from "../lib/color";
 
 export type WorkspaceBackgroundMode = "color" | "image";
 export type WorkspaceBackgroundStyle = "spots" | "blended" | "solid";
@@ -27,12 +28,6 @@ const LIGHT_BASE = "#f0f1f6";
 const DARK_BASE = "#0e0e16";
 const SPOT_POSITIONS = ["7% 5%", "93% 10%", "14% 94%", "88% 90%", "50% 0%", "48% 100%"];
 
-const hexToRgb = (hex: string): [number, number, number] => {
-  let h = String(hex || "").replace("#", "");
-  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  const n = parseInt(h || "000000", 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
 const rgba = (hex: string, a: number) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
 
 /** The CSS `background` of a colour background; `base` replaces the opaque base colour (e.g. "transparent"). */

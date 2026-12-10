@@ -20,8 +20,9 @@ import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { saveFile } from "./export";
+import { FrappePrintPreview } from "../record/FrappePrintPreview";
 import {
-  BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, letterheadOptions,
+  BACKGROUND_PRINT_THRESHOLD, NO_LETTERHEAD, PRINT_SETTINGS_DEFAULTS, downloadMultiPdf, downloadMultiPdfAsync, useLetterheads,
   pdfOptions, printFormatOptions, type PrintSettingsInput, type PrintTaskSubscriber,
 } from "./print";
 
@@ -39,6 +40,10 @@ export interface FrappePrintDialogProps {
   /** 0.11.0-rc.2: stop waiting for `task_complete` after this many ms and say the PDF will be in the user's files
    *  (default 300000 = 5 min; 0 = wait forever, as before). */
   taskTimeoutMs?: number;
+  /** 0.12.0-record.3: a preview of the FIRST selected document in the chosen print format and letter head, rendered by
+   *  the server (`frappe.www.printview.get_html_and_style`, the method Desk's print page uses; it checks read on the
+   *  document) in a sandboxed frame. Default true; `false` = Desk's dialog without a preview. */
+  preview?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** After the server answered: the PDF (sync) or the queued task (background). */
@@ -47,13 +52,11 @@ export interface FrappePrintDialogProps {
 
 type Phase = { kind: "form" } | { kind: "queued"; taskId: string; waiting: boolean; timedOut?: boolean } | { kind: "ready"; fileUrl?: string };
 
-export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, taskTimeoutMs = 300000, open, onOpenChange, onDone }: FrappePrintDialogProps) {
+export function FrappePrintDialog({ api, doctype, names, meta, settings, subscribeTask, taskTimeoutMs = 300000, preview = true, open, onOpenChange, onDone }: FrappePrintDialogProps) {
   const { t } = useLocale();
   const s = { ...PRINT_SETTINGS_DEFAULTS, ...settings };
   const formats = React.useMemo(() => printFormatOptions(meta, settings), [meta, settings]);
   const forced = names.length > BACKGROUND_PRINT_THRESHOLD;
-  const [letterheads, setLetterheads] = React.useState<string[]>([NO_LETTERHEAD]);
-  const [letterheadError, setLetterheadError] = React.useState<string>("");
   const defaultFormat = typeof meta?.default_print_format === "string" && meta.default_print_format ? meta.default_print_format : formats[0];
   const initial = (): PrintDocumentsValue => ({
     letterhead: NO_LETTERHEAD, format: defaultFormat, pageSize: s.pdf_page_size || "A4",
@@ -65,15 +68,13 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
   const [error, setError] = React.useState<unknown>(null);
   const [phase, setPhase] = React.useState<Phase>({ kind: "form" });
   const unsubscribe = React.useRef<(() => void) | null>(null);
+  // record.5: the one letterhead loader (useLetterheads in print.ts; the record stream moves FrappeFormPrint onto it)
+  const { letterheads, error: letterheadError } = useLetterheads(api, open, (letterhead) => setValue((v) => ({ ...v, letterhead })));
 
   React.useEffect(() => {
     if (!open) return;
-    setError(null); setPhase({ kind: "form" }); setLetterheadError("");
+    setError(null); setPhase({ kind: "form" });
     setValue((v) => ({ ...v, background: forced, format: defaultFormat }));
-    let live = true;
-    letterheadOptions(api).then((opts) => { if (live) { setLetterheads(opts); setValue((v) => ({ ...v, letterhead: opts[0] })); } })
-      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); setValue((v) => ({ ...v, letterhead: NO_LETTERHEAD })); setLetterheadError(e instanceof Error ? e.message : String(e)); } });
-    return () => { live = false; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // the task subscription ends with the dialog (Desk unsubscribes after the event, :139-140)
   React.useEffect(() => () => { unsubscribe.current?.(); unsubscribe.current = null; }, []);
@@ -81,6 +82,10 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
     if (!o) { unsubscribe.current?.(); unsubscribe.current = null; }
     onOpenChange(o);
   };
+
+  // record.3: the server's rendering of the first document, refreshed when the format or letter head changes —
+  // 0.12.0-record.5 (dedup #10): through the one FrappePrintPreview (by name, this dialog's client, no Retry)
+  const first = names[0];
 
   const run = async (v: PrintDocumentsValue) => {
     setError(null);
@@ -130,6 +135,13 @@ export function FrappePrintDialog({ api, doctype, names, meta, settings, subscri
       letterheads={letterheads} formats={formats} value={value} onValueChange={setValue}
       letterheadNote={letterheadError ? <>{t("listPrintLetterheadsFailed")} {letterheadError}</> : undefined}
       background={{ forced }} busy={busy} status={status}
+      preview={preview && first ? (
+        <div className="space-y-1">
+          <FrappePrintPreview api={api} doctype={doctype} name={first} format={value.format} letterhead={value.letterhead}
+            title={`${doctype} ${first}`} retry={false} height="60vh" />
+          {names.length > 1 && <p className="text-xs text-muted-foreground">{first} · 1 / {names.length}</p>}
+        </div>
+      ) : undefined}
       error={error ? <FrappeErrorState error={error} compact /> : undefined}
       onPrint={(v) => void run(v)}
     />

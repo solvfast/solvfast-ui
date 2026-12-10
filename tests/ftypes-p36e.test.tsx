@@ -6,6 +6,7 @@
  * stub records the drawing calls) and PointerEvent is a MouseEvent subclass — evidence of the control's logic, not of a
  * browser's rendering. No Frappe site is involved.
  */
+import { resolveAddress } from "../showcase/src/App";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -369,8 +370,8 @@ describe("P36e ftypes — permlevel and depends_on through FrappeFormView", () =
 
 describe("P36e ftypes — showcase page", () => {
   it("P36E.ftypes.19 the page is routed in the Frappe group and renders the four types in English and Arabic (statuses Complete / Partial)", async () => {
-    const { PAGES } = await import("../showcase/src/routes");
-    expect(PAGES.find((p) => p.id === "frappe-ftypes-p36e")?.group.id).toBe("frappe");
+    // record.5: a scenario of the Form View (Scenarios on other data), its address kept
+    expect(resolveAddress("frappe-ftypes-p36e")).toEqual(["ref-form", "frappe-ftypes-p36e"]);
     const { FtypesP36ePage } = await import("../showcase/src/pages/p36e-ftypes");
     for (const lang of ["en", "ar"] as const) {
       render(<ThemeProvider defaultTheme="light" defaultLanguage={lang} storageKeys={null}><FtypesP36ePage /></ThemeProvider>);

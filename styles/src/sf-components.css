@@ -121,7 +121,7 @@
   /* the × : a 44 × 44 target, the icon keeps its size */
   :where(.sf-theme) .sf-dialog-close { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; top: 0.375rem; inset-inline-end: 0.375rem; }
   /* footers: full-width buttons, primary nearest the thumb (DialogFooter is flex-col-reverse below `sm`) */
-  :where(.sf-theme) .sf-glass-dialog .sf-button { min-height: 2.75rem; }
+  :where(.sf-theme) .sf-glass-dialog .sf-button:not(.sf-icon-button) { min-height: 2.75rem; }
 }
 :where(.sf-theme) .sf-bottom-sheet.sf-bottom-sheet {
   transform: translateY(var(--sf-drag, 0px));
@@ -139,18 +139,48 @@
   :where(.sf-theme) .sf-bottom-sheet[data-state] { animation-duration: 1ms !important; }
 }
 
+/* 0.12.0-record.3 — the compact phone density standard (tokens). Phones (below 768 px) and coarse pointers read these;
+ * fine-pointer desktop never does. The VISIBLE control is compact; the 44 × 44 touch target is kept by an invisible
+ * ::after hit area (the P0 `sf-icon-button` mechanism, extended to compact text controls in sf-mobile.css), never by a
+ * 44 px visible height. A compact control opts out of the 0.11 min-size growth below by setting
+ * --sf-touch-min-h / --sf-touch-min-w on ITSELF (never on a container: custom properties inherit). */
+.sf-theme {
+  --sf-m-hit: 2.75rem;            /* 44: the touch target (invisible ::after), WCAG 2.5.5 / HIG */
+  --sf-m-control-h: 2.25rem;      /* 36: a page-level text button (toolbar Save / Submit / Actions) */
+  --sf-m-control-h-sm: 1.75rem;   /* 28: a card-level text button (section Edit, Customize sections, header quick actions) */
+  --sf-m-icon-button: 2rem;       /* 32: an icon-only button (Back, Details, ⋯, top-bar icons, Filters, sheet Close) */
+  --sf-m-control-px: 0.5rem;      /* page-level text button inline padding (Back · Details · Actions · Save · ⋯ fit 360 px) */
+  --sf-m-row-gap: 0.125rem;       /* between toolbar controls: icon buttons already reserve their 44 px with margins */
+  --sf-m-control-px-sm: 0.625rem; /* small text button inline padding */
+  --sf-m-control-text: 0.8125rem; /* 13 px page-level button text */
+  --sf-m-control-text-sm: 0.75rem;/* 12 px (text-xs) small button text */
+  --sf-m-gap: 0.75rem;            /* between cards / page blocks */
+  --sf-m-gap-sm: 0.5rem;          /* inside rows */
+  --sf-m-card-pad: 0.875rem;      /* card body padding */
+  --sf-m-card-head-py: 0.375rem;  /* card header block padding (the 28 px Edit + its 44 hit area fit) */
+  --sf-m-radius: 1rem;            /* large cards (header card) */
+  --sf-m-radius-sm: 0.75rem;      /* section / rail cards */
+  --sf-m-tab-h: 2.25rem;          /* 36: a tab bar on a fine pointer (record.5: on touch the glass bar is the 44 px row, sf-mobile §4) */
+  --sf-m-header-icon: 2.75rem;    /* 44: the record header's avatar / icon tile (68 / 56 on desktop) */
+  --sf-m-top-bar-h: 3.5rem;       /* the shell's phone top bar (AppShell sets --sf-app-top from it) */
+  --sf-m-bottom-nav-h: 4rem;      /* the shell's phone bottom nav, without the safe-area inset */
+  --sf-m-focus-width: 2px;        /* focus: a thin outline with an offset, no glow ring */
+  --sf-m-focus-offset: 2px;
+  --sf-m-focus-color: hsl(var(--ring));
+}
+
 /* 0.11.0-rc.4 (R3) — touch targets: on a coarse primary pointer (a finger) every control is at least 44 × 44 CSS px
  * (WCAG 2.5.5 / Apple HIG / Material). Visual size is kept where growing it would break the look (checkbox, radio, switch:
  * an invisible 44 px hit area around them). Mouse / trackpad (pointer: fine): unchanged — desktop is pixel-identical. */
 @media (pointer: coarse) {
-  :where(.sf-theme) button:not([role="checkbox"].h-4):not([role="radio"].aspect-square):not([role="switch"]),
+  :where(.sf-theme) button:not([role="checkbox"].h-4):not([role="radio"].aspect-square):not([role="switch"]):not(.sf-icon-button),
   :where(.sf-theme) summary,
-  :where(.sf-theme) a[aria-label],
-  :where(.sf-theme) [role="button"],
-  :where(.sf-theme) [role="tab"],
-  :where(.sf-theme) [role="combobox"],
+  :where(.sf-theme) a[aria-label]:not(.sf-icon-button),
+  :where(.sf-theme) [role="button"]:not(.sf-icon-button),
+  :where(.sf-theme) [role="tab"]:not(.sf-icon-button),
+  :where(.sf-theme) [role="combobox"]:not(.sf-icon-button),
   :where(.sf-theme) .sf-dialog-close,
-  :where(.sf-theme) [data-sf-touch] { min-height: 2.75rem; min-width: 2.75rem; }
+  :where(.sf-theme) [data-sf-touch]:not(.sf-icon-button) { min-height: var(--sf-touch-min-h, 2.75rem); min-width: var(--sf-touch-min-w, 2.75rem); }
   :where(.sf-theme) [role="menuitem"],
   :where(.sf-theme) [role="menuitemcheckbox"],
   :where(.sf-theme) [role="menuitemradio"],
@@ -173,6 +203,65 @@
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
     transform: translate(-50%, -50%);
   }
+}
+
+/* 0.12 icon standard (P0) — icon sizes and icon-only touch targets.
+ * Scale: xs 12 (inline meta, sort carets) · sm 14 (rail / section headings, field status adornments, header facts) ·
+ * md 16 (the default: buttons, menus, toolbars, nav, field adornments, dialog close) · lg 20 (phone bottom nav,
+ * empty-state inline) · xl 24 (record header icon / avatar glyph). TS: ICON_SIZE / ICON_CLASS (src/primitives/icon.ts).
+ * A glyph's size never depends on the pointer or the viewport. Button / DropdownMenuItem / SubTrigger give a 16 px default
+ * with zero specificity, so any of these classes (or a Tailwind size-*) on the icon wins. The classes are not scoped to
+ * .sf-theme (an icon keeps its size in a portal or a host page; outside the theme the fallback values apply). */
+:where(.sf-theme) { --sf-icon-xs: 0.75rem; --sf-icon-sm: 0.875rem; --sf-icon-md: 1rem; --sf-icon-lg: 1.25rem; --sf-icon-xl: 1.5rem; }
+.sf-icon-xs { width: var(--sf-icon-xs, 0.75rem); height: var(--sf-icon-xs, 0.75rem); }
+.sf-icon-sm { width: var(--sf-icon-sm, 0.875rem); height: var(--sf-icon-sm, 0.875rem); }
+.sf-icon-md { width: var(--sf-icon-md, 1rem); height: var(--sf-icon-md, 1rem); }
+.sf-icon-lg { width: var(--sf-icon-lg, 1.25rem); height: var(--sf-icon-lg, 1.25rem); }
+.sf-icon-xl { width: var(--sf-icon-xl, 1.5rem); height: var(--sf-icon-xl, 1.5rem); }
+
+/* Icon-only controls on a coarse pointer (a finger): `.sf-icon-button` (Button size icon / icon-sm sets it; other
+ * icon-only controls add it) keeps its VISIBLE size — the 0.11 rule above grew it to 44 px — and gets an invisible
+ * 44 × 44 hit area (::after, centred; the control is positioned: Button is `relative`, an absolute one stays absolute).
+ * Neighbouring hit areas never overlap: an in-flow icon button reserves (44 − its width) / 2 of inline margin on each
+ * side, so its footprint is the same 44 px wide as in 0.11 while the chrome stays compact (and rows no longer grow to
+ * 44 px tall). Absolutely placed ones (in-field adornments, corner buttons) are not moved. The margin weighs (0,0,1)
+ * (`:where(…):is(button, *)`): it beats the preflight's `button { margin: 0 }`, and any margin utility on the button
+ * (`ms-auto`, `-me-2` …) still wins. Fine pointer: unchanged. */
+@media (pointer: coarse) {
+  :where(.sf-theme) .sf-icon-button::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  /* size-N first, then w-N: a Button `size="icon" className="h-7 w-7"` keeps `size-10` in its class list (tailwind-merge),
+     and its rendered width is the w-7 */
+  :where(.sf-theme .sf-icon-button.size-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.size-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.size-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.size-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.size-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.size-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  :where(.sf-theme .sf-icon-button.w-5:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.75rem; }
+  :where(.sf-theme .sf-icon-button.w-6:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.625rem; }
+  :where(.sf-theme .sf-icon-button.w-7:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.5rem; }
+  :where(.sf-theme .sf-icon-button.w-8:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.375rem; }
+  :where(.sf-theme .sf-icon-button.w-9:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.25rem; }
+  :where(.sf-theme .sf-icon-button.w-10:not(.absolute, .fixed)):is(button, *) { margin-inline: 0.125rem; }
+  /* in a table cell, rows are stacked tighter than 44 px: the block direction is reserved too (h-N wins over size-N) */
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.size-10):is(button, *) { margin-block: 0.125rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-5):is(button, *) { margin-block: 0.75rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-6):is(button, *) { margin-block: 0.625rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-7):is(button, *) { margin-block: 0.5rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-8):is(button, *) { margin-block: 0.375rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-9):is(button, *) { margin-block: 0.25rem; }
+  :where(.sf-theme :is(td, th, [role=cell], [role=gridcell]) > .sf-icon-button.h-10):is(button, *) { margin-block: 0.125rem; }
+  /* 0.12.0-record.2: DataGrid's row-action column (the end column of a rounded, sideways-scrolling box) is 3.5rem on
+     touch, so the 44 x 44 hit area of its 32 px button (+ the hook's margins) clears the box's rounded clip */
+  :where(.sf-theme) col[data-grid-actions-col] { width: 3.5rem; }
 }
 
 /* 0.11.0-rc.4 (R3): a popover / menu is never wider than the screen (fixed widths such as Popover's w-72 shrink) */
@@ -205,3 +294,35 @@
 /* Print dialogs: their dropdowns open over the white print preview, and the popper glass (~36% tint) let it show
  * through, so dark-mode option text sat on a near-white blur. (0,4,0) beats the popper rule and its fallbacks. */
 .sf-popper.sf-glass-elevated.sf-glass-flush.sf-popper-solid { background-color: hsl(var(--popover) / 0.96); }
+
+/* 0.12.0-record.3 — the app shell's geometry as variables: --sf-app-top is the top bar's height (the bar overlays <main>,
+ * which pads its top by it, so a sticky element INSIDE <main> needs no offset — sticky offsets count from inside the
+ * scroller's padding; something fixed to the viewport uses this), --sf-app-bottom what the phone bottom nav covers (<main>
+ * pads its end by it, the safe-area inset included). --sf-shell-header-h is the same bar height under the name the record
+ * page's code uses. Outside an AppShell none is set: readers fall back to 0. */
+[data-sf-app-shell] { --sf-app-top: var(--sf-m-top-bar-h, 3.5rem); --sf-shell-header-h: var(--sf-app-top); --sf-app-bottom: 0px; }
+@media not all and (min-width: 768px) {
+  [data-sf-app-shell] { --sf-app-bottom: calc(var(--sf-m-bottom-nav-h, 4rem) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 0.12.0-record.3 — ONE Back on phones. Decision: while a record page is mounted and its own toolbar shows a Back
+ * (RecordPage's phone toolbar: [data-sf-header="record-toolbar"] … [data-header-back]), the record toolbar's Back wins
+ * and the shell's top bar hides its own: the record knows its parent (its list, a linked record), the shell only the
+ * history. Only when the record toolbar really has a Back (a record without `back` keeps the shell's). The hidden Back
+ * leaves its slot empty (the bar shows the title from its start; the logo is not brought back — the bar is the app's
+ * chrome, not a second way out). Tablet / desktop have no Back in the bar: nothing changes there. */
+/* Two signals, either suffices (no merge-order dependency): the record root's `data-record-back` (record.3: set while the
+ * page draws its own Back; it also reports through ShellOwnBackContext, which a shell can read instead) or a Back in the
+ * record toolbar itself (earlier builds). */
+.sf-app:has([data-record-page][data-record-back], [data-record-page] :is([data-sf-header="record-toolbar"], [data-record-toolbar]) [data-header-back]) [data-sf-header="shell"] > [data-header-back] { display: none; }
+
+/* 0.12.0-record.5 (§7.6) — page padding has ONE owner. The gutter is a token pair: 12 px on phones, 24 px from 768 px (the
+ * RecordPage frame's own p-3 / md:p-6). Owners: (a) the page root (RecordPage pads itself; an app's own page wrapper), or
+ * (b) the shell, when AppShell `pagePadding` is set: its content wrapper ([data-sf-page-padding]) pads every page — a
+ * list, a loading / error / 403 / empty state rendered as the page — and a RecordPage frame inside it drops its own, so
+ * nothing is padded twice and nothing is left touching the edge. Content components (FrappeErrorState, EmptyState,
+ * skeletons, lists) never pad the page. Logical properties: the same in RTL and LTR. */
+.sf-theme { --sf-page-px: 0.75rem; --sf-page-py: 0.75rem; }
+@media (min-width: 768px) { .sf-theme { --sf-page-px: 1.5rem; --sf-page-py: 1.5rem; } }
+:where(.sf-theme) [data-sf-page-padding] { padding: var(--sf-page-py) var(--sf-page-px); }
+:where(.sf-theme) [data-sf-page-padding] [data-record-page] { padding: 0; }

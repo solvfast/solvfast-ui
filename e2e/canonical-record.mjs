@@ -1,6 +1,10 @@
-// Canonical Record Page (#ref-record) — the main interactions on the BUILT Showcase, at 1280 and 390 px, in English and
-// Arabic (light; dark once at 390 to check the theme control). Browser-simulated (headless Chromium + the Showcase's
-// simulated Frappe site and fake Sayr engine) — never real-backend or real-device evidence.
+// Canonical Record Page (#ref-record) and the Desk-style form (#desk-form) — the main interactions on the BUILT Showcase,
+// at 1280 and 390 px, in English and Arabic (light; dark once at 390 to check the theme control). Browser-simulated
+// (headless Chromium + the Showcase's simulated Frappe site and fake Sayr engine) — never real-backend or real-device
+// evidence. 0.12.0 (P2): the "Frappe record" variant (FrappeForm + FrappeFormSidebar + FrappeTimeline) moved, unchanged,
+// from #ref-record to #desk-form, so F1–F4, P1, D1 and W1 open #desk-form (data-record-variant "desk"); the Sayr checks
+// stay on #ref-record (Binding: Sayr); V1 checks the canonical page (its frame instead of the Desk timeline's comment).
+// The three bindings themselves: e2e/record-experience/canonical-bindings.mjs.
 //
 //   (cd showcase/dist && python3 -m http.server 4883 --bind 127.0.0.1) &
 //   CHROME=~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome node e2e/canonical-record.mjs http://127.0.0.1:4883/ [shotsDir]
@@ -46,10 +50,10 @@ async function open(width, lang, theme = "light") {
   return { ctx, page, errors };
 }
 
-async function go(page) {
+async function go(page, id = "ref-record") {
   await page.goto("about:blank");
-  await page.goto(`${BASE}#ref-record`);
-  const sec = page.locator("#ref-record-content");
+  await page.goto(`${BASE}#${id}`);
+  const sec = page.locator(`#${id}-content`);
   await sec.locator("h3").first().waitFor({ timeout: 20_000 });
   await page.waitForTimeout(250);
   return sec;
@@ -70,7 +74,7 @@ async function dataState(sec, lang, en, ar) {
 }
 /** Visible accessible names of actionable controls in the section, open menus and dialogs. */
 const names = (page) => page.evaluate(() => {
-  const root = document.getElementById("ref-record-content");
+  const root = document.getElementById("ref-record-content") ?? document.getElementById("desk-form-content");
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest("[aria-hidden=true]"); };
   const sel = "button, a[href], [role=button], [role=menuitem], [role=tab]";
   const els = [...(root?.querySelectorAll(sel) ?? []), ...document.querySelectorAll(`[role=menu] :is(${sel}), [role=dialog] :is(${sel})`)];
@@ -91,9 +95,9 @@ async function run(width, lang, theme = "light") {
   const phone = width < 768;
 
   await check("F1 Frappe record: seeded activity, new comment, sidebar extras", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     const rec = sec.getByTestId("ref-record");
-    if ((await rec.getAttribute("data-record-variant")) !== "frappe") throw new Error("default variant is not Frappe");
+    if ((await rec.getAttribute("data-record-variant")) !== "desk") throw new Error("not the Desk-style form");
     await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
     await rec.getByText("quote-SR-0001.pdf").first().waitFor();
     await rec.getByText("Re: Chiller not cooling on floor 3").first().waitFor();
@@ -109,7 +113,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("F2 sidebar sections (Tags off) and timeline showFilters off", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     const side = sec.getByTestId("ref-sidebar");
     await side.getByRole("button", { name: t("Add a tag", "إضافة وسم") }).first().waitFor({ timeout: 15_000 });
     await sec.getByTestId("record-sidebar-sections").locator('[data-value="tags"]').click();
@@ -124,7 +128,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("F3 connections tab and read-first sections", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     const rec = sec.getByTestId("ref-record");
     await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
     if (await rec.getByRole("tab", { name: t("Connections", "الارتباطات") }).count()) throw new Error("Connections tab without the prop");
@@ -137,7 +141,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("F4 submitted record: no Submit, Cancel offered", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     await radio(sec, "record-docstatus", "SR-0002");
     const rec = sec.getByTestId("ref-record");
     await rec.getByText(t("Submitted", "معتمد"), { exact: true }).first().waitFor({ timeout: 15_000 });
@@ -145,7 +149,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("P1 read-only profile: no mutation control", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     await profile(sec, "read-only");
     const rec = sec.getByTestId("ref-record");
     await rec.getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
@@ -157,7 +161,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("D1 data states: loading, error 500 / 403, empty", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     await dataState(sec, lang, "Loading", "جارٍ التحميل");
     await page.waitForTimeout(800);
     if (await sec.locator('[role="alert"][data-kind]').count()) throw new Error("error shown while loading");
@@ -268,7 +272,7 @@ async function run(width, lang, theme = "light") {
   });
 
   await check("W1 Frappe Workflow × full / zero-transitions / read-only: no empty menu; Send for Approval only where allowed", async () => {
-    const sec = await go(page);
+    const sec = await go(page, "desk-form");
     await radio(sec, "record-workflow", "on");
     for (const [prof, allowed] of [["full", true], ["zero-transitions", false], ["read-only", false]]) {
       await profile(sec, prof);
@@ -318,7 +322,7 @@ async function run(width, lang, theme = "light") {
   await check("V1 viewport links, no sideways scroll, no page errors", async () => {
     const sec = await go(page);
     if (!(await sec.getByTestId("ref-record").count())) await backToFrappe(sec);
-    await sec.getByTestId("ref-record").getByText("Parts ordered;").first().waitFor({ timeout: 15_000 });
+    await sec.getByTestId("ref-record").locator("[data-record-page] [data-record-header]").first().waitFor({ timeout: 15_000 });
     const hrefs = await sec.getByTestId("canonical-viewports").locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     if (hrefs.join(" ") !== "#ref-record #vp768-ref-record #vp390-ref-record") throw new Error(`viewport links: ${hrefs.join(" ")}`);
     const o = await overflow(page);

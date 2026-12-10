@@ -1,7 +1,8 @@
 import * as React from "react";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { defaultMessages, type Language, type Messages } from "./messages";
-import { pluralMessage } from "../lib/plural";
+import { pluralCategory, pluralMessage } from "../lib/plural";
+import { matchesMedia, subscribeMedia } from "../lib/breakpoints";
 
 export type Theme = "light" | "dark";
 /** 0.11.0-rc.1 (GAP-15 / E-07): what the user chose — a theme, or "auto" (follow the operating system, also when it
@@ -67,8 +68,9 @@ interface ThemeContextValue {
   toggleLanguage: () => void;
   t: (key: keyof Messages) => string;
   /** 0.11.0-rc.4 (R-Y2): the message in the plural form for `n` (`key_one`, `key_two`, `key_few`, `key_many`,
-   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان". */
-  tn: (key: keyof Messages, n: number) => string;
+   *  `key_other`, else `key`), `{n}` filled — e.g. `tn("listItemsSelected", 2)` → "عنصران محددان".
+   *  0.12.0-record.5: `shown` = the text put for `{n}` (e.g. "1,234"); the form is still chosen by `n`. */
+  tn: (key: keyof Messages, n: number, shown?: string) => string;
   /** Run 1 (A-22): the user's language code (`locale`), or the chrome language when none is set. */
   locale: string;
   /** Run 1 (A-22): set the user's language code (direction from Frappe's RTL list; chrome Arabic for "ar*", else
@@ -102,31 +104,20 @@ const store = {
   },
 };
 
+/** 0.12.0-record.5 (dedup): the OS scheme through the package's shared media store (lib/breakpoints) — one
+ *  `matchMedia` listener per query for the page, Safari < 14 handled there — instead of an own listener here. */
+const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 function systemTheme(): Theme {
-  try {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  } catch {
-    return "light";
-  }
+  return matchesMedia(DARK_SCHEME_QUERY) ? "dark" : "light";
 }
 
 const isPreference = (v: unknown): v is ThemePreference => v === "light" || v === "dark" || v === "auto";
 
 /** The OS theme, followed while `enabled` (a `prefers-color-scheme` change listener). */
 function useSystemTheme(enabled: boolean): Theme {
-  const [sys, setSys] = React.useState<Theme>(() => (enabled ? systemTheme() : "light"));
-  React.useEffect(() => {
-    if (!enabled) return;
-    setSys(systemTheme());
-    let mq: MediaQueryList | undefined;
-    try { mq = window.matchMedia("(prefers-color-scheme: dark)"); } catch { return; }
-    if (!mq) return;
-    const on = (e: MediaQueryListEvent) => setSys(e.matches ? "dark" : "light");
-    // Safari < 14 has only the deprecated addListener / removeListener
-    const legacy = mq as MediaQueryList & { addEventListener?: MediaQueryList["addEventListener"]; removeEventListener?: MediaQueryList["removeEventListener"] };
-    if (typeof legacy.addEventListener === "function") legacy.addEventListener("change", on); else legacy.addListener?.(on);
-    return () => { if (typeof legacy.removeEventListener === "function") legacy.removeEventListener("change", on); else legacy.removeListener?.(on); };
-  }, [enabled]);
+  const subscribe = React.useCallback((notify: () => void) => (enabled ? subscribeMedia(DARK_SCHEME_QUERY, notify) : () => {}), [enabled]);
+  const dark = React.useSyncExternalStore(subscribe, () => enabled && matchesMedia(DARK_SCHEME_QUERY), () => false);
+  const sys: Theme = dark ? "dark" : "light";
   return sys;
 }
 
@@ -226,7 +217,7 @@ export function ThemeProvider({
       setLanguage,
       toggleLanguage: () => setLanguage(language === "ar" ? "en" : "ar"),
       t: (key) => merged[key] ?? String(key),
-      tn: (key, n) => pluralMessage(merged as Record<string, string | undefined>, String(key), n, language),
+      tn: (key, n, shown) => counted(merged as Record<string, string | undefined>, String(key), n, language, shown),
       locale,
       setLocale,
     }),
@@ -261,8 +252,14 @@ function fallback(): ThemeContextValue {
     theme, setTheme: noop, toggleTheme: noop, locale: lang, setLocale: noop, themePreference: theme, setThemePreference: noop,
     language, direction, isRTL: direction === "rtl", setLanguage: noop, toggleLanguage: noop,
     t: (key) => defaultMessages[language][key] ?? String(key),
-    tn: (key, n) => pluralMessage(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language),
+    tn: (key, n, shown) => counted(defaultMessages[language] as Record<string, string | undefined>, String(key), n, language, shown),
   };
+}
+
+/** `pluralMessage`, with `{n}` shown as `shown` when given (record.5: replaces the list's `pluralText`). */
+function counted(messages: Record<string, string | undefined>, key: string, n: number, language: string, shown?: string): string {
+  if (shown === undefined) return pluralMessage(messages, key, n, language);
+  return (messages[`${key}_${pluralCategory(n, language)}`] ?? messages[key] ?? key).replace(/\{n\}/g, shown);
 }
 
 function useThemeContext(): ThemeContextValue {

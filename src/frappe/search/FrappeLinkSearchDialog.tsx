@@ -27,6 +27,7 @@ import type { FrappeFilter } from "../query";
 import { useFrappeApi } from "../FrappeProvider";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useFrappeTranslate } from "../services/useTranslate";
+import { errorText } from "../../lib/errorText";
 
 const PAGE = 20;
 const ANY = "\u0000any";
@@ -99,7 +100,7 @@ export function FrappeLinkSearchDialog({ doctype, open, onOpenChange, onSelect, 
       const res = await api.searchLink(doctype, q.text, { ...searchOptions, filters: [...baseFilters(searchOptions?.filters), ...own], pageLength: length });
       if (id === seq.current) { setRows(res); setPageLength(length); }
     } catch (e) {
-      if (id === seq.current) setError(e instanceof Error ? e.message : String(e));
+      if (id === seq.current) setError(errorText(e, { stringify: true }));
     } finally {
       if (id === seq.current) setBusy(false);
     }

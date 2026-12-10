@@ -284,7 +284,7 @@ function LinkValue({ field, value, onChange, loadOptions }: { field: FilterField
       <PopoverTrigger asChild>
         <Button variant="outline" role="combobox" aria-label={t("value")} className="h-8 w-full justify-between font-normal">
           <span className={cn("truncate", !value && "text-muted-foreground")}>{opts.find((o) => o.value === value)?.label ?? (value || t("selectValue"))}</span>
-          <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
+          <ChevronsUpDown className="size-4 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className={cn("w-[--radix-popover-trigger-width] p-0", SURFACE)} align="start">

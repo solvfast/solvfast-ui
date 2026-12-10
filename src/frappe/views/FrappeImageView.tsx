@@ -15,22 +15,15 @@
  * reuses the List / Report wiring as is (`useFrappeSelectionActions`), so the Image view offers exactly what they offer.
  */
 import * as React from "react";
-import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { QueryClientContext } from "@tanstack/react-query";
 import { ImageView, type ImageViewProps } from "../../list/views/ImageView";
 import { FrappeProvider } from "../FrappeProvider";
 import type { FrappeClient } from "../client";
 import type { FrappeFilter } from "../query";
 import type { ListQueryState } from "../../list/useListState";
 import { useFrappeMeta } from "../useFrappeList";
-import { useLocale } from "../../theme/ThemeProvider";
-import { withFrappeApi } from "../client";
-import { usePermissions } from "../hooks/usePermissions";
-import { useFrappeSettings } from "../FrappeProvider";
-import { canExport } from "../services/permissions";
 import type { FrappeBulkOptions } from "../list/FrappeBulkActions";
-import { FrappeExportDialog } from "../list/FrappeExportDialog";
-import { fetchListSettings } from "../list/settings";
-import { useFrappeSelectionActions } from "../list/useFrappeSelectionActions";
+import { useFrappeViewSelection } from "./useFrappeViewSelection";
 import { useFrappeViewList } from "./useFrappeViewList";
 
 type Row = Record<string, unknown>;
@@ -68,7 +61,6 @@ export function FrappeImageView(props: FrappeImageViewProps) {
 }
 
 function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField, imageUrl, onQueryStateChange, bulk, ...rest }: FrappeImageViewProps) {
-  const { t } = useLocale();
   const doc = useFrappeMeta(doctype, { client }).doc as { image_field?: string; title_field?: string } | undefined;
   const image = imageField ?? doc?.image_field;
   const titleKey = titleField ?? (doc?.title_field || "name");
@@ -77,16 +69,8 @@ function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField,
   // P36c — the List view's Actions, shared wiring (as FrappeReportView): rights from getdoctype (`usePermissions`), the
   // active Workflow from `__workflow_docs`, List View Settings `allow_edit` (base_list.js:72-78; same cache entry as the
   // List view's, only asked when the actions are on), Export through the exporter dialog on the checked names
-  const perms = usePermissions(v.bundle);
-  const { session } = useFrappeSettings();
-  const listSettings = useQuery({ queryKey: ["sf-frappe", "list-settings", doctype], queryFn: () => fetchListSettings(v.client, doctype), enabled: !!bulk, staleTime: 5 * 60_000 });
-  const api = React.useMemo(() => withFrappeApi(v.client), [v.client]);
-  const [exporting, setExporting] = React.useState<{ names?: string[]; allMatching?: boolean } | null>(null);
-  const sa = useFrappeSelectionActions<Row>({
-    client: v.client, doctype, meta: v.meta, bundle: v.bundle, perms, allowEdit: !!listSettings.data?.allow_edit, rows: v.rows, rowKey: listProps.rowKey, bulk,
-    exportAction: bulk && v.bundle && (canExport(session, perms.levels[0]) || bulk.exportNeedsRight === false) ? { label: t("listBulkExport"), open: setExporting } : undefined,
-    host: { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange },
-  });
+  // record.5: the Report view's wiring, one implementation (useFrappeViewSelection)
+  const { sa, exportDialog } = useFrappeViewSelection(v, doctype, bulk, { selectionMode: rest.selectionMode, renderBulkActions: rest.renderBulkActions, bulkActions: rest.bulkActions, renderActionsMenu: rest.renderActionsMenu, onActionsOpenChange: rest.onActionsOpenChange, onSelectionChange: rest.onSelectionChange });
   const onState = listProps.onStateChange;
   const onStateChange = React.useCallback((s: ListQueryState) => { onState(s); onQueryStateChange?.(s); }, [onState, onQueryStateChange]);
   const detailKeys = React.useMemo(() => (v.state?.visible ?? []).filter((k) => k !== titleKey && k !== image && k !== "name"), [v.state, titleKey, image]);
@@ -110,10 +94,7 @@ function Inner({ doctype, client, baseFilters, pageSize, imageField, titleField,
     />
     {bulk && sa.dialogs}
     {bulk && sa.message && <p className="mt-2 text-sm text-muted-foreground" role="status" data-testid="sf-image-bulk-message">{sa.message}</p>}
-    {bulk && v.bundle && exporting && (
-      <FrappeExportDialog api={api} bundle={v.bundle} open onOpenChange={(o) => !o && setExporting(null)} selectedNames={exporting.names} defaultRecords={exporting.allMatching ? "by_filter" : undefined}
-        filters={v.request?.filters} levels={perms.known ? perms.levels : undefined} />
-    )}
+    {exportDialog}
     </>
   );
 }

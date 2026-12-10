@@ -4,7 +4,7 @@
  */
 export { createFrappeClient, FrappeError, toFrappeError, frappeResponseError } from "./client";
 export type { FrappeClient, FrappeClientOptions, FrappeTransport, FrappeResponse, DocField, DocMeta, GetListArgs, FrappeFilesTransport, DownloadedFile, UploadFileOptions } from "./client";
-export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useDeniedControls, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
+export { FrappeProvider, useFrappeClient, useFrappeApi, useFrappeSettings, useFrappeCapabilities, useDeniedControls, useFormatContext, createFrappeQueryClient, frappeRetry, loginRedirectUrl } from "./FrappeProvider";
 export { guestNow } from "./FrappeProvider";
 export type { DeniedControls, FrappeProviderProps, FrappeSettings } from "./FrappeProvider";
 export { useFrappeMeta, useFrappeList, frappeLinkSearch, invalidateFrappeList } from "./useFrappeList";
@@ -49,7 +49,7 @@ export * from "./feedback";
 
 // 0.4.0 — client extras (A1). The simulated backend is NOT exported here: import it from "@solvfast/ui/frappe/testing".
 export { withFrappeApi, createDocumentApis, toMetaBundle, normalizeDocInfo, workflowFromMeta as workflowInfoFromMeta, frappeErrorKind, parseServerMessages, toFrappeMessage, visibleMessages } from "./client";
-export type { FrappeApi, SessionUser, ServerMessagesListener } from "./client";
+export type { FrappeApi, FrappeCapabilities, SessionUser, ServerMessagesListener } from "./client";
 
 // 0.4.0 — forms (A3): FrappeForm, fields, link, dynamic link, child table, table multiselect, behaviour engine, formEvents.
 export * from "./form";
@@ -124,7 +124,8 @@ export { userDefaultsFromBoot } from "./services/boot";
 
 // P35 list
 export { indicatorWorkflowFromMeta } from "./list/indicator";
-export { TagsCell, parseTags } from "./list/cells";
+export { TagsCell, parseTags, SelectCell, selectColour, semanticPill, coloursFor } from "./list/cells";
+export type { SelectColourMap, SelectColoursOption } from "./list/cells";
 export { DESK_PAGE_SIZES, userPermissionsUrl, rolePermissionsUrl, customizeUrl } from "./FrappeListView";
 export type { FrappeListCreate } from "./FrappeListView";
 export { FrappeGroupBySidebar, useGroupByCounts, useTagStats, sortGroupByCounts, filtersWithout, sidebarFilterField, DEFAULT_SIDEBAR_GROUP_BY } from "./list/FrappeGroupBySidebar";

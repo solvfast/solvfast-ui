@@ -169,6 +169,58 @@ describe("RE.dirty — opening a section is not a change (A-3)", () => {
     await waitFor(() => expect(section("More").getAttribute("data-section-open")).toBe("1"));
   });
 
+  it("RE.dirty.8b own save: the host re-rendering with the saved copy BEFORE onSave resolves (FrappeForm's setSaved, rendered with its effects while the view still awaits onSave) raises no 'modified after you opened it'", async () => {
+    // Found by the Skill evaluation (0 ms in-memory transport in a real browser): the docProp effect ran while the store
+    // was still dirty, compared the save's own `modified` with the opened copy's, and raised the banner for good.
+    const qc = new QueryClient();
+    const client = createFrappeClient({ transport: async () => ({ message: [] }) });
+    function Host() {
+      const [doc, setDoc] = React.useState(D1);
+      return (
+        <ThemeProvider defaultLanguage="en" storageKeys={null}>
+          <QueryClientProvider client={qc}>
+            <FrappeProvider client={client}>
+              <FrappeFormView guardUnload={false} permissions={rights} bundle={{ doctype: "Memo", meta: META, children: {} }} doc={doc} sectionEdit
+                onSave={async (d) => { const r = { ...d, __unsaved: undefined, modified: "2026-11-01 11:00:00" }; setDoc({ ...r }); await new Promise((ok) => setTimeout(ok, 20)); return r; }} />
+            </FrappeProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      );
+    }
+    render(<Host />);
+    fireEvent.click(within(section("Details")).getByRole("button", { name: /Edit/ }));
+    fireEvent.change(box("Title")!, { target: { value: "mine" } }); fireEvent.blur(box("Title")!);
+    fireEvent.click(within(section("Details")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(box("Title")).toBeNull());
+    expect(within(section("Details")).getByText("mine")).toBeTruthy();
+    expect(document.querySelector("[data-newer-on-server]")).toBeNull();
+  });
+
+  it("RE.dirty.8c a copy genuinely newer than this session's own save still raises the banner after the save", async () => {
+    const qc = new QueryClient();
+    const client = createFrappeClient({ transport: async () => ({ message: [] }) });
+    function Host() {
+      const [doc, setDoc] = React.useState(D1);
+      return (
+        <ThemeProvider defaultLanguage="en" storageKeys={null}>
+          <QueryClientProvider client={qc}>
+            <FrappeProvider client={client}>
+              <FrappeFormView guardUnload={false} permissions={rights} bundle={{ doctype: "Memo", meta: META, children: {} }} doc={doc} sectionEdit
+                onSave={async (d) => { const r = { ...d, __unsaved: undefined, modified: "2026-11-01 11:00:00" };
+                  setDoc({ ...r, title: "someone else", modified: "2026-11-01 12:00:00" }); await new Promise((ok) => setTimeout(ok, 20)); return r; }} />
+            </FrappeProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      );
+    }
+    render(<Host />);
+    fireEvent.click(within(section("Details")).getByRole("button", { name: /Edit/ }));
+    fireEvent.change(box("Title")!, { target: { value: "mine" } }); fireEvent.blur(box("Title")!);
+    fireEvent.click(within(section("Details")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(box("Title")).toBeNull());
+    expect(document.querySelector("[data-newer-on-server]")).not.toBeNull();
+  });
+
   it("RE.dirty.4 a newer server copy while an open section is untouched just refreshes (no banner, the section stays open); after a change it warns", () => {
     const { rerender } = render(view(D1));
     fireEvent.click(within(section("Details")).getByRole("button", { name: /Edit/ }));

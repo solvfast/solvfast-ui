@@ -234,6 +234,12 @@ that count as unsaved and are saved after it.
 `@solvfast/ui/sayr` · `src/sayr/SayrRecordPage.tsx`. A Sayr record (a family record in its type's DocType, or any
 DocType Sayr governs) as a page: a header card, the record's form, and a side rail.
 
+**0.12.0:** the page is the canonical record page frame (`RecordPage`, as `FrappeRecordPage`) + the Sayr sections: one
+toolbar (Back, then the form's controls), the form's sections as cards, the canonical `RecordRail` cards
+(`railStyle="crm"`, default; `"sayr"` = the 0.11 rail, kept for one minor release), glass by default, the rail in a
+Details sheet on phones. Rail write / share controls need rights known to allow them. Props, card ids and saved hidden
+cards are unchanged. Guide: `docs/guides/sayr-record-page.md`.
+
 ```tsx
 import { SayrRecordPage } from "@solvfast/ui/sayr";
 
@@ -296,7 +302,8 @@ Every other prop is `FrappeForm`'s and goes to the form.
   record's name opens every editable section, and the toolbar has **Save** and one **Cancel**. Opening is not a change:
   **Not Saved** and an enabled **Save** appear only after a value changes; Save saves every open section and closes them.
   Built on `FrappeFormView` / `FrappeForm` `sectionEdit` / `editScope`. Default (no `viewFirst`): editable as before.
-- `surface` (0.10.0, opt-in): `"plain"` (default) — the page looks exactly as before; `"glass"` — the record page's glass
+- `surface` (0.10.0; **0.12.0: default `"glass"`**, `"plain"` with `railStyle="sayr"`). With `railStyle="sayr"`:
+  `"plain"` — the 0.11 look; `"glass"` — the record page's glass
   surfaces (`sf-record-page`, as `RecordPage`) and the header card and section cards as the rail cards' pane
   (`sf-sayr-record-glass`): light — white cards with the rim and cast shadow, the page background and fields unchanged;
   dark — the airy glass pane over the aurora, the header keeping its brand tint. Reduced transparency / more contrast:
@@ -317,7 +324,9 @@ What it added elsewhere (additive, defaults unchanged): `FrappeFormView` / `Frap
 
 ## 13. `SayrNewRecordPage` — a new record laid out like the record page (0.7.0-dev.14)
 
-`@solvfast/ui/sayr` · `src/sayr/SayrNewRecordPage.tsx`. `FrappeNewFamilyRecord` with `layout="record"` and a rail:
+`@solvfast/ui/sayr` · `src/sayr/SayrNewRecordPage.tsx`. `FrappeNewFamilyRecord` with `layout="record"` and a rail.
+0.12.0: `layout="record"` is hosted on `RecordPage` (the rail in a Details sheet on phones; `surface` default
+`"plain"`), and the rail uses the canonical cards (`railStyle="crm"`, default; `"sayr"` = the 0.11 cards):
 
 ```tsx
 <SayrNewRecordPage family={TICKETS} onCreated={(doc) => navigate(`/tickets/tickets/${doc.name}`)} onCancel={back}

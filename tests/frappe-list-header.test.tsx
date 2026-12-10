@@ -102,11 +102,12 @@ describe("FrappeListView selectionMode='header'", () => {
     expect(del[0]).toEqual({ doctype: "ToDo", items: JSON.stringify(firstNames(1)) });
   });
 
-  it("0.11.0 final: a Reader (read only) gets no checkboxes and no Actions trigger; an Editor (write + export) gets Edit, Export and the assignment / tag group (no Print / Delete)", async () => {
+  it("record.3: a Reader (read only) gets Assign To / Clear Assignment only (Frappe's assign_to needs read); an Editor (write + export) gets Edit, Export and the assignment / tag group (no Print / Delete)", async () => {
     mountList(["Reader"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    check(1);
+    openMenu(await screen.findByTestId("sf-list-actions"));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim()).filter((x) => x !== undefined && !x.startsWith("Export"))).toEqual([en("listBulkAssign"), "Clear Assignment"]);
     cleanup();
     mountList(["Editor"], META());
     await waitFor(() => expect(bodyRows()).toHaveLength(20));

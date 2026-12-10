@@ -8,11 +8,16 @@ Sayr's own methods (sear_product) are called only from the separate entry `@solv
 this layer never imports: see `docs/components/family.md` §8.
 
 ```tsx
-import { FrappeListView, FrappeForm } from "@solvfast/ui/frappe";
+import { FrappeListView, FrappeRecordPage } from "@solvfast/ui/frappe";
 
 <FrappeListView doctype="ToDo" onRowClick={(r) => navigate(`/app/todo/${r.name}`)} />
-<FrappeForm doctype="ToDo" name={name} />
+<FrappeRecordPage doctype="ToDo" name={name} onBack={() => navigate("/app/todo")} />
 ```
+
+**Record page (0.12.0, owner-approved): `FrappeRecordPage`.** It renders a Frappe document on the core `RecordPage`
+frame: header card, page tabs, the form's sections as cards, the canonical `RecordRail` (`useFrappeRecordSections`),
+the rail in a Details sheet on phones. `FrappeForm` (+ `FrappeFormSidebar`) is the specialised **Desk-style form**
+(Desk parity) and the form engine inside `FrappeRecordPage`. Guides: `docs/guides/record-page.md`, `docs/guides/form.md`.
 
 > **Validation status — read this first.** Nothing in this layer has run against an **authenticated real Frappe site**,
 > and **no write has been verified on a site**. Read paths (DocType meta, list rows, counts, link search / validation,
@@ -48,8 +53,9 @@ cross-origin) plugs in as a custom `transport` (`createFrappeClient({ transport 
 | List View | `FrappeListView`, `useFrappeList`, bulk actions (`useFrappeSelectionActions`, shared with the Report view), print, Import / Export, saved filters and user settings (`createFrappeSavedFilters`, `createFrappeUserSettings`), the group-by sidebar (`FrappeGroupBySidebar`), `FrappeListSettingsDialog` | `docs/components/list.md` |
 | Other list views | `FrappeViews` (switcher host; `bulk`), `FrappeReportView` (`bulk`: Desk's Actions incl. Submit / Cancel), `FrappeImageView`, `FrappeKanbanView`, `FrappeCalendarView`, `availableViews` | `docs/components/views.md` (repository only — not in the npm tarball) |
 | Form View | `FrappeForm`, `FrappeFormView`, `FrappeField`, `FrappeLinkField`, `FrappeChildTable`, `FrappeQuickEntry`, Attach / Attach Image (`FrappeAttachField`, `useFrappeAttach`, `FrappeAttachHost` / `useAttachHost` / `attachSaveAction`, `FrappeFormImage`; 0.7.0-dev.3), `useUnsavedChangesBlocker`, the behaviour engine (`depends_on`, defaults, mandatory, `fetch_from`, undo / redo), `formEvents` (Desk's form events instead of Client Scripts) | `docs/components/forms.md` |
+| Record page (0.12.0) | `FrappeRecordPage`, `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`, `DEFAULT_FRAPPE_RECORD_SECTIONS` | `docs/components/record.md` §11.6, `docs/guides/record-page.md` |
 | Record panels | `FrappeWorkflowActions`, `FrappeTimeline`, `FrappeAssignTo`, `FrappeStatusIndicator`, the ⋯ menu (`FrappeRecordMenu`, `formMenuItems`), `FrappeFormPrint`, `FrappeConnections`, `FrappeEmailComposer`, `FrappeReminder` | `docs/components/record.md` |
-| Form Sidebar (0.7.0-dev.3) | `FrappeFormSidebar`, `FrappeAttachments`, `FrappeDocTags`, `FrappeAssignTo layout="sidebar"`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeComments`, `useFormSidebarActions`, the `attachments` / `tags` / `share` / `like` / `comments` helpers | `docs/components/record.md` |
+| Form Sidebar (0.7.0-dev.3; the Desk-style form's sidebar) | `FrappeFormSidebar`, `FrappeAttachments`, `FrappeDocTags`, `FrappeAssignTo layout="sidebar"`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeComments`, `useFormSidebarActions`, the `attachments` / `tags` / `share` / `like` / `comments` helpers | `docs/components/record.md` |
 | Global Search (0.7.0-dev.3) | `useFrappeGlobalSearch`, `createFrappeSearchSource`, `deskSearchBootFrom`, `fuzzySearch` (the bar / dialog are Core: `GlobalSearchBar`, `GlobalSearchDialog`) | `docs/components/search.md` |
 | Simulator — separate entry `@solvfast/ui/frappe/testing` | `createFixtureTransport`, `simScenario`, `withSimulatedSidebar`, `bulkUpdateHandler`, `bulkDemoBackend` | — (`@solvfast/ui/frappe` never imports it) |
 
@@ -68,7 +74,7 @@ security: a refused call is shown as the server's error.
 | Sidebar (only with `sidebar`) | `frappe.desk.listview.get_group_by_count`, `frappe.desk.reportview.get_sidebar_stats` |
 | Document writes | `frappe.desk.form.save.savedocs` (Save / Submit / Update), `frappe.desk.form.save.cancel`, `frappe.desk.form.linked_with.get_submitted_linked_docs` / `cancel_all_linked_docs`, `frappe.client.is_document_amended`, `frappe.client.delete`, `frappe.rename_doc`, `frappe.client.set_value` (Report view inline edit, Kanban group mode), `run_doc_method`, `upload_file` |
 | Workflow | `frappe.model.workflow.get_transitions`, `apply_workflow`, `get_common_transition_actions`, `bulk_workflow_approval` |
-| Assignment, comments, tags, likes | `frappe.desk.form.assign_to.add` / `remove` / `close` / `add_multiple` / `remove_multiple`; `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply`; `frappe.desk.form.utils.add_comment` / `update_comment` / `update_comment_publicity` (delete = `frappe.client.delete` on the Comment); `frappe.desk.doctype.tag.tag.add_tags` / `add_tag` / `remove_tag` / `get_tags`; `frappe.desk.like.toggle_like` |
+| Assignment, comments, tags, likes | `frappe.desk.form.assign_to.add` / `remove` / `close` / `add_multiple` / `remove_multiple`; `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply` (or the host's `bulk.assignmentRuleMethod`, e.g. Sayr's `SAYR_ASSIGNMENT_METHOD`); `frappe.desk.form.utils.add_comment` / `update_comment` / `update_comment_publicity` (delete = `frappe.client.delete` on the Comment); `frappe.desk.doctype.tag.tag.add_tags` / `add_tag` / `remove_tag` / `get_tags`; `frappe.desk.like.toggle_like` |
 | Attachments (Form Sidebar; Attach / Attach Image fields) | `upload_file` (multipart, or JSON with `library_file_name` / `file_url`; the fields add `fieldname` and `folder` "Home", a new document's `new-…` docname, and `optimize` when the file's Optimize switch is on — also from the sidebar; `UploadFileOptions.maxWidth` / `maxHeight` send `max_width` / `max_height`); `frappe.desk.form.utils.remove_attach`; `frappe.core.api.file.get_files_by_search_text`; `frappe.core.api.file.get_max_file_size` (each uploader opening of an Attach field) |
 | Sharing | `frappe.share.get_users`, `frappe.share.add`, `frappe.share.set_permission` |
 | Global Search | `frappe.utils.global_search.search` (`{text, start, limit, doctype}`); the awesome bar itself makes no request (boot lists) |

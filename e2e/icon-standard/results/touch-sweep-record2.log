@@ -1,0 +1,132 @@
+✔ app-shell-demo 390 en light: 3 icon-only controls, 3 hooked, visible 32×32
+✔ app-shell-demo 768 en light: 4 icon-only controls, 4 hooked, visible 32×32
+✔ app-shell-demo 768 ar light: 4 icon-only controls, 4 hooked, visible 32×32
+✔ app-shell-demo 390 ar light: 3 icon-only controls, 3 hooked, visible 32×32
+✔ ref-list 768 ar light: 14 icon-only controls, 13 hooked, visible 40×40 44×44 28×28
+✔ ref-list 390 en light: 13 icon-only controls, 12 hooked, visible 44×44 28×28
+✔ ref-list 390 ar light: 13 icon-only controls, 12 hooked, visible 44×44 28×28
+✔ ref-list 768 en light: 14 icon-only controls, 13 hooked, visible 40×40 44×44 28×28
+✔ list-view 390 en light: 10 icon-only controls, 9 hooked, visible 44×44 32×32
+✔ list-view 390 ar light: 10 icon-only controls, 9 hooked, visible 44×44 32×32
+✔ list-view 768 en light: 9 icon-only controls, 9 hooked, visible 32×32
+✔ list-view 768 ar light: 9 icon-only controls, 9 hooked, visible 32×32
+✔ frappe-list-view 390 en light: 22 icon-only controls, 21 hooked, visible 44×44 28×28
+✔ p35-list 390 en light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ frappe-list-view 390 ar light: 22 icon-only controls, 21 hooked, visible 44×44 28×28
+✔ frappe-list-view 768 en light: 23 icon-only controls, 22 hooked, visible 40×40 44×44 28×28
+✔ frappe-list-view 768 ar light: 23 icon-only controls, 22 hooked, visible 40×40 44×44 28×28
+✔ p35-list 390 ar light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ p35-list 768 en light: 2 icon-only controls, 2 hooked, visible 40×40 28×28
+✔ record-page-crm 390 en light: 4 icon-only controls, 4 hooked, visible 32×32
+✔ p35-list 768 ar light: 2 icon-only controls, 2 hooked, visible 40×40 28×28
+✔ record-page-crm 390 ar light: 4 icon-only controls, 4 hooked, visible 32×32
+✔ record-page-crm 768 en light: 2 icon-only controls, 2 hooked, visible 28×28
+✔ record-page-crm 768 ar light: 2 icon-only controls, 2 hooked, visible 28×28
+✔ ref-record 390 en light: 7 icon-only controls, 6 hooked, visible 32×32 28×28 16×16
+✔ ref-record 390 ar light: 7 icon-only controls, 6 hooked, visible 32×32 28×28 16×16
+✔ ref-record 768 en light: 19 icon-only controls, 7 hooked, visible 32×32 28×28 16×16 44×44 20×20
+✔ ref-record 768 ar light: 19 icon-only controls, 7 hooked, visible 32×32 28×28 16×16 44×44 20×20
+✔ ref-sayr 390 en light: 8 icon-only controls, 5 hooked, visible 32×32 28×28 16×16
+✔ ref-sayr 390 ar light: 8 icon-only controls, 5 hooked, visible 32×32 28×28 16×16
+✔ ref-sayr 768 en light: 12 icon-only controls, 4 hooked, visible 32×32 28×28 16×16 44×44
+✔ ref-form 390 ar light: 8 icon-only controls, 7 hooked, visible 32×32 28×28 16×16
+✔ ref-form 390 en light: 8 icon-only controls, 7 hooked, visible 32×32 28×28 16×16
+✔ ref-sayr 768 ar light: 12 icon-only controls, 4 hooked, visible 32×32 28×28 16×16 44×44
+✔ ref-form 768 en light: 7 icon-only controls, 6 hooked, visible 32×32 28×28 16×16
+✔ ref-form 768 ar light: 7 icon-only controls, 6 hooked, visible 32×32 28×28 16×16
+✔ frappe-forms 390 en light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ frappe-forms 390 ar light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ frappe-forms 768 en light: 6 icon-only controls, 6 hooked, visible 32×32
+✔ frappe-forms 768 ar light: 6 icon-only controls, 6 hooked, visible 32×32
+✔ page-header 768 en light: 1 icon-only controls, 1 hooked, visible 32×32
+✔ page-header 768 ar light: 1 icon-only controls, 1 hooked, visible 32×32
+✔ page-header 390 en light: 1 icon-only controls, 1 hooked, visible 32×32
+✔ page-header 390 ar light: 1 icon-only controls, 1 hooked, visible 32×32
+✔ responsive-headers 390 en light: 6 icon-only controls, 6 hooked, visible 32×32
+✔ responsive-headers 390 ar light: 6 icon-only controls, 6 hooked, visible 32×32
+✔ responsive-headers 768 en light: 3 icon-only controls, 3 hooked, visible 32×32
+✔ responsive-headers 768 ar light: 3 icon-only controls, 3 hooked, visible 32×32
+✔ shell-parts 390 en light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ shell-parts 390 ar light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ shell-parts 768 en light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ shell-parts 768 ar light: 2 icon-only controls, 2 hooked, visible 32×32
+✔ button 390 en light: 2 icon-only controls, 2 hooked, visible 40×40 32×32
+✔ button 390 ar light: 2 icon-only controls, 2 hooked, visible 40×40 32×32
+✔ button 768 en light: 2 icon-only controls, 2 hooked, visible 40×40 32×32
+✔ button 768 ar light: 2 icon-only controls, 2 hooked, visible 40×40 32×32
+✔ pagination 390 en light: 4 icon-only controls, 4 hooked, visible 40×40
+✔ pagination 390 ar light: 4 icon-only controls, 4 hooked, visible 40×40
+✔ pagination 768 en light: 4 icon-only controls, 4 hooked, visible 40×40
+✔ pagination 768 ar light: 4 icon-only controls, 4 hooked, visible 40×40
+✔ fields 390 en light: 0 icon-only controls, 0 hooked, visible 
+✔ fields 390 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ fields 768 en light: 0 icon-only controls, 0 hooked, visible 
+✔ fields 768 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ core-fields 390 en light: 7 icon-only controls, 4 hooked, visible 28×28 44×44 32×32
+✔ core-fields 390 ar light: 7 icon-only controls, 4 hooked, visible 28×28 44×44 32×32
+✔ core-fields 768 en light: 7 icon-only controls, 4 hooked, visible 28×28 44×44 32×32
+✔ core-fields 768 ar light: 7 icon-only controls, 4 hooked, visible 28×28 44×44 32×32
+✔ record-p35 390 en light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ record-p35 390 ar light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ record-p35 768 en light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ record-p35 768 ar light: 3 icon-only controls, 1 hooked, visible 44×44 28×28
+✖ type-config 390 en light: 96 icon-only controls, 1 hooked, visible 32×32 44×44
+    button[1 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[2 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[3 field column(s)]. 44×44 1/49 pts: OVERLAP by button."Add section here"
+    button[1 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[2 field column(s)]. 44×44 1/49 pts: OVERLAP by button."Add section here"
+    button[1 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[2 field column(s)]. 44×44 1/49 pts: OVERLAP by button."Add section here"
+    span[Reorder field: Critical asset]. 44×44 4/49 pts: HIT by button[Preview of Critical asset — no].
+    … +10
+✖ type-config 390 ar light: 96 icon-only controls, 1 hooked, visible 32×32 44×44
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[2 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    span[إعادة ترتيب الحقل: أصل حرج]. 44×44 4/49 pts: HIT by button[معاينة أصل حرج — لا تُحفظ].
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[2 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[1 عمود للحقول]. 44×44 1/49 pts: OVERLAP by button."إضافة قسم هنا"
+    … +5
+✖ type-config 768 en light: 96 icon-only controls, 1 hooked, visible 32×32 44×44
+    button[1 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[2 field column(s)]. 44×44 1/49 pts: OVERLAP by button."Add section here"
+    button[1 field column(s)]. 44×44 7/49 pts: OVERLAP by button."Add section here"
+    button[2 field column(s)]. 44×44 1/49 pts: OVERLAP by button."Add section here"
+    span[Reorder field: Critical asset]. 44×44 4/49 pts: HIT by button[Preview of Critical asset — no].
+    span[Reorder field: Power OK]. 44×44 4/49 pts: HIT by button[Preview of Power OK — not save].
+    span[Reorder field: No noise]. 44×44 4/49 pts: HIT by button[Preview of No noise — not save].
+    span[Reorder field: No leaks]. 44×44 4/49 pts: HIT by button[Preview of No leaks — not save].
+✖ type-config 768 ar light: 96 icon-only controls, 1 hooked, visible 32×32 44×44
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    button[1 عمود للحقول]. 44×44 6/49 pts: OVERLAP by button."إضافة قسم هنا"
+    span[إعادة ترتيب الحقل: أصل حرج]. 44×44 4/49 pts: HIT by button[معاينة أصل حرج — لا تُحفظ].
+    span[إعادة ترتيب الحقل: الطاقة سليم]. 44×44 4/49 pts: HIT by button[معاينة الطاقة سليمة — لا تُحفظ].
+    span[إعادة ترتيب الحقل: لا يوجد ضجي]. 44×44 4/49 pts: HIT by button[معاينة لا يوجد ضجيج — لا تُحفظ].
+    span[إعادة ترتيب الحقل: لا تسرب]. 44×44 4/49 pts: HIT by button[معاينة لا تسرب — لا تُحفظ].
+✔ frappe-record-actions 390 en light: 4 icon-only controls, 3 hooked, visible 32×32 28×28 44×44
+✔ frappe-record-actions 768 en light: 4 icon-only controls, 3 hooked, visible 32×32 28×28 44×44
+✔ frappe-record-actions 390 ar light: 4 icon-only controls, 3 hooked, visible 32×32 28×28 44×44
+✔ frappe-record-actions 768 ar light: 4 icon-only controls, 3 hooked, visible 32×32 28×28 44×44
+✔ dialog:open 390 en light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ dialog:open 390 ar light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ dialog:open 768 en light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ dialog:open 768 ar light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ sheet:open 390 en light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ sheet:open 390 ar light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ sheet:open 768 en light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ sheet:open 768 ar light: 1 icon-only controls, 0 hooked, visible 44×44
+✔ dropdown-menu:open 390 en light: 0 icon-only controls, 0 hooked, visible 
+✔ dropdown-menu:open 390 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ dropdown-menu:open 768 en light: 0 icon-only controls, 0 hooked, visible 
+✔ dropdown-menu:open 768 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ record-page-crm:menu 390 en light: 0 icon-only controls, 0 hooked, visible 
+✔ record-page-crm:menu 768 en light: 0 icon-only controls, 0 hooked, visible 
+✔ record-page-crm:menu 390 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ record-page-crm:menu 768 ar light: 0 icon-only controls, 0 hooked, visible 
+✔ ref-sayr:details 390 en light: 7 icon-only controls, 1 hooked, visible 44×44 28×28
+✔ ref-sayr:details 390 ar light: 7 icon-only controls, 1 hooked, visible 44×44 28×28
+
+98 runs, 4 with failures

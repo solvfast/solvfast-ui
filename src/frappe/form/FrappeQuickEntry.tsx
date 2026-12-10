@@ -14,6 +14,7 @@
  *    without `onOpenFullForm` the dialog shows the whole form instead.
  * Permissions: the inner form gets `usePermissions` — without `create` there is no Save (rule 9).
  */
+import { permitted } from "../services/permissions";
 import * as React from "react";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Button } from "../../primitives/button";
@@ -57,7 +58,7 @@ export function FrappeQuickEntry({ doctype, open, onOpenChange, defaults, onCrea
   const qe = React.useMemo(() => (bundle ? quickEntryFields(bundle.meta) : null), [bundle]);
   const names = React.useMemo(() => new Set(qe?.fields.map((f) => f.fieldname)), [qe]);
   const permissions = usePermissions(bundle, doc ?? undefined);
-  const canSave = !!permissions.can?.("create", 0);
+  const canSave = permitted(permissions, "create");
   const [nested, nestedHost] = useQuickEntryHost(onOpenFullForm ? (d) => onOpenFullForm(d) : undefined);
 
   // a fresh document per opening

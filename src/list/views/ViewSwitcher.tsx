@@ -62,7 +62,7 @@ export function ViewSwitcher({ views, value, onChange, showUnavailable = false, 
         <Button variant="outline" size="sm" className={cn("gap-1.5", className)} aria-label={`${t("viewSwitcher")}: ${label(current)}`} data-testid="sf-view-switcher">
           <Icon className="h-4 w-4" />
           <span>{t("viewCurrent").replace("{view}", label(current))}</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+          <ChevronDown className="size-4 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-[12rem]">

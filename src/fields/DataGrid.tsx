@@ -197,7 +197,7 @@ export function DataGrid<R>({
             {showSelect && <col className="w-10" />}
             <col className="w-12" />
             {columns.map((c) => <col key={c.key} style={{ width: `${((c.width ?? 2) / totalWidth) * 100}%` }} />)}
-            {showMenu && <col className="w-11" />}
+            {showMenu && <col className="w-11" data-grid-actions-col="" />}
           </colgroup>
           <thead className="bg-muted/40">
             <tr className="border-b border-border">

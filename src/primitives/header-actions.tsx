@@ -10,7 +10,7 @@ import { useBackAction, useNavigation } from "../navigation";
 import { useLocale } from "../theme/ThemeProvider";
 import { cn } from "../lib/cn";
 import { isActionAllowed, visibleActions } from "../lib/actions";
-import { Button } from "./button";
+import { Button, type ButtonProps } from "./button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
 
 type IconType = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
@@ -60,24 +60,43 @@ export function useHeaderBack({ onBack, back }: { onBack?: () => void; back?: He
   return { show, onClick: action.goBack, label: back.label };
 }
 
-/** The Back arrow button (points the reading direction's way back). 44 × 44 on a coarse pointer. */
-export function BackButton({ onClick, label, className }: { onClick: () => void; label?: string; className?: string }) {
+/**
+ * The Back arrow button (points the reading direction's way back). 44 × 44 on a coarse pointer. The one Back icon button
+ * (PageHeader, Navbar, the record toolbar on phones — dedup row 89). 0.12.0-record.5 (additive): `icon` replaces the
+ * arrow; a `label` that is not a string is the button's screen-reader text (no tooltip).
+ */
+export function BackButton({ onClick, label, className, icon }: { onClick: () => void; label?: React.ReactNode; className?: string; icon?: React.ComponentType<{ className?: string }> }) {
   const { t, isRTL } = useLocale();
-  const Icon = isRTL ? ArrowRight : ArrowLeft;
-  const name = label ?? t("back");
+  const Icon = icon ?? (isRTL ? ArrowRight : ArrowLeft);
+  const name = label === undefined || label === null ? t("back") : typeof label === "string" ? label : undefined;
   return (
     <Button type="button" variant="ghost" size="icon-sm" className={cn("shrink-0", className)} onClick={onClick} aria-label={name} title={name} data-header-back="">
-      <Icon className="h-4 w-4" aria-hidden />
+      <Icon className="h-4 w-4" aria-hidden />{name === undefined ? <span className="sr-only">{label}</span> : null}
     </Button>
   );
 }
 
+/** 0.12.0-record.3: the standard icon button for an app's own top-bar / header controls (AppShell / Navbar `actions`,
+ *  PageHeader slots): a ghost 32 px button (`size="icon-sm"`) with the icon-button hook, so on a touch screen it keeps a
+ *  44 × 44 hit area without drawing a 44 px circle. `label` names it (aria-label and tooltip). */
+export const HeaderIconButton = React.forwardRef<HTMLButtonElement, Omit<ButtonProps, "size" | "variant"> & { label: string }>(
+  function HeaderIconButton({ label, className, children, type = "button", ...props }, ref) {
+    return (
+      <Button ref={ref} type={type} variant="ghost" size="icon-sm" className={cn("shrink-0 !rounded-lg text-muted-foreground hover:bg-muted", className)}
+        aria-label={label} title={label} data-sf-header-icon="" {...props}>
+        {children}
+      </Button>
+    );
+  },
+);
+
 /** The ⋯ overflow menu of a header: its visible actions as menu items (`visibleActions`: hidden / unpermitted ones
- *  dropped) — nothing at all, not even the trigger, when none is visible. */
-export function HeaderOverflowMenu({ actions: given, label, className, align = "end" }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end" }) {
+ *  dropped) — nothing at all, not even the trigger, when none is visible. 0.12.0 final (additive): `children` — more
+ *  menu content after the actions (e.g. the shell's theme radio items, ThemeChoiceItems); the menu shows with it. */
+export function HeaderOverflowMenu({ actions: given, label, className, align = "end", children }: { actions: readonly HeaderAction[]; label?: string; className?: string; align?: "start" | "end"; children?: React.ReactNode }) {
   const { t } = useLocale();
   const actions = visibleActions(given);
-  if (!actions.length) return null;
+  if (!actions.length && !children) return null;
   const name = label ?? t("rlMoreActions");
   return (
     <DropdownMenu>
@@ -95,6 +114,7 @@ export function HeaderOverflowMenu({ actions: given, label, className, align = "
             </DropdownMenuItem>
           </React.Fragment>
         ))}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

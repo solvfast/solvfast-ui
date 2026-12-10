@@ -4,6 +4,7 @@
  * answer comes from the in-memory simulator; permission decisions are its approximation. Nothing here ran against a
  * real Frappe site. Test names carry the Form audit row ids (docs/audit/p35/A-form.md).
  */
+import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import { readFrappeBoot } from "../src/frappe/services/boot";
 import type { DocPerm, DocTypeMeta, FrappeDoc } from "../src/frappe/contract";
 import { createFixtureTransport, type FixtureTransport, type SimulatedPermissions } from "../src/frappe/testing";
 import { FrappeForm, type FrappeFormProps } from "../src/frappe/form";
+import { FrappeRecordPage } from "../src/frappe";
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -103,6 +105,56 @@ describe("P35 integration — FrappeForm menu + connections (SIMULATED)", () => 
     const menu = await openMenu();
     expect(labels(menu)).toEqual(["Print", "Email", "Links", "Duplicate", "Copy to Clipboard", "Rename", "Reload", "Delete", "Remind Me", "Undo", "Redo", "Customize", "New Deal"]);
     expect(calls(t, "frappe.desk.form.load.getdoc").length + calls(t, "frappe.desk.form.load.get_docinfo").length).toBe(before);
+  });
+
+  it("FV.K6r a host that ROUTES to the copy (menu.onOpened → its name, as documented) shows the copy, not an empty form (0.12.0-rc.1)", async () => {
+    const t = site();
+    const client = createFrappeClient({ transport: t, files: t.files });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function RoutingHost() {
+      const [name, setName] = React.useState("D-1");
+      return <FrappeForm doctype="Deal" name={name} menu={{ onOpened: (d) => setName(String(d.name)) }} connections={false} />;
+    }
+    render(<QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={t.store.session} serverMessages={false}>
+      <ThemeProvider><RoutingHost /></ThemeProvider></FrappeProvider></QueryClientProvider>);
+    await titleInput();
+    await pick(/Duplicate/);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("New Deal"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect((await titleInput()).value).toBe("Big order");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("client@x.org");
+  });
+
+  it("FV.K6k acceptance D3: a host that REMOUNTS its record page per route (keyed by name) still shows the copy; saving it inserts the copy; a later new route is blank", async () => {
+    const t = site();
+    const client = createFrappeClient({ transport: t, files: t.files });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let go: (n: string) => void = () => {};
+    let copyName = "";
+    function KeyedHost() {
+      const [name, setName] = React.useState("D-1");
+      go = setName;
+      // the Appliance app's router: `<RecordRoute key={doctype:name} …>` — every route is a fresh FrappeRecordPage
+      return <FrappeRecordPage key={name} doctype="Deal" name={name} onBack={() => {}} viewFirst={false} connections={false}
+        menu={{ onOpened: (d) => { copyName = String(d.name); setName(copyName); } }} onSaved={(d) => { if (d.name !== name) setName(String(d.name)); }} />;
+    }
+    render(<QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={t.store.session} serverMessages={false}>
+      <ThemeProvider><KeyedHost /></ThemeProvider></FrappeProvider></QueryClientProvider>);
+    await titleInput();
+    await pick(/Duplicate/);
+    await waitFor(() => expect(document.querySelector("[data-record-header]")?.textContent).toMatch(/New Deal/));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect((await titleInput()).value).toBe("Big order");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("client@x.org");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(t.store.docs.get("Deal")!.size).toBe(2));
+    const created = [...t.store.docs.get("Deal")!.values()].find((d) => d.name !== "D-1")!;
+    expect(created).toMatchObject({ title: "Big order", email_id: "client@x.org" });
+    // the copy is not kept once saved: its own route, opened again, starts from the defaults
+    expect(copyName).toMatch(/^new-deal-/);
+    act(() => go(copyName));
+    await waitFor(() => expect(document.querySelector("[data-record-header]")?.textContent).toMatch(/New Deal/));
+    expect((await titleInput()).value).toBe("");
   });
 
   it("FV.K6 Duplicate opens the copy in the form (no request); saving it inserts a new Deal and keeps D-1", async () => {
@@ -313,6 +365,24 @@ describe("Run 1 C-81…C-84 form shortcuts and C-67 title dialog (SIMULATED)", (
     await titleInput();
     key("D", { shiftKey: true });
     await waitFor(() => expect(screen.getAllByText(/New Deal|Not Saved/).length).toBeGreaterThan(0));
+  });
+  it("0.12.0-rc.1: Shift+R opens Remind Me and Ctrl+B opens a new document — the hints the menu shows are bound; a reader gets no Ctrl+B", async () => {
+    const t = site();
+    const a = mount(t);
+    await titleInput();
+    key("R", { shiftKey: true });
+    expect((await screen.findByRole("dialog")).textContent).toMatch(/Remind/i);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    key("b", { ctrlKey: true });
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("New Deal"));
+    a.unmount(); cleanup();
+    const r = site({ user: "v@x.org", roles: ["Viewer"] });
+    mount(r);
+    await screen.findAllByText("Big order");
+    key("b", { ctrlKey: true });
+    await new Promise((res) => setTimeout(res, 50));
+    expect(screen.queryByText("New Deal")).toBeNull();
   });
   it("NEGATIVE: not inside a text field; not with hotkeys={false}; a reader gets no Delete / Duplicate", async () => {
     const t = site();

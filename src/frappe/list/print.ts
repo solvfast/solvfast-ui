@@ -17,8 +17,10 @@
  * `download_multi_pdf_async`, which answers `{task_id}` (HTTP 201) and later publishes `task_complete:<task_id>` with
  * `{file_url}` to the user (`print_format.py:206-222`).
  */
+import * as React from "react";
 import type { DownloadedFile, FrappeApi, FrappeClient } from "../client";
-import type { Check } from "../contract";
+import type { Check, DocTypeMeta, FrappeDoc } from "../contract";
+import { on, printAllowedForStatus } from "../record/formMenu";
 
 export const PRINT_METHODS = {
   pdf: "frappe.utils.print_format.download_multi_pdf",
@@ -30,6 +32,7 @@ export const PRINT_METHODS = {
  *  (src/record/printDocument.ts — browser printing uses them too); re-exported here unchanged. */
 export { MAX_PRINT_LIMIT, NO_LETTERHEAD, PRINT_PAGE_SIZES } from "../../record/printDocument";
 import { MAX_PRINT_LIMIT, NO_LETTERHEAD } from "../../record/printDocument";
+import { errorText } from "../../lib/errorText";
 export const BACKGROUND_PRINT_THRESHOLD = 25;
 
 /**
@@ -50,7 +53,6 @@ export interface PrintSettingsInput {
 export const PRINT_SETTINGS_DEFAULTS: Required<Pick<PrintSettingsInput, "allow_print_for_draft" | "allow_print_for_cancelled" | "enable_raw_printing" | "pdf_page_size">> = {
   allow_print_for_draft: 1, allow_print_for_cancelled: 0, enable_raw_printing: 0, pdf_page_size: "A4",
 };
-const on = (v: unknown) => v === true || v === 1 || v === "1";
 
 export type PrintCheck =
   | { ok: true; names: string[]; background: boolean }
@@ -71,7 +73,10 @@ export function checkPrintable(keys: string[], rows: Array<{ name?: unknown; doc
   const docstatus = (k: string) => { const d = byName.get(k)?.docstatus; return d === undefined || d === null ? undefined : Number(d); };
   const valid = keys.filter((k) => {
     const d = docstatus(k);
-    return !o.isSubmittable || d === 1 || (on(s.allow_print_for_cancelled) && d === 2) || (on(s.allow_print_for_draft) && d === 0) || admin;
+    // 0.12.0-record.5 (dedup #12): the ONE draft / cancelled rule (the form's printAllowedForStatus, with Desk's bulk
+    // Administrator bypass); a row whose docstatus is not known fails it, as in Desk
+    if (!o.isSubmittable || admin) return true;
+    return d !== undefined && printAllowedForStatus({ is_submittable: 1 } as DocTypeMeta, { docstatus: d } as FrappeDoc, s, { administrator: admin });
   });
   if (valid.length < keys.length) return { ok: false, reason: "draft_or_cancelled" };
   if (!valid.length) return { ok: false, reason: "none" };
@@ -116,6 +121,27 @@ export async function letterheadOptions(client: Pick<FrappeClient, "getList">): 
   const out = [NO_LETTERHEAD];
   for (const r of rows) if (on(r.is_default)) out.unshift(r.name); else out.push(r.name);
   return out;
+}
+
+/**
+ * record.5 (dedup "Letterhead loading effect x2"): the letterheads of a print dialog, loaded each time it opens
+ * (`letterheadOptions`). `onChosen` receives the first option (the default letterhead, else "No Letterhead") once they
+ * are known; a refused read leaves "No Letterhead" only and says why in `error`.
+ */
+export function useLetterheads(api: Pick<FrappeClient, "getList">, open: boolean, onChosen: (letterhead: string) => void): { letterheads: string[]; error: string } {
+  const [letterheads, setLetterheads] = React.useState<string[]>([NO_LETTERHEAD]);
+  const [error, setError] = React.useState("");
+  const chosen = React.useRef(onChosen);
+  chosen.current = onChosen;
+  React.useEffect(() => {
+    if (!open) return;
+    setError("");
+    let live = true;
+    letterheadOptions(api).then((opts) => { if (live) { setLetterheads(opts); chosen.current(opts[0]); } })
+      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); chosen.current(NO_LETTERHEAD); setError(errorText(e, { stringify: true })); } });
+    return () => { live = false; };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { letterheads, error };
 }
 
 /** `pdf_options` (`bulk_operations.js:103-114`): `{"page-size": X}`, or height / width in mm for "Custom" (both must be > 0). */

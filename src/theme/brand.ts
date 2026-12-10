@@ -6,6 +6,7 @@
  * At the default colours nothing is set, so the design system's own look stays (its orange primary in dark included).
  * Needs the ThemeProvider's default `scope="document"`: the tokens go on <html>, not on an element scope.
  */
+import { hexToRgb, rgbToHsl } from "../lib/color";
 export interface BrandColors {
   primaryColor: string;
   secondaryColor: string;
@@ -20,19 +21,14 @@ const WHITE_TEXT = "0 0% 100%";
 
 /** "#RRGGBB" → [hue, saturation %, lightness %], rounded as the theme's HSL tokens are written. */
 export function hexToHsl(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace("#", ""), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
-  if (!d) return [0, 0, Math.round(l * 100)];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [Math.round(h * 60), Math.round(s * 100), Math.round(l * 100)];
+  const [h, s, l] = rgbToHsl(hexToRgb(hex)); // 0.12.0-record.5: the one parser (lib/color) — "#RGB" now reads right
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
 }
 
 /** Text on a colour by perceived brightness: dark on a light colour, else white. */
 function textOn(hex: string): string {
-  const n = parseInt(hex.replace("#", ""), 16);
-  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 > 0.6 ? DARK_TEXT : WHITE_TEXT;
+  const [r, g, b] = hexToRgb(hex);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? DARK_TEXT : WHITE_TEXT;
 }
 
 /** The tokens for a brand (empty for the default colours). A dark primary is lifted to 60% lightness in dark mode. */

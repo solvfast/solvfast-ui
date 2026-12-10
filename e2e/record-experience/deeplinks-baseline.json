@@ -1,0 +1,1088 @@
+[
+ {
+  "hash": "app-shell",
+  "kind": "page",
+  "ok": true,
+  "detail": "Sear Studio's shell"
+ },
+ {
+  "hash": "ref-list",
+  "kind": "page",
+  "ok": true,
+  "detail": "A complete List View"
+ },
+ {
+  "hash": "ref-form",
+  "kind": "page",
+  "ok": true,
+  "detail": "A complete Form View"
+ },
+ {
+  "hash": "ref-record",
+  "kind": "page",
+  "ok": true,
+  "detail": "A complete record page"
+ },
+ {
+  "hash": "dashboard",
+  "kind": "page",
+  "ok": true,
+  "detail": "Workspace dashboard"
+ },
+ {
+  "hash": "ref-feedback",
+  "kind": "page",
+  "ok": true,
+  "detail": "Server refusals → dialogs by kind"
+ },
+ {
+  "hash": "overview",
+  "kind": "page",
+  "ok": true,
+  "detail": "Start here: Build an Application"
+ },
+ {
+  "hash": "theming",
+  "kind": "page",
+  "ok": true,
+  "detail": "Switch theme and language"
+ },
+ {
+  "hash": "ref-permissions",
+  "kind": "page",
+  "ok": true,
+  "detail": "Pick a simulated profile"
+ },
+ {
+  "hash": "frappe-permissions",
+  "kind": "page",
+  "ok": true,
+  "detail": "Seven scenarios — the client and the simulated server togeth"
+ },
+ {
+  "hash": "ref-global",
+  "kind": "page",
+  "ok": true,
+  "detail": "Top bar: search, notifications, language, theme, user menu"
+ },
+ {
+  "hash": "ref-coverage",
+  "kind": "page",
+  "ok": true,
+  "detail": "Where each requirement lives"
+ },
+ {
+  "hash": "ref-sayr",
+  "kind": "page",
+  "ok": true,
+  "detail": "SayrRecordPage — a Sayr record"
+ },
+ {
+  "hash": "ref-sayr-create",
+  "kind": "page",
+  "ok": true,
+  "detail": "SayrNewRecordPage + SayrTypeFinder"
+ },
+ {
+  "hash": "ref-optional-fields",
+  "kind": "page",
+  "ok": true,
+  "detail": "CodeEditor — @solvfast/ui/fields/code"
+ },
+ {
+  "hash": "button",
+  "kind": "page",
+  "ok": true,
+  "detail": "Variants"
+ },
+ {
+  "hash": "badge",
+  "kind": "page",
+  "ok": true,
+  "detail": "Variants"
+ },
+ {
+  "hash": "card",
+  "kind": "page",
+  "ok": true,
+  "detail": "Structure"
+ },
+ {
+  "hash": "fields",
+  "kind": "page",
+  "ok": true,
+  "detail": "Input and Textarea"
+ },
+ {
+  "hash": "choices",
+  "kind": "page",
+  "ok": true,
+  "detail": "Checkbox"
+ },
+ {
+  "hash": "radio-group",
+  "kind": "page",
+  "ok": true,
+  "detail": "Radio group"
+ },
+ {
+  "hash": "select",
+  "kind": "page",
+  "ok": true,
+  "detail": "Single choice"
+ },
+ {
+  "hash": "tabs",
+  "kind": "page",
+  "ok": true,
+  "detail": "Tabs"
+ },
+ {
+  "hash": "avatar",
+  "kind": "page",
+  "ok": true,
+  "detail": "Image and fallback"
+ },
+ {
+  "hash": "feedback",
+  "kind": "page",
+  "ok": true,
+  "detail": "Skeleton"
+ },
+ {
+  "hash": "scroll-area",
+  "kind": "page",
+  "ok": true,
+  "detail": "Scroll area"
+ },
+ {
+  "hash": "calendar",
+  "kind": "page",
+  "ok": true,
+  "detail": "Single date"
+ },
+ {
+  "hash": "date-time-fields",
+  "kind": "page",
+  "ok": true,
+  "detail": "Fields"
+ },
+ {
+  "hash": "search-combobox",
+  "kind": "page",
+  "ok": true,
+  "detail": "Search combobox"
+ },
+ {
+  "hash": "rich-text",
+  "kind": "page",
+  "ok": true,
+  "detail": "Rich text"
+ },
+ {
+  "hash": "form",
+  "kind": "page",
+  "ok": true,
+  "detail": "Form"
+ },
+ {
+  "hash": "toggle",
+  "kind": "page",
+  "ok": true,
+  "detail": "Toggle & toggle group"
+ },
+ {
+  "hash": "slider",
+  "kind": "page",
+  "ok": true,
+  "detail": "Slider"
+ },
+ {
+  "hash": "accordion",
+  "kind": "page",
+  "ok": true,
+  "detail": "Accordion & collapsible"
+ },
+ {
+  "hash": "aspect-ratio",
+  "kind": "page",
+  "ok": true,
+  "detail": "Aspect ratio"
+ },
+ {
+  "hash": "core-fields",
+  "kind": "page",
+  "ok": true,
+  "detail": "Number, time and duration"
+ },
+ {
+  "hash": "file-dropzone",
+  "kind": "page",
+  "ok": true,
+  "detail": "FileDropzone"
+ },
+ {
+  "hash": "combobox-p35",
+  "kind": "page",
+  "ok": true,
+  "detail": "SearchCombobox: static options and multiple (G16)"
+ },
+ {
+  "hash": "p36b-linkinput",
+  "kind": "page",
+  "ok": true,
+  "detail": "LinkInput as a picker (select-like, opt-in)"
+ },
+ {
+  "hash": "print-p36e",
+  "kind": "page",
+  "ok": true,
+  "detail": "Print page (PrintView)"
+ },
+ {
+  "hash": "stat-cards",
+  "kind": "page",
+  "ok": true,
+  "detail": "StatCard — from the Design System"
+ },
+ {
+  "hash": "status-pill",
+  "kind": "page",
+  "ok": true,
+  "detail": "Status dot & pill"
+ },
+ {
+  "hash": "progress",
+  "kind": "page",
+  "ok": true,
+  "detail": "Progress"
+ },
+ {
+  "hash": "chart",
+  "kind": "page",
+  "ok": true,
+  "detail": "Chart"
+ },
+ {
+  "hash": "table",
+  "kind": "page",
+  "ok": true,
+  "detail": "Table"
+ },
+ {
+  "hash": "empty-trend",
+  "kind": "page",
+  "ok": true,
+  "detail": "EmptyState"
+ },
+ {
+  "hash": "list-view",
+  "kind": "page",
+  "ok": true,
+  "detail": "Sear's Field Library, on ListView"
+ },
+ {
+  "hash": "list-states",
+  "kind": "page",
+  "ok": true,
+  "detail": "Loading"
+ },
+ {
+  "hash": "filters",
+  "kind": "page",
+  "ok": true,
+  "detail": "FilterBuilder on its own"
+ },
+ {
+  "hash": "export-import",
+  "kind": "page",
+  "ok": true,
+  "detail": "Export Data — ExportDialog"
+ },
+ {
+  "hash": "tooltip",
+  "kind": "page",
+  "ok": true,
+  "detail": "Tooltip"
+ },
+ {
+  "hash": "alert",
+  "kind": "page",
+  "ok": true,
+  "detail": "Alert"
+ },
+ {
+  "hash": "toast",
+  "kind": "page",
+  "ok": true,
+  "detail": "Toast"
+ },
+ {
+  "hash": "dialog",
+  "kind": "page",
+  "ok": true,
+  "detail": "Dialog"
+ },
+ {
+  "hash": "alert-dialog",
+  "kind": "page",
+  "ok": true,
+  "detail": "Confirm a destructive action"
+ },
+ {
+  "hash": "sheet",
+  "kind": "page",
+  "ok": true,
+  "detail": "Edges"
+ },
+ {
+  "hash": "popover",
+  "kind": "page",
+  "ok": true,
+  "detail": "Popover"
+ },
+ {
+  "hash": "dropdown-menu",
+  "kind": "page",
+  "ok": true,
+  "detail": "Actions, toggles and choices"
+ },
+ {
+  "hash": "command",
+  "kind": "page",
+  "ok": true,
+  "detail": "Inline"
+ },
+ {
+  "hash": "hover-card",
+  "kind": "page",
+  "ok": true,
+  "detail": "Hover card"
+ },
+ {
+  "hash": "context-menu",
+  "kind": "page",
+  "ok": true,
+  "detail": "Context menu"
+ },
+ {
+  "hash": "menubar",
+  "kind": "page",
+  "ok": true,
+  "detail": "Menubar"
+ },
+ {
+  "hash": "breadcrumb",
+  "kind": "page",
+  "ok": true,
+  "detail": "Breadcrumb"
+ },
+ {
+  "hash": "pagination",
+  "kind": "page",
+  "ok": true,
+  "detail": "Pagination"
+ },
+ {
+  "hash": "navigation-menu",
+  "kind": "page",
+  "ok": true,
+  "detail": "Navigation menu"
+ },
+ {
+  "hash": "page-header",
+  "kind": "page",
+  "ok": true,
+  "detail": "Page header"
+ },
+ {
+  "hash": "stepper",
+  "kind": "page",
+  "ok": true,
+  "detail": "Stepper"
+ },
+ {
+  "hash": "shell-parts",
+  "kind": "page",
+  "ok": true,
+  "detail": "App switcher"
+ },
+ {
+  "hash": "record-p35",
+  "kind": "page",
+  "ok": true,
+  "detail": "AssigneeGroup: role line"
+ },
+ {
+  "hash": "editor-stepper-p35",
+  "kind": "page",
+  "ok": true,
+  "detail": "RichTextEditor: insert at the caret + toolbar slot (G15)"
+ },
+ {
+  "hash": "record-extras",
+  "kind": "page",
+  "ok": true,
+  "detail": "LikeToggle"
+ },
+ {
+  "hash": "frappe-assign",
+  "kind": "page",
+  "ok": true,
+  "detail": "FrappeAssignTo on Travel Request TR-0001"
+ },
+ {
+  "hash": "type-config",
+  "kind": "page",
+  "ok": true,
+  "detail": "A type page (Asset Type)"
+ },
+ {
+  "hash": "frappe-list-view",
+  "kind": "page",
+  "ok": true,
+  "detail": "ToDo on the simulated site"
+ },
+ {
+  "hash": "frappe-views",
+  "kind": "page",
+  "ok": true,
+  "detail": "One DocType, every implemented view (SIMULATED)"
+ },
+ {
+  "hash": "p35-list",
+  "kind": "page",
+  "ok": true,
+  "detail": "Desk list features on a SIMULATED Memo site"
+ },
+ {
+  "hash": "p36b-bulk",
+  "kind": "page",
+  "ok": true,
+  "detail": "Bulk Submit / Cancel in the List and Report views (SIMULATED"
+ },
+ {
+  "hash": "p36c-views",
+  "kind": "page",
+  "ok": true,
+  "detail": "Actions in the Image view (SIMULATED)"
+ },
+ {
+  "hash": "frappe-import-export",
+  "kind": "page",
+  "ok": true,
+  "detail": "Import and Export on the Travel Request list"
+ },
+ {
+  "hash": "list-features",
+  "kind": "page",
+  "ok": true,
+  "detail": "PMO's list features, opt-in"
+ },
+ {
+  "hash": "frappe-list",
+  "kind": "page",
+  "ok": true,
+  "detail": "ToDo, from the DocType's metadata"
+ },
+ {
+  "hash": "frappe-forms",
+  "kind": "page",
+  "ok": true,
+  "detail": "Scenarios"
+ },
+ {
+  "hash": "frappe-form-p35",
+  "kind": "page",
+  "ok": true,
+  "detail": "Form with the P35 slots"
+ },
+ {
+  "hash": "p36b-attachimage",
+  "kind": "page",
+  "ok": true,
+  "detail": "Attach Image in a form"
+ },
+ {
+  "hash": "frappe-ftypes-p36e",
+  "kind": "page",
+  "ok": true,
+  "detail": "Signature"
+ },
+ {
+  "hash": "fieldtypes-inventory",
+  "kind": "page",
+  "ok": true,
+  "detail": "Every field type, and what the package covers"
+ },
+ {
+  "hash": "fieldtypes-inspector",
+  "kind": "page",
+  "ok": true,
+  "detail": "Inspect one field type"
+ },
+ {
+  "hash": "fieldtypes-links",
+  "kind": "page",
+  "ok": true,
+  "detail": "Link, Dynamic Link and Table MultiSelect (SIMULATED)"
+ },
+ {
+  "hash": "fieldtypes-layout",
+  "kind": "page",
+  "ok": true,
+  "detail": "Layout and display types in one form"
+ },
+ {
+  "hash": "frappe-record-actions",
+  "kind": "page",
+  "ok": true,
+  "detail": "The form's ⋯ menu and Connections tab"
+ },
+ {
+  "hash": "frappe-form-sidebar",
+  "kind": "page",
+  "ok": true,
+  "detail": "Form Sidebar on a Travel Request"
+ },
+ {
+  "hash": "p36b-social",
+  "kind": "page",
+  "ok": true,
+  "detail": "Share, Like and Comments of a document"
+ },
+ {
+  "hash": "frappe-assign-user-group",
+  "kind": "page",
+  "ok": true,
+  "detail": "Assign To User Group in Add to ToDo"
+ },
+ {
+  "hash": "frappe-workflow",
+  "kind": "page",
+  "ok": true,
+  "detail": "Approval Memo AM-1 on the Approval Flow"
+ },
+ {
+  "hash": "frappe-record",
+  "kind": "page",
+  "ok": true,
+  "detail": "TD-0001: status, versions, comments"
+ },
+ {
+  "hash": "record-page-crm",
+  "kind": "page",
+  "ok": true,
+  "detail": "Record page (CRM)"
+ },
+ {
+  "hash": "p36b-search",
+  "kind": "page",
+  "ok": true,
+  "detail": "Global search (SIMULATED)"
+ },
+ {
+  "hash": "release-010",
+  "kind": "page",
+  "ok": true,
+  "detail": "LifecycleGraphView: a post's lifecycle"
+ },
+ {
+  "hash": "frappe-gallery",
+  "kind": "page",
+  "ok": true,
+  "detail": "The 0.4 Frappe components"
+ },
+ {
+  "hash": "frappe-rtl",
+  "kind": "page",
+  "ok": true,
+  "detail": "Arabic (RTL) and English (LTR), the same list and form"
+ },
+ {
+  "hash": "frappe-themes",
+  "kind": "page",
+  "ok": true,
+  "detail": "Light and dark, side by side"
+ },
+ {
+  "hash": "responsive-headers",
+  "kind": "page",
+  "ok": true,
+  "detail": "Page header on a phone"
+ },
+ {
+  "hash": "responsive-overlays",
+  "kind": "page",
+  "ok": true,
+  "detail": "Dialogs on a phone"
+ },
+ {
+  "hash": "responsive-list",
+  "kind": "page",
+  "ok": true,
+  "detail": "List → record → linked record, with Back and the URL"
+ },
+ {
+  "hash": "responsive-dashboard",
+  "kind": "page",
+  "ok": true,
+  "detail": "Workspace on a phone"
+ },
+ {
+  "hash": "list-view-canonical",
+  "kind": "alias",
+  "ok": true,
+  "detail": "→ ref-list: A complete List View"
+ },
+ {
+  "hash": "form-view",
+  "kind": "alias",
+  "ok": true,
+  "detail": "→ ref-form: A complete Form View"
+ },
+ {
+  "hash": "record-page",
+  "kind": "alias",
+  "ok": true,
+  "detail": "→ ref-record: A complete record page"
+ },
+ {
+  "hash": "build-app-shell",
+  "kind": "alias",
+  "ok": true,
+  "detail": "→ app-shell: Sear Studio's shell"
+ },
+ {
+  "hash": "record-page-dental",
+  "kind": "alias",
+  "ok": true,
+  "detail": "→ ref-record: A complete record page"
+ },
+ {
+  "hash": "ref-sayr-new",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-code-editor",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-geolocation-map",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "form-builder",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "type-field-picker",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "terms",
+  "kind": "inner",
+  "ok": false,
+  "detail": "locator.waitFor: Timeout 15000ms exceeded."
+ },
+ {
+  "hash": "notify",
+  "kind": "inner",
+  "ok": false,
+  "detail": "locator.waitFor: Timeout 15000ms exceeded."
+ },
+ {
+  "hash": "dashboard-workspace",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "dashboard-recipe",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "dashboard-advanced",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-feedback-refusals",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-feedback-traceback",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-feedback-toast",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-feedback-save",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-feedback-form",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-complete",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-local",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-props",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-recipe",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-recipe-notes",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-form-advanced",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-global-topbar",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-global-breadcrumbs",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-global-formats",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-list-complete",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-list-recipe",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-list-what-you-get",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-list-entry-points",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-list-advanced",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-profiles",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-record",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-list",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-sayr",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-errors",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-permissions-app",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-record-page",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-record-recipe",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-record-supplied",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-record-advanced",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-sayr-record",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "ref-sayr-parts",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "overview-build",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "type-config-asset",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "type-config-props",
+  "kind": "inner",
+  "ok": true,
+  "detail": "visible"
+ },
+ {
+  "hash": "perm-full",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile full"
+ },
+ {
+  "hash": "perm-read-only",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile read-only"
+ },
+ {
+  "hash": "perm-restricted-actions",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile restricted-actions"
+ },
+ {
+  "hash": "perm-zero-transitions",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile zero-transitions"
+ },
+ {
+  "hash": "perm-limited-fields",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile limited-fields"
+ },
+ {
+  "hash": "perm-mixed-records",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile mixed-records"
+ },
+ {
+  "hash": "perm-admin",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile admin"
+ },
+ {
+  "hash": "perm-developer",
+  "kind": "perm",
+  "ok": true,
+  "detail": "profile developer"
+ },
+ {
+  "hash": "demo-app-shell",
+  "kind": "demo",
+  "ok": true,
+  "detail": "body 808 chars"
+ },
+ {
+  "hash": "demo-app-shell-breadcrumbs",
+  "kind": "demo",
+  "ok": true,
+  "detail": "body 822 chars"
+ },
+ {
+  "hash": "demo-app-shell-page-header",
+  "kind": "demo",
+  "ok": true,
+  "detail": "body 842 chars"
+ },
+ {
+  "hash": "demo-perm-app",
+  "kind": "demo",
+  "ok": true,
+  "detail": "body 1601 chars"
+ },
+ {
+  "hash": "demo-assistant-panel",
+  "kind": "demo",
+  "ok": true,
+  "detail": "body 131 chars"
+ },
+ {
+  "hash": "vp390-ref-record",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 23802 chars"
+ },
+ {
+  "hash": "vp768-ref-record",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 23833 chars"
+ },
+ {
+  "hash": "vp390-record-page-crm",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 12194 chars"
+ },
+ {
+  "hash": "vp768-record-page-crm",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 12225 chars"
+ },
+ {
+  "hash": "vp390-ref-sayr",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 13187 chars"
+ },
+ {
+  "hash": "vp768-ref-sayr",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 13218 chars"
+ },
+ {
+  "hash": "vp390-ref-sayr-create",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 12453 chars"
+ },
+ {
+  "hash": "vp768-ref-sayr-create",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 12484 chars"
+ },
+ {
+  "hash": "vp390-frappe-form-sidebar",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 13310 chars"
+ },
+ {
+  "hash": "vp768-frappe-form-sidebar",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 13338 chars"
+ },
+ {
+  "hash": "vp390-ref-list",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 24268 chars"
+ },
+ {
+  "hash": "vp768-ref-list",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 24299 chars"
+ },
+ {
+  "hash": "vp390-ref-form",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 27280 chars"
+ },
+ {
+  "hash": "vp768-ref-form",
+  "kind": "viewport",
+  "ok": true,
+  "detail": "iframe body 27311 chars"
+ }
+]

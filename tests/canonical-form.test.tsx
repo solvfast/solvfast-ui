@@ -4,8 +4,6 @@
  * emptied table; save answer → failing savedocs; record state → the stored documents) or a real FrappeForm prop, and
  * the page renders the real DS states. SIMULATED backend: nothing here is evidence of a real Frappe site.
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "../src";
@@ -14,6 +12,8 @@ import { SR } from "../playground/src/demo/reference-site";
 import { RefFormPage } from "../showcase/src/pages/reference/form";
 import { createFormSite, FORM_SR, MORE_TYPE_FIELDS, type FormSiteOptions } from "../showcase/src/pages/reference/form/site";
 import { configCode } from "../showcase/src/pages/reference/form/recipe";
+import { FORM_SCENARIOS } from "../showcase/src/pages/reference/scenarios";
+import { resolveAddress } from "../showcase/src/App";
 import { FORM_ADVANCED } from "../showcase/src/pages/reference/form/advanced";
 import { LOADING_LATENCY } from "../showcase/src/demos/canonical";
 
@@ -248,14 +248,17 @@ describe("FORM.page the canonical page", { timeout: 30_000 }, () => {
     expect(screen.getByTestId("ref-form-local-values").textContent).toContain("Mona Haddad");
   });
 
-  it("FORM.page.11 every AdvancedExamples id and every in-text link resolves to a Showcase route id", () => {
-    const routes = readFileSync(path.resolve(__dirname, "../showcase/src/routes.ts"), "utf8");
-    const ids = new Set([...routes.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]));
-    for (const it of FORM_ADVANCED) expect(ids.has(it.id), it.id).toBe(true);
-    for (const id of ["frappe-forms", "frappe-form-p35", "release-010", "fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout", "frappe-ftypes-p36e", "p36b-attachimage", "p36b-linkinput", "print-p36e", "ref-optional-fields", "form", "core-fields", "date-time-fields"]) {
+  it("FORM.page.11 every AdvancedExamples id and every in-text link resolves to a Showcase address; the form scenarios are in-page (record.5)", () => {
+    for (const it of FORM_ADVANCED) expect(resolveAddress(it.id), it.id).not.toBeNull();
+    for (const id of ["release-010", "fieldtypes-inventory", "fieldtypes-inspector", "fieldtypes-links", "fieldtypes-layout", "p36b-linkinput", "print-p36e", "ref-optional-fields", "form", "core-fields", "date-time-fields"]) {
       expect(FORM_ADVANCED.some((x) => x.id === id), `brief id ${id}`).toBe(true);
     }
-    for (const id of ["record-page-crm", "ref-record", "ref-sayr", "search-combobox", "editor-stepper-p35"]) expect(ids.has(id), id).toBe(true);
+    // record.5: the former separate form scenario pages are "Scenarios on other data" of #ref-form
+    for (const id of ["frappe-forms", "frappe-form-p35", "frappe-ftypes-p36e", "p36b-attachimage"]) {
+      expect(FORM_SCENARIOS.some((x) => x.id === id), `scenario ${id}`).toBe(true);
+      expect(resolveAddress(id)).toEqual(["ref-form", id]);
+    }
+    for (const id of ["record-page-crm", "ref-record", "ref-sayr", "search-combobox", "editor-stepper-p35"]) expect(resolveAddress(id), id).not.toBeNull();
   });
 });
 

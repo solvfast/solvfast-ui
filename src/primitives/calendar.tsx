@@ -10,6 +10,7 @@ import {
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 
 import { cn } from "../lib/cn"
+import { browserLocale } from "../lib/intlLocale"
 import { Button, buttonVariants } from "./button"
 
 function Calendar({
@@ -38,7 +39,7 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString("default", { month: "short" }),
+          date.toLocaleString(browserLocale(), { month: "short" }),
         ...formatters,
       }}
       classNames={{
@@ -193,7 +194,7 @@ function CalendarDayButton({
       ref={ref}
       variant="text"
       size="icon"
-      data-day={day.date.toLocaleDateString()}
+      data-day={day.date.toLocaleDateString(browserLocale())}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&

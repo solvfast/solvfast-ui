@@ -284,6 +284,13 @@ const en = {
   listPrintReady: "Your PDF is ready for download",
   listPrintDownload: "Download PDF",
   listPrintLetterheadsFailed: "Letter heads could not be loaded:",
+  // 0.12.0-record.3: the list's ⋯ Print (a printout of the list itself) and the menu's New / Reload
+  listPrintListTitle: "Print List",
+  listPrintListFormat: "List (visible columns)",
+  listPrintListLoaded: "The {n} records loaded in the list, with its visible columns.",
+  listMenuNew: "New {doctype}",
+  listMenuReload: "Reload",
+  listNoPrintRight: "You don't have permission to print {doctype}",
   listChildTable: "{field} ({table})",
 
   // ---- frappe:form ----
@@ -757,6 +764,12 @@ const ar: Messages = {
   listPrintReady: "ملف PDF جاهز للتنزيل",
   listPrintDownload: "تنزيل PDF",
   listPrintLetterheadsFailed: "تعذّر تحميل الترويسات:",
+  listPrintListTitle: "طباعة القائمة",
+  listPrintListFormat: "القائمة (الأعمدة الظاهرة)",
+  listPrintListLoaded: "السجلات المحمّلة في القائمة ({n}) بأعمدتها الظاهرة.",
+  listMenuNew: "إنشاء {doctype}",
+  listMenuReload: "إعادة التحميل",
+  listNoPrintRight: "ليست لديك صلاحية طباعة {doctype}",
   listChildTable: "{field} ({table})",
 
   // ---- frappe:form ----

@@ -16,7 +16,8 @@ import { useIsPhone } from "../theme/breakpoints";
 import { BackButton, HeaderOverflowMenu, HeaderPrimaryButton, type HeaderAction } from "../primitives/header-actions";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "../primitives/dropdown-menu";
+import { visibleActions } from "../lib/actions";
 import { useLocale, useTheme } from "../theme/ThemeProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { ThemeChoiceItems } from "./ThemeChoice";
@@ -50,8 +51,9 @@ export interface NavbarProps {
   /** Mobile-only brand logo (desktop shows it in the sidebar). */
   logo?: { src: string; alt: string; onClick?: () => void };
   /**
-   * Search box. Default: Sear's search input with no behaviour. Pass an object to make it controlled, a node to
-   * replace it, or `false` to hide it.
+   * Search box. Pass an object with `onChange` and/or `onSubmit` to show the DS search field wired to them, a node (or
+   * `{ slot }`) to replace it, or `false` to hide it. 0.12.0 final: with no handler (omitted, or an object with neither
+   * `onChange` nor `onSubmit`) nothing is shown — the bar never presents a search box that does nothing.
    */
   search?: NavbarSearch | NavbarSearchSlot | React.ReactNode | false;
   /** Bell + panel props, a custom node, or `false` (default: hidden). */
@@ -78,6 +80,10 @@ export interface NavbarProps {
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !React.isValidElement(v) && !Array.isArray(v);
+/** 0.12.0 final: the built-in search field is shown only when it is wired (an `onChange` or `onSubmit` handler). */
+const wiredSearch = (search: NavbarProps["search"]): NavbarSearch | null =>
+  isPlainObject(search) && !("slot" in search) && (typeof search.onChange === "function" || typeof search.onSubmit === "function")
+    ? (search as NavbarSearch) : null;
 
 export function Navbar(props: NavbarProps) {
   const phone = useIsPhone();
@@ -94,7 +100,7 @@ function PhoneNavbar({
   back, titleText, primaryAction, overflowActions,
 }: NavbarProps) {
   const { t, toggleLanguage } = useLocale();
-  const { isDark, toggleTheme, themePreference, setThemePreference } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const [searching, setSearching] = React.useState(false);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const openerRef = React.useRef<HTMLButtonElement>(null);
@@ -105,8 +111,8 @@ function PhoneNavbar({
   let searchBox: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
     searchEl = (search as unknown as NavbarSearchSlot).slot; // the slot manages its own phone layout
-  } else if (search === undefined || isPlainObject(search)) {
-    const s = (search ?? {}) as NavbarSearch;
+  } else if (wiredSearch(search)) {
+    const s = wiredSearch(search)!;
     const name = s.placeholder ?? t("search");
     searchEl = (
       <Button ref={openerRef} variant="ghost" size="icon-sm" className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={name}
@@ -142,19 +148,18 @@ function PhoneNavbar({
 
   const menu: HeaderAction[] = [...(overflowActions ?? [])];
   if (showLanguageToggle) menu.push({ id: "language", label: t("toggleLanguage"), icon: Globe, onSelect: toggleLanguage, separatorBefore: menu.length > 0 });
+  // 0.12.0 final (dedup "Theme choice in Navbar overflow vs ThemeChoiceItems"): "with-auto" puts the one theme choice
+  // (ThemeChoiceItems: radio items, checked = the preference) after the ⋯ items — was three plain items whose label carried a check mark.
+  // Separator rule unchanged: a line only when app actions precede it and there is no language item.
+  let themeChoice: React.ReactNode = null;
   if (showThemeToggle === "with-auto") {
-    const first = menu.length > 0 && !showLanguageToggle;
-    menu.push(
-      { id: "theme-light", label: `${t("themeLight")}${themePreference === "light" ? " ✓" : ""}`, icon: Sun, onSelect: () => setThemePreference("light"), separatorBefore: first },
-      { id: "theme-dark", label: `${t("themeDark")}${themePreference === "dark" ? " ✓" : ""}`, icon: Moon, onSelect: () => setThemePreference("dark") },
-      { id: "theme-auto", label: `${t("themeAuto")}${themePreference === "auto" ? " ✓" : ""}`, icon: Monitor, onSelect: () => setThemePreference("auto") },
-    );
+    themeChoice = <>{visibleActions(menu).length > 0 && !showLanguageToggle ? <DropdownMenuSeparator /> : null}<ThemeChoiceItems /></>;
   } else if (showThemeToggle) {
     menu.push({ id: "theme", label: t("toggleTheme"), icon: isDark ? Sun : Moon, onSelect: toggleTheme, separatorBefore: menu.length > 0 && !showLanguageToggle });
   }
 
   return (
-    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-2" data-sf-header="shell">
+    <div className="sf-glass-pane sf-glass-pane--airy  sticky top-0 z-50 h-14 flex items-center gap-1 px-3" data-sf-header="shell">
       {back ? <BackButton onClick={back.onClick} label={back.label} /> : logo && (
         <button type="button" onClick={logo.onClick} aria-label={logo.alt} className="shrink-0 rounded-lg p-1.5 hover:opacity-80 transition-opacity" data-sf-touch="">
           <img src={logo.src} alt={logo.alt} className="h-8 w-8 object-contain" />
@@ -168,8 +173,10 @@ function PhoneNavbar({
         {searchEl}
         {primaryAction ? <HeaderPrimaryButton action={primaryAction} compact /> : null}
         {notificationsEl}
-        {actions}
-        <HeaderOverflowMenu actions={menu} />
+        {/* 0.12.0-record.3: the app's own controls get the standard compact slot (32 px visible, 44 px hit area on touch;
+            sf-mobile.css). HeaderIconButton is the ready-made icon button for it. */}
+        {actions ? <div className="contents" data-sf-header-slot="">{actions}</div> : null}
+        <HeaderOverflowMenu actions={menu}>{themeChoice}</HeaderOverflowMenu>
         {user && <UserMenu user={user} />}
       </div>
       {searchBox}
@@ -187,8 +194,8 @@ function DesktopNavbar({
   let searchEl: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
     searchEl = (search as unknown as NavbarSearchSlot).slot; // P36b search
-  } else if (search === undefined || isPlainObject(search)) {
-    const s = (search ?? {}) as NavbarSearch;
+  } else if (wiredSearch(search)) {
+    const s = wiredSearch(search)!;
     searchEl = (
       <div className="relative hidden md:block">
         <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -204,7 +211,7 @@ function DesktopNavbar({
         />
       </div>
     );
-  } else if (search !== false) {
+  } else if (search !== false && search !== undefined && !isPlainObject(search)) {
     searchEl = <div className="hidden md:block">{search as React.ReactNode}</div>;
   }
 
@@ -232,10 +239,12 @@ function DesktopNavbar({
         ))}
         {/* 0.11.0-dev.13 AppShell breadcrumbs, desktop / tablet only (phones: one line — the trail is the Back target) */}
         {breadcrumbs?.length ? (
-          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block shrink-0 max-w-[50%] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
+          <Breadcrumbs trailing data-shell-breadcrumbs="" className="hidden md:block min-w-0 shrink-[2] [&_ol]:text-lg [&_ol]:sm:gap-1.5"
             items={breadcrumbs.map((c) => ({ id: c.id, label: c.label, onSelect: c.onClick }))} />
         ) : null}
-        <h1 className="text-lg font-medium text-foreground truncate">{title}</h1>
+        {/* 0.12.0-record.4: the trail and the title share the row and truncate only when they don't fit (the trail first,
+            twice as fast); the trail's old `max-w-[50%]` of a content-sized row clipped it with room to spare */}
+        <h1 className="min-w-0 text-lg font-medium text-foreground truncate">{title}</h1>
         {help}
       </div>
       <div className="flex items-center gap-0.5 md:gap-1">

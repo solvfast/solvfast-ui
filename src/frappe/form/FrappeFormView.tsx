@@ -37,18 +37,18 @@
  * `realtime` port delivers it; without one it comes with the next read). Connections: an `extraTabs` slot hosts them. Workflow action buttons
  * come from A4's record layer (FrappeForm renders them; FrappeFormView takes `workflowActionsShown`).
  */
+import { useBeforeUnload } from "../../record/LeaveDialog";
 import { isFormDialogRefusal } from "../feedback/refusalModel";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ExternalLink, LayoutList, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useLocale } from "../../theme/ThemeProvider";
 import { Badge } from "../../primitives/badge";
-import { DESK_INDICATOR_COLOURS, statusColorStyles } from "../../primitives/status-dot";
 import { Button } from "../../primitives/button";
 import { Denied } from "../../primitives/denied";
 import { useDeniedControls } from "../FrappeProvider";
-import { Tabs, TabsList, TabsTrigger } from "../../primitives/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -57,16 +57,16 @@ import { interpolate } from "../../fields/FieldShell";
 import type { DocInfo, DocPermissions, FieldDisplayStatus, FrappeDoc, FrappeDocField, MetaBundle, PermType, ValidateLinkResult } from "../contract";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import { useFrappeMessages } from "../feedback/messages";
-import { htmlToText } from "../feedback/ServerHtml";
 import { FrappeError } from "../client";
-import { resolveIndicator } from "../services/indicator";
+import { indicatorFor } from "../record/indicator";
+import { deskColour, FrappeNotSavedBadge, FrappeStatusIndicator } from "../record/FrappeStatusIndicator";
 import { canCancelDocument, workflowFromMeta } from "../record/workflow";
 import { amendDoc, canAmend } from "./model/copy";
 import { createDocStore, type DocStore, type FieldChange } from "./model/docStore";
 import { analyzeDependencies, isEmptyValue, resolveFields, sectionCollapsed, type DependsIssue, type EffectiveField, type FieldOverrides } from "./model/depends";
 import { buildFetchMap, fetchUpdates, isReadOnlyByFetch, type FetchEntry } from "./model/fetch";
 import { buildLayout, sectionFields, type LayoutSection, type LayoutTab } from "./model/layout";
-import { checkMandatory, type MandatoryLine, type MandatoryResult } from "./model/mandatory";
+import { checkMandatory, type MandatoryResult } from "./model/mandatory";
 import { formActions, type FormAction } from "./model/actions";
 import { fieldErrorsFromFrappeError } from "./model/errors";
 import { controlStatus, ladderStatus } from "./model/status";
@@ -74,17 +74,22 @@ import type { DefaultsContext } from "./model/defaults";
 import { TABLE_TYPES, analyzeFieldtypes } from "./model/fieldtypes";
 import { runEvent, type CustomButton, type FormController, type FormEventsConfig, type LinkQuery } from "./events";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
-import { FrappeFormServices, useFormServices } from "./services";
+import { MissingFieldsDialog } from "./MissingFieldsDialog";
+import { FrappeWebsiteLink, websiteRoute } from "../record/followSeen";
+import { frappeDocTitle } from "../record/data";
+import { FrappeFormServices, useFormServices, createPendingLinkWork, PendingLinkWorkProvider } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
 import { FrappeField, type FrappeFieldProps } from "./FrappeField";
 import type { TableController } from "./FrappeChildTable";
 import { FrappeFormImage } from "./FrappeFormImage";
 import { FrappeAttachHost, type FrappeAttachHostValue } from "./attachHost";
-import { missingLineText } from "./missingLines";
-import { RenameDialog } from "../../record/RenameDialog";
+import { FrappeRenameDialog } from "../record/FrappeRenameDialog";
 import { useIsPhone } from "../../theme/breakpoints";
 import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-actions";
+import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
+import { WIDE_READ_TYPES } from "./ReadRow";
+import { initials } from "../../lib/initials";
 
 /** What the form needs from `usePermissions` (foundation). */
 export interface FormPermissions {
@@ -170,8 +175,9 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *    and puts back the saved copy; no per-section buttons. */
   editScope?: "section" | "record";
   /** The host shows the record's state (e.g. a record page's header): no state indicator in the toolbar. The Not saved,
-   *  Draft, Submitted and Cancelled tags stay. */
-  stateInHeader?: boolean;
+   *  Draft, Submitted and Cancelled tags stay. 0.12.0: `"all"` — the host shows those too (FrappeRecordPage's header,
+   *  `FrappeStatusIndicator`): only Not saved stays in the toolbar, so no state is drawn twice. */
+  stateInHeader?: boolean | "all";
   /** Workflow action buttons are shown by the app (they replace Save / Submit / Cancel while clean). */
   workflowActionsShown?: boolean;
   /** `can_cancel_document` for a workflow DocType. */
@@ -217,6 +223,11 @@ export interface FrappeFormViewProps extends FormEventsConfig {
   hideTabBar?: boolean;
   /** The form's visible tabs in order (key + label), whenever they change. */
   onTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the extra tabs (Connections, the app's `extraTabs`) in order, keys as `extra:<key>`, whenever they
+   *  change — for a host that draws one tab bar for both (FrappeRecordPage). */
+  onExtraTabsChange?: (tabs: { key: string; label: string }[]) => void;
+  /** 0.12.0-record.3 (J): the form opened a tab itself (a field it scrolls to, `showTab`, its own tab bar). */
+  onActiveTabChange?: (key: string) => void;
   /** Draw a field the host's way (e.g. an icon and its colour as one picker): return a node, or `undefined` for the
    *  form's own control. `setValue` writes any field of the document, as the form's controls do. */
   renderField?: (df: FrappeDocField, context: { value: unknown; doc: FrappeDoc; setValue: (fieldname: string, value: unknown) => void; status: FieldDisplayStatus }) => React.ReactNode | undefined;
@@ -232,11 +243,42 @@ export interface FrappeFormViewProps extends FormEventsConfig {
    *  upload or a Clear the form saves (`Update` on a submitted document). Default true; false (Quick Entry: Desk's
    *  dialog controls have no `frm`) makes them only set their value. */
   attachHost?: boolean;
-  /** A record rail next to the form — e.g. @solvfast/ui's `RecordRail` (the CRM record page's right rail) or the Desk
-   *  `FrappeFormSidebar`. From `lg` up the form takes 3 of 4 columns and the rail the 4th (the CRM record page's grid);
+  /** A record rail next to the form — e.g. @solvfast/ui's `RecordRail` (the CRM record page's right rail) or
+   *  `FrappeFormSidebar` (0.12.0 final: an adapter that draws that same canonical rail for the DocType). From `lg` up the form takes 3 of 4 columns and the rail the 4th (the CRM record page's grid);
    *  below `lg` the rail follows the form. A function receives the same live context as `menu`. Absent → the form's
    *  layout is unchanged. */
   aside?: React.ReactNode | ((ctx: FrappeFormMenuContext) => React.ReactNode);
+  /** 0.12.0 (D6), opt-in: where `aside` goes below 768 px. "stack" (default, unchanged): under the form. "sheet": behind a
+   *  Details button in the toolbar (`data-record-aside-open`), in a bottom sheet — as `RecordPage` does. Tablets and
+   *  desktops are unchanged. */
+  phoneAside?: "stack" | "sheet";
+  /** 0.12.0: with `phoneAside="sheet"`, the Details button's label and the sheet's title (default "Details"). */
+  asideLabel?: string;
+  /** 0.12.0 (D5), opt-in: how sections are drawn. "plain" (default, unchanged): Desk's sections, a card only for a read-first
+   *  record (`sectionEdit`). "card": every section is a record page card (icon chip, title, body; glass inside a
+   *  `RecordPage` / `sf-record-page`), also while editing, on a new record and without `sectionEdit` — a one-column
+   *  section lays its fields two to a line from `md` up (long text and tables take the whole line). How the form edits
+   *  and saves does not change. */
+  sectionStyle?: "plain" | "card";
+  /** 0.12.0: with a `toolbarContainer`, the `menu` function lists the phone toolbar's ⋯ actions itself
+   *  (`FrappeFormMenuContext.overflow`) — no second ⋯ on phones. FrappeForm sets it for its own menu. */
+  menuTakesOverflow?: boolean;
+  /**
+   * 0.12.0: draw the toolbar's controls (the state indicator, Save / Submit / Update / Cancel / Amend, Edit / Cancel edit,
+   * the workflow actions and the host's `toolbarExtra`, custom buttons, the ⋯ `menu`) INTO this element — a record
+   * frame's own full-width toolbar (`FrappeRecordPage` passes RecordPage's toolbar end). The title block and
+   * `toolbarStart` are not drawn (the frame has its own Back and header). `null`: the element is not there yet (nothing is
+   * drawn until it is). Omitted (default): the toolbar is the form's own, as before. One toolbar, one save pipeline: the
+   * controls are the same ones, only placed elsewhere.
+   */
+  toolbarContainer?: HTMLElement | null;
+  /**
+   * 0.12.0-record.3 (B): with `sectionEdit` (each section's own Edit), one Save in the toolbar while any section is open or
+   * the record is not saved — the SAME save as a section's Save (`runHeld` → the form's one save pipeline; Ctrl/⌘+S
+   * unchanged). The open section's header then keeps Cancel only (no second Save). Default: on in a record frame
+   * (`toolbarContainer` given — FrappeRecordPage / SayrRecordPage), off otherwise; `false`: the section's own Save (record.2).
+   */
+  toolbarSave?: boolean;
 }
 
 /** What a `header` render function receives. */
@@ -246,6 +288,11 @@ export interface FrappeFormHeaderContext {
   editAction?: React.ReactNode;
   /** `editScope="record"`: the record is open for editing. */
   editing: boolean;
+  /** 0.12.0: the document as the form holds it now (unsaved edits included; a new document too). */
+  doc?: FrappeDoc;
+  /** 0.12.0: the form's state is "Not saved" and, with `stateInHeader="all"` on a phone in a record frame, the header is
+   *  to say so (the toolbar row keeps its room for Save and the actions). */
+  notSaved?: boolean;
 }
 
 /** What a `menu` render function receives (P35 integration). */
@@ -261,12 +308,14 @@ export interface FrappeFormMenuContext {
   showTab: (key: string) => void;
   /** The keys of the tabs currently shown (own tabs, then `extra:<key>`). */
   tabs: string[];
+  /** 0.12.0: with `menuTakesOverflow`, the actions the phone toolbar would put in its own ⋯ (custom buttons, See on
+   *  Website, Cancel) — for the menu to list, so the toolbar has one ⋯. Empty on wider screens. */
+  overflow?: HeaderAction[];
 }
 
 type Overrides = Record<string, FieldOverrides>;
 /** Mounted forms with hotkeys, in mount order: only the last (topmost — e.g. a Quick Entry dialog over a form) answers. */
 const hotkeyStack: object[] = [];
-const initials = (text: string) => text.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const asList = (f: string | string[]) => (Array.isArray(f) ? f : [f]);
 /** The document's own values (no `__` bookkeeping keys), blank as blank: what "nothing changed" compares. */
 const plainValue = (v: unknown): unknown => {
@@ -293,6 +342,11 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const fieldtypeIssues = React.useMemo(() => analyzeFieldtypes(bundle), [bundle]);
   const seenIssues = React.useRef(new Set<string>(initialIssues.map(issueKey)));
   const [activeTab, setActiveTab] = React.useState<string | null>(null);
+  // 0.12.0-record.3 (J): a tab the form opens itself (a field's error, the ⋯ Links entry, its own bar) is also told to the
+  // host — with a controlled `activeTab` (a record page's merged tab bar) the host then follows
+  const goTab = (key: string) => { setActiveTab(key); latestPropsTab.current?.(key); };
+  const latestPropsTab = React.useRef<((key: string) => void) | undefined>(undefined);
+  latestPropsTab.current = props.onActiveTabChange;
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [saving, setSaving] = React.useState<FormAction | null>(null);
   const [error, setError] = React.useState<unknown>(null);
@@ -368,12 +422,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => { if (!store.isDirty()) savedRef.current = docProp; }, [docProp, store]);
   const unsaved = !!doc.__unsaved || !!props.alsoSave?.dirty;
   React.useEffect(() => { props.onDirtyChange?.(unsaved); }, [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    if (props.guardUnload === false || !unsaved || typeof window === "undefined") return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [unsaved, props.guardUnload]);
+  useBeforeUnload(props.guardUnload !== false && unsaved);
 
   // ---- effective fields and statuses ----
   const viewOnly = !!props.viewOnly;
@@ -536,10 +585,14 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     [meta, doc.__islocal, hasFieldFilter],
   );
   const sectionEdit = !!props.sectionEdit && !doc.__islocal;
+  // 0.12.0 (D5): every section a record page card (a read-first record's sections are cards anyway)
+  const cardStyle = sectionEdit || props.sectionStyle === "card";
   // editScope "record": the same open sections, opened and closed all at once (one Edit, one Cancel).
   const recordScope = sectionEdit && props.editScope === "record";
   // editScope "section" (the default): each section has its own Save and "Not saved" in its header; the toolbar has none.
   const ownSave = sectionEdit && !recordScope;
+  // 0.12.0-record.3 (B): the section's Save moves to the toolbar (one visible Save, the same pipeline)
+  const toolbarSave = ownSave && (props.toolbarSave ?? props.toolbarContainer !== undefined);
   const sectionOf = React.useMemo(() => {
     const m = new Map<string, string>();
     for (const tab of layout.tabs) for (const sec of tab.sections) for (const f of sectionFields(sec)) m.set(f.fieldname, sec.key);
@@ -650,7 +703,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const scrollToField = (fieldname: string) => {
     const at = locate(fieldname);
     if (!at) return;
-    setActiveTab(at.tab);
+    goTab(at.tab);
     setCollapsed((c) => ({ ...c, [at.section]: false }));
     // A field to fix in a section that reads opens it.
     if (latestProps.current.sectionEdit) setOpenSections((o) => (o.has(at.section) ? o : new Set(o).add(at.section)));
@@ -737,6 +790,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     return false;
   };
 
+  const pendingLinks = React.useMemo(() => createPendingLinkWork(), []);
   const save = async (action: SaveAction, confirmed = false): Promise<boolean> => {
     if (savingRef.current) return false;
     const also = latestProps.current.alsoSave;
@@ -746,6 +800,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     setSaving(action);
     setError(null);
     try {
+      // D9: a Link validation still in flight (the blur of the Save click starts it) decides the value first — a name
+      // that does not exist is cleared before the save, not re-applied on top of the saved copy as a "late" edit
+      await pendingLinks.settled();
       if (action === "Submit" && !(await trigger("before_submit"))) return false;
       if (action !== "Update") {
         if (!(await trigger("validate"))) return false;
@@ -760,17 +817,24 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       const late = new Map<string, unknown>();
       const stopLate = store.onFieldChange((c) => { if (!c.parentfield && !c.unchanged) late.set(c.fieldname, c.value); });
       let saved: FrappeDoc;
+      // Desk: savedocs answers its own "Saved" / "Submitted" alert (save.py:47, msgprint alert=True) — shown by the message
+      // host. The form's own alert is only the fallback when the response brought none (no double alert).
+      const alertsBefore = messages.alertCount?.();
       try {
         saved = action === "Save" && !store.isDirty() ? current : await onSave(current, action);
       } finally { stopLate(); }
       store.replace(saved);
+      // A copy the host already rendered for THIS save (FrappeForm's setSaved can render before this line — at once with
+      // a 0 ms transport inside the click) is not "modified after you opened it"; only a copy newer than the save is.
+      setNewerOnServer((n) => (n && String(n.modified ?? "") > String(saved.modified ?? "") ? n : null));
       for (const [f, v] of late) store.setValue(f, v);
       savedRef.current = saved;
       setVersion((v) => v + 1);
       setOpenSections(new Set());
       if (also?.dirty) await also.save();
       const done = t(action === "Submit" ? "formSubmitted" : "formSaved");
-      if (messages.alert) messages.alert(done); else flash(done);
+      const serverAlerted = alertsBefore !== undefined && (messages.alertCount?.() ?? 0) > alertsBefore;
+      if (!serverAlerted) { if (messages.alert) messages.alert(done); else flash(done); }
       await trigger("after_save");
       latestProps.current.onSaved?.(saved, action);
       if (action === "Submit") await trigger("on_submit");
@@ -795,11 +859,13 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     setError(null);
     try {
       if (!(await trigger("before_cancel"))) return;
+      const alertsBefore = messages.alertCount?.();
       const saved = await onCancelDoc(store.getDoc());
       store.replace(saved);
       setVersion((v) => v + 1);
       latestProps.current.onSaved?.(saved, "Cancel");
-      messages.alert?.(t("feCancelled"));
+      // save.py:60 answers its own "Cancelled" alert: the form's only when none came
+      if (!(alertsBefore !== undefined && (messages.alertCount?.() ?? 0) > alertsBefore)) messages.alert?.(t("feCancelled"));
       await trigger("after_cancel");
     } catch (e) {
       if (latestProps.current.onSaveError?.(e, "Cancel") !== true) refused(e);
@@ -929,33 +995,35 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     && !viewOnly && statusOf(eff.get(titleDf.fieldname) ?? titleDf, doc) === "Write";
   const docLabel = s.translate(bundle, meta.name);
   // toolbar.js:44-67: the title field's HTML is stripped (a Text Editor title shows as text)
-  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : htmlToText(String(titleField || "")) || doc.name);
-  const ind = resolveIndicator({
-    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc, isSubmittable: !!meta.is_submittable, hasField: (f) => fieldsByName.has(f),
-    states: meta.states as { title: string; color?: string }[] | undefined,
-    workflow: recWorkflow ? {
-      stateField: recWorkflow.workflow_state_field,
-      styleOf: (st) => recWorkflow.states.find((x) => x.state === st)?.style,
-      overrideStatus: !!recWorkflow.override_status,
-      avoidStatusOverride: (st) => !!recWorkflow.states.find((x) => x.state === st)?.avoid_status_override,
-    } : null,
+  const title = props.title ?? (doc.__islocal ? interpolate(t("formNewDoc"), { doctype: docLabel }) : frappeDocTitle(doc, meta));
+  // dedup row 37: the record's status chip rule (indicatorFor over resolveIndicator) decides Not Saved vs a state;
+  // 0.12.0 final: both are drawn by the record header's chips (stateChip below)
+  const ind = indicatorFor({
+    doc: unsaved && !doc.__unsaved ? { ...doc, __unsaved: 1 } : doc,
+    meta: { is_submittable: meta.is_submittable, fields: meta.fields ?? [], states: meta.states as { title: string; color?: string }[] | undefined },
+    workflow: recWorkflow,
   });
   // header image (Desk: the sidebar image from meta.image_field, form_sidebar.js) — none without image_field; P36b
   // attachimage: Desk's "Change" → Upload / Remove (user_image.js) through FrappeFormImage
   const imageField = meta.image_field ? String(meta.image_field) : undefined;
   // "See on Website" (form.js:1149-1158): a saved website generator whose server `__onload` says it is published. Without
   // `__onload` (a doc not read through getdoc): `has_web_view` + the DocType's `is_published_field` + a route.
-  const onload = (doc.__onload ?? {}) as { is_website_generator?: unknown; published?: unknown };
-  const route = typeof doc.route === "string" ? doc.route.replace(/^\/+/, "") : "";
-  const published = onload.is_website_generator
-    ? !!onload.published
-    : !!meta.has_web_view && !!meta.is_published_field && !!Number(doc[String(meta.is_published_field)] ?? 0);
-  const webRoute = !doc.__islocal && route && published ? `/${route}` : null;
-  const BUILTIN: Record<string, string> = { notSaved: t("formNotSaved"), draft: t("formDraft"), cancelled: t("formCancelled"), submitted: t("formSubmitted") };
-  const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", brand: "brand", neutral: "outline" } as const;
+  // dedup row 33: the one rule (followSeen.websiteRoute) and the one link (FrappeWebsiteLink)
+  const webRoute = websiteRoute(doc, meta);
   // Run 1 D-64: Desk's colour name paints the header pill with the themed palette (distinct light-blue / blue / cyan …)
-  const indColour = ind?.colour && DESK_INDICATOR_COLOURS.includes(ind.colour.toLowerCase()) ? ind.colour.toLowerCase() : undefined;
-  const indicator = ind ? { text: (ind.builtin && BUILTIN[ind.builtin]) || s.translate(bundle, ind.label), variant: TONE_VARIANT[ind.tone], style: indColour ? statusColorStyles(indColour)?.pill : undefined, colour: indColour } : null;
+  const indColour = deskColour(ind?.color);
+  // the state shown by the host instead of here (`stateInHeader`): non-built-in states, or ("all") every one but Not saved
+  // ("all" on a phone in a record frame: Not saved too — the header says it, the toolbar row keeps Save in view)
+  const notSavedElsewhere = props.stateInHeader === "all" && phone && props.toolbarContainer !== undefined;
+  const stateElsewhere = props.stateInHeader === "all" ? !!ind && (ind.builtin !== "notSaved" || notSavedElsewhere) : !!props.stateInHeader && !ind?.builtin;
+  const indicator = ind ? { colour: indColour } : null;
+  // 0.12.0 final (dedup "Not saved badge x3"): Not Saved is the one chip (FrappeNotSavedBadge → core NotSavedChip), painted
+  // with Desk's colour as before
+  const stateChip = (className?: string) => !indicator ? null : ind?.builtin === "notSaved"
+    ? <FrappeNotSavedBadge colour={indicator.colour} className={className} data-form-indicator="true" />
+    // 0.12.0 final (dedup "Status indicator in FrappeFormView"): every other state is the record header's chip
+    // (FrappeStatusIndicator: the StatusBadge pill), over the definition and translations this form already holds
+    : <FrappeStatusIndicator doc={doc} bundle={bundle} workflow={recWorkflow} translate={(x) => s.translate(bundle, x)} className={className} data-form-indicator="true" />;
   const actionLabel = (a: FormAction) => t(a === "Save" ? "formSave" : a === "Submit" ? "formSubmit" : a === "Update" ? "formUpdate" : a === "Cancel" ? "formCancelDoc" : "formAmend");
 
   const renderField = (df: FrappeDocField) => {
@@ -969,7 +1037,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       return (
         <ReadRow key={df.fieldname} df={e} label={s.translate(bundle, e.label || e.fieldname)} notProvided={t("formNotProvided")}
           empty={e.fieldtype !== "Check" && isEmptyValue(doc[df.fieldname])}>
-          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput {...linkProps(e, meta.name)} />
+          <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput readAlign="start" {...linkProps(e, meta.name)} />
         </ReadRow>
       );
     }
@@ -1030,27 +1098,29 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     const isOpen = isSectionOpen(sec.key);
     const tools = !recordScope && sectionEditable(sec) ? (isOpen ? (
       <span className="inline-flex items-center gap-1.5">
-        {unsaved && <Badge variant="warning" className="h-5 px-1.5 text-[10px]" data-section-not-saved={sec.key}>{t("formNotSaved")}</Badge>}
+        {unsaved && <FrappeNotSavedBadge size="sm" data-section-not-saved={sec.key} />}
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!!saving} onClick={() => cancelSection(sec)} data-section-cancel={sec.key}>
           {t("formSectionCancel")}
         </Button>
         {/* Clickable while nothing changed (a click blurs the field being typed in, which commits its value): with no
             change it just closes the section, with one it saves — only this section is open, so only its changes. */}
-        <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
-          onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
-          {actionLabel(sectionPrimary)}
-        </Button>
+        {toolbarSave ? null : (
+          <Button type="button" size="sm" className="h-7 px-3 text-xs" loading={saving === sectionPrimary} disabled={!!saving && saving !== sectionPrimary}
+            onClick={() => runHeld(sectionPrimary)} data-section-save={sec.key}>
+            {actionLabel(sectionPrimary)}
+          </Button>
+        )}
       </span>
     ) : (
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => openSection(sec.key)} data-section-edit={sec.key}
         aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
-        <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
+        <Pencil className="size-4" aria-hidden />{t("formSectionEdit")}
       </Button>
     )) : !recordScope && sectionEdit && saveDenied && sectionFields(sec).length > 0 ? (
       <Denied reason={saveDenied}>
         <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" data-section-edit={sec.key}
           aria-label={`${t("formSectionEdit")} · ${label ?? untitledSectionTitle(sec)}`}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden />{t("formSectionEdit")}
+          <Pencil className="size-4" aria-hidden />{t("formSectionEdit")}
         </Button>
       </Denied>
     ) : null;
@@ -1064,13 +1134,24 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       ) : (
         <div id={regionId} data-read-grid>{readList(sec.columns[0]?.fields ?? [], true)}</div>
       )
+    ) : cardStyle && !sectionEdit && sec.columns.length <= 1 ? (
+      // 0.12.0 (D5) card style: a one-column section's fields two to a line from `md` up (the record page's field grid,
+      // RecordFieldGrid); long text, pictures and tables take the whole line
+      <div id={regionId} className="grid grid-cols-1 gap-4 md:grid-cols-2" data-card-grid="">
+        {(sec.columns[0]?.fields ?? []).map((f) => {
+          const node = renderField(f);
+          if (node == null) return null;
+          const wide = TABLE_TYPES.has(f.fieldtype) || WIDE_READ_TYPES.has(f.fieldtype) || f.fieldtype === "HTML" || f.fieldtype === "Button";
+          return <div key={f.fieldname} className={cn("min-w-0", wide && "md:col-span-2")}>{node}</div>;
+        })}
+      </div>
     ) : (
       // columns side by side from `sm` up, stacked on a phone (Desk's `.form-column.col-sm-*`)
       <div id={regionId} className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-[repeat(var(--sf-cols),minmax(0,1fr))]" style={{ "--sf-cols": Math.max(1, sec.columns.length) } as React.CSSProperties}>
         {sec.columns.map((c) => <div key={c.key} className="min-w-0 space-y-4">{sectionEdit ? readList(c.fields, false) : c.fields.map(renderField)}</div>)}
       </div>
     );
-    if (sectionEdit) {
+    if (cardStyle) {
       // A record page's section: a card with its title and Edit / Cancel (the CRM reference's editable card).
       const title = label ?? untitledSectionTitle(sec);
       return (
@@ -1092,7 +1173,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           </header>
           {!isCollapsed && (
             <div className="space-y-3 p-4">
-              {isOpen && sec.df?.description && <p className="text-xs text-muted-foreground">{s.translate(bundle, String(sec.df.description))}</p>}
+              {(isOpen || !sectionEdit) && sec.df?.description && <p className="text-xs text-muted-foreground">{s.translate(bundle, String(sec.df.description))}</p>}
               {body}
             </div>
           )}
@@ -1119,7 +1200,10 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   React.useEffect(() => {
     props.onTabsChange?.(visibleTabs.map((tab) => ({ key: tab.key, label: tabLabel(tab) })));
   }, [tabsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lineText = (l: MandatoryLine) => missingLineText(l, t as (key: string) => string);
+  const extraSignature = extraTabs.map((x) => `${x.tabKey}\u0001${x.label}`).join("\u0002");
+  React.useEffect(() => {
+    props.onExtraTabsChange?.(extraTabs.map((x) => ({ key: x.tabKey, label: x.label })));
+  }, [extraSignature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open for editing but nothing changed yet: Save (or Update) shows, disabled until a value changes — also where a
   // clean form would show no Save (a workflow's actions) or Submit.
@@ -1141,16 +1225,17 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const editAction = recordScope && !recordEditing && (editableSections().length > 0 || !!saveDenied) ? (
     <Denied reason={editableSections().length > 0 ? undefined : saveDenied}>
       <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={openRecord} data-record-edit>
-        <Pencil className="h-3.5 w-3.5" aria-hidden />{t("rpEdit")}
+        <Pencil className="size-4" aria-hidden />{t("rpEdit")}
       </Button>
     </Denied>
   ) : undefined;
   const headerPlacesEdit = typeof props.header === "function";
-  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing }) : props.header;
+  const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc, notSaved: notSavedElsewhere && ind?.builtin === "notSaved" && !ownSave }) : props.header;
 
   const liveCtx = (): FrappeFormMenuContext => ({
-    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => setActiveTab(key),
+    frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => goTab(key),
     tabs: [...visibleTabs.map((tb) => tb.key), ...extraTabs.map((x) => x.tabKey)],
+    overflow: mergeOverflow ? phoneOverflow : [],
   });
   // R3: on phones the custom buttons, their groups and Cancel go into the toolbar's ⋯ menu
   const phoneOverflow: HeaderAction[] = !phone ? [] : [
@@ -1161,14 +1246,22 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     ...(webRoute ? [{ id: "web-link", label: t("formSeeOnWebsite"), icon: ExternalLink, separatorBefore: true, onSelect: () => { window.open(webRoute, "_blank", "noopener,noreferrer"); } }] : []),
     ...(actions.secondary && onCancelDoc ? [{ id: "cancel-doc", label: actionLabel("Cancel"), onSelect: () => void startCancel(), disabled: !!saving, destructive: true, separatorBefore: true }] : []),
   ];
-  const form = (
-    <div className={cn("min-w-0 space-y-5", props.aside ? "lg:col-span-3" : className)} data-doctype={meta.name}>
-      {!props.hideToolbar && (
-        <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
-          {props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
+  // 0.12.0: the toolbar's controls drawn into a record frame's toolbar (`toolbarContainer`): no title block, no
+  // toolbarStart, the host's toolbarExtra in the same row on phones (the frame's row scrolls sideways)
+  const portalToolbar = props.toolbarContainer !== undefined;
+  // one ⋯ in a record frame's toolbar on phones: the form's own menu lists the overflow actions
+  const mergeOverflow = phone && portalToolbar && !!props.menuTakesOverflow && typeof props.menu === "function";
+  // 0.12.0 (D6): `aside` behind a Details button in a bottom sheet on phones (opt-in)
+  const asideNode = props.aside ? (typeof props.aside === "function" ? props.aside(liveCtx()) : props.aside) : null;
+  const asideInSheet = phone && !!asideNode && props.phoneAside === "sheet";
+  const asideHost = useRecordAsideHost(asideNode, asideInSheet);
+  const [asideOpen, setAsideOpen] = React.useState(false);
+  const toolbarControls = (
+        <>
+          {portalToolbar ? null : props.header !== undefined ? <div className="min-w-0 flex-1">{props.toolbarStart}</div> : <>
           {imageField !== undefined && (
             <FrappeFormImage bundle={bundle} doc={doc} df={eff.get(imageField) ?? fieldsByName.get(imageField)} canWrite={!permissionsUnknown && !viewOnly && (() => { const idf = eff.get(imageField) ?? fieldsByName.get(imageField); return !!idf && statusOf(idf, doc) === "Write"; })()}
-              initials={initials(htmlToText(String(titleField || "")) || doc.name)} getDocInfo={() => ownDocInfo()}
+              initials={initials(frappeDocTitle(doc, meta))} getDocInfo={() => ownDocInfo()}
               setValue={(v) => store.setValue(imageField, v, undefined, { record: true })} save={() => fns.current.save()} compact={phone} />
           )}
           <div className="min-w-0 flex-1">
@@ -1181,30 +1274,25 @@ export function FrappeFormView(props: FrappeFormViewProps) {
               // R3: on phones the name and the state pill share one line under the title, so the title keeps the row's width
               <div className="flex min-w-0 items-center gap-1.5">
                 {!doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-                {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && (
-                  <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator className="shrink-0">{indicator.text}</Badge>
-                )}
+                {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && stateChip("shrink-0")}
               </div>
             ) : !doc.__islocal && !!titleField && titleField !== doc.name && meta.autoname !== "hash" && <p className="truncate text-xs text-muted-foreground">{doc.name}</p>}
-            {webRoute && !phone && (
-              <a href={webRoute} target="_blank" rel="noopener noreferrer" data-web-link data-sf-touch="" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
-                {t("formSeeOnWebsite")}<ExternalLink className="size-3" aria-hidden />
-              </a>
-            )}
+            {webRoute && !phone && <FrappeWebsiteLink route={webRoute} touch />}
           </div>
           </>}
-          {indicator && !(props.stateInHeader && !ind?.builtin) && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && <Badge variant={indicator.variant} style={indicator.style} data-color={indicator.colour} data-form-indicator>{indicator.text}</Badge>}
+          {indicator && !stateElsewhere && !(ownSave && ind?.builtin === "notSaved") && !(phone && props.header === undefined) && stateChip()}
           {/* Open for editing, nothing changed yet, no indicator shown: keep "Not Saved"'s place (invisible), so the first
               change does not push the toolbar's buttons — on a narrow, wrapping toolbar a press on Save would otherwise
               land where Save was a moment before the change committed, and be lost. The label is CSS-generated
               (no text node), so nothing reads or finds a second "Not Saved". */}
-          {held && !ownSave && !(indicator && !(props.stateInHeader && !ind?.builtin)) && (
+          {held && !ownSave && !(indicator && !stateElsewhere) && (
             <Badge variant="outline" className="invisible before:content-[attr(data-label)]" aria-hidden
               data-label={t("formNotSaved")} data-form-indicator-placeholder="" />
           )}
           {notice && !phone && <span role="status" className="text-xs text-muted-foreground">{notice}</span>}
           {!notice && permissionsUnknown && !phone && <span role="status" data-permissions="unknown" className="text-xs text-muted-foreground">{t("formReadOnly")}</span>}
-          {phone ? null : props.toolbarExtra}
+          {asideInSheet ? <RecordAsideButton onClick={() => setAsideOpen(true)} label={props.asideLabel} /> : null}
+          {phone && !portalToolbar ? null : props.toolbarExtra}
           {!headerPlacesEdit && editAction}
           {recordEditing && (
             <Button type="button" variant="outline" disabled={!!saving} onClick={cancelRecord} data-record-cancel-edit>{t("rpCancelEdit")}</Button>
@@ -1230,22 +1318,34 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           )}
           </>}
           {primary && !(viewOnly && (primary === "Save" || primary === "Update")) && !(sectionEdit && primary === "Save" && !unsaved && !held)
-            && !(ownSave && (primary === "Save" || primary === "Update")) && (
+            && !(ownSave && (primary === "Save" || primary === "Update") && !(toolbarSave && (openKeys.size > 0 || unsaved))) && (
             <Button type="button" disabled={!!saving || (!held && actions.primaryDisabled) || (primary === "Amend" && !props.onAmend && !canAmend(meta))}
               title={!held && actions.primaryDisabled ? t("formAlreadyAmended") : undefined} loading={saving === primary}
-              data-primary-held={held ? "" : undefined} onClick={() => (held ? runHeld(held) : runPrimary(primary))}>
+              data-primary-held={held ? "" : undefined} data-page-save={toolbarSave && (primary === "Save" || primary === "Update") ? "" : undefined}
+              onClick={() => (held ? runHeld(held) : toolbarSave && openKeys.size > 0 ? runHeld(sectionPrimary) : runPrimary(primary))}>
               {actionLabel(primary)}
             </Button>
           )}
           {!primary && saveDenied && !viewOnly && !sectionEdit && (
             <Denied reason={saveDenied}><Button type="button" data-save-denied="">{actionLabel("Save")}</Button></Denied>
           )}
-          {phone ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
+          {phone && !mergeOverflow ? <HeaderOverflowMenu actions={phoneOverflow} /> : null}
           {typeof props.menu === "function" ? props.menu(liveCtx()) : props.menu}
+        </>
+  );
+  const form = (
+    <div className={cn("min-w-0 space-y-5", props.aside ? "lg:col-span-3" : className)} data-doctype={meta.name}>
+      {!props.hideToolbar && !portalToolbar && (
+        <div className={phone ? "flex flex-nowrap items-center gap-2" : "flex flex-wrap items-center gap-3"} data-sf-header={phone ? "form" : undefined}>
+          {toolbarControls}
         </div>
       )}
+      {!props.hideToolbar && portalToolbar && props.toolbarContainer ? createPortal(
+        <div className={phone ? "flex flex-nowrap items-center gap-1.5" : "flex flex-wrap items-center justify-end gap-2"} data-form-toolbar="frame">{toolbarControls}</div>,
+        props.toolbarContainer,
+      ) : null}
       {/* R3: the host's toolbar buttons on phones: their own row under the header line, scrolling sideways when wide */}
-      {phone && props.toolbarExtra && !props.hideToolbar ? (
+      {phone && props.toolbarExtra && !props.hideToolbar && !portalToolbar ? (
         <div className="-mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1" data-sf-toolbar-strip="">{props.toolbarExtra}</div>
       ) : null}
       {phone && (notice || permissionsUnknown) ? (
@@ -1291,34 +1391,26 @@ export function FrappeFormView(props: FrappeFormViewProps) {
       {props.pageTabPanel != null ? <div role="tabpanel" data-page-tab-panel>{props.pageTabPanel}</div> : <>
 
       {tabCount > 1 && !props.hideTabBar && (
-        <Tabs value={activeExtra?.tabKey ?? currentTab?.key} onValueChange={(v) => setActiveTab(v)}>
-          <TabsList className={props.tabBar === "record" ? "flex w-full max-w-full overflow-x-auto" : "max-w-full overflow-x-auto"} data-tab-bar={props.tabBar ?? "default"}>
-            {visibleTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{tabLabel(tab)}</TabsTrigger>)}
-            {extraTabs.map((x) => <TabsTrigger key={x.tabKey} value={x.tabKey} data-extra-tab={x.key} className={props.tabBar === "record" ? "min-w-0 flex-1" : undefined}>{x.label}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
+        // 0.12.0-record.5 (dedup #35) + 0.12.0 final: both tab bars ARE the core RecordTabs (one tabs implementation) —
+        // "record": full-width equal tabs; "default" (the standalone form): the content-width bar ("content")
+        <RecordTabs value={(activeExtra?.tabKey ?? currentTab?.key) ?? ""} onValueChange={(v) => goTab(v)} overflow={props.tabBar === "record" ? "fill" : "content"}
+          listProps={{ "data-tab-bar": props.tabBar ?? "default" }}
+          tabs={[...visibleTabs.map((tab) => ({ value: tab.key, label: tabLabel(tab) })), ...extraTabs.map((x) => ({ value: x.tabKey, label: x.label }))]}
+          tabProps={(tab) => { const x = extraTabs.find((e) => e.tabKey === tab.value); return x ? { "data-extra-tab": x.key } : {}; }} />
       )}
       {activeExtra && <div className="space-y-8" role="tabpanel" data-extra-tab-panel={activeExtra.key}>{activeExtra.render()}</div>}
-      {currentTab && <div className={sectionEdit ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}
+      {currentTab && <div className={cardStyle ? "space-y-5" : "space-y-8"} role={tabCount > 1 ? "tabpanel" : undefined} data-form-fields="" aria-busy={saving ? true : undefined}
         data-saving={saving ? "" : undefined} {...({ inert: saving ? "" : undefined } as Record<string, unknown>)}>{currentTab.sections.map(renderSection)}</div>}
       </>}
 
       {(titleEditable || nameRenamable) && props.onRenameTitle && (
-        <RenameDialog open={titleDialog} onOpenChange={setTitleDialog} name={doc.name} allowNameChange={nameRenamable}
-          title={titleEditable ? { value: String(doc[meta.title_field!] ?? ""), label: s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) } : undefined}
-          onRename={async ({ newName, merge, title: nextTitle }) => {
-            await props.onRenameTitle!({ docname: doc.name, name: nameRenamable ? newName : doc.name, title: nextTitle, merge });
-          }} />
+        // 0.12.0 final: the one Rename controller (title-update policy "when-editable": title + name + merge → onRenameTitle)
+        <FrappeRenameDialog open={titleDialog} onOpenChange={setTitleDialog} doc={doc} meta={meta} titleUpdate="when-editable"
+          titleEditable={titleEditable} allowNameChange={nameRenamable}
+          titleLabel={titleEditable ? s.translate(bundle, fieldsByName.get(meta.title_field!)?.label || meta.title_field!) : undefined}
+          onRenameTitle={props.onRenameTitle} />
       )}
-      <Dialog open={!!missing} onOpenChange={(o) => { if (!o) setMissing(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("formMissingFields")}</DialogTitle>
-            <DialogDescription>{t("formMissingIntro")}</DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc space-y-1 ps-5 text-sm">{missing?.lines.map((l, i) => <li key={i}>{lineText(l)}</li>)}</ul>
-        </DialogContent>
-      </Dialog>
+      <MissingFieldsDialog lines={missing?.lines} onClose={() => setMissing(null)} />
 
       <Dialog open={!!linked} onOpenChange={(o) => { if (!o) setLinked(null); }}>
         <DialogContent>
@@ -1354,14 +1446,16 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </div>
   );
   const body = (
-    <FrappeAttachHost value={props.attachHost === false ? null : attachHost}>
+    <PendingLinkWorkProvider value={pendingLinks}><FrappeAttachHost value={props.attachHost === false ? null : attachHost}>
       {props.aside ? (
         <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", className)} data-form-layout="aside">
           {form}
-          {typeof props.aside === "function" ? props.aside(liveCtx()) : props.aside}
+          {props.phoneAside === "sheet" ? (asideInSheet ? null : asideHost.gridSlot) : asideNode}
+          {asideInSheet ? <RecordAsideSheet open={asideOpen} onOpenChange={setAsideOpen} title={props.asideLabel}>{asideHost.sheetSlot}</RecordAsideSheet> : null}
+          {props.phoneAside === "sheet" ? asideHost.portal : null}
         </div>
       ) : form}
-    </FrappeAttachHost>
+    </FrappeAttachHost></PendingLinkWorkProvider>
   );
   // A-08 (opt-in): the grids below offer Desk's bulk-edit Download / Upload
   const optIn = optInsOf((props.gridBulkEdit ? 1 : 0) + (props.fieldTypeParity ? 2 : 0) + (props.gridParity ? 4 : 0));

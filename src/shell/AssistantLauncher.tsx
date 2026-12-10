@@ -17,7 +17,7 @@
  */
 import * as React from "react";
 import { Sparkles, X } from "lucide-react";
-import { useFocusTrap } from "./focusTrap";
+import { useEscapeToClose, useFocusTrap } from "./focusTrap";
 import { useLocale } from "../theme/ThemeProvider";
 import { loc, type Localized } from "./nav";
 
@@ -83,13 +83,8 @@ export function AssistantLauncher({ assistant, shortcut = true }: AssistantLaunc
   // to Close through a sentinel) without stealing focus the user moves elsewhere; Esc closes it (when focus is on the page — keys inside the frame belong to the assistant, whose own
   // "close" message also closes), focus moves to the panel on open and back to the button on close
   useFocusTrap(panelRef, open);
-  React.useEffect(() => {
-    if (!open) return;
-    requestAnimationFrame(() => closeRef.current?.focus());
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); hide(); } };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, hide]);
+  React.useEffect(() => { if (open) requestAnimationFrame(() => closeRef.current?.focus()); }, [open]);
+  useEscapeToClose(open, hide);
 
   React.useEffect(() => {
     const onMessage = (e: MessageEvent) => {

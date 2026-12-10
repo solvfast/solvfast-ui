@@ -12,9 +12,11 @@
  * locale that switches numeral systems). Meridiem is ص/م in Arabic.
  */
 
+import { intlLocale } from "./intlLocale";
+
 /** DS canonical: `18 Aug 2026` / `18 أغسطس 2026`. */
 export function formatDate(d: Date, isAr: boolean): string {
-  const month = d.toLocaleString(isAr ? "ar" : "en-US", { month: "short" });
+  const month = d.toLocaleString(intlLocale(isAr ? "ar" : "en", { numerals: "latn" }), { month: "short" });
   return `${d.getDate()} ${month} ${d.getFullYear()}`;
 }
 
@@ -73,4 +75,15 @@ export function parseDateTimeValue(v: string | undefined | null): Date | undefin
 
 export function toDateTimeValue(d: Date): string {
   return `${toDateValue(d)}T${toTimeValue(d.getHours(), d.getMinutes())}`;
+}
+
+/** "HH:mm:ss" in local time (Frappe's Time string). */
+export function toFrappeTime(d: Date): string {
+  return `${toTimeValue(d.getHours(), d.getMinutes())}:${String(d.getSeconds()).padStart(2, "0")}`;
+}
+
+/** "YYYY-MM-DD HH:mm:ss" in local time (Frappe's Datetime string). The one formatter: the form defaults and the
+ *  reminder dialog re-export it (dedup row 49). */
+export function toFrappeDatetime(d: Date): string {
+  return `${toDateValue(d)} ${toFrappeTime(d)}`;
 }

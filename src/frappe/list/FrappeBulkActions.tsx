@@ -11,7 +11,6 @@
  * says "N requested — the server reports failures in its messages", never a success count; `queued` says so.
  */
 import * as React from "react";
-import { pluralText } from "../../list/model/pluralText";
 import { useFrappeTranslate } from "../services/useTranslate";
 import { Ban, ChevronDown, Download, Pencil, Printer, Send, Shuffle, Tags, Trash2, UserMinus, UserPlus, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +37,7 @@ import { useLocale } from "../../theme/ThemeProvider";
 import { withFrappeApi, type FrappeClient } from "../client";
 import type { DocTypeMeta } from "../contract";
 import { useFrappeSettings } from "../FrappeProvider";
+import { useFrappeMessages } from "../feedback/messages";
 import type { FrappeListMeta } from "../meta";
 import { invalidateFrappeList } from "../useFrappeList";
 import {
@@ -49,6 +49,7 @@ import { FrappePrintDialog } from "./FrappePrintDialog";
 import { bulkWorkflowApproval, commonTransitionActions, workflowDocs } from "./workflowBulk";
 import { commaAnd } from "../record/timeline";
 import { userGroupSource } from "../record/userGroups";
+import { errorText } from "../../lib/errorText";
 
 export interface FrappeBulkOptions {
   /** The user's rights on the DocType (`usePermissions().levels[0]` or `can`). Without it no action is offered. */
@@ -97,6 +98,10 @@ export interface FrappeBulkOptions {
   /** 0.11.0-rc.3 (D-B1): the whitelisted method bulk Add Tags calls instead of `frappe.desk.doctype.tag.tag.add_tags`
    *  (same `{ tags, dt, docs }` arguments) — e.g. the app's permission-checked wrapper. */
   tagsMethod?: string;
+  /** 0.12.0-dev.3: the whitelisted method Apply Assignment Rule calls instead of Frappe's `assignment_rule.bulk_apply`
+   *  (same `{ doctype, docnames }` arguments) — e.g. Sayr's assignment profiles (`SAYR_BULK_DEFAULTS` in
+   *  `@solvfast/ui/sayr`). Rename the entry with `labels.assignment_rule`. */
+  assignmentRuleMethod?: string;
   /**
    * 0.11.0-rc.3 (host veto per row, e.g. Sayr lifecycle restrictions): asked for every checked document before an action
    * runs (every kind but Export). Return a reason (string) or `true` to leave that document out; `false` / `null` /
@@ -114,9 +119,10 @@ export interface FrappeBulkOptions {
    * names not in the answer are allowed. A rejection fails CLOSED: the action does not open and `onError` is told.
    */
   prepare?: (kind: ListActionKind, names: string[]) => Promise<Record<string, string | null>>;
-  /** 0.11.0-rc.3, opt-in: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
+  /** 0.11.0-rc.3: Submit only drafts (docstatus 0) and Cancel only submitted documents (docstatus 1) among the
    *  checked rows whose docstatus is loaded; the others are skipped and named (Frappe's bulk method would pass over them
-   *  without a word, bulk_update.py). Default: off (Desk sends every checked name). */
+   *  without a word, bulk_update.py), and Submit / Cancel are not offered when no checked document is eligible.
+   *  **Default on since 0.12.0-record.3**; `false` restores Desk's behaviour (every checked name is sent). */
   docstatusAware?: boolean;
 }
 
@@ -171,12 +177,27 @@ export interface FrappeBulkActionsProps<T> {
  * `selectionMode="header"` renders `actions` in its Actions menu; `FrappeBulkActions` renders the same as bar buttons.
  * `keys` are Frappe DOCUMENT NAMES (sent to the server), not the list's UI row keys.
  */
-export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
-  const { t, language } = useLocale();
+/** 0.12.0-dev.3: a list's `bulk` over the provider's `bulkDefaults`: key by key, `labels` and `rights` entry by entry. */
+export function withBulkDefaults(defaults: FrappeBulkOptions | undefined, own: FrappeBulkOptions): FrappeBulkOptions {
+  if (!defaults) return own;
+  return {
+    ...defaults, ...own,
+    ...((defaults.labels || own.labels) ? { labels: { ...defaults.labels, ...own.labels } } : {}),
+    ...((defaults.rights || own.rights) ? { rights: { ...defaults.rights, ...own.rights } } : {}),
+  };
+}
+
+export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta, doctype, keys, rows, docMeta, roles, clear, options: ownOptions, onBusy, onMessage, onExport, exportLabel, exportDenied }: FrappeBulkActionsProps<T>) {
+  const { t, tn, language } = useLocale();
   const trTranslate = useFrappeTranslate();
   const trAction = (a: string) => trTranslate(a, null); // Run 1 B-38: Desk __(action) (list_view.js:1810)
   const qc = useQueryClient();
-  const { session } = useFrappeSettings();
+  const { session, bulkDefaults } = useFrappeSettings();
+  // 0.12.0-rc.1: a bulk Submit / Cancel outcome line is ALSO a Desk alert (show_alert) — the list's own status line sits under the rows and is
+  // off-screen on a long list, so the outcome went unseen (apps added their own toasts). The status line stays (a11y, tests).
+  const messages = useFrappeMessages();
+  // record.3: `docstatusAware` defaults on (the selection's docstatus decides Submit / Cancel eligibility)
+  const options = React.useMemo(() => { const o = withBulkDefaults(bulkDefaults, ownOptions); return { ...o, docstatusAware: o.docstatusAware !== false }; }, [bulkDefaults, ownOptions]);
   const api = React.useMemo(() => withFrappeApi(client), [client]);
   // rc.2: the host may narrow the fields bulk Edit offers
   const editable = React.useMemo(() => meta.editable.filter((f) => (!options.editableFieldtypes || options.editableFieldtypes.includes(f.fieldtype)) && (!options.editFieldFilter || options.editFieldFilter(f))),
@@ -262,7 +283,9 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       // Submit / Cancel with failures: Desk's own sentence too — "Cannot submit {comma_and(names)}." (bulk_operations.js:286-298)
       const cannot = kind === "submit" || kind === "cancel" ? ` ${t(kind === "submit" ? "listBulkCannotSubmit" : "listBulkCannotCancel").replace("{names}", commaAnd(out.failed, t("recAnd")))}` : "";
       const line = out.queued ? t("listBulkQueued") : out.silent || (kind === "delete" && !out.checked) ? requested : out.failed.length ? (cannot ? `${result}.${cannot}` : `${result}: ${out.failed.join(", ")}`) : result;
-      setMessage(skipped.length ? `${line} ${skippedLine(skipped)}` : line);
+      const shownLine = skipped.length ? `${line} ${skippedLine(skipped)}` : line;
+      setMessage(shownLine);
+      if (kind === "submit" || kind === "cancel") messages.alert?.(shownLine, out.failed.length ? "orange" : out.queued || out.silent ? "blue" : "green");
       // Desk's selection outcome per action (`selectionAfterBulk`): Edit / Workflow keep the selection; Submit / Cancel clear
       // it only when every document went through; the others clear once the server answered
       const after = selectionAfterBulk(kind, out, keys.length);
@@ -270,7 +293,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       if (after.refresh) await invalidateFrappeList(qc, doctype);
     } catch (e) {
       options.onError?.(e, kind);
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(errorText(e, { stringify: true }));
     } finally {
       setBusy(null); onBusy?.(false);
       // the selection may stay (Edit / Workflow / a partly failed Submit): its transitions changed — ask again, quietly
@@ -308,7 +331,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     if (!printable.length) { setMessage(skippedLine(skipped)); return; }
     const check = checkPrintable(printable, (rows ?? []) as Array<{ name?: unknown; docstatus?: unknown }>, { isSubmittable: meta.isSubmittable, settings: options.print?.settings, roles: roles ?? session?.roles });
     if (!check.ok) {
-      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : pluralText(t as never, "listPrintTooMany", MAX_PRINT_LIMIT, language));
+      setMessage(check.reason === "draft_or_cancelled" ? t("listPrintDraftOrCancelled") : check.reason === "none" ? t("listPrintNone") : tn("listPrintTooMany", MAX_PRINT_LIMIT));
       return;
     }
     setMessage(skippedLine(skipped));
@@ -341,7 +364,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       setWf({ loading: false, actions: [] });
       if (silent) return;
       options.onError?.(e, "workflow");
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(errorText(e, { stringify: true }));
     }
   };
 
@@ -356,14 +379,14 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     const sig = keys.join("\u0001");
     setBusy(k);
     options.prepare(k, [...keys]).then((veto) => { prepared.current = { kind: k, sig, veto: veto ?? {} }; setBusy(null); open(k); },
-      (e) => { prepared.current = null; setBusy(null); options.onError?.(e, k); setMessage(e instanceof Error ? e.message : String(e)); });
+      (e) => { prepared.current = null; setBusy(null); options.onError?.(e, k); setMessage(errorText(e, { stringify: true })); });
   };
   const open = (k: ListActionKind) => {
     if (k === "edit" || k === "add_tags") setForm(k);
     else if (k === "export") onExport?.();
     else if (k === "print") startPrint();
     // Apply Assignment Rule runs without a confirmation in Desk (list_view.js:1929-1942)
-    else if (k === "assignment_rule") void run(k, (ns) => bulkApplyAssignmentRule(client, doctype, ns));
+    else if (k === "assignment_rule") void run(k, (ns) => bulkApplyAssignmentRule(client, doctype, ns, options.assignmentRuleMethod));
     else if (k === "assign") setAssigning(true);
     else if (k !== "workflow") { fulfilled.current = false; setAsking(k); }
   };
@@ -470,7 +493,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     if (!options.prepare) { go(); return; }
     const sig = keys.join("\u0001");
     options.prepare("workflow", [...keys]).then((veto) => { prepared.current = { kind: "workflow", sig, veto: veto ?? {} }; go(); },
-      (e) => { prepared.current = null; options.onError?.(e, "workflow"); setMessage(e instanceof Error ? e.message : String(e)); });
+      (e) => { prepared.current = null; options.onError?.(e, "workflow"); setMessage(errorText(e, { stringify: true })); });
   };
   return { kinds, actions, workflowMenu, onMenuOpenChange, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow };
 }
@@ -501,7 +524,7 @@ export function FrappeBulkActions<T = Record<string, unknown>>(props: FrappeBulk
           return (
             <DropdownMenu key={k} onOpenChange={(o) => { if (o) void loadWorkflowActions(); }}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="outline" className="gap-1.5" loading={busy === k} disabled={!!busy} data-testid="sf-bulk-workflow"><Icon className="h-4 w-4" /> {labelOf(k)} <ChevronDown className="size-4" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {wf.actions.map((a) => (

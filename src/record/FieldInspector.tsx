@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ChevronDown, Eye, GitBranch, Link2, ListChecks, Plus, Settings2, ShieldCheck, Shuffle, Download, X, type LucideIcon } from "lucide-react";
+import { DesignerField, DesignerSection, DesignerToggle } from "./designer-parts";
+import { Eye, GitBranch, Link2, ListChecks, Plus, Settings2, ShieldCheck, Shuffle, Download, X } from "lucide-react";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
@@ -35,42 +36,8 @@ export interface FieldInspectorProps {
 const NONE = "__none__";
 const whole = (v: string) => (v.replace(/\D/g, "") ? Number(v.replace(/\D/g, "")) : undefined);
 
-function Section({ title, icon: Icon, open: initial, missing, children }: {
-  title: string; icon: LucideIcon; open?: boolean; missing?: boolean; children: React.ReactNode;
-}) {
-  const [open, setOpen] = React.useState(!!initial || !!missing);
-  return (
-    <div className="border-t border-border/50 pt-2 first:border-t-0 first:pt-0">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 py-1 text-start">
-        <Icon className="h-3.5 w-3.5 text-primary" />
-        <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {title}{missing && <span className="ms-0.5 text-destructive">*</span>}
-        </span>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      {open && <div className="space-y-3 pb-1 pt-2.5">{children}</div>}
-    </div>
-  );
-}
 
-function Toggle({ id, label, checked, onChange }: { id: string; label: string; checked?: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <Label htmlFor={id} className="text-xs font-normal">{label}</Label>
-      <Switch id={id} checked={!!checked} onCheckedChange={onChange} />
-    </div>
-  );
-}
 
-function Field({ id, label, children, hint }: { id?: string; label: string; children: React.ReactNode; hint?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[11px] text-muted-foreground">{label}</Label>
-      {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
 
 /** A form's own field, edited as a field set's field is in Sayr Studio: the properties its type takes, and no others. */
 export function FieldInspector({ definition: def, onChange, registry, siblings, keyPreview, linkTargets, linkTargetFields, L, language }: FieldInspectorProps) {
@@ -111,8 +78,8 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
 
   return (
     <div className="space-y-2" data-field-inspector={def.key || keyPreview}>
-      <Section title={L("fiBasics")} icon={Settings2} open>
-        <Field id={`${id}-type`} label={L("fiType")}>
+      <DesignerSection className="border-border/50" title={L("fiBasics")} icon={Settings2} open>
+        <DesignerField id={`${id}-type`} label={L("fiType")}>
           <Select value={def.type} onValueChange={(t) => t !== def.type && onChange(retype(def, t))}>
             <SelectTrigger id={`${id}-type`} className="h-9 text-sm" aria-label={L("fiType")}><SelectValue>{typeLabel(def.type)}</SelectValue></SelectTrigger>
             <SelectContent>
@@ -124,39 +91,39 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
               ))}
             </SelectContent>
           </Select>
-        </Field>
-        <Field id={`${id}-label`} label={L("fiLabel")}>
+        </DesignerField>
+        <DesignerField id={`${id}-label`} label={L("fiLabel")}>
           <Input id={`${id}-label`} value={ar ? def.labelAr ?? "" : def.label} dir={ar ? "rtl" : "ltr"} aria-required
             placeholder={L("fiLabelPlaceholder")} className={cn("h-9", labelMissing && "ring-1 ring-destructive/60")}
             onChange={(e) => set(ar ? { labelAr: e.target.value } : { label: e.target.value })} />
           {labelMissing && <p className="text-[11px] text-destructive">{L("fiRequiredBeforeSave")}</p>}
-        </Field>
+        </DesignerField>
         {keyPreview && (
           <p className="text-[11px] text-muted-foreground">
             {L("fiKey")}: <code className="rounded bg-muted px-1 font-mono" dir="ltr">{keyPreview}</code>
           </p>
         )}
-        <Field id={`${id}-desc`} label={L("fiDescription")}>
+        <DesignerField id={`${id}-desc`} label={L("fiDescription")}>
           <Textarea id={`${id}-desc`} value={def.description ?? ""} rows={2} className="min-h-[52px] text-sm"
             placeholder={L("fiDescriptionPlaceholder")} onChange={(e) => set({ description: e.target.value })} />
-        </Field>
+        </DesignerField>
         {asks("placeholder") && (
-          <Field id={`${id}-ph`} label={def.type === "record_link" ? L("fiSearchHint") : L("fiPlaceholder")}>
+          <DesignerField id={`${id}-ph`} label={def.type === "record_link" ? L("fiSearchHint") : L("fiPlaceholder")}>
             <Input id={`${id}-ph`} value={def.placeholder ?? ""} className="h-9" onChange={(e) => set({ placeholder: e.target.value })} />
-          </Field>
+          </DesignerField>
         )}
-        <Toggle id={`${id}-reqd`} label={L("fiRequired")} checked={def.required} onChange={(v) => set({ required: v })} />
+        <DesignerToggle id={`${id}-reqd`} label={L("fiRequired")} checked={def.required} onChange={(v) => set({ required: v })} />
         {asks("default") && !(def.type === "record_link" && !def.linkTarget) && (
-          <Field id={`${id}-default`} label={L("fiDefault")}>
+          <DesignerField id={`${id}-default`} label={L("fiDefault")}>
             {def.unique ? <p className="text-[11px] text-muted-foreground">{L("fiUniqueNoDefault")}</p> : (
               <DefaultControl id={`${id}-default`} def={def} numeric={numeric} L={L} onChange={(v) => set({ defaultValue: v || undefined })} />
             )}
-          </Field>
+          </DesignerField>
         )}
-      </Section>
+      </DesignerSection>
 
       {asks("choices") && (
-        <Section title={L("fiChoices")} icon={ListChecks} missing={choicesMissing}>
+        <DesignerSection className="border-border/50" title={L("fiChoices")} icon={ListChecks} missing={choicesMissing}>
           {choicesMissing && <p className="text-[11px] text-destructive">{L("fiRequiredBeforeSave")}</p>}
           {choices.map((c, i) => (
             <div key={i} className="flex items-center gap-1.5">
@@ -164,25 +131,25 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                 onChange={(e) => set({ choices: choices.map((x, n) => (n === i ? { ...x, en: e.target.value } : x)) })} />
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive"
                 aria-label={`${L("fdRemove")}: ${c.en || i + 1}`} onClick={() => set({ choices: choices.filter((_, n) => n !== i) })}>
-                <X className="h-3.5 w-3.5" />
+                <X className="size-4" />
               </Button>
             </div>
           ))}
           <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-primary" onClick={() => set({ choices: [...choices, { en: "" }] })}>
-            <Plus className="me-1 h-3 w-3" />{L("fiOption")}
+            <Plus className="me-1 size-4" />{L("fiOption")}
           </Button>
-        </Section>
+        </DesignerSection>
       )}
 
       {(asks("doctype_target") || asks("child_target")) && (
-        <Section title={L("fiLinkTarget")} icon={Link2} missing={targetMissing}>
-          <Field id={`${id}-target`} label={asks("child_target") ? L("fiTableOfRows") : L("fiLinksTo")}>
+        <DesignerSection className="border-border/50" title={L("fiLinkTarget")} icon={Link2} missing={targetMissing}>
+          <DesignerField id={`${id}-target`} label={asks("child_target") ? L("fiTableOfRows") : L("fiLinksTo")}>
             <SearchCombobox id={`${id}-target`} variant="field" value={def.linkTarget} invalid={targetMissing}
               placeholder={L("fiChooseRecordType")} searchPlaceholder={L("fiSearch")} emptyText={L("fiNoMatches")}
               queryKey={asks("child_target") ? "child" : "doctype"}
               search={async (q) => (linkTargets ? await linkTargets(q, asks("child_target")) : []).map((t) => ({ value: t.name, label: t.name, description: t.app }))}
               onSelect={(v) => set({ linkTarget: v, linkFilters: undefined, defaultValue: undefined })} />
-          </Field>
+          </DesignerField>
           {asks("doctype_target") && def.linkTarget && (
             <div className="space-y-2">
               <Label className="text-[11px] text-muted-foreground">{L("fiLimitRecords")}</Label>
@@ -197,7 +164,7 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                     </Select>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`${L("fdRemove")}: ${f.field || i + 1}`}
                       onClick={() => set({ linkFilters: filters.filter((_, n) => n !== i) })}>
-                      <X className="h-3.5 w-3.5" />
+                      <X className="size-4" />
                     </Button>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -223,16 +190,16 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
               ))}
               <Button type="button" variant="outline" size="sm" className="h-8 w-full justify-start gap-1.5 text-xs"
                 onClick={() => set({ linkFilters: [...filters, { field: "", operator: "=", value: "" }] })}>
-                <Plus className="h-3.5 w-3.5" />{L("fiAddFilter")}
+                <Plus className="size-4" />{L("fiAddFilter")}
               </Button>
             </div>
           )}
-        </Section>
+        </DesignerSection>
       )}
 
       {asks("sibling_field") && (
-        <Section title={L("fiDecidedBy")} icon={Shuffle} missing={targetMissing}>
-          <Field id={`${id}-sibling`} label={def.type === "dynamic_link" ? L("fiDecidingLink") : L("fiImageField")}>
+        <DesignerSection className="border-border/50" title={L("fiDecidedBy")} icon={Shuffle} missing={targetMissing}>
+          <DesignerField id={`${id}-sibling`} label={def.type === "dynamic_link" ? L("fiDecidingLink") : L("fiImageField")}>
             <Select value={def.linkTarget || undefined} onValueChange={(v) => set({ linkTarget: v })}>
               <SelectTrigger id={`${id}-sibling`} className="h-9 text-sm"><SelectValue placeholder={L("fiPickField")} /></SelectTrigger>
               <SelectContent>
@@ -241,14 +208,14 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                   : siblingChoices.map((s) => <SelectItem key={s.key} value={s.key!}>{(ar && s.labelAr) || s.label || s.key}</SelectItem>)}
               </SelectContent>
             </Select>
-          </Field>
-        </Section>
+          </DesignerField>
+        </DesignerSection>
       )}
 
       {(asks("data_subtype") || asks("max_rating") || asks("precision")) && (
-        <Section title={L("fiTypeSettings")} icon={Settings2}>
+        <DesignerSection className="border-border/50" title={L("fiTypeSettings")} icon={Settings2}>
           {asks("data_subtype") && (
-            <Field id={`${id}-sub`} label={L("fiKindOfText")} hint={L("fiFormatChecked")}>
+            <DesignerField id={`${id}-sub`} label={L("fiKindOfText")} hint={L("fiFormatChecked")}>
               <Select value={def.dataSubtype || NONE} onValueChange={(v) => set({ dataSubtype: v === NONE ? undefined : v })}>
                 <SelectTrigger id={`${id}-sub`} className="h-9 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -256,16 +223,16 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                   {registry.dataSubtypes.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </Field>
+            </DesignerField>
           )}
           {asks("max_rating") && (
-            <Field id={`${id}-rating`} label={L("fiOutOf")}>
+            <DesignerField id={`${id}-rating`} label={L("fiOutOf")}>
               <Input id={`${id}-rating`} inputMode="numeric" placeholder="5" className="h-9 w-28" value={def.maxRating ?? ""}
                 onChange={(e) => set({ maxRating: whole(e.target.value) })} />
-            </Field>
+            </DesignerField>
           )}
           {asks("precision") && (
-            <Field id={`${id}-precision`} label={L("fiDecimalPlaces")}>
+            <DesignerField id={`${id}-precision`} label={L("fiDecimalPlaces")}>
               <Select value={def.precision || NONE} onValueChange={(v) => set({ precision: v === NONE ? undefined : v })}>
                 <SelectTrigger id={`${id}-precision`} className="h-9 w-28 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -273,46 +240,46 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                   {["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </Field>
+            </DesignerField>
           )}
-        </Section>
+        </DesignerSection>
       )}
 
       {(asks("unique") || asks("max_length") || asks("bounds") || asks("non_negative")) && (
-        <Section title={L("fiValidation")} icon={ShieldCheck}>
-          {asks("unique") && <Toggle id={`${id}-unique`} label={L("fiUnique")} checked={def.unique} onChange={(v) => set(v ? { unique: true, defaultValue: undefined } : { unique: false })} />}
+        <DesignerSection className="border-border/50" title={L("fiValidation")} icon={ShieldCheck}>
+          {asks("unique") && <DesignerToggle id={`${id}-unique`} label={L("fiUnique")} checked={def.unique} onChange={(v) => set(v ? { unique: true, defaultValue: undefined } : { unique: false })} />}
           {asks("max_length") && (
-            <Field id={`${id}-len`} label={L("fiMaxLength")} hint={L("fiMaxLengthHint")}>
+            <DesignerField id={`${id}-len`} label={L("fiMaxLength")} hint={L("fiMaxLengthHint")}>
               <Input id={`${id}-len`} inputMode="numeric" className="h-9 w-32" placeholder={L("fiNoLimit")} value={def.maxLength ?? ""}
                 onChange={(e) => set({ maxLength: whole(e.target.value) })} />
-            </Field>
+            </DesignerField>
           )}
           {asks("bounds") && (
             <div className="grid grid-cols-2 gap-3">
-              <Field id={`${id}-min`} label={L("fiMin")}>
+              <DesignerField id={`${id}-min`} label={L("fiMin")}>
                 <Input id={`${id}-min`} type="number" className="h-9" value={def.minValue ?? ""} onChange={(e) => set({ minValue: e.target.value === "" ? undefined : Number(e.target.value) })} />
-              </Field>
-              <Field id={`${id}-max`} label={L("fiMax")}>
+              </DesignerField>
+              <DesignerField id={`${id}-max`} label={L("fiMax")}>
                 <Input id={`${id}-max`} type="number" className="h-9" value={def.maxValue ?? ""} onChange={(e) => set({ maxValue: e.target.value === "" ? undefined : Number(e.target.value) })} />
-              </Field>
+              </DesignerField>
             </div>
           )}
-          {asks("non_negative") && <Toggle id={`${id}-nonneg`} label={L("fiNonNegative")} checked={def.nonNegative} onChange={(v) => set({ nonNegative: v })} />}
-        </Section>
+          {asks("non_negative") && <DesignerToggle id={`${id}-nonneg`} label={L("fiNonNegative")} checked={def.nonNegative} onChange={(v) => set({ nonNegative: v })} />}
+        </DesignerSection>
       )}
 
-      <Section title={L("fiConditions")} icon={GitBranch}>
+      <DesignerSection className="border-border/50" title={L("fiConditions")} icon={GitBranch}>
         {([["showWhen", "fiShowWhen", "fiShowWhenHint"], ["requiredWhen", "fiRequiredWhen", "fiRequiredWhenHint"], ["readOnlyWhen", "fiReadOnlyWhen", "fiReadOnlyWhenHint"]] as const).map(([k, label, hint]) => (
-          <Field key={k} id={`${id}-${k}`} label={L(label)} hint={L(hint)}>
+          <DesignerField key={k} id={`${id}-${k}`} label={L(label)} hint={L(hint)}>
             <Textarea id={`${id}-${k}`} dir="ltr" rows={2} className="font-mono text-sm" placeholder={L("fiConditionPlaceholder")}
               value={def[k] ?? ""} onChange={(e) => set({ [k]: e.target.value } as Partial<FieldDefinition>)} />
-          </Field>
+          </DesignerField>
         ))}
-      </Section>
+      </DesignerSection>
 
       {asks("autofill") && links.length > 0 && (
-        <Section title={L("fiAutofill")} icon={Download}>
-          <Field id={`${id}-fetch`} label={L("fiAutofillFrom")}>
+        <DesignerSection className="border-border/50" title={L("fiAutofill")} icon={Download}>
+          <DesignerField id={`${id}-fetch`} label={L("fiAutofillFrom")}>
             <Select value={def.fetchFrom || NONE} onValueChange={(v) => set(v === NONE ? { fetchFrom: undefined, fetchSource: undefined } : { fetchFrom: v, fetchSource: undefined })}>
               <SelectTrigger id={`${id}-fetch`} className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -320,9 +287,9 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                 {links.map((s) => <SelectItem key={s.key} value={s.key!}>{(ar && s.labelAr) || s.label || s.key}</SelectItem>)}
               </SelectContent>
             </Select>
-          </Field>
+          </DesignerField>
           {def.fetchFrom && (
-            <Field id={`${id}-source`} label={L("fiAutofillField")}>
+            <DesignerField id={`${id}-source`} label={L("fiAutofillField")}>
               <Select value={def.fetchSource || NONE} onValueChange={(v) => set({ fetchSource: v === NONE ? undefined : v })}>
                 <SelectTrigger id={`${id}-source`} className="h-9 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -330,21 +297,21 @@ export function FieldInspector({ definition: def, onChange, registry, siblings, 
                   {sourceFields.map((f) => <SelectItem key={f.fieldname} value={f.fieldname}>{f.label || f.fieldname}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </Field>
+            </DesignerField>
           )}
-          <Toggle id={`${id}-empty`} label={L("fiOnlyWhenEmpty")} checked={def.fetchOnlyWhenEmpty} onChange={(v) => set({ fetchOnlyWhenEmpty: v })} />
-        </Section>
+          <DesignerToggle id={`${id}-empty`} label={L("fiOnlyWhenEmpty")} checked={def.fetchOnlyWhenEmpty} onChange={(v) => set({ fetchOnlyWhenEmpty: v })} />
+        </DesignerSection>
       )}
 
-      <Section title={L("fiDisplay")} icon={Eye}>
-        <Toggle id={`${id}-list`} label={L("fiInListView")} checked={def.inListView} onChange={(v) => set({ inListView: v })} />
-        <Toggle id={`${id}-filter`} label={L("fiUseAsFilter")} checked={def.useAsFilter} onChange={(v) => set({ useAsFilter: v })} />
-        <Toggle id={`${id}-search`} label={L("fiGlobalSearch")} checked={def.globalSearch} onChange={(v) => set({ globalSearch: v })} />
-        <Toggle id={`${id}-bold`} label={L("fiBold")} checked={def.bold} onChange={(v) => set({ bold: v })} />
-        <Toggle id={`${id}-hidden`} label={L("fiHidden")} checked={def.hidden} onChange={(v) => set({ hidden: v })} />
-        <Toggle id={`${id}-ro`} label={L("fiReadOnly")} checked={def.readOnly} onChange={(v) => set({ readOnly: v })} />
-        <Toggle id={`${id}-tr`} label={L("fiTranslatable")} checked={def.translatable} onChange={(v) => set({ translatable: v })} />
-      </Section>
+      <DesignerSection className="border-border/50" title={L("fiDisplay")} icon={Eye}>
+        <DesignerToggle id={`${id}-list`} label={L("fiInListView")} checked={def.inListView} onChange={(v) => set({ inListView: v })} />
+        <DesignerToggle id={`${id}-filter`} label={L("fiUseAsFilter")} checked={def.useAsFilter} onChange={(v) => set({ useAsFilter: v })} />
+        <DesignerToggle id={`${id}-search`} label={L("fiGlobalSearch")} checked={def.globalSearch} onChange={(v) => set({ globalSearch: v })} />
+        <DesignerToggle id={`${id}-bold`} label={L("fiBold")} checked={def.bold} onChange={(v) => set({ bold: v })} />
+        <DesignerToggle id={`${id}-hidden`} label={L("fiHidden")} checked={def.hidden} onChange={(v) => set({ hidden: v })} />
+        <DesignerToggle id={`${id}-ro`} label={L("fiReadOnly")} checked={def.readOnly} onChange={(v) => set({ readOnly: v })} />
+        <DesignerToggle id={`${id}-tr`} label={L("fiTranslatable")} checked={def.translatable} onChange={(v) => set({ translatable: v })} />
+      </DesignerSection>
     </div>
   );
 }

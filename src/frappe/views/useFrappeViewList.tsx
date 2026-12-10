@@ -28,8 +28,10 @@ import { STANDARD_FIELDNAMES } from "../meta";
 import { buildListRequest, type FrappeFilter, type ListRequest } from "../query";
 import { COUNT_UPPER_BOUND, reportviewCount, reportviewGet } from "../list/reportview";
 import { frappeLinkSearch, useFrappeMeta } from "../useFrappeList";
-import type { RealtimePort } from "../contract";
+import { frappeKeys, type RealtimePort } from "../contract";
 import { useListRealtime } from "../list/realtime";
+import { coloursFor, SelectCell, semanticPill, type SelectColoursOption } from "../list/cells";
+import { intlLocale } from "../../lib/intlLocale";
 
 type Row = Record<string, unknown>;
 
@@ -61,6 +63,9 @@ export interface FrappeViewListOptions {
   treeDoctypes?: string[];
   /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`: off. */
   realtime?: RealtimePort | false;
+  /** 0.12.0-record.4: Select columns (and `status` / `priority`) in Desk's coloured pill (`SelectCell`), as the List view.
+   *  Default true; `false` = the neutral badge of record.3. */
+  selectColours?: SelectColoursOption;
 }
 
 const strip = (k: string) => k.replace(/^['"`](.*)['"`]$/, "$1");
@@ -74,7 +79,7 @@ export function patchCachedRows(queryClient: QueryClient, doctype: string, name:
 
 /** Map every cached row of `doctype` (FrappeListView's cache and the views' cache) through `apply`. */
 export function updateCachedRows(queryClient: QueryClient, doctype: string, apply: (row: Row) => Row): void {
-  queryClient.setQueriesData<unknown>({ queryKey: ["sf-frappe", "list", doctype] }, (data: unknown) => {
+  queryClient.setQueriesData<unknown>({ queryKey: frappeKeys.list(doctype) }, (data: unknown) => {
     if (!data || typeof data !== "object") return data;
     const d = data as { pages?: { rows: Row[] }[]; rows?: Row[] };
     if (Array.isArray(d.pages)) return { ...d, pages: d.pages.map((p) => ({ ...p, rows: p.rows.map(apply) })) };
@@ -101,7 +106,23 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
       return { key: `${ref.doctype}:${ref.fieldname}`, label: f.label, type: f.type, fieldtype: f.fieldtype, options: f.options, hidden: true, sortable: false, filterable: false };
     });
   }, [o.childColumns, meta]);
-  const columns = React.useMemo<ColumnDef<Row>[]>(() => (meta ? [...meta.columns, ...childCols] : []), [meta, childCols]);
+  // record.4: Select values (and a `status` / `priority` field) as the List view draws them — Desk's coloured pill
+  const columns = React.useMemo<ColumnDef<Row>[]>(() => {
+    if (!meta) return [];
+    const all = [...meta.columns, ...childCols];
+    if (o.selectColours === false) return all;
+    return all.map((c) => {
+      const key = c.field ?? c.key;
+      const child = key.includes(":");
+      const fieldname = child ? key.slice(key.indexOf(":") + 1) : key;
+      // record.5: the one rule (cells.tsx semanticPill); a Link pill keeps the stored name as its label (no translation)
+      const colour = semanticPill(fieldname, (child ? undefined : meta.fieldDefs[fieldname]) ?? { fieldtype: c.fieldtype }, o.selectColours);
+      if (c.render || c.status || !colour) return c;
+      const link = c.fieldtype === "Link";
+      const colours = child ? undefined : coloursFor(o.selectColours, fieldname);
+      return { ...c, render: (row: Row) => { const v = row[key]; return <SelectCell value={v} label={v == null || v === "" ? undefined : link ? String(v) : m.translate(String(v), meta.doctype)} fieldname={child ? undefined : fieldname} states={child ? undefined : meta.states} colours={colours} />; } };
+    });
+  }, [meta, childCols, o.selectColours, m.translate]);
 
   const [state, setState] = React.useState<ListQueryState | null>(null);
   const metaRef = React.useRef(meta);
@@ -132,7 +153,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
   }, [meta, state, columns, childCols, o.baseFilters, o.searchFields, extraKey, rawFields, pageSize, o.doctype]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const enabled = o.enabled !== false && !!request;
-  const listKey = ["sf-frappe", "list", o.doctype, "view", o.scope, request && [request.fields, request.filters, request.or_filters, request.order_by, request.limit_start, request.limit_page_length, request.group_by]];
+  const listKey = [...frappeKeys.list(o.doctype), "view", o.scope, request && [request.fields, request.filters, request.or_filters, request.order_by, request.limit_start, request.limit_page_length, request.group_by]];
   const list = useQuery({
     queryKey: listKey,
     enabled,
@@ -150,7 +171,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
   });
   const wantCount = o.count !== false && !o.fetchRows;
   const count = useQuery({
-    queryKey: ["sf-frappe", "count", o.doctype, "view", o.scope, request && [request.filters, request.or_filters]],
+    queryKey: [...frappeKeys.count(o.doctype), "view", o.scope, request && [request.filters, request.or_filters]],
     enabled: enabled && wantCount,
     queryFn: () => reportviewCount(client, o.doctype, { filters: request!.filters, or_filters: request!.or_filters, distinct: request!.joinsChild, limit: COUNT_UPPER_BOUND }),
     placeholderData: keepPreviousData,
@@ -190,7 +211,7 @@ export function useFrappeViewList(o: FrappeViewListOptions) {
       mode: "server" as const,
       rows,
       total: wantCount ? count.data?.count ?? rows.length : rows.length,
-      totalLabel: capped ? `${(count.data!.count - 1).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}+` : undefined,
+      totalLabel: capped ? `${(count.data!.count - 1).toLocaleString(intlLocale(language))}+` : undefined,
       hasMore: capped,
       columns,
       filterFields: meta?.filterFields ?? [],

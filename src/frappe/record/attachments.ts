@@ -3,7 +3,8 @@
  * server methods. Requests go through the package client (`uploadFile` for a local file; the JSON `call` for a library
  * file or a web link, which `upload_file` reads from `form_dict` — app.py:302-314).
  */
-import type { AttachmentInfo, Check, DocPermissions } from "../contract";
+import type { AttachmentInfo, Check } from "../contract";
+import { permitted, type RightsInput } from "../services/permissions";
 
 /** handler.py:175-263 (multipart for a local file; JSON for `library_file_name` / `file_url`). */
 export const UPLOAD_FILE_METHOD = "upload_file";
@@ -43,11 +44,12 @@ export function attachmentUrl(a: Pick<AttachmentInfo, "file_url" | "file_name">)
  * `can_delete_attachment` (attachments.js:161-174): `write`, except on a DocType with `protect_attached_files` — draft:
  * write; cancelled: write AND delete; submitted: never. (The server decides with file.py:872-910 + 515-540.)
  */
-export function canDeleteAttachment(opts: { protectAttachedFiles?: Check | boolean; docstatus?: number; perms: DocPermissions }): boolean {
-  const write = !!opts.perms[0]?.write;
+export function canDeleteAttachment(opts: { protectAttachedFiles?: Check | boolean; docstatus?: number; perms: RightsInput }): boolean {
+  // 0.12.0-record.5: through the one fail-closed path (`permitted`: a `usePermissions()` result with `known: false` grants nothing)
+  const write = permitted(opts.perms, "write");
   if (!on(opts.protectAttachedFiles)) return write;
   if ((opts.docstatus ?? 0) === 0) return write;
-  if (opts.docstatus === 2) return write && !!opts.perms[0]?.delete;
+  if (opts.docstatus === 2) return write && permitted(opts.perms, "delete");
   return false;
 }
 

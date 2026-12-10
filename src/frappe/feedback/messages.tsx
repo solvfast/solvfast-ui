@@ -44,6 +44,7 @@ import { buildRefusalMessages, isBlockingRefusalError } from "./refusalModel";
 import { markErrorShown, wasErrorShown } from "./shown";
 import { useDoctypeLabels } from "./doctypeNames";
 import { TONE_DOT, indicatorTone } from "./tone";
+import { errorText } from "../../record/format";
 
 export interface FrappeMessagesApi {
   /** Show messages with msgprint semantics. `replace`: drop what the dialog currently shows (a new server response). */
@@ -54,6 +55,9 @@ export interface FrappeMessagesApi {
   showError?(error: unknown): void;
   /** Desk's `show_alert`: a short note that goes away ("Saved"). */
   alert?(text: string, indicator?: string): void;
+  /** 0.12.0-record.5: how many alerts this host has shown so far (server and client). A caller compares it around a
+   *  request to show its own fallback alert only when the response brought none (no double "Saved"). */
+  alertCount?(): number;
 }
 
 const MessagesContext = React.createContext<FrappeMessagesApi | null>(null);
@@ -78,7 +82,7 @@ export function errorMessages(error: unknown, o: { labels?: Readonly<Record<stri
   const own = (error as { messages?: unknown; title?: unknown } | null)?.messages;
   const title = typeof (error as { title?: unknown } | null)?.title === "string" ? (error as { title: string }).title : undefined;
   if (Array.isArray(own) && own.length) return own.map((m) => ({ message: String(m), indicator: "red", ...(title ? { title } : {}) }));
-  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const text = errorText(error);
   return text ? [{ message: text, indicator: "red" }] : undefined;
 }
 
@@ -129,6 +133,7 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
   rtlRef.current = isRTL;
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
   const nextId = React.useRef(0);
+  const shown = React.useRef(0);
   const onAlertRef = React.useRef(onAlert);
   onAlertRef.current = onAlert;
   // A host inside another (a nested FrappeProvider) passes its alerts to the outer one (the app's toaster) unless given
@@ -145,6 +150,7 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
       const toAlert = visible.filter((m) => m.alert);
       const toDialog = visible.filter((m) => !m.alert);
       for (const m of toAlert) {
+        shown.current++;
         if (onAlertRef.current) onAlertRef.current(m);
         else if (outerRef.current) outerRef.current.show([m]);
         else {
@@ -172,6 +178,7 @@ export function FrappeMessagesProvider({ source, onAlert, realtime, canSeeTraceb
     alert(text, indicator = "green") {
       self.show([{ message: text, indicator, alert: true }]);
     },
+    alertCount: () => shown.current,
     };
     return self;
   }, [dismissAlert]);

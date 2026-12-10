@@ -7,8 +7,8 @@
 import * as React from "react";
 import { ArrowRight, Plus, RadioTower } from "lucide-react";
 import {
-  ActionBar, Alert, AlertDescription, AlertTitle, AssigneeGroup, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, CommentComposer,
-  LifecycleActions, LifecycleRail, Skeleton, StatusBadge, ThemeProvider, useLocale, useTheme, type Assignee, type ColumnDef, type LifecycleActionItem, type MentionOption, type UserOption,
+  Alert, AlertDescription, AlertTitle, AssigneeGroup, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, CommentComposer,
+  Skeleton, useLocale, useTheme, type Assignee, type ColumnDef, type MentionOption, type UserOption,
 } from "@ui";
 import {
   DATA_IMPORT_METHODS, DOWNLOAD_TEMPLATE_METHOD, FrappeAssignTo, FrappeExportDialog, FrappeForm, FrappeListView, FrappeStatusIndicator, FrappeTimeline,
@@ -19,7 +19,7 @@ import { SCENARIO_HANDLERS, TRAVEL, TRAVELS, USERS, type FileCall, type SimSite 
 import { simScenario } from "../../../../src/frappe/testing";
 import { Example, Section } from "../../doc/Doc";
 import { l, useTr, type L } from "../../i18n";
-import { MatrixBadge, Picker, Readout, SESSIONS, SessionBadge, SimProvider, SimulatedPermissionStrip, StatusStrip, sessionPermissions, useSimSite, type MatrixStatus, type SessionKey } from "./shared";
+import { MatrixBadge, Pane, Picker, Readout, SESSIONS, SessionBadge, SimProvider, SimulatedPermissionStrip, StatusStrip, sessionPermissions, useSimSite, type MatrixStatus, type SessionKey } from "./shared";
 import { ScenarioFormDemo, ScenarioPermissionsDemo } from "./scenarios";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -241,15 +241,6 @@ export function FrappeFormsPage() {
         </Example>
         <Readout label="callbacks →">{saved || "—"}</Readout>
       </Section>
-      <Section title={l("Saved document by permission scenario", "مستند محفوظ بحسب سيناريو الأذونات")} description={l("Seven scenarios drive BOTH sides: the client session (FrappeProvider session) and the simulator's server-side evaluation (DocPerm rows × roles, if_owner, User Permissions, DocShare, permlevel stripping). The form is the real FrappeForm; the 403s, the stripped Internal notes and docinfo.permissions come from the simulated server.", "سبعة سيناريوهات تقود الطرفين: جلسة العميل (session في FrappeProvider) وتقييم المحاكي على جهة الخادم (صفوف DocPerm × الأدوار و if_owner وأذونات المستخدم والمشاركة وحذف حقول permlevel). النموذج هو FrappeForm الحقيقي؛ أخطاء 403 وحذف «ملاحظات داخلية» و docinfo.permissions تأتي من الخادم المحاكى.")}>
-        <Example className="p-4 md:p-6" code={`import { createFixtureTransport, simScenario } from "@solvfast/ui/frappe/testing";
-const transport = createFixtureTransport(backend, { permissions: simScenario.readOnly("lina@example.com", ["Sales User"]) });
-<FrappeProvider client={createFrappeClient({ transport, files: transport.files })} session={transport.store.session}>
-  <FrappeForm doctype="Travel Request" name="TR-0001" />
-</FrappeProvider>`}>
-          <ScenarioFormDemo />
-        </Example>
-      </Section>
     </div>
   );
 }
@@ -338,48 +329,6 @@ function WorkflowDemo({ onApplied }: { onApplied: (s: string) => void }) {
   );
 }
 
-const DEAL_STATES = [
-  { id: "new", label: l("New", "جديدة"), tone: "info" as const }, { id: "qualified", label: l("Qualified", "مؤهّلة"), tone: "brand" as const },
-  { id: "proposal", label: l("Proposal sent", "أُرسل العرض"), tone: "warning" as const }, { id: "won", label: l("Won", "رُبحت"), tone: "success" as const },
-];
-
-function GenericLifecycleDemo() {
-  const tr = useTr();
-  const [idx, setIdx] = React.useState(1);
-  const [history, setHistory] = React.useState<Record<string, { by: string; at: number }>>({ new: { by: "Sara Q", at: Date.now() - 3 * 864e5 }, qualified: { by: "Khaled Q", at: Date.now() - 36e5 } });
-  const [log, setLog] = React.useState("");
-  const day = new Intl.DateTimeFormat(tr(l("en", "ar")), { month: "short", day: "numeric" });
-  // the path: the states entered up to the current one, with who · when
-  const path = DEAL_STATES.slice(0, idx + 1).map((s) => ({ id: s.id, label: tr(s.label), meta: history[s.id] ? `${history[s.id].by} · ${day.format(history[s.id].at)}` : undefined }));
-  const next = DEAL_STATES[idx + 1];
-  const actions: LifecycleActionItem[] = [
-    ...(next ? [{ id: next.id, label: tr(l(`Move to ${next.label.en}`, `نقل إلى ${next.label.ar}`)), confirm: next.id === "won" ? tr(l("Close this deal as won?", "إغلاق هذه الصفقة كرابحة؟")) : undefined }] : []),
-    ...(idx > 0 ? [{ id: DEAL_STATES[idx - 1].id, label: tr(l("Step back", "خطوة للخلف")), tone: "neutral" as const }] : []),
-    { id: "lost", label: tr(l("Mark lost (fails)", "تعليم كخاسرة (تفشل)")), tone: "danger" as const },
-  ];
-  const run = async (a: LifecycleActionItem) => {
-    await new Promise((r) => setTimeout(r, 400));
-    if (a.id === "lost") throw new Error(tr(l("The server refused: a deal with an open proposal cannot be lost.", "رفض الخادم: لا يمكن خسارة صفقة لها عرض مفتوح.")));
-    const i = DEAL_STATES.findIndex((s) => s.id === a.id);
-    setIdx(i);
-    setHistory((h) => ({ ...h, [a.id]: { by: "You", at: Date.now() } }));
-    setLog(`onAction: ${a.id}`);
-  };
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="w-72"><LifecycleRail path={path} next={next ? [{ id: next.id, label: tr(next.label) }] : []} ended={!next} /></div>
-        <LifecycleActions actions={actions} onAction={(id) => run(actions.find((a) => a.id === id)!)} />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-muted-foreground">{tr(l("ActionBar alone, variant=\"buttons\":", "ActionBar وحده، variant=\"buttons\":"))}</span>
-        <ActionBar actions={actions} onAction={run} variant="buttons" />
-        <StatusBadge label={tr(DEAL_STATES[idx].label)} tone={DEAL_STATES[idx].tone} variant="dot" />
-      </div>
-      <Readout label="→">{log || "—"}</Readout>
-    </div>
-  );
-}
 
 /** Approval Memo list with Desk's Actions: the workflow's actions common to the checked rows come from the simulated
  *  server (`get_common_transition_actions`); choosing one runs `bulk_workflow_approval` (result published as realtime). */
@@ -403,6 +352,7 @@ function WorkflowBulkDemo() {
 }
 
 export function FrappeWorkflowPage() {
+  const tr = useTr();
   const site = useSimSite({}, []);
   // Seed: comments + an edit, then Reject (Pending → Draft) and Request Approval (Draft → Pending) through the simulator's
   // apply_workflow, so both past states carry a Workflow log (who · when on the Lifecycle rail).
@@ -437,14 +387,7 @@ export function FrappeWorkflowPage() {
           <WorkflowBulkDemo />
         </Example>
       </Section>
-      <Section title={l("Generic LifecycleRail, LifecycleActions and ActionBar", "LifecycleRail و LifecycleActions و ActionBar العامّة")} description={l("Frappe-free: the path, the ways forward, the actions and callbacks are props. \"Mark lost\" rejects on purpose to show the inline error and retry.", "بلا فرابيه: المسار والطرق التالية والإجراءات والاستدعاءات كلها خصائص. «تعليم كخاسرة» يرفض عمداً ليُظهر الخطأ المضمّن وإعادة المحاولة.")}>
-        <Example code={`<LifecycleRail path={[{ id: "new", label: "New", meta: "Sara · Nov 11" }, { id: "qualified", label: "Qualified" }]}
-  next={[{ id: "proposal", label: "Proposal sent" }]} />
-<LifecycleActions actions={[{ id: "proposal", label: "Move to Proposal sent" }, { id: "won", label: "Move to Won", confirm: "Close this deal as won?" }]}
-  onAction={async (id) => api.apply(id)} />`}>
-          <GenericLifecycleDemo />
-        </Example>
-      </Section>
+      <p className="text-sm text-muted-foreground" data-moved-to="record-p35">{tr(l("The Frappe-free LifecycleRail, LifecycleActions and ActionBar are documented in Component library › Record parts (#record-p35); the Record Page (#ref-record) shows them in a record.", "عناصر دورة الحياة العامّة (بلا فرابيه) موثّقة في مكتبة المكوّنات › أجزاء السجل (‎#record-p35‎)؛ وتعرضها صفحة السجل (‎#ref-record‎) داخل سجل."))}</p>
     </div>
   );
 }
@@ -617,6 +560,15 @@ export function FrappePermissionsPage() {
           <ScenarioPermissionsDemo />
         </Example>
       </Section>
+      <Section id="frappe-permissions-form" title={l("Saved document by permission scenario", "مستند محفوظ بحسب سيناريو الأذونات")} description={l("Seven scenarios drive BOTH sides: the client session (FrappeProvider session) and the simulator's server-side evaluation (DocPerm rows × roles, if_owner, User Permissions, DocShare, permlevel stripping). The form is the real FrappeForm; the 403s, the stripped Internal notes and docinfo.permissions come from the simulated server.", "سبعة سيناريوهات تقود الطرفين: جلسة العميل (session في FrappeProvider) وتقييم المحاكي على جهة الخادم (صفوف DocPerm × الأدوار و if_owner وأذونات المستخدم والمشاركة وحذف حقول permlevel). النموذج هو FrappeForm الحقيقي؛ أخطاء 403 وحذف «ملاحظات داخلية» و docinfo.permissions تأتي من الخادم المحاكى.")}>
+        <Example className="p-4 md:p-6" code={`import { createFixtureTransport, simScenario } from "@solvfast/ui/frappe/testing";
+const transport = createFixtureTransport(backend, { permissions: simScenario.readOnly("lina@example.com", ["Sales User"]) });
+<FrappeProvider client={createFrappeClient({ transport, files: transport.files })} session={transport.store.session}>
+  <FrappeForm doctype="Travel Request" name="TR-0001" />
+</FrappeProvider>`}>
+          <ScenarioFormDemo />
+        </Example>
+      </Section>
       <Section title={l("Role picker over Travel Request", "منتقي الأدوار على طلب السفر")} description={l("Travel Request's role rows: System Manager (everything, plus permlevel 1), Sales User (read), Data Entry (read / write / create / import; the DocType has allow_import), Exporter (read / export). \"No roles\" is an empty role list; \"Roles unknown\" omits session.roles.", "صفوف أدوار طلب السفر: System Manager (كل شيء مع permlevel 1)، Sales User (قراءة)، Data Entry (قراءة / كتابة / إنشاء / استيراد؛ النوع يسمح بالاستيراد)، Exporter (قراءة / تصدير). «بلا أدوار» قائمة أدوار فارغة؛ «أدوار غير معروفة» تُسقط session.roles.")}>
         <Picker legend={l("Session", "الجلسة")} value={session} onChange={setSession} options={[
           { value: "admin", label: l("System Manager", "System Manager") }, { value: "sales", label: l("Sales User (read-only)", "Sales User (قراءة فقط)") }, { value: "dataEntry", label: l("Data Entry (with import)", "Data Entry (مع استيراد)") },
@@ -746,18 +698,6 @@ export function FrappeImportExportPage() {
 // ---------------------------------------------------------------------------------------------------------------------
 // 9. RTL and LTR side by side · 10. Light and dark side by side
 // ---------------------------------------------------------------------------------------------------------------------
-
-/** A nested, element-scoped ThemeProvider: its own theme / language / direction on a wrapper <div> (popups portal inside it). */
-function Pane({ theme, language, title, children }: { theme: "light" | "dark"; language: "en" | "ar"; title: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-2">
-      <p className="font-mono text-xs text-muted-foreground" dir="ltr">{title}</p>
-      <ThemeProvider scope="element" storageKeys={null} theme={theme} language={language} className="sf-app min-w-0 overflow-hidden rounded-2xl border border-border p-4">
-        {children}
-      </ThemeProvider>
-    </div>
-  );
-}
 
 function PaneContent({ site, list, form, timeline }: { site: SimSite; list?: boolean; form?: string; timeline?: boolean }) {
   return (

@@ -1,13 +1,13 @@
 import * as React from "react";
+import { DesignerField, DesignerPanel, DesignerSwitchRow } from "./designer-parts";
 import {
   AlignLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Calendar, CheckSquare, ChevronDown, Clock, Database, FileText, GripVertical, Hash,
   Image as ImageIcon, Layers, Link2, List, Lock, MapPin, Palette, PenLine, Phone, Plus, Star, Table, Trash2,
-  Type, Upload, X, type LucideIcon,
+  Type, Upload, type LucideIcon,
 } from "lucide-react";
 import { Badge } from "../primitives/badge";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
-import { Switch } from "../primitives/switch";
 import { Input } from "../primitives/input";
 import { Label } from "../primitives/label";
 import { Skeleton } from "../primitives/skeleton";
@@ -27,6 +27,7 @@ import {
 } from "./fieldLayout";
 import { definitionProblem, ownKeys, type FieldDefinition, type FieldTypeRegistry } from "./fieldDefinition";
 import { FieldInspector, type LinkTargetField, type LinkTargetOption } from "./FieldInspector";
+import { errorText } from "../lib/errorText";
 
 /** What the designer shows: the form's items in order, or why it cannot be designed here. */
 export interface DesignerState {
@@ -98,7 +99,8 @@ type Selection =
   | { kind: "tab"; index: number }
   | { kind: "deploy"; where: { tab: number; section: number } };
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/<[^>]+>/g, "");
+/** The adapter's error as plain text (server messages may carry markup). */
+const errorPlainText = (e: unknown) => errorText(e, { stringify: true }).replace(/<[^>]+>/g, "");
 const signature = (items: DesignerItem[]) => JSON.stringify(items.map((i) => [i.id, i.label ?? "", i.definition ?? null]));
 const canMove = (i: DesignerItem) => !i.native || !!i.movable;
 let newIds = 0;
@@ -140,7 +142,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   React.useEffect(() => {
     let live = true;
     setState(null);
-    adapter.load().then((s) => live && apply(s), (e) => live && setError(errorText(e)));
+    adapter.load().then((s) => live && apply(s), (e) => live && setError(errorPlainText(e)));
     adapter.fieldTypes?.().then((r) => live && setRegistry(r), () => live && setRegistry(null));
     return () => { live = false; };
   }, [adapter]);
@@ -195,7 +197,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   const saveRef = React.useRef(save);
   saveRef.current = save;
   React.useEffect(() => { onPendingChange?.({ dirty, save: () => saveRef.current() }); }, [dirty, onPendingChange]);
-  const saveHere = async () => { try { await save(); } catch (e) { setError(errorText(e)); } };
+  const saveHere = async () => { try { await save(); } catch (e) { setError(errorPlainText(e)); } };
 
   const drop = (slot: DropSlot) => (e: React.DragEvent) => {
     e.preventDefault();
@@ -295,7 +297,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   const panel = (() => {
     if (selection.kind === "add" && registry) {
       return (
-        <Panel title={L("fdAddField")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdAddField")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3" role="group" aria-label={L("fdFieldTypes")}>
             {registry.groups.map((g) => {
               const types = g.types.filter((k) => registry.types.some((x) => x.key === k));
@@ -318,15 +320,15 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               );
             })}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "deploy") {
       return (
-        <Panel title={L("fdDeploySet")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdDeploySet")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <DeploySetPanel adapter={adapter} L={L} present={new Set(items.map((i) => i.id))} canSection={!!adapter.sectionOf}
             onAdd={(set, picked, asSection) => addFromSet(set, picked, asSection, selection.where)} />
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "field" && selectedItem) {
@@ -335,7 +337,7 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
       const title = <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4 text-primary" />{item.definition ? typeLabel(item.definition.type) : item.label || item.id}</span>;
       const remove = !item.native ? () => { edit(items.filter((i) => i.id !== item.id)); setSelection({ kind: "none" }); } : undefined;
       return (
-        <Panel title={title} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}
+        <DesignerPanel title={title} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}
           action={remove && <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={`${L("fdRemove")}: ${item.label || item.id}`} onClick={remove}><Trash2 className="h-4 w-4" /></Button>}>
           {item.definition && registry ? (
             <FieldInspector definition={item.definition} onChange={(d) => updateDefinition(item.id, d)} registry={registry}
@@ -350,20 +352,19 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               </Note>
             </div>
           )}
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "section" && selectedItem) {
       const item = selectedItem;
       const where = whereOf(item.id);
       return (
-        <Panel title={L("fdSection")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={L("fdSection")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {item.own ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="sf-designer-section-title" className="text-xs">{L("fdSectionTitle")}</Label>
+              <DesignerField tone="panel" id="sf-designer-section-title" label={L("fdSectionTitle")}>
                 <Input id="sf-designer-section-title" value={item.label ?? ""} onChange={(e) => renameBreak(item.id, e.target.value)} />
-              </div>
+              </DesignerField>
             ) : (
               <>
                 <p className="text-sm font-medium">{item.label || L("fdUntitledSection")}</p>
@@ -373,24 +374,23 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
             {!item.native && where && (
               <Button type="button" size="sm" variant="outline" className="w-full gap-1.5 text-destructive"
                 onClick={() => { edit(removeSection(items, where)); setSelection({ kind: "none" }); }}>
-                <Trash2 className="h-3.5 w-3.5" />{L("fdRemoveSection")}
+                <Trash2 className="size-4" />{L("fdRemoveSection")}
               </Button>
             )}
             {!item.native && <p className="text-[11px] text-muted-foreground">{L("fdRemoveSectionHint")}</p>}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     if (selection.kind === "tab" && tabs[selection.index]) {
       const brk = tabs[selection.index].breakItem;
       return (
-        <Panel title={wizard?.on ? L("fdStep") : L("fdTab")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
+        <DesignerPanel title={wizard?.on ? L("fdStep") : L("fdTab")} onClose={() => setSelection({ kind: "none" })} closeLabel={L("fdClose")}>
           <div className="space-y-3">
             {brk?.own ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="sf-designer-tab-name" className="text-xs">{wizard?.on ? L("fdStepName") : L("fdTabName")}</Label>
+              <DesignerField tone="panel" id="sf-designer-tab-name" label={wizard?.on ? L("fdStepName") : L("fdTabName")}>
                 <Input id="sf-designer-tab-name" value={brk.label ?? ""} onChange={(e) => renameBreak(brk.id, e.target.value)} />
-              </div>
+              </DesignerField>
             ) : (
               <>
                 <p className="text-sm font-medium">{brk?.label || L("fdUntitledTab")}</p>
@@ -401,22 +401,22 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
               <div className="grid grid-cols-2 gap-2">
                 <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={selection.index <= 1}
                   onClick={() => moveStep(selection.index, selection.index - 1)}>
-                  {isRTL ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}{L("fdMoveStepEarlier")}
+                  {isRTL ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}{L("fdMoveStepEarlier")}
                 </Button>
                 <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={selection.index >= tabs.length - 1}
                   onClick={() => moveStep(selection.index, selection.index + 1)}>
-                  {L("fdMoveStepLater")}{isRTL ? <ArrowLeft className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5" />}
+                  {L("fdMoveStepLater")}{isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
                 </Button>
               </div>
             )}
             {brk && !brk.native && (
               <Button type="button" size="sm" variant="outline" className="w-full gap-1.5 text-destructive"
                 onClick={() => { edit(removeTab(items, selection.index)); setActiveTab(Math.max(0, selection.index - 1)); setSelection({ kind: "none" }); }}>
-                <Trash2 className="h-3.5 w-3.5" />{wizard?.on ? L("fdRemoveStep") : L("fdRemoveTab")}
+                <Trash2 className="size-4" />{wizard?.on ? L("fdRemoveStep") : L("fdRemoveTab")}
               </Button>
             )}
           </div>
-        </Panel>
+        </DesignerPanel>
       );
     }
     return <p className="p-8 text-center text-sm text-muted-foreground">{L("fdSelectHint")}</p>;
@@ -440,12 +440,9 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
       </div>
 
       {wizard && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
-          <div className="space-y-0.5">
-            <Label htmlFor="sf-designer-wizard" className="text-xs">{L("fdWizard")}</Label>
-            <p id="sf-designer-wizard-hint" className="text-[11px] text-muted-foreground">{L("fdWizardHint")}</p>
-          </div>
-          <Switch id="sf-designer-wizard" aria-describedby="sf-designer-wizard-hint" checked={wizard.on}
+        // 0.12.0 final: the one designer wizard row (designer-parts DesignerSwitchRow, the designer's own spacing)
+        <DesignerSwitchRow id="sf-designer-wizard" descriptionId="sf-designer-wizard-hint" spaced label={L("fdWizard")} description={L("fdWizardHint")}
+          checked={wizard.on}
             onCheckedChange={(on) => void (async () => {
               // Off: the steps added on the type go, so their fields join the step before, in the same order. Asked first
               // when there are such steps.
@@ -456,9 +453,8 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
                 setActiveTab(0);
                 setSelection({ kind: "none" });
               }
-              await Promise.resolve(wizard.onChange(on)).catch((e) => setError(errorText(e)));
+              await Promise.resolve(wizard.onChange(on)).catch((e) => setError(errorPlainText(e)));
             })()} />
-        </div>
       )}
       {state.notice && <p className="text-sm text-muted-foreground">{state.notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -582,18 +578,6 @@ export function FieldDesigner({ adapter, labels, onSaved, wizard, onPendingChang
   );
 }
 
-function Panel({ title, onClose, closeLabel, action, children }: { title: React.ReactNode; onClose: () => void; closeLabel: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <div className="min-w-0 flex-1 text-sm font-semibold">{title}</div>
-        {action}
-        <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X className="h-4 w-4" /></button>
-      </div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-4">{children}</div>
-    </div>
-  );
-}
 
 function Note({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return <p className="inline-flex items-start gap-1.5 text-[11px] text-muted-foreground"><Icon className="mt-0.5 h-3 w-3 shrink-0" />{children}</p>;
@@ -633,8 +617,8 @@ function FieldCard({ field, L, typeLabel, selected, onSelect, onDragStart, onDra
         {field.source && <Badge variant="brand" className="shrink-0">{field.source}</Badge>}
         {movable && (
           <span className="flex flex-col opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveUp")}: ${label}`} onClick={() => onStep(-1)}><ArrowUp className="h-3 w-3" /></Button>
-            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveDown")}: ${label}`} onClick={() => onStep(1)}><ArrowDown className="h-3 w-3" /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveUp")}: ${label}`} onClick={() => onStep(-1)}><ArrowUp className="size-4" /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`${L("fdMoveDown")}: ${label}`} onClick={() => onStep(1)}><ArrowDown className="size-4" /></Button>
           </span>
         )}
       </div>
@@ -654,7 +638,7 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
   const [asSection, setAsSection] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => { adapter.listFieldSets().then(setSets, (e) => setError(errorText(e))); }, [adapter]);
+  React.useEffect(() => { adapter.listFieldSets().then(setSets, (e) => setError(errorPlainText(e))); }, [adapter]);
   React.useEffect(() => {
     if (!set) return;
     setFields(null);
@@ -662,7 +646,7 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
       const free = list.filter((f) => !present.has(f.id));
       setFields(free);
       setPicked(new Set(free.map((f) => f.id)));
-    }, (e) => setError(errorText(e)));
+    }, (e) => setError(errorPlainText(e)));
   }, [set, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
@@ -676,13 +660,12 @@ function DeploySetPanel({ adapter, L, present, canSection, onAdd }: {
   }));
   return (
     <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="sf-designer-set" className="text-xs">{L("fdFieldSet")}</Label>
+      <DesignerField tone="panel" id="sf-designer-set" label={L("fdFieldSet")}>
         <SearchCombobox id="sf-designer-set" variant="field" value={set?.name} options={options}
           placeholder={L("fdChooseSetShort")} searchPlaceholder={L("fdSearchSets")} emptyText={L("fdNoMatchingSets")}
           onSelect={(name) => setSet(sets.find((s) => s.name === name) ?? null)} />
         <p className="text-[11px] text-muted-foreground">{L("fdChooseSet")}</p>
-      </div>
+      </DesignerField>
       {set && !fields && <Skeleton className="h-24 rounded-md" />}
       {fields && fields.length === 0 && <p className="text-sm text-muted-foreground">{L("fdNoFieldsLeft")}</p>}
       {fields && fields.length > 0 && (

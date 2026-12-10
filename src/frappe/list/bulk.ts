@@ -51,13 +51,19 @@ export function listActionsMenu(i: BulkMenuInput): ListActionKind[] {
   // 0.11.0-rc.2 (consumer finding), opt-in `exportNeedsRight`: only with the `export` right (unknown rights: none)
   // 0.11.0 final acceptance: Export only with the right unless the host opts out (`exportNeedsRight: false`)
   if (i.exportable && (i.exportNeedsRight === false || can(i.permissions, "export"))) out.push("export");
-  // Assign To / Clear Assignment / Apply Assignment Rule / Add Tags change the documents' assignment / tags: 0.11.0 final
-  // acceptance gates them on WRITE (owner task §5.1 "do not infer write from read"; the record sidebar offers assigning
-  // only on a writable form, FrappeFormSidebar canAssign = !readOnly). Desk offers them unconditionally
-  // (list_view.js:2095-2101); the server requires only READ for add (assign_to.py:67-68) and checks NOTHING for
-  // remove_multiple with Desk's ignore_permissions (assign_to.py:182-192, 206-207), bulk_apply (assignment_rule.py:231-245)
-  // and add_tags (tag.py:42-49) — a backend gap recorded in LIST.md; hiding is UX only.
-  if (can(i.permissions, "write")) out.push("assign", "clear_assignment", "assignment_rule", "add_tags");
+  // 0.12.0-record.3 — Assign To / Clear Assignment follow Frappe's real rule: READ on the document (docs/FRAPPE.md
+  // "Assignment needs read, not write"; the record rail offers assigning to readers). Verified on Frappe v15.110:
+  // `add_multiple` (assign_to.py:142-151) calls `add` per name, which runs `get_doc(...).check_permission()` — default
+  // ptype "read" — unless ignore_permissions (:67-68); `remove_multiple` (:181-192) → `remove` → `set_status` checks the
+  // same read right (:206-207) unless ignore_permissions, which Desk's Clear Assignment passes (then no check at all).
+  // Desk offers both to every user (list_view.js:2095-2101). Before record.3 the package asked for WRITE here (0.11.0
+  // final acceptance), hiding them from read-only users whom the server and the record rail both allow.
+  // `rights: { assign: "write", clear_assignment: "write" }` restores the stricter gate.
+  if (can(i.permissions, "read")) out.push("assign", "clear_assignment");
+  // Apply Assignment Rule / Add Tags stay on WRITE (0.11.0 final acceptance, "do not infer write from read"): Frappe's
+  // bulk_apply (assignment_rule.py:231-245) and add_tags (tag.py:42-49) check nothing, so there is no server rule to
+  // follow; they run the site's rules / change the documents' tags, an editor's action. Hiding is UX only.
+  if (can(i.permissions, "write")) out.push("assignment_rule", "add_tags");
   // Print: `frappe.model.can_print(doctype)` = the level-0 `print` right (model.js:452-455; list_view.js:2104-2106)
   if (can(i.permissions, "print")) out.push("print");
   if (i.isSubmittable && !i.hasWorkflow && can(i.permissions, "submit")) out.push("submit");
@@ -210,9 +216,18 @@ export async function bulkClearAssignment(client: FrappeClient, doctype: string,
  * names are enqueued one job per document (`assignment_rule.py:231-245`, `background = len(docnames) > 5`); the answer is
  * empty either way, and a DocType without an enabled rule is a silent no-op (`apply :283-296`). No permission check.
  */
-export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: string, names: string[]): Promise<BulkOutcome> {
-  await client.call("frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply", { doctype, docnames: json(names) });
-  return { failed: [], queued: names.length > 5, silent: true };
+export const ASSIGNMENT_RULE_METHOD = "frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply";
+/**
+ * `method`: 0.12.0-dev.3 — an app's whitelisted method with the same arguments (`doctype`, `docnames`), e.g. Sayr's
+ * `SAYR_ASSIGNMENT_METHOD`. The outcome stays `silent` ("N requested"): a record the method left alone is neither a
+ * success nor a failure, and the method says what it did in its own message. `failed` (names) in its answer reach
+ * `onDone`; `queued: true` says it runs in the background.
+ */
+export async function bulkApplyAssignmentRule(client: FrappeClient, doctype: string, names: string[], method: string = ASSIGNMENT_RULE_METHOD): Promise<BulkOutcome> {
+  const res = await client.call(method, { doctype, docnames: json(names) });
+  const answer = (res as { message?: unknown } | undefined)?.message as { failed?: unknown; queued?: unknown } | null | undefined;
+  if (method === ASSIGNMENT_RULE_METHOD) return { failed: [], queued: names.length > 5, silent: true };
+  return { failed: Array.isArray(answer?.failed) ? answer.failed.map(String) : [], queued: answer?.queued === true, silent: true };
 }
 
 /**

@@ -20,14 +20,14 @@ import { useWorkflow } from "./useWorkflow";
 import { lifecycleActions, lifecycleStates, workflowLifecycle } from "./workflow";
 import { LifecycleActions } from "../../record/LifecycleActions";
 import { lifecycleNext, visitedLifecyclePath } from "../../record/lifecycle";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../primitives/dialog";
 import { useMetaBundle } from "../hooks/useDoc";
 import { useFrappeApi } from "../FrappeProvider";
 import { useFrappeTranslate } from "../services/useTranslate";
 import { useFormServices } from "../form/services";
 import { checkMandatory, type MandatoryLine } from "../form/model/mandatory";
-import { missingLineText } from "../form/missingLines";
+import { MissingFieldsDialog } from "../form/MissingFieldsDialog";
 import type { FormController } from "../form/events";
+import { intlLocale } from "../../lib/intlLocale";
 
 export interface FrappeWorkflowActionsProps {
   /** `compact` (default) = state badge + Actions menu (StatusBadge + ActionBar: Desk's form toolbar); `actions` = the
@@ -119,7 +119,9 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   const { t, language } = useLocale();
   const trProvider = useFrappeTranslate();
   const translate = translateProp ?? ((x: string) => trProvider(x, null));
-  const w = useWorkflow({ doc, user, roles });
+  // 0.12.0: the read-only rail shows where the workflow goes from the DEFINITION — it never asks for this user's
+  // transitions (no get_transitions next to the form's own)
+  const w = useWorkflow({ doc, user, roles, transitions: !(variant === "rail" && !applyFromRail) });
   const withHistory = variant === "rail";
   const info = useRecordDocInfo(withHistory && !doc.__islocal ? doc.doctype : undefined, doc.name, docinfo);
   const formOf = (): FormController | null => (frm && "current" in frm ? frm.current : (frm as FormController | null | undefined) ?? null);
@@ -186,8 +188,8 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
   if (variant === "rail") {
     // The record's path: the states it entered, oldest first (workflow logs / versions), ending with the current state.
     const pathIds = visitedLifecyclePath(entries ?? new Map(), w.state);
-    const day = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
-    const full = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
+    const day = new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { month: "short", day: "numeric" });
+    const full = new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" });
     const path: LifecycleRailStep[] = pathIds.map((id) => {
       const e = entries?.get(id);
       return { id, label: base.find((b) => b.id === id)?.label ?? translate(id), meta: e ? `${e.by} · ${day.format(e.at)}` : undefined, metaTitle: e ? `${e.by} · ${full.format(e.at)}` : undefined };
@@ -241,15 +243,7 @@ export function FrappeWorkflowActions({ doc, user, roles, translate: translatePr
     const el = !ownCheck ? inner : (
       <>
         {inner}
-        <Dialog open={!!missing} onOpenChange={(o) => { if (!o) setMissing(null); }}>
-          <DialogContent data-workflow-missing="">
-            <DialogHeader>
-              <DialogTitle>{t("formMissingFields")}</DialogTitle>
-              <DialogDescription>{t("formMissingIntro")}</DialogDescription>
-            </DialogHeader>
-            <ul className="list-disc space-y-1 ps-5 text-sm">{missing?.map((l, i) => <li key={i}>{missingLineText(l, t as (key: string) => string)}</li>)}</ul>
-          </DialogContent>
-        </Dialog>
+        <MissingFieldsDialog lines={missing} onClose={() => setMissing(null)} contentProps={{ "data-workflow-missing": "" }} />
       </>
     );
     if (w.error) {

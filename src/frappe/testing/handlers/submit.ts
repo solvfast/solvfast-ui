@@ -62,7 +62,9 @@ const refuse = (message: string): never => {
 
 const BULK_UPDATE = "frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs";
 
-export function withSubmitRules(base: FixtureTransport): FixtureTransport {
+/** Keeps the base's own type (a `createFixtureTransport` result keeps its `realtime` / `fileAt`); a hand-built
+ *  transport without them stays without them. */
+export function withSubmitRules<T extends FixtureTransport>(base: T): T {
   const store = base.store;
   const record = (method: string, args: Record<string, unknown>) => store.calls.push({ method, args: JSON.parse(JSON.stringify(args)) as Record<string, unknown> });
   const t = (async (method: string, args: Record<string, unknown>): Promise<FrappeResponse> => {
@@ -129,5 +131,10 @@ export function withSubmitRules(base: FixtureTransport): FixtureTransport {
   t.store = base.store;
   t.files = base.files;
   t.permissions = base.permissions;
-  return t;
+  t.capabilities = base.capabilities;
+  // record.5: the simulated site's realtime socket and printed files travel with the wrapper
+  // (optional: a hand-built base without them gives a wrapper without them)
+  if (base.realtime) t.realtime = base.realtime;
+  if (base.fileAt) t.fileAt = base.fileAt;
+  return t as T;
 }

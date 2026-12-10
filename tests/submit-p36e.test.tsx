@@ -257,13 +257,14 @@ describe("P36E.submit — list indicator", () => {
   });
   it("P36E.submit.16 a workflow DocType's pill shows the workflow state; its title is Desk's docstatus description (en / ar); not on a non-submittable DocType", () => {
     const { rerender } = render(<ThemeProvider language="en"><IndicatorCell row={{ name: "P-3", docstatus: 1, workflow_state: "Sent" }} config={cfg(true)} /></ThemeProvider>);
-    const pill = screen.getByText("Sent");
+    // record.3: the pill's text sits in an inner truncating span — read the pill itself
+    const pill = screen.getByText("Sent").parentElement!;
     expect(pill.getAttribute("title")).toBe("Document has been submitted");
     expect(pill.getAttribute("data-docstatus")).toBe("1");
     rerender(<ThemeProvider language="ar"><IndicatorCell row={{ name: "P-4", docstatus: 2, workflow_state: "Rejected" }} config={cfg(true)} /></ThemeProvider>);
-    expect(screen.getByText("Rejected").getAttribute("title")).toBe("تم إلغاء المستند");
+    expect(screen.getByText("Rejected").parentElement!.getAttribute("title")).toBe("تم إلغاء المستند");
     rerender(<ThemeProvider language="en"><IndicatorCell row={{ name: "P-5", docstatus: 0, workflow_state: "Sent" }} config={cfg(false)} /></ThemeProvider>);
-    expect(screen.getByText("Sent").getAttribute("title")).toBeNull();
+    expect(screen.getByText("Sent").parentElement!.getAttribute("title")).toBeNull();
   });
 });
 

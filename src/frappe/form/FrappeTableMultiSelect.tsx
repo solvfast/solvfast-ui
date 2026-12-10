@@ -13,7 +13,7 @@ import * as React from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useFrappeSettings } from "../FrappeProvider";
 import { useMetaBundle } from "../hooks/useDoc";
-import { isAdministrator, rolePermissions } from "../services/permissions";
+import { isAdministrator, permitted, rolePermissions } from "../services/permissions";
 import { useLocale } from "../../theme/ThemeProvider";
 import { TagInput } from "../../fields/TagInput";
 import { ReadOnlyValue } from "../../fields/ReadOnlyValue";
@@ -107,7 +107,7 @@ export function FrappeTableMultiSelect({ df, bundle, parent, rows, onRowsChange,
 function TargetReadProbe({ target, onResult }: { target: string; onResult: (mayRead: boolean) => void }) {
   const { session } = useFrappeSettings();
   const meta = useMetaBundle(target).data?.meta;
-  const mayRead = isAdministrator(session) || (!!meta && !!session?.roles && !!rolePermissions(meta.permissions, session.roles).levels[0]?.read);
+  const mayRead = isAdministrator(session) || (!!meta && !!session?.roles && permitted(rolePermissions(meta.permissions, session.roles).levels, "read"));
   React.useEffect(() => { onResult(mayRead); }, [mayRead, onResult]);
   return null;
 }

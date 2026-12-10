@@ -23,14 +23,14 @@
 import * as React from "react";
 import { Globe2, Plus } from "lucide-react";
 import { cn } from "../lib/cn";
-import { Avatar, AvatarFallback, AvatarImage } from "../primitives/avatar";
+import { UserAvatar } from "./UserAvatar";
 import { Button } from "../primitives/button";
 import { Checkbox } from "../primitives/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../primitives/dialog";
 import { SearchCombobox, type ComboOption } from "../primitives/search-combobox";
 import { Skeleton } from "../primitives/skeleton";
 import { useLocale } from "../theme/ThemeProvider";
-import { errorText, fmt, initials } from "./format";
+import { errorText, fmt } from "./format";
 import type { UserOption } from "./types";
 
 /** The four rights a DocShare row carries (core/doctype/docshare/docshare.json; share.py:43-49). */
@@ -84,14 +84,6 @@ export interface ShareDialogProps {
   className?: string;
 }
 
-function UserAvatar({ name, image, className }: { name: string; image?: string | null; className?: string }) {
-  return (
-    <Avatar aria-hidden className={cn("h-6 w-6 text-[10px]", className)}>
-      {image ? <AvatarImage src={image} alt="" /> : null}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
 
 const ADD = "\u0000add";
 const NONE: ShareRights = { read: false, write: false, submit: false, share: false };
@@ -187,7 +179,7 @@ export function ShareDialog({ open, onOpenChange, docName, entries, loading, err
                   ))}
                 </div>
                 <Button type="button" size="sm" className="mt-2" disabled={!user || pending.has(ADD)} onClick={() => void add()}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden />{L.add}
+                  <Plus className="size-4" aria-hidden />{L.add}
                 </Button>
               </div>
             ) : null}

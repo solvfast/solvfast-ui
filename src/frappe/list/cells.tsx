@@ -6,15 +6,18 @@ import { Avatar, AvatarFallback, AvatarImage } from "../../primitives/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../primitives/tooltip";
 import { useListActions } from "../../list/ListActionsContext";
 import type { ColumnDef } from "../../list/model/columns";
-import { getIndicator, type IndicatorConfig } from "./indicator";
+import { getIndicator, toneOf, type IndicatorConfig } from "./indicator";
+import { guessColour } from "../services/indicator";
 import { commentCount, type ReportviewUser } from "./reportview";
 import { useLocale } from "../../theme/ThemeProvider";
 import { DOCSTATUS_DESCRIPTION_KEY, toDocStatus } from "../../record/docstatus";
 import { fmt } from "../../record/format";
+import { initials } from "../../lib/initials";
 import { absoluteTime } from "../../record/Timeline";
 
 const parseList = (v: unknown): string[] => { try { const l = JSON.parse(String(v || "[]")) as unknown; return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
-const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+/** Assignee initials: an e-mail splits on "@" and "." too (lib/initials.ts). */
+const userInitials = (s: string) => initials(s, { separator: /[\s@.]+/ });
 
 export function IndicatorCell({ row, config }: { row: Record<string, unknown>; config: IndicatorConfig }) {
   const actions = useListActions();
@@ -27,11 +30,73 @@ export function IndicatorCell({ row, config }: { row: Record<string, unknown>; c
   const ds = config.isSubmittable ? toDocStatus(row.docstatus) : undefined;
   // Run 1 D-64: Desk's colour name through the themed palette (distinct light-blue / blue / cyan / pink …)
   const painted = ind.color && DESK_INDICATOR_COLOURS.includes(ind.color.toLowerCase()) ? statusColorStyles(ind.color.toLowerCase())?.pill : undefined;
-  const badge = <Badge variant={variant} className="font-normal" style={painted} data-indicator={ind.color} data-docstatus={ds} title={ds === undefined ? undefined : t(DOCSTATUS_DESCRIPTION_KEY[ds])}>{ind.label}</Badge>;
+  const badge = <Badge variant={variant} className="max-w-full font-normal" style={painted} data-indicator={ind.color} data-docstatus={ds} title={ds === undefined ? undefined : t(DOCSTATUS_DESCRIPTION_KEY[ds])}><span className="truncate">{ind.label}</span></Badge>;
   if (!ind.filter || !actions) return badge;
   const [field, value] = ind.filter;
   // filter-on-click, as Desk's pill (it must not open the row)
-  return <button type="button" className="rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(field, "equals", String(value)); }}>{badge}</button>;
+  return <button type="button" className="max-w-full rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(field, "equals", String(value)); }}>{badge}</button>;
+}
+
+/**
+ * 0.12.0-record.4: the colour of a Select value in a list cell — Desk's list column (list_view.js:866-872) draws a Select
+ * value as an `indicator-pill` coloured by `frappe.utils.guess_colour(value)` (Open / Urgent / High → red, Pending /
+ * Medium → orange, Closed / Completed / Approved → green, Submitted → blue, anything else gray). For the `status` field a
+ * DocType State row (`meta.states`, the indicator's own rule) wins. The STORED value decides the colour (guess_colour is
+ * English, case-sensitive); the label is translated by the caller. Gray → `null` tone (the neutral pill).
+ */
+export function selectColour(value: unknown, fieldname?: string, states?: readonly { title: string; color?: string }[], colours?: Readonly<Record<string, string>>): string {
+  const v = value == null ? "" : String(value);
+  // record.5: an app's own mapping for the field wins; a value it does not list is neutral
+  if (colours) return (colours[v] ?? "gray").toLowerCase().replace(/\s+/g, "-");
+  const state = fieldname === "status" && v ? states?.find((s) => s.title === v) : undefined;
+  if (state) return (state.color ?? "gray").toLowerCase().replace(/\s+/g, "-");
+  return guessColour(v);
+}
+
+/** record.5: an app's semantic colours per field — `{ fieldname: { value: deskColour } }` (e.g. `{ stage: { Won: "green",
+ *  Lost: "red" } }`), the `selectColours` option of the list, report and kanban views. */
+export type SelectColourMap = Readonly<Record<string, Readonly<Record<string, string>>>>;
+/** `true` (default): Desk's colours; `false`: the neutral badge of record.3; a map: Desk's colours plus the app's own. */
+export type SelectColoursOption = boolean | SelectColourMap;
+/** The app's mapping for a field, if any. */
+export const coloursFor = (opt: SelectColoursOption | undefined, fieldname: string | undefined): Readonly<Record<string, string>> | undefined =>
+  opt && typeof opt === "object" && fieldname ? opt[fieldname] : undefined;
+
+/**
+ * record.5 (§7.5): the ONE rule (list, report, kanban) for which fields are drawn as the semantic pill. Select fields
+ * (record.4); `status` / `priority` stored as Data / Small Text (record.4); a field the app mapped (`selectColours` map);
+ * and a STATUS Link — a Link named `status` / `priority`, or a Link to a status DocType (its name ends in "Status", e.g.
+ * "Lead Status"). Any other Link (Customer, User, …) is never coloured: guess_colour is not applied to arbitrary names.
+ * `false` turns it off (the caller keeps record.3's neutral Select badge).
+ */
+export function semanticPill(fieldname: string | undefined, df: { fieldtype?: string; options?: unknown } | undefined, opt?: SelectColoursOption): boolean {
+  if (!df || opt === false) return false;
+  if (coloursFor(opt, fieldname)) return true;
+  const ft = df.fieldtype;
+  if (ft === "Select") return true;
+  const statusName = fieldname === "status" || fieldname === "priority";
+  if (statusName && (ft === "Data" || ft === "Small Text")) return true;
+  if (ft === "Link") {
+    const target = String(df.options ?? "");
+    if (!target || target === "User") return false;
+    return statusName || /(^|[\s_-])status$/i.test(target);
+  }
+  return false;
+}
+
+/** 0.12.0-record.4: a Select value as Desk's coloured pill (one line, truncated, the colour kept). `filterable` (opt-in):
+ *  a click filters the list by `field = value` (Desk's `filterable` pill) instead of opening the row. */
+export function SelectCell({ value, label, fieldname, states, filterable = false, colours, title }: { value: unknown; label?: string; fieldname?: string; states?: readonly { title: string; color?: string }[]; filterable?: boolean; /** record.5: the app's mapping for this field. */ colours?: Readonly<Record<string, string>>; /** record.5: hover text (a Link pill: the stored name when the label is the linked record's title). */ title?: string }) {
+  const actions = useListActions();
+  if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>;
+  const colour = selectColour(value, fieldname, states, colours);
+  const tone = toneOf(colour);
+  const variant = tone === "muted" ? "secondary" : tone === "destructive" ? "destructive" : tone;
+  const painted = colour && DESK_INDICATOR_COLOURS.includes(colour) && tone !== "muted" ? statusColorStyles(colour)?.pill : undefined;
+  const text = label ?? String(value);
+  const badge = <Badge variant={variant} className="max-w-full font-normal" style={painted} data-select-colour={colour} data-select-tone={tone} title={title}><span className="truncate">{text}</span></Badge>;
+  if (!filterable || !actions || !fieldname) return badge;
+  return <button type="button" className="max-w-full rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(e) => { e.stopPropagation(); actions.applyCondition(fieldname, "equals", String(value)); }}>{badge}</button>;
 }
 
 /** Desk's assignee avatars (list_view.js get_assign_html): each one names its user on hover and, in a list, filters it by
@@ -49,7 +114,7 @@ export function AssigneesCell({ value, userInfo }: { value: unknown; userInfo: R
           const avatar = (
             <Avatar className="h-6 w-6 border border-background">
               {userInfo[u]?.image ? <AvatarImage src={String(userInfo[u].image)} alt="" /> : null}
-              <AvatarFallback className="text-[10px]">{initials(name(u))}</AvatarFallback>
+              <AvatarFallback className="text-[10px]">{userInitials(name(u))}</AvatarFallback>
             </Avatar>
           );
           return (

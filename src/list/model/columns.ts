@@ -28,6 +28,9 @@ export interface ColumnDef<T> {
   /** Sortable primitive (overrides the type-aware comparison). */
   sortValue?: (row: T) => string | number;
   align?: "start" | "end";
+  /** 0.12.0-record.3: this column's cells may wrap onto several lines in the desktop table (default: one line with an
+   *  ellipsis and the full value as the tooltip; `ListView multiline` does it for every column). */
+  multiline?: boolean;
   className?: string;
   /** Start hidden (the user can show it from the column manager). */
   hidden?: boolean;

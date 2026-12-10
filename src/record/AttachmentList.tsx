@@ -82,7 +82,7 @@ export function AttachmentList({ items, hasMore, onShowAll, onRemove, canRemove,
                 </a>
                 {removable ? (
                   <button type="button" disabled={removing === item.id} onClick={() => setPending(item)} aria-label={fmt(L.remove, item.fileName)} title={fmt(L.remove, item.fileName)}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                    className="sf-icon-button relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
                     <X className="h-3 w-3" aria-hidden />
                   </button>
                 ) : null}

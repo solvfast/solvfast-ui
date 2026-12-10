@@ -97,11 +97,11 @@ describe("LV.F12 permissions filter the Actions menu (list_view.js:2088-2128), d
     check(1);
     expect(await menuLabels()).toEqual(["Edit", "Export", en("listBulkAssign"), "Clear Assignment", "Apply Assignment Rule", "Add Tags", "Print", en("listBulkSubmit"), en("listBulkCancel"), "Delete"]);
   });
-  it("LV.F12 (0.11.0 final) a Reader: nothing may be done with a selection — no checkboxes, no Actions trigger; an Editor: Edit, Export disabled with the reason (no export right; dev.15) + the assignment / tag group (no Print / Submit / Cancel / Delete)", async () => {
+  it("LV.F12 a Reader (record.3: Assign To / Clear Assignment need read, as Frappe's assign_to) — only those two; an Editor: Edit, Export disabled with the reason (no export right; dev.15) + the assignment / tag group (no Print / Submit / Cancel / Delete)", async () => {
     const r = mountList(["Reader"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByTestId("sf-list-actions")).toBeNull();
+    check(1);
+    expect(await menuLabels()).toEqual(["Export — You don't have permission to export ToDo", en("listBulkAssign"), "Clear Assignment"]);
     void r; cleanup();
     mountList(["Editor"], META({ is_submittable: 1 }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
@@ -263,7 +263,9 @@ describe("LV.F per action: what happens to the selection and the list (Desk's do
     await runAction(en("listBulkCancel"));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en("confirm") }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(en("listBulkQueued")));
+    // 0.12.0-rc.1: the list's own status line says it, and the Submit / Cancel outcome is also an alert (show_alert)
+    await waitFor(() => expect(screen.getAllByRole("status").filter((e) => !e.closest("[aria-live]")).map((e) => e.textContent)).toEqual([en("listBulkQueued")]));
+    expect(document.querySelector("[aria-live=polite] [role=status]")?.textContent).toContain(en("listBulkQueued"));
     await settle();
     expect(isSelected(1)).toBe(true);
     expect(gets()).toBe(before);

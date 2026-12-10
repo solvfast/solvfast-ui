@@ -14,12 +14,25 @@ these rules in your app or in the DS.
 
 ## Purpose
 
+`SayrRecordPage` is the Sayr binding of the canonical record page (0.12.0): **the same `RecordPage` frame as
+`FrappeRecordPage` + the Sayr sections**. One toolbar (Back, then the form's own Save / actions / ⋯), the header card,
+the form's sections as cards, the canonical `RecordRail` cards, the rail in a Details sheet on phones. Showcase: Build an
+Application › Record Page (`#ref-record`, binding Sayr; alias `#record-page-sayr`), and `#ref-sayr`, `#ref-sayr-create`.
+
 - `SayrRecordPage` (`src/sayr/SayrRecordPage.tsx`): a Sayr record as a page. Header card (title, `#name`, state,
   creator, `typeLabel` chip), the record's `FrappeForm`, and a rail: **Lifecycle** (always first), then Assignment,
   SLA, Playbook, Tasks, Pinned Notes, Attachments. The viewer can hide cards per DocType ("Customize sections").
-- `SayrNewRecordPage` (`src/sayr/SayrNewRecordPage.tsx`): a new family record laid out the same way. After a type is
-  chosen, the rail previews what the type's deployments bring (lifecycle and start state, SLA targets, assignment
-  profiles).
+  - `railStyle="crm"` (default): the canonical rail cards and Customize (`RecordRail`). `railStyle="sayr"`: the 0.11
+    Sayr cards, kept for one minor release. Both keep the same card ids (`data-rail-card`, `data-rail-toggle`), order
+    and saved hidden cards.
+  - `surface="glass"` is the default (needs `@solvfast/ui/glass.css`). With `railStyle="sayr"` the default stays
+    `"plain"`, and the sections stay plain.
+  - Rail write / share controls need rights known to allow them (`permitted`); unknown rights offer no change.
+- `SayrNewRecordPage` (`src/sayr/SayrNewRecordPage.tsx`): a new family record laid out the same way
+  (`FrappeNewFamilyRecord layout="record"`, hosted on `RecordPage`). After a type is chosen, the rail previews what the
+  type's deployments bring (lifecycle and start state, SLA targets, assignment profiles). The rail uses the canonical
+  cards by default (`railStyle="crm"`; `"sayr"` = the 0.11 cards). On phones the rail is in a Details sheet. Its page
+  surface stays `"plain"` by default (`surface="glass"` to opt in).
 - `SayrTypeFinder` (`src/sayr/SayrTypeFinder.tsx`): "Not sure? Find the right type". Walks a Sayr decision tree.
 - `LifecycleGraphDialog` (`src/sayr/LifecycleGraphDialog.tsx`): "View full lifecycle" as a diagram, with the record's
   current state and path.
@@ -72,7 +85,7 @@ New record:
 ## Props that matter
 
 `SayrRecordPageProps` extends `FrappeFormProps` (minus `doctype`, `name`, `header`, `toolbarStart`, `tabBar`). Every
-other form prop goes to the form.
+other form prop goes to the form (e.g. `phoneAside="stack"` to keep the rail under the form on phones).
 
 | Prop | Type | Default | Meaning |
 |---|---|---|---|
@@ -88,12 +101,15 @@ other form prop goes to the form.
 | `viewFirst`, `editScope` | `boolean`, `"section" \| "record"` | off, `"section"` | Read-first section cards with Edit. |
 | `oneForm` | `boolean` | false | All fields in one form, no tabs. |
 | `stateInHeader` | `boolean` | true when a Sayr lifecycle exists | State by the title instead of the toolbar. |
+| `railStyle` | `"crm" \| "sayr"` | `"crm"` | 0.12.0: the canonical rail cards, or the 0.11 Sayr rail (kept for one minor release). |
+| `sectionStyle` | `"plain" \| "card"` | `"card"` (`"plain"` with `railStyle="sayr"`) | The form's sections as cards. |
 | `headerLine`, `headerActions` | node or `(doc) => node`, node | none | Key line and buttons in the header card. |
-| `surface` | `"glass" \| "plain"` | `"plain"` | `glass` needs `@solvfast/ui/glass.css`. |
-| `lifecycleHref` | `(lifecycle) => string` | none | **Deprecated** since 0.10.0; removal moved to 0.12.0. Without it the diagram opens in place. |
+| `surface` | `"glass" \| "plain"` | `"glass"` (0.12.0; `"plain"` with `railStyle="sayr"`) | `glass` needs `@solvfast/ui/glass.css`. |
+| `lifecycleHref` | `(lifecycle) => string` | none | **Deprecated** since 0.10.0; still accepted in 0.12.0 (this release removes nothing). Without it the diagram opens in place. |
 
 `SayrNewRecordPage`: `family`, `onCreated`, `onCancel?`, `defaultType?`, `decisionTree?`, `extraCards?`,
-`formProps?(type)`, `labels?` (from `FrappeNewFamilyRecordProps`). `SayrTypeFinder`: `tree`, `registry`, `types`,
+`railStyle?` (`"crm"` default, `"sayr"`), `surface?` (`"plain"` default), `formProps?(type)`, `labels?` (from
+`FrappeNewFamilyRecordProps`). `SayrTypeFinder`: `tree`, `registry`, `types`,
 `onChoose`. `LifecycleGraphDialog`: `open`, `onOpenChange`, `title`, `lifecycle`, `status?`, `path?`.
 
 ## The `record_page` data contract
@@ -185,7 +201,9 @@ Assignment, comments, attachments, timeline, tags, share and likes use the stock
 - UI strings are the `rp…` block (`src/theme/messages-ws/recordPage.ts`), en and ar.
 - SLA due times are read in the site's system time zone (`FrappeProvider formatContext.timeZone.system`), else browser
   local time.
-- Layout follows the form's rail rule: from `lg` up the form takes 3 of 4 columns; below `lg` the rail follows the form.
+- Layout: from `lg` up the form takes 3 of 4 columns and the rail the 4th. Phones (below 768px): the rail is in a
+  Details bottom sheet (toolbar row Back · Details · ⋯), on `SayrRecordPage` and on `SayrNewRecordPage`. Tablets
+  (768–1023): the rail stacks under the form.
 
 ## Tests / evidence level
 

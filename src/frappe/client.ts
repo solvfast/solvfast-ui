@@ -15,9 +15,10 @@
  * v0.1 auth: the page is served by Frappe (same origin), the session cookie authenticates, and every POST carries
  * `X-Frappe-CSRF-Token`. Another auth scheme plugs in as a custom `transport`.
  */
+import { workflowFromMeta as recordWorkflowFromMeta } from "./record/workflow";
 import type {
   AssignmentInfo, CommentInfo, DocInfo, DocTypeMeta, DocumentApi, FrappeDoc, FrappeErrorInfo, FrappeErrorKind, FrappeMessage,
-  LoadedDoc, MetaBundle, RecordApi, SearchLinkOptions, SearchResult, ValidateLinkResult, WorkflowInfo, WorkflowState,
+  LoadedDoc, MetaBundle, RecordApi, SearchLinkOptions, SearchResult, ValidateLinkResult, WorkflowInfo,
   WorkflowTransition,
 } from "./contract";
 import type { FrappeFilter } from "./query";
@@ -193,6 +194,18 @@ export interface FrappeClientOptions {
    * `_error_message`, session expiry) instead of injecting a `transport` of its own.
    */
   searchParams?: Record<string, string> | (() => Record<string, string> | undefined);
+  /** 0.12.0-record.3: what the site offers beyond Frappe (e.g. `{ sayr: true }`). Default: the transport's own
+   *  `capabilities` (the simulator advertises what its handlers answer), else none. */
+  capabilities?: FrappeCapabilities;
+}
+
+/**
+ * 0.12.0-record.3: optional server features a site DECLARES (never probed without it): `sayr` — Sayr's record methods
+ * (`record_page`, `execute_transition`, `open_checklist`, `tick_step`); with it FrappeRecordPage adds Sayr's Lifecycle, SLA
+ * and Playbook cards for a DocType Sayr knows. `{ recordPageMethod }`: the site's own wrapper of `record_page`.
+ */
+export interface FrappeCapabilities {
+  sayr?: boolean | { recordPageMethod?: string };
 }
 
 /** `/api/method/<method>` with the client's `searchParams` (0.11.0-rc.1). */
@@ -292,6 +305,8 @@ export interface FrappeApi extends FrappeClient, DocumentApi, RecordApi {
   subscribeMessages(listener: ServerMessagesListener): () => void;
   /** Failed calls made through this client. */
   subscribeErrors(listener: ServerErrorListener): () => void;
+  /** 0.12.0-record.3: the site's declared optional features (`createFrappeClient({ capabilities })` or the transport's). */
+  capabilities?: FrappeCapabilities;
   /** A whitelisted method that answers with a file (Data Export template, print PDF …): Desk's `open_url_post`, without
    *  leaving the page. The server authorises; a refusal arrives as a FrappeError like any call. */
   download(method: string, args: Record<string, unknown>): Promise<DownloadedFile>;
@@ -435,13 +450,21 @@ export function normalizeDocInfo(raw: unknown): DocInfo {
  * `style` (indicator colour). Null when the DocType has no active workflow.
  */
 export function workflowFromMeta(meta: DocTypeMeta | undefined): WorkflowInfo | null {
-  const docs = arr<Record<string, unknown>>(meta?.__workflow_docs);
-  const wf = docs.find((d) => d?.doctype === "Workflow");
-  if (!wf) return null;
-  const styles = new Map(docs.filter((d) => d?.doctype === "Workflow State").map((d) => [String(d.name), d.style as string | undefined]));
-  const states = arr<WorkflowState>(wf.states).map((s) => (s.style || !styles.get(s.state) ? s : { ...s, style: styles.get(s.state) }));
-  return { ...wf, name: String(wf.name), document_type: String(wf.document_type), workflow_state_field: String(wf.workflow_state_field), states, transitions: arr<WorkflowTransition>(wf.transitions) } as WorkflowInfo;
+  // dedup row 99: one parser (record/workflow.ts); this public shape is its normalised values over the raw rows, so every
+  // key the server sent is still there (is_active, idx, …) and the normalised ones (doc_status as a string, style from
+  // the Workflow State, override_status / avoid_status_override as 0 | 1) are the same as the record page reads.
+  const rec = meta ? recordWorkflowFromMeta(meta) : null;
+  if (!rec) return null;
+  const wf = arr<Record<string, unknown>>(meta?.__workflow_docs).find((d) => d?.doctype === "Workflow")!;
+  const rawStates = arr<Record<string, unknown>>(wf.states);
+  const rawTransitions = arr<Record<string, unknown>>(wf.transitions);
+  return {
+    ...wf, ...definedOnly(rec),
+    states: rec.states.map((s, i) => ({ ...rawStates[i], ...definedOnly(s) })),
+    transitions: rec.transitions.map((t, i) => ({ ...rawTransitions[i], ...definedOnly(t) })),
+  } as WorkflowInfo;
 }
+const definedOnly = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 function savedDoc(res: FrappeResponse, fallback: FrappeDoc, method: string): FrappeDoc {
   const doc = arr<FrappeDoc>(res.docs)[0] ?? (res.message && typeof res.message === "object" && !Array.isArray(res.message) ? (res.message as FrappeDoc) : undefined);
@@ -452,9 +475,19 @@ function savedDoc(res: FrappeResponse, fallback: FrappeDoc, method: string): Fra
   return { ...fallback, __queued: 1 };
 }
 
+/** @internal The stock `getWorkflow`s: `workflowFromMeta(getMetaBundle(doctype).meta)` — a caller holding that DocType's
+ *  meta bundle (the query cache) may derive the same answer from it instead of reading getdoctype again. */
+const metaDerivedWorkflow = new WeakSet<object>();
+/** @internal True when `fn` is a stock client's `getWorkflow` (derived from the getdoctype meta bundle). */
+export function isMetaDerivedWorkflow(fn: unknown): boolean {
+  return typeof fn === "function" && metaDerivedWorkflow.has(fn);
+}
+
 /** The 0.4.0 DocumentApi + RecordApi over any transport. */
 export function createDocumentApis(call: FrappeTransport, session: FrappeClientOptions["session"] = defaultSession): DocumentApi & RecordApi & Pick<FrappeApi, "cancelDoc"> {
   const getMetaBundle = async (doctype: string) => toMetaBundle(doctype, await call("frappe.desk.form.load.getdoctype", { doctype }));
+  const getWorkflow = async (doctype: string) => workflowFromMeta((await getMetaBundle(doctype)).meta);
+  metaDerivedWorkflow.add(getWorkflow);
   return {
     getMetaBundle,
     async getDoc(doctype, name) {
@@ -500,9 +533,7 @@ export function createDocumentApis(call: FrappeTransport, session: FrappeClientO
       return { doc: arr<FrappeDoc>(res.docs)[0], message: res.message };
     },
 
-    async getWorkflow(doctype) {
-      return workflowFromMeta((await getMetaBundle(doctype)).meta);
-    },
+    getWorkflow,
     async getWorkflowTransitions(doc) {
       const res = await call("frappe.model.workflow.get_transitions", { doc: json(doc) });
       return arr<WorkflowTransition>(res.message);
@@ -603,6 +634,7 @@ export function createFrappeClient(opts: FrappeClientOptions = {}): FrappeApi {
       errorListeners.add(listener);
       return () => { errorListeners.delete(listener); };
     },
+    capabilities: opts.capabilities ?? (transport as FrappeTransport & { capabilities?: FrappeCapabilities }).capabilities,
     download: (method, args) => files.download(method, args),
     uploadFile: (file, filename, o = {}) => files.upload(file, filename, o),
   };

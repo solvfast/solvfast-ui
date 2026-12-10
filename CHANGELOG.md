@@ -4,7 +4,682 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
-## [Unreleased]
+## 0.12.0 — release (2026-12-10)
+
+0.12.0 is 0.12.0-rc.1 (verified `d48eb5c`) plus the final fast fix pass below. Verification is local and simulated:
+a real Frappe/Sayr site, real Arabic PDF output and physical devices remain unverified (docs/LIMITATIONS.md).
+
+### Final fast fix pass
+- **List scroll is restored on Back (acceptance D5).** AppShell's `<main>` is the scroller and the list remounts, so the
+  browser never restored it. AppShell now saves `<main>`'s scroll per history entry (path + query + hash, so each
+  filter/sort/page state has its own) and restores it only on a real Back/Forward, once a ListView has finished loading;
+  any user input, a later URL change or an 8 s deadline cancels it. Additive opt-out: `AppShell restoreListScroll={false}`.
+  ListView writes `data-sf-list` / `data-sf-list-loading` (no style change).
+- **A refused Kanban move shows the server's reason.** FrappeKanbanView reads the refusal (`_server_messages` /
+  `_error_message`, as the form's refusal dialog does) and shows it as one Desk alert and in the board's live region;
+  a network or server error shows the generic "Could not move {title}". Core `KanbanBoard` announces an `onMove`
+  rejection's text, with the generic text as the fallback.
+- **Saving with a Link to a nonexistent record (acceptance D9).** Save now waits for the form's Link validations still in
+  flight (as Desk's save waits for its requests). A typed Link naming no record is cleared before posting, as in Desk, and
+  a value typed in the wrong case is saved canonically; the form ends clean. A save the backend refuses still keeps the
+  form dirty with the server's message — a failed save is never shown as saved.
+- **No leave-guard gap.** The unsaved-changes check commits the field being typed in before it decides, so a navigation
+  right after typing (programmatic `navigate`, a link that takes no focus, the record's Back) asks first. Clean pages
+  still leave at once, with one dialog at most.
+- **StatusBadge brand tint renders.** `bg-primary/12` generated no CSS; now `bg-primary/[0.12]`.
+- **No inert AppShell search.** Navbar/AppShell show the built-in search field only when `search.onChange` or
+  `search.onSubmit` is given; a node, `{ slot }`, handlers and `false` behave as before. An app that passed no `search`
+  (or only a placeholder) no longer gets a box that did nothing. Types unchanged.
+- **Map markers no longer 404.** GeolocationMap gives its markers Leaflet 1.9.4's default marker inlined (byte-identical
+  images, same 25×41 geometry) instead of `L.Icon.Default`'s image-path detection, which fails once a bundler inlines or
+  hashes leaflet.css's image (every marker requested `./marker-icon.png`). Apps with a CSP need `data:` in `img-src`.
+- **Lifecycle Actions after closing ⋯ (O-3): not a DS defect.** For the 150 ms close animation Radix's modal menu keeps
+  `aria-hidden` on the header row; a role query taken 200 ms after Escape can miss it. Never stuck (docs/final/O3-RCA.md).
+- **Dedup (owner-decision groups):** one `htmlText(html, { mode: "block" | "server" | "cell" })` behind the three
+  htmlToText copies (exports unchanged, outputs proven identical); `browserLocale()` names the sites that deliberately
+  follow the browser locale; glass.css no longer repeats theme.css's `--z-sticky` / `--z-tooltip` (same values). The four
+  tokens whose values differ (`--z-base`, `--z-overlay`, `--ease-out`, `--font-mono`) stay as intentional glass overrides.
+  Computed values are unchanged in every documented load order; only glass.css loaded WITHOUT theme.css (undocumented;
+  no known consumer) loses those two z tokens.
+- Showcase: the attach-image fixture is a real image; the Avatar fallback example fails to decode instead of requesting a
+  missing file. Showcase smoke and all 199 deep links pass with no resource errors.
+
+## 0.12.0-rc.1 — final consolidation (release candidate of 0.12.0; included in 0.12.0)
+
+### Defects found by the independent Appliance acceptance (present in record.5 too; docs/final/defects-acceptance.tsv)
+- **D2 — leaving a dirty record asks first, also through AppShell links and the browser's Back.** AppShell called the app's
+  `onNavigate` directly, so its sidebar / bottom-nav / App Switcher / brand / breadcrumb links never reached the leave guards
+  (the leave-guard contract names them); `createBrowserNavigationAdapter` followed `popstate` without asking. Now AppShell runs
+  every link through `runGuarded`, and the browser adapter holds a Back / Forward while a guard is registered: it keeps
+  answering the previous location, steps back, lets the DS Unsaved changes dialog ask (Keep editing / Discard / Save and leave)
+  and repeats the step when the user leaves. The record page's guard also reads the form's live `isDirty`, so a field committed
+  by the leaving click / Back itself counts. `useUnsavedChangesDialog` gains the optional `isDirty` (additive). Clean pages
+  leave at once; `createRouterNavigationAdapter` is unchanged (its router has its own popstate and blocker). A FrappeRecordPage now
+  keeps its guard registered while mounted (it asks only with unsaved changes), so `hasLeaveGuards()` is true on a clean record
+  page too. Sayr / generic edit sessions register no guard (unchanged). Tests:
+  `tests/acceptance-final-leave.test.tsx` (fails on the old code).
+- **D3 — ⋯ Duplicate / New keep the copy when the host remounts the record page on its route.** A router keyed by the record
+  name (the Appliance app: `<RecordRoute key={doctype:name}>`) mounted a fresh `FrappeForm` on the copy's route, which started
+  from the defaults (an empty Customer / Service Invoice / Service Request). The opened copy is now kept per provider client
+  under its name (Desk's `locals`) until it is saved. Test: FV.K6k (fails on the old code).
+- **A1 — a denied control's reason reaches assistive technology.** `Denied` put the reason only in a `title` on its wrapper;
+  it is now also a visually hidden text that the disabled control names with `aria-describedby`. Nothing visible changes.
+  Tests: `tests/acceptance-final-defects.test.tsx` (A1, fails on the old code).
+- **R1 — a phone record tab bar brings the selected tab into view.** At 360 / 390 px a tab chosen while cut off at the bar's
+  end (Activity) stayed half hidden; `RecordTabs` now scrolls only its bar by the hidden part (never the page; a bar that fits
+  is untouched). There was no edge fade — the clipped tab read as one. Test: `tests/acceptance-final-defects.test.tsx` (R1).
+- Not changed, with evidence in the TSV: D1 Save is sticky on phones only (record.3 design), D4 comment Delete needs
+  `can_delete("Comment")` as in Desk, D6 Print on cancelled needs the host's `printSettings` (app wiring), R2 light sheets are
+  solid by the glass engine's design, R3 the Edit target is 44 px (scan artifact), D5 list scroll restore is a gap left for
+  after 0.12.0 (new capability), D7 / D8 not reproduced (the refusal and "Reminder set at …" are shown), O1 / O2 follow Frappe.
+
+### Fixes found by the Skill evaluation (lead)
+- **⋯ Duplicate with a routing host no longer shows an empty form.** `FrappeForm` dropped the copy the menu opened whenever
+  the route changed — including the route to that copy's own name, which `menu.onOpened` documents. The copy is now kept
+  when the route lands on its name (like a just-saved document). Pre-existing since P35. Test: FV.K6r (fails on the old code).
+- **Every shortcut hint in the record ⋯ menu is bound.** New (Ctrl/⌘+B) and Remind Me (Shift+R) showed hints that did
+  nothing; they now run like the others (topmost menu, not while typing or in a dialog, only when offered and enabled).
+  Test: frappe-form-integration "Shift+R opens Remind Me and Ctrl+B …" (fails on the old code).
+
+### Fix found by the blind Skill evaluation (lead)
+- **Your own Save no longer says "The document was modified after you opened it".** With a transport that answers
+  inside the click (the 0 ms simulator `createFixtureTransport` in a real browser, or any in-memory or cached client),
+  `FrappeForm`'s `setSaved` rendered the saved copy while the view's store was still dirty. The form then compared the save's
+  own `modified` with the opened copy's and raised the Reload banner, which stayed. After its save the view now drops a banner whose
+  copy is not newer than the save. A copy genuinely newer than the save still warns. Present since 0.10 (record.5 too); not seen
+  against a real network transport, where the response always arrives after the click. Root cause:
+  rc-artifacts/acceptance-final/BANNER-RCA.md. Tests: RE.dirty.8b (fails on the old code), RE.dirty.8c.
+
+### Fix found by the consumer-compatibility check (lead)
+- **FrappeFormSidebar / FormSidebar keep the comment count without the comments part.** A host passing `sections` with
+  "stats" and without "comments" (the 0.11 acceptance apps) lost the count in the adapter (record.5's Desk stats row showed it).
+  The Comments card now stays at the stats position with only its count (no composer, no list). `formSidebarRailPlan` gains
+  `countOnly`; the rail's `slotBodies` accept `false` (card without a body). Tests: `tests/final-sidebar-count.test.tsx`.
+
+### Fix found by the Appliance acceptance (lead)
+- **Bulk Submit / Cancel outcome is now visible.** The list's outcome line ("2 succeeded, 0 failed", the server's refused names,
+  "queued") is drawn under the rows (`role="status"`), off-screen on a long list (measured: y=1091 on a 900 px viewport), so the
+  Appliance app had added its own toast. The Submit / Cancel outcome is now ALSO raised as a Desk alert (`useFrappeMessages().alert`,
+  i.e. the host's `onAlert` toast or the built-in alert region), orange when a document was refused, never a plain success.
+  The status line stays. Other bulk actions are unchanged. Tests: `tests/final-bulk-alert.test.tsx` (FINAL.bulk.alert.1-3); LV.F9
+  now tells the status line from the alert.
+
+### Feature preservation (stream "fp"; tests and evidence only, no src change)
+- `docs/final/feature-preservation-final.tsv`: the record.5 inventory (801 rows) plus 4 capabilities added after it, each with a final category (preserved-verified 746, moved-verified 26, previously-incomplete 14, existing-backlog 3, blocked-external 16, existing-unverified 0, missing-or-regressed 0), the named evidence tests and their result. `node scripts/final-fp-check.mjs` re-runs exactly those tests and prints the totals per category (exit 1 when a verified row does not pass).
+- New behaviour tests `tests/final-fp-*.test.tsx` for the 32 formerly unverified rows, the moved Sayr rows whose cited test did not assert them (Playbook tick, Pinned Notes), the record.5 simulator-compatibility change and the 0.11.0 runtime exports (none removed).
+- Audit of the 45 carried-over preserved-verified rows whose cited test did not name the row's symbol: 12 confirmed as cited, 33 re-pointed or strengthened (`tests/final-fp-audit.test.tsx`, Chromium `tests/final-fp-audit-visual.test.tsx`); none left without evidence. Each changed row's `note` starts with `audit:`.
+
+### Form stream (dedup inventory groups; ledger docs/final/ledger-form.tsv)
+- **Not saved badge x3**: one "Not saved" chip, `src/record/NotSavedChip.tsx` (internal). `RecordNotSavedPill` (pill look), `FrappeNotSavedBadge` (badge look: record header, section headings) and FrappeFormView's toolbar Not Saved all draw it; byte-identical to the former copies. `FrappeNotSavedBadge` gains an optional `colour` prop.
+- **Status indicator in FrappeFormView**: the standalone form's state chip is the record header's `FrappeStatusIndicator` (StatusBadge pill: rounded-full, dot) instead of its own Badge. Visible only in a standalone FrappeForm / a record frame with `stateInHeader` off; the Appliance-style record frame already drew this chip. `StatusBadge` / `FrappeStatusIndicator` accept `data-*` attributes.
+- **Tabs**: FrappeFormView's default (standalone) tab bar is `RecordTabs overflow="content"` (new mode with the former DOM); the record bar was already RecordTabs.
+- **RenameDialog two entry points**: one Rename controller, `FrappeRenameDialog` (new export on `/frappe`), with the title-update policy `titleUpdate: "never" | "when-editable"`, also reachable from the ⋯ Rename through the new `FrappeRecordMenu` / FrappeForm `menu` option `rename`. Without `onRenameTitle`, "when-editable" shows an error rather than a fabricated success. The ⋯ Rename (default "never": New Name + Merge → `frappe.rename_doc`) and the form title (`"when-editable"`: title + name + merge → `onRenameTitle`) keep their dialogs and requests.
+- **isNewName x5**: the last inline `new-…` checks (FrappeTypeForm, FrappeAttachField) use `isNewName`.
+- **Designer wizard rows and inspectors**: `designer-parts` adds `DesignerSwitchRow` and `DesignerField tone="panel"`. WizardToggle (new optional `id`), FieldDesigner's wizard switch, FormBuilder's switch rows, title, description and condition controls, and FieldDesigner's section, tab and field-set rows use them. Markup is unchanged.
+- **TypeConfig shells vs FrappeTypeForm**: FrappeTypeForm reuses the TypeConfig shell parts: the new shared `TypeConfigStack` (TypeConfigPage's section stack, 32 px between sections instead of 24) and `TypeAppearanceSection` for its icon field, which adds an "Appearance" heading over the same IconColorPicker. It does not take the `sf-type-config` glass root, which would restyle the host's own designer slot. Props and behaviour are unchanged. The component is not used in the Appliance app; before/after screenshots are in docs/final/evidence/form/typeform-*.
+
+### Core stream (lib / format / theme / shell / i18n dedup)
+- Last handed-off sites (lead, 421bb39): about 20 inline `e instanceof Error ? e.message : String(e)` copies (assign, share, communications, form model, link field, bulk actions, print) now call `lib/errorText` `errorText(e, { stringify: true })`, and the rail's lifecycle cards format dates through `intlLocale(language, { numerals: "latn", english: "en" })` like the timeline. Both are byte-identical. `frappe/record/share.ts` reads Checks with `formMenu`'s `on()`. Guards: `tests/final-dedup-guards.test.ts`.
+- One avatar-initials function, `src/lib/initials.ts` `initials(name, { max, pick, separator, stripSymbols, fallback })`, replaces eight copies (record/format, RecordRail Seen-by, Timeline, FrappeFormView image, Frappe list assignee cells, ImageGrid `initialsOf`, UserMenu `userInitials`, global-search rows). Each site passes the options that keep its letters (`initialsOf`, `userInitials` and record `initials` stay public and unchanged). Fix on every site: bidi isolates are dropped and letters are taken by code point (an isolate-wrapped or emoji-led name no longer shows an invisible mark / half a surrogate pair). The record dialogs' `UserAvatar` was already one component (src/record/UserAvatar.tsx, record.5).
+- One UI-language → `Intl` locale helper, `intlLocale(language, { numerals: "arab" | "latn", english })` (src/lib/intlLocale.ts, exported from the root), replaces the `language === "ar" ? "ar-EG" : …` ternary at 18 sites (stat cards, file sizes, month picker, list counts / footer / group-by counts / dates / print, calendars, report view, timeline). Both numeral systems stay where they were: Arabic-Indic (`ar-EG`, default) for counts and list dates, Latin (`ar-u-nu-latn`) for the timeline's absolute time and the scheduling calendar. No digit changes.
+- One table of Frappe's ten number formats, `src/lib/numberFormat.ts` (`NUMBER_FORMAT_SEPARATORS`, `numberPatternInfo(format, { unknownPrecision: "pattern" | "default" })`), replaces the number inputs' `KNOWN` and `formatValue`'s `SEPARATORS`. Characterization table of all ten formats plus eleven unknown patterns: docs/final/evidence/core/number-format-characterization.tsv. Unknown patterns keep their two behaviours (inputs: precision 2; display: Desk's digits after the "."). No output change; `formatNumber(v, null)` now reads the default format instead of throwing.
+- One duration splitter and formatter, `src/lib/duration.ts` (`durationParts` / `durationText` with `mode: "editor" | "display"`, `hideDays`, `hideSeconds`, `units`), behind both public pairs: fields `secondsToDuration` / `formatDuration` (mode "editor": clamped at 0, hideSeconds drops the seconds) and frappe/services `secondsToDuration` / `formatDuration` (mode "display", Desk: negative parts, hideSeconds folds into minutes). Every text unchanged (characterization over 35 values × 4 option sets × 2 unit sets).
+- One theme choice: with `showThemeToggle="with-auto"` the phone top bar's ⋯ menu now shows the shell's `ThemeChoiceItems` (radio items with a checked dot and `aria-checked`) — the same as the desktop theme menu and the App Switcher — instead of three plain items whose label ended in " ✓". `HeaderOverflowMenu` takes optional `children` (additive). Order and separator rule unchanged. The default `showThemeToggle` (one "Toggle theme" item, the Appliance app) is unchanged. (Visible on phones with "with-auto" only: evidence in docs/final/evidence/core/.)
+- Record remainders of record.5's shared helpers: lifecycle colour → tone parses with the one `lib/color.ts` `hexToRgb` (strict guard and its own hue arithmetic kept: every tone unchanged); RecordMenu shortcuts use `lib/typingTarget.ts`; `errorText` moved to `src/lib/errorText.ts` (record/format re-exports it) with `{ stringify: true }` = the old inline `e instanceof Error ? e.message : String(e)`, used by EditableTitle, useAsyncOptions, FieldDesigner, FrappeLinkSearchDialog and the refusal dialog; StatusBadge dots come from `STATUS_DOT_TONE`.
+- Found by the verdict review of the 55 non-duplicate groups (docs/final/dedup-verdict-review.tsv), core domain: one positional `{0}` filler `src/lib/positional.ts` (record `fmt`, docstatus `fillArgs`, import-labels `fmt`; missing-argument rule kept per site), `toTimeString(p, false)` reuses `lib/datetime` `toTimeValue`, the global search bar and dialog use `handleListKey`, NotificationPanel and AssistantLauncher share `useEscapeToClose`.
+- Evidence: Chromium before (record.5 Showcase) / after (this build), Arabic and English, light and dark — the only visible change is the phone ⋯ theme choice (docs/final/evidence/core/theme-menu-phone-*.png); page text identical on 12 Showcase pages × 2 languages × 2 themes (docs/final/evidence/core/visible-text-diff-before-after.tsv).
+
+### Sidebar (record rail)
+
+- **Visual:** `FormSidebar` and `FrappeFormSidebar` are now thin adapters that render the canonical `RecordRail`, so the Desk sidebar look is gone. The `#/desk-form` aside and `#/frappe-form-sidebar` show the rail's cards, footer, Customize button and skeleton.
+  - Every prop is kept.
+  - Layout-only props are `@deprecated`, listed in `docs/final/sidebar-adapter-props.md`.
+  - Additive props: `storageKey`, `customize` and `surface`.
+  - The sidebar's aria-label is the rail's "Visible sections".
+  - Parity: `docs/final/sidebar-removal-parity.tsv` covers 68 atoms: 63 pass and 5 never existed in either. The 11 atoms that live outside the rail have functional tests in `tests/final-sidebar-outside-rail.test.tsx`.
+- **Visual:** there is now one rail look, crm (Appliance).
+  - `railStyle="sayr"` (on `SayrRecordPage` and `SayrNewRecordPage`), `RecordRail look`, `RecordPage rail.look` and `FrappeRecordPage railLook` are still accepted but `@deprecated` and ignored.
+  - `sf-sayr-record-glass` gets the record-page glass twins in `styles/glass.css`, and its 0.10 pane rules (`styles/src/sf-sayr-record-page.css`) are KEPT unchanged for consumer compatibility (sear_product puts the class on its own record page; SayrRecordPage legacy `surface="glass"`): those pages look exactly as in record.5.
+  - Apps that set that class keep the 0.10 Sayr pane look (header gradient, borderless panes, light-mode solid cards): the pane rules are kept (lead, consumer compatibility).
+- **Visual:** `FrappeComments` lists through `FrappeTimeline` with the new additive `kinds={["comment"]}`. A load error is now the canonical `FrappeErrorState` (safe sentence + Retry).
+- **Visual:** delivery-status pills in the timeline use `StatusBadge`'s tone map (the D-64 contrast of 4.5:1 or more; tint 10% → 15%) and keep their compact size. The brand pill keeps its tint.
+- **Visual:** the heading row of a standalone `FrappeSidebarShare` is the canonical `SidebarSection` (h3 + labelled section, text-xs). The rail card is unchanged.
+- **Internal:** `AssignDialog` and `AssignPicker` (including the List View bulk popover) render one `AssignDetailFields`. The markup is unchanged and pinned by DOM snapshots.
+- **Internal:** `useRecordPermissions`, the fail-closed record rights, is shared by the rail, the sidebar adapters and the comment right.
+- Ledger: `docs/final/ledger-sidebar.tsv`. Evidence: `docs/final/evidence/sidebar/`.
+
+### List (internal dedup; the approved List View is unchanged)
+
+- **One Frappe Check reading** for the list's print helpers and the form menu: `list/print.ts` uses `formMenu.ts`'s
+  `on()` (dedup "Checkbox-ish option helper on() x2"). Characterized in `tests/final-list-dedup.test.tsx`.
+- **`frappeKeys.listMeta(doctype)` / `frappeKeys.listSettings(doctype)`** (additive): the list's getdoctype bundle and
+  List View Settings entries, with the SAME key values as before (`["sf-frappe","list-meta",dt]`,
+  `["sf-frappe","list-settings",dt]`); `useFrappeList`, `FrappeListSettingsDialog` and `like.ts` stop building keys by
+  hand (dedup "getMeta key builders / ad-hoc query keys").
+- **`loadDocTypeBundle` splits a getdoctype answer with `toMetaBundle`** (dedup "getdoctype meta loaded under two cache
+  keys"); the list keeps its user_settings, `cached_timestamp` revalidation and the DocType's own `__messages`, so its
+  labels and meta-cache payload are unchanged. Seeding the record's meta-bundle entry from a list load is NOT done (it
+  would change the frozen Record Page's request count and first paint).
+- **The list's YYYY-MM-DD strings are `lib/datetime` `toDateValue`** (calendar model, filter timespans; dedup "Local
+  date / datetime string helpers", list half; same output).
+- Verified already done in record.5 (no change): the print dialog's preview (FrappePrintPreview by name), the letterhead
+  loader, the draft / cancelled print rule, the like toggle, the Image / Report selection wiring, the List View Settings
+  query and the browser saved filters (docs/final/ledger-list.tsv).
+
+### Showcase
+
+- **No separate legacy Frappe sidebar entry.** The former `#frappe-form-sidebar` page (the Desk sidebar on its own) and
+  its `#p36b-social` part are interactive parts of the Desk-style form (`#desk-form`); the old addresses redirect there
+  (doc/compat.json). The canonical rail is the Record Page's (`#ref-record`).
+- **One copy of each Showcase helper**: RequestLog (5 → 1), Pane (2 → 1), LiveField (2 → 1), Out (3 → 1), the field-type
+  completeness badge map (2 → 1); the bulk and Image-view scenarios share one Demo Invoice site.
+- **docs/final/showcase-map.tsv**: every former address (record.5's 191 rows + 8 record.5 addresses) → where it lands,
+  whether it is interactive, and the test. `e2e/deeplinks.mjs` now also fails an address that logs a page error or a
+  console error.
+- **Showcase timeout, root cause fixed.** A fresh `#address` keeps its section in view while the content above loads
+  (up to 3.5 s); it used to stop only on wheel / touch / key, so a click inside that window (tick rows, open Actions)
+  was followed by a re-scroll to the anchor and an open menu was scrolled away from under the pointer — the smoke's
+  dark-ar "mixed records — bulk Delete" 30 s click timeout under load (2 of 3 runs). A pointerdown now ends it too
+  (`SHOWCASE.final.pin.1`). No timeout raised for it.
+- **Tests: Testing Library's async wait is 5 s** (`tests/setup/async-timeout.ts`). The 1 s default was below what the
+  FrappeViews demos measure to first rows under a loaded machine (0.74–1.0 s of CPU, no simulated latency; 29 files
+  already set 3–8 s by hand); no assertion changed.
+
+## 0.12.0-record.5 — consolidation: one record page and rail, Frappe sidebar folded into the rail, dedup, Showcase consolidation, record.4 defects (local RC, not published)
+
+### Visual (styles, shell)
+
+- **Tab bars keep the desktop glass on tablet and phone.** Root cause: `sf-mobile.css` §4 (record.3) replaced every
+  TabsList's glass on a coarse pointer with a painted muted bar (no backdrop blur, no bevel, no lift shadow, square), and
+  §12 (record.4) put a solid card pill under the active phone tab and an edge-fade mask over the whole bar (fading the
+  glass's own ends, bevel and shadow). Now one appearance at every size — the canonical TabsList glass (tint, blur,
+  bevel, lift, round ends; active tab = primary text, no fill), light / dark, LTR / RTL; responsive rules change only
+  size, spacing and scrolling. On a coarse pointer the glass bar is the 44 px touch row (36 px triggers + a square hit
+  area over the bar's padding); a fine pointer keeps 36 px. Desktop computed styles unchanged. The phone edge fade is
+  gone (the cut-off next tab shows there is more). Record tabs no longer truncate on tablets (< 1024 px: the scroller
+  rule; the compact type stays phone-only).
+- **AppShell title for a page outside the menu (§7.7).** Root cause: the title was the deepest *visible* menu match and a
+  home / base item (`/`, `/crm`) matches every path under it, so a page the user's menu does not list (a billing user on
+  /requests) was titled "Home" (the first item), else the brand. Now a mere "under the base" match does not count, and
+  the new additive `routes?: NavItem[]` (the app's other known pages, drawn nowhere) names such a page; hidden /
+  unpermitted routes still name nothing. Menu pages, records under a list, PageHeader / crumb / `title` unchanged.
+- **Page padding: one owner (§7.6).** Gutter tokens `--sf-page-px` / `--sf-page-py` (12 px on phones, 24 px from 768 px,
+  the RecordPage frame's values) and AppShell `pagePadding` (additive, default `false`): the shell pads every page once —
+  a list, or a loading / error / 403 / empty state rendered as the page — and a RecordPage inside drops its own. Without
+  it nothing changes (each page pads itself). The Permissions app demo uses it.
+- Tests: Chromium computed-style / geometry tests over the real components and the package CSS as a consumer builds it
+  (`tests/helpers/browser-css.ts`; skipped without the pinned Chromium): `visual-r5-tabs`, `visual-r5-page-padding`,
+  `visual-r5-record4-guards` (record.4 light-mode shadows and breadcrumbs kept); `shell-title-r5` (jsdom).
+
+### Record stream
+
+- **One record page.** `SayrRecordPage` is now a thin configuration over `FrappeRecordFrame` + `RecordPage`; the Sayr rail cards, footer, `record_page` read and transition controller come from the one section provider (`useFrappeRecordSections`, new `sayrPage` option). `RecordPage` hosts the rail, the Customize dialog and the padding (`rail`, `padding`, `customizeOpen` — additive). Matrix: `docs/record5/record-page-equivalence.tsv`; ledger: `docs/record5/ledger-record.tsv`.
+- **Desk sidebar = adapter of the rail.** `FrappeFormSidebar` draws the rail's section bodies (`useFrappeRecordSections().bodies`) in Desk's layout; DOM ids and section ids kept. Behaviour changes: unknown rights fail closed (`requireKnownRoles`, default true); `readOnly` also hides the assignment's Done / Remove; "Followed by" / "Seen by" appear where the DocType tracks them. The rail gained user actions, a clickable comment count (`onCommentsClick`), a busy skeleton while loading, and ONE footer in Desk's wording (modified first, `<time dateTime>`, `now`) — the rail footer's "Created by / Last edited by" lines now read "You last edited this · 2h" / "{name} created this · 3d". The fail-closed lock now wins over the host's `commentsProps` / `attachmentsProps`.
+- **Customize sections: order (7.1).** Drag-and-drop plus Move up / Move down beside show / hide, in the ⋯ menu's dialog on every width; the order is kept beside the unchanged hidden list (`<key>:order`). New: `useRecordRailOrder`, `useRecordRailPreferences`, `applyRecordRailOrder`, `moveRecordRailId`, `recordRailOrderStorageName`.
+- **History vs Activity (7.2).** History = comments (with the box), changes, filters; Activity = e-mails / communications only. Arabic History reads «السجل».
+- **Sayr lifecycle contract (7.3).** One `useSayrLifecycle`: confirmations, required fields (asked with DS fields, saved with `set_value`, then the move), blocked transitions disabled with their reason, failures said and never shown as success. The simulator models conditions, confirmations and required fields.
+- **Fail closed.** A new record with unknown rights shows a note instead of a form; known denied create says so. **SECURITY:** `FrappeTimeline` without `canComment` and `FrappeEmailComposer` without `canEmail` no longer default to allowed — they derive the right through `permitted()` (unknown → not allowed). A 403 / not-found answer wins over a cached copy: the page shows only the state (no rail).
+- **Submit / Cancel / Amend** executed in tests (desktop and phone, restricted role, non-submittable, unknown rights). The header of a saved amendment shows its own status, not the cancelled original's.
+- **Internal deduplication** (inventory rows in the ledger): `FrappeRecordMenu` uses `RecordMenu`'s shortcut binding (`bindShortcuts` accepts an id list) and item confirm; one leave prompt (`UnsavedChangesDialog` and `RecordEditSession` share a core alert dialog — role `alertdialog`, Keep editing / Discard / Save) and one `beforeunload` hook; `FrappeFormView`'s record tab bar is `RecordTabs`; permission checks go through `permitted()` / `actsAsSystemManagerFor`; one `escapeHtml`, `isNewName`, `commaAnd`; `FrappeFormPrint` uses `useLetterheads`; one draft / cancelled print rule (`printAllowedForStatus`, new `administrator` option, used by the list's `checkPrintable`); one print preview (`FrappePrintPreview` gains `doctype` + `name`, `api`, `title`, `retry` — `FrappePrintDialog` uses it).
+
+- **The page follows the document it shows.** After an amendment (or a new record) is saved under another name, the rail, History, Activity and connections bind to that name at once (a comment after Amend + Save lands on `EC-1-1`, not on the cancelled `EC-1`).
+- **`RecordPage` `state`** (additive): a page-level state (403, not found, a failed load) replaces the record — only Back, the header and the state; no rail, aside, tabs or actions. `FrappeRecordFrame` (Frappe and Sayr bindings) passes its refusal there.
+- **`SayrRecordPage` `sections`** (additive, RP-086): the same standard opt-out as `FrappeRecordPage` (`{ id: false }`, `exclude`, `order`, `extra`) over the Sayr defaults; `railExtras` / `extraCards` kept.
+- **One alert per save.** Save / Submit / Cancel showed two "Saved" / "Submitted" / "Cancelled" alerts (the server's own `_server_messages` alert, save.py:47 / :60, and the form's). The form's alert is now only the fallback when the response brought none (`useFrappeMessages().alertCount`, additive).
+- **Retry after a failed read.** A record page whose first read failed for a reason retrying can help (network, 5xx, rate limit, unavailable) shows the page error state with Retry (the same refetch); a 403 / not-found offers none, as before. The rail shows ONE line with ONE Retry when its docinfo re-read or its `record_page` read fails (FrappeRecordPage and SayrRecordPage; a refusal or an unknown Sayr DocType still shows nothing). `FrappePrintPreview` keeps Retry by default; the list print dialog passes `retry={false}` (it never had one).
+- **Simulator compatibility.** `FixtureTransport.realtime` and `fileAt` are optional again (a hand-written FixtureTransport keeps compiling); `createFixtureTransport` returns `SimulatedFixtureTransport` (both present), and `withSubmitRules` / `withSimulatedSidebar` keep their input's type and copy them only when present.
+- **SECURITY: `FrappeComments` fails closed.** It uses `FrappeTimeline`'s comment rule (one `useCommentRight`): no comment box, Edit, Delete or Publish unless `read` is known (roles known too); an explicit `readOnly` still wins.
+- **New family record, nothing creatable.** `SayrNewRecordPage` / `FrappeNewFamilyRecord` with no creatable type (rights unknown, or `create` refused on every type) show the DS create-blocked note (`data-record-create-blocked="unknown" | "denied"`, the same component and messages as `FrappeRecordPage`) instead of an empty type picker; no Create, no "Not Saved", no type rail.
+- **Deduplication, second pass** (ledger rows): one `UserAvatar`; one Workflow parser (the client's `workflowFromMeta` keeps every former key); date / time strings from `lib/datetime` (`toFrappeTime`, `toFrappeDatetime` added); one `MissingFieldsDialog`; one See on Website rule and link; one Frappe "Not Saved" chip and one status rule / words for `FrappeFormView`'s header (Enabled / Disabled now use the package's words); one record-title rule (`frappeDocTitle`); the sidebar leaves' load errors never print a raw server failure (`safeErrorText`); the record toolbar's phone Back is `BackButton` (gains optional `icon`; a non-string `label` is screen-reader text); one upload / Library path for the sidebar and the Attach field (each keeps its folder); one @mention picker for both comment editors; the field designers share their section / toggle / field / panel parts; one assignment priority select. Left for the owner (exact deltas in the ledger): Timeline status pill colours, Share heading row, the ⋯ Rename showing the title, the list's assign picker opening the dialog, one field inspector, the Frappe chips moving to `StatusBadge`.
+
+### List stream
+- **Bulk PDF works on the simulator (§7.4).** The problem was in the simulator, not in `FrappePrintDialog`. `download_multi_pdf` (sync) and `download_multi_pdf_async` (background) now answer with a real, spec-valid PDF built in JS. Each printable document gets one page with a "SIMULATED" banner, the format, letterhead and page size, and the printable field labels. Document values are not reproduced (same rule as the simulated preview), and documents the server would refuse are still left out. The sync call returns `<DocType>.pdf`. The background call records a private File, then publishes `task_complete:<task_id>` with `{ file_url }` (`File.unique_url`, or an object URL in a browser) through the new `transport.realtime`. To wire it, pass `FrappeProvider realtime={transport.realtime}` and `createFrappeClient({ transport, files: transport.files })`. `transport.fileAt(url)` returns the stored file.
+- **Status Links are drawn as coloured pills (§7.5).** These Link fields get the same semantic pill as Select fields: a Link named `status` or `priority`, a Link to a DocType whose name ends in "Status", or a field the app mapped. The colour comes from the stored value (DocType State, else guess_colour). The label is the backend's (the linked record's title when titles are shown). Other Links (Customer, User, …) are never coloured. `selectColours` also accepts a map `{ fieldname: { value: colour } }`; `true` and `false` behave as before. The rule is one function, `semanticPill`, used by the list, report and kanban views.
+- **Select-only users see "Not permitted".** When rights are known and the user can select but not read (Frappe returns only record names), `FrappeListView` and `FrappeViews` show Desk's "Not permitted to view {doctype}" EmptyState in English and Arabic. Unknown rights behave as before.
+- **The simulated bulk PDF prints the documents' values** (follow-up). Each page now shows the document's title and name, then `Label: value` for each printable field in field order, with child tables as one line per row (first columns). `print_hide`, hidden fields and permlevels the user can't read are left out, and long documents continue on extra pages. The "SIMULATED PDF" banner stays on every page. **Limitation:** no font is embedded, so the base-14 Helvetica font prints Latin-1 only. Arabic text is replaced by "[Arabic text: preview only]" and other non-Latin text by "[non-Latin text: preview only]"; the simulated HTML preview still shows them. Wiring is documented in the `createFixtureTransport` JSDoc: `createFrappeClient({ transport, files: transport.files })` and `<FrappeProvider realtime={transport.realtime}>`.
+- Internal deduplication, no behaviour change: the letterhead loader is now a single `useLetterheads` hook in `print.ts`, used by FrappePrintDialog; list rows' Like goes through the `like.ts` helpers. `withSubmitRules` and `withSimulatedSidebar` now pass `realtime` and `fileAt` through.
+- Internal deduplication, second pass (no visible List View change; characterization tests in `tests/list-record5-dedup.test.tsx`): the List View Settings query is one `useListViewSettings` hook (list, Report, Image); the Report and Image views share `useFrappeViewSelection`; list/count query keys are built with `frappeKeys.list` / `frappeKeys.count` (same values); the Frappe saved-filters store's browser copy is the core local store (`createLocalSavedFilters`, same key, ids and duplicate error); `pluralText` is gone — `useLocale().tn(key, n, shown?)` gains an optional `shown` (additive) for a formatted `{n}`.
+- FrappePrintDialog's preview is now `FrappePrintPreview` (by DocType + name, the dialog's own client, no Retry — the record stream added those modes); the request and the frame are unchanged (characterization in `tests/list-record5-dedup.test.tsx`).
+- Tests: bulk Submit / Cancel execution in the list (drafts, cancel, mixed selection, if_owner refusal, non-submittable DocType, unknown rights). The permissions-matrix now follows the record.3 rule that assignment needs read (Frappe `list_view.js:2095-2101`, `assign_to.py:67-68`).
+
+### Deduplication (dedup stream; inventory `docs/record5/dedup-inventory.tsv`, ledger `docs/record5/ledger-dedup.tsv`)
+- One rule for where a navigation group goes (`shell/nav.ts` `navItemHref`): Sidebar and MobileNav. Fix: on a phone a group whose only link is on a grandchild now navigates (it did nothing).
+- One hex colour parser (`lib/color.ts`) for the brand tokens and the workspace background. Fix: `hexToHsl("#fff")` reads white (3-digit colours were misread).
+- One "server messages, else the error's own text" rule in frappe/feedback (`describeError`, refusal texts) and one Error→text helper (`record/format` `errorText`); the message dots use the status-dot tone classes.
+- `htmlToText` (/frappe, ServerHtml) decodes an entity once: `&amp;lt;` reads `&lt;` (it read `<`).
+- One "is the user typing" check (`lib/typingTarget.ts`) for the global-search shortcut; it now also skips nodes inside a rich-text editor.
+- ThemeProvider's "auto" theme uses the shared media-query store (one `matchMedia` listener per query) instead of its own listener.
+- **Value change (own commit, can be dropped):** one rounding, Frappe's `_round` (`lib/rounding.ts`), behind both `roundNumber` exports. With the default legacy method above precision 0 an exact half now rounds up as on the server (2.345 → 2.35); `NumberInput` stored 2.34 while the read view showed 2.35.
+- Simulator: without Global Search Settings, `global_search.search` groups in the app's declared DocType order again (record.3's built-in ToDo meta came first; P36B.search.10/.11). `tests/import-ui` waits for the realtime unsubscribe (passive-effect cleanup) instead of reading it in the same tick.
+- `ToggleGroup type="single"` is a proper radio group: the arrow keys move AND select (wrapping, skipping disabled items, Home / End, Left = next in RTL) and the checked radio is the tab stop; roles / aria-checked as before, no class change. The Showcase's ProfileSwitch and viewport radios now use it instead of their own radios (NAV.kit.1 compares the accessible contract instead of the bytes).
+- No export, prop, import path or CSS class removed.
+
+### Showcase (stream "showcase")
+- One entry per experience: the Record Page (`#ref-record`) is the only record-page demonstration — a configuration switcher of the
+  same experience on the public APIs (RecordPage / FrappeRecordPage / SayrRecordPage + `@solvfast/ui/frappe/testing`): Binding,
+  the 8 profiles, Rights known / unknown / **denied** (a real 403 from the simulator), **Lifecycle on / off**, SLA clock and
+  **Playbook** availability, **submittable vs not**, Desktop / Tablet / Phone, ar / en, light / dark. The configuration is one
+  stored object (`sfui-showcase-record-config`), so deep links and the Tablet / Phone frames open the same one. A panel says which
+  component to use and which capabilities are available (and why not) for the configuration.
+- Merged into it: the Sayr record page (`#ref-sayr`), the Sayr new record (`#ref-sayr-create`) and the generic parts page
+  (`#record-page-crm`, whose quick-action menus, info tiles, interactions, articles and plain surface are now in the Generic
+  binding). The Sayr SLA / playbook pieces are `#sayr-parts`; the hand-composed record parts `#record-parts`.
+- List View and Form View: their former link-only scenario pages (12) are "Scenarios on other data" inside `#ref-list` /
+  `#ref-form` (one mounted at a time, under the old id). The Core ListView (3 entries) and the assignment docs (3 entries) are one
+  entry each. The link-only groups Advanced · List View / Form View / Record Page are gone; the Frappe field types are listed.
+- Every 11ae735 address keeps working: `showcase/src/doc/compat.json` (old address → page, anchor, preset), used by App.tsx, the
+  viewport switcher, `e2e/deeplinks.mjs` (new `redirect` kind and a TSV coverage mode) and the tests. Map: `docs/record5/showcase-map.tsv`.
+- Overview: "Which component for which experience". Permissions Playground: the Sayr part no longer adds its own padding around
+  SayrRecordPage (which pads itself).
+- A scenario or merged part keeps its old `<id>-content` root, and the chosen scenario is kept per tab (sessionStorage). The
+  unrouted page modules (RefSayrPage, RefSayrCreatePage, RecordPageDemoPage) are deleted. The coverage map still links merged
+  addresses. `e2e/showcase-smoke.mjs`, `responsive-matrix.mjs`, `final-perm-responsive.mjs`, `responsive-audit.mjs` and
+  `record-foundation-shots.mjs` are re-pointed at the canonical pages.
+- Dedup inventory (showcase groups): the generic LifecycleRail / LifecycleActions / ActionBar demo moved from the Frappe
+  Workflow page to `#record-p35`; Share, likes & comments (`#p36b-social`) is a part of `#frappe-form-sidebar` (one sidebar
+  entry; the old address opens the part); the saved-document-by-scenario form moved from the Frappe forms scenario to
+  `#frappe-permissions` (`#frappe-permissions-form`); the responsive list's Back is the DS `BackButton`. Kept, with reasons in
+  the ledger: the two forced-save helpers (different layers), the radiogroup switchers (the DS ToggleGroup has no radiogroup /
+  select-on-arrow) and the per-page demo scaffolding.
+
+## 0.12.0-record.4 — standard tabs, lifecycle Actions, fail-closed unknown rights, page spacing, list print scope (local RC, not published)
+
+### Record behaviour (FrappeRecordPage / SayrRecordPage / RecordRail)
+
+- **Lifecycle Actions in the toolbar.** A record with a Sayr lifecycle (SayrRecordPage, and FrappeRecordPage with the
+  declared `sayr` capability) shows the DS `LifecycleActions` menu in the record toolbar whenever `record_page` lists
+  transitions for the user. One controller (`useSayrLifecycle`, exported from `@solvfast/ui/sayr`) feeds the rail's
+  Lifecycle card and the toolbar from the same answer and runs the same `execute_transition`; a move from either reloads
+  the record and `record_page` once, so both follow. The form's mandatory check runs before a move; unsaved edits block
+  it ("Save your changes first"; on phones the blocked menu steps aside so Back · Details · Save · ⋯ fit); a refusal
+  opens the refusal dialog. A workflow state's edit lock does not hide transitions (Sayr's list decides, as its server
+  does). With a Sayr lifecycle the Frappe Workflow's own Actions are not drawn (one Actions button; they also wait while
+  `record_page` loads).
+  Regression check: `git log -S` over 130a124..HEAD finds no removal — the Sayr transitions were only ever in the rail
+  card in that range; this adds the toolbar entry.
+- `FrappeForm` (additive): `workflowActions` (default true; `false` leaves the Frappe Workflow's Actions out) and
+  `requireKnownRoles` (default false for FrappeForm).
+- **Default change — unknown rights fail closed.** FrappeRecordPage and SayrRecordPage count the rights as known only
+  once the session's roles are (`useCan(doctype).known`), even when getdoc sent `docinfo.permissions`: until then the
+  page reads and offers no section Edit, Save / Submit, ⋯ write, assign / attach / tag / share / follow / like / comment
+  / tick / transition. `requireKnownRoles={false}` restores record.3. New `failClosedPermissions(perms)` (hooks).
+- Comments: the History / Activity comment box follows the rights as before (add needs read); comment Edit / Delete
+  follow Frappe (edit: the author; delete: author or System Manager with delete on Comment) and are not offered while
+  rights are unknown or refused (`FrappeTimeline commentActions`, additive). Assignment still needs read (record.3).
+- Playbook: ticks follow the record's write right on top of the server's `can_tick` — known refused: disabled with the
+  reason; unknown: no boxes (`PlaybookChecklist canTick` / `tickDeniedReason`, `PlaybookBody canTick`, additive).
+- **Default change — standard tabs.** The record page has About · History · Activity by default (Activity: the
+  conversation — comments and e-mails — of the same `FrappeTimeline`, `activity="communications"`, with the same
+  rights-gated box). The DocType's tabs and Connections stay merged in the one bar (record.3). `activityTab={false}`
+  removes Activity; `activityProps` configures it. SayrRecordPage now shows the standard tabs too (before: no tab bar
+  without `pageTabs`); `pageTabs={false}` restores that.
+- **Default change — Customize sections in the ⋯ menu.** The standalone button above the rail cards is gone by default;
+  the record ⋯ menu (every width) has "Customize sections", opening the same checklist (`RecordRailCustomizeDialog`, new;
+  `RecordRailCustomizeList`, new) over the same storage (`sf-record-rail:<doctype>`). `customizeButton` (FrappeRecordPage,
+  SayrRecordPage) brings the button back (it also stays when `menu={false}` or the app's own menu node leaves no room
+  for the entry); `customize={false}` offers neither. Core `RecordRail` keeps its default.
+- SLA levels: a level outside Service / Customer / Corporate shows the server's `level_label` / `level_title` (through
+  the site's translations), else the package's words, else the key humanised — never a message key (`slaLevelLabel`).
+- Simulator (`@solvfast/ui/frappe/testing`, `sayrHandlers`): `record_page` lists no action and `can_tick` is false
+  without write on the record (with `options.permissions`); `sla.levelLabel` defines a custom level's label. Submit /
+  Cancel / Amend for any submittable DocType were already simulated (docstatus rules, submit / cancel rights) and are
+  now pinned by a test; no docstatus change in the simulator.
+- Unchanged and re-checked: Undo / Redo covers field edits only — no rail operation has a reversal wired to an undo API,
+  so none is offered; the ⋯ Print flow (format, preview, settings).
+
+### List layer
+
+- **Bulk Submit / Cancel** — verified against Desk (`list_view.js:2108-2120`) and unchanged in rule: offered whenever the
+  DocType is submittable, the user has the right, there is no active Frappe Workflow and the selection holds an eligible
+  document. A list without them (the reported demo; cause inferred, the app was not available) has a non-submittable
+  (simulated) meta or a role without the right. New tests prove the
+  menu rule and the simulator's draft → submitted → cancelled moves with permission refusals.
+- **⋯ menu** — Remind / Undo / Redo confirmed record-only (never in a DS list menu; Desk has them only on the form
+  toolbar). No list entry was dropped.
+- **Default change:** Select cells (and `status` / `priority` Data fields) use Desk's semantic pill colour
+  (`guess_colour`; a DocType State row for `status`) in the List, Report and Kanban card fields, one line with the colour
+  kept. Before: one neutral badge. Old look: `selectColours={false}` on `FrappeViews` / `FrappeListView` /
+  `FrappeReportView` / `FrappeKanbanView`, `useFrappeViewList({ selectColours: false })`. A curated Select column with
+  `ColumnDef.status` now keeps its colouring, with the translated value (it was
+  replaced by the neutral badge).
+- **⋯ Print scope:** `ListPrintDialog` offers Current page / Selected records / All matching records; the last two are
+  read through the backend with the list's fields, filters and sort (`reportview.get`), capped at 500
+  (`LIST_PRINT_CAP`) and the cap is stated in the dialog and on the printout. Additive: `ListPrintDialog scope`,
+  `ListPrintSource`, `ListPrintScope`, `LIST_PRINT_CAP`; `SelectCell`, `selectColour` (frappe list cells).
+
+
+### Visual layer (record.4-visual)
+
+- **Default change, record page spacing:** `SayrRecordPage` keeps the record frame's own page padding inside AppShell
+  (12 px on phones, 16 px, 24 px from 768 px; at most 1600 px, centred), so the toolbar, header card, tabs, sections and
+  rail sit on one grid clear of the app sidebar and the viewport edge (1440: content at x 280 with a 256 px sidebar,
+  rail gap 20, as the CRM and FrappeRecordPage already did). New `pagePadding?: boolean` (default `true`;
+  `railStyle="sayr"` defaults to `false`); `pagePadding={false}` keeps the record.3 flush frame for a host that pads.
+  AppShell's `<main>` still does not pad (the page owns its padding: no double padding).
+- Phone record tabs (every tab bar in a record page): compact (13 px text, 14 px icons, 12 px side padding), one row
+  that scrolls inside itself (content-width tabs share spare width, never truncated or wrapped, no visible scrollbar,
+  a scroll-driven fade at the edge with more tabs), a light raised pill for the active tab; 44 px touch boxes kept.
+- Phone density: section bodies, rail cards (page and Details sheet), read rows (28 px icon tile) and the gaps between
+  page blocks use the `--sf-m-*` tokens; the lifecycle card's next-step rows are 44 px on touch (their hit areas
+  overlapped); a section header's Cancel / Save while editing and the header image menu's "Change" keep their compact
+  visual size on touch with a 44 px ::after hit area; the phone top bar pads 12 px (as documented).
+- The phone Details trigger shows a details-panel icon (`PanelRightOpen`, `PanelLeftOpen` in RTL) instead of
+  `PanelBottomOpen`.
+- Light mode: quieter shadows — the glass engine's dark-reflex scale (`--glass-reflex-dark`) is 0.5 in light, so
+  bevels, lifts and card casts are half as dark. Dark mode unchanged.
+- Breadcrumbs: the AppShell trail no longer has a 50 % cap (of a content-sized row) and items no longer a 16 rem cap; the
+  trail and the title truncate only when they don't fit (the trail first).
+- Showcase: the record demos let the phone toolbar stick while the page scrolls (`Example sticky`) and no longer pad
+  around the record frame.
+
+### Record: assignment and Remind Me under unknown rights (post-merge fix)
+
+- `FrappeAssignTo readOnly` (new, additive): the list only — no Add, no Done, no Remove (E10). FrappeRecordPage sets it
+  while the rights are unknown (`requireKnownRoles`) or with `sections.readOnly`; SayrRecordPage while the rights are
+  unknown. Known rights keep Frappe's rules (assign needs read; Done / Remove on your own assignment, Remove also with
+  write).
+- The record ⋯ leaves out Remind Me while the rights are unknown (`FrappeRecordMenu rightsUnknown`, new; FrappeForm sets
+  it with `requireKnownRoles`): Frappe allows it with read, which is not known either.
+
+## 0.12.0-record.3 — complete experience by default (local RC, not published)
+
+### Record layer (FrappeRecordPage / SayrRecordPage / RecordRail)
+
+- **Default change (C):** `SayrRecordPage` reads first with per-section Edit, like `FrappeRecordPage`
+  (`viewFirst` defaults to `true`). `viewFirst={false}` keeps every field editable (the record.2 default).
+- Read cards (I): numbers and currency sit start-aligned under their label (tabular figures kept); Desk forms keep
+  end-aligned numbers. `FrappeField readAlign="start"` (new, additive) is what the read rows pass.
+- Read cards (F): a Select's value reads through the translation (`__()`), as its dropdown does; stored values unchanged.
+- Record IDs (G): `#name` in `RecordHeaderCard` and `RecordRailRow`'s `recordId` are isolated left-to-right
+  (`<bdi dir="ltr">`, `data-record-id` / `data-record-rail-id`), so RTL shows `#CON-0016`.
+- **Default change (B), page-level Save:** in a record frame (FrappeRecordPage / SayrRecordPage) the toolbar shows one
+  Save (`data-page-save`) while any section is open or the record is not saved — the same save as a section's Save
+  (FrappeForm's one pipeline; Ctrl/⌘+S unchanged); the open section keeps Cancel only. `toolbarSave={false}`
+  (FrappeForm / FrappeFormView, new) keeps the section's own Save (record.2). On phones the record toolbar row is sticky
+  (`data-record-toolbar-sticky`; offset, z-index and surface come from the CSS), so Save stays reachable in a long section.
+- **Default change (J), one tab bar:** FrappeRecordPage merges the DocType's own tabs (Tab Breaks) and the form's extra
+  tabs (Connections) into the page tab bar — About (the form's first tab) · the other DocType tabs · Connections · History ·
+  the app's tabs (`data-tabs-layout="merged"`); no second bar. `tabsLayout="nested"` (new) keeps record.2's page bar with
+  the form's own bar under About. New additive FrappeFormView callbacks: `onExtraTabsChange`, `onActiveTabChange`
+  (the form's own tab switches — a field's error, ⋯ Links — reach a host that controls `activeTab`).
+- **Default change (D), unsaved-changes dialog:** leaving a dirty record — the toolbar's Back, and any navigation through
+  the NavigationAdapter (`useNavigation()`, `useBackAction()`, the shell) — asks with the DS `UnsavedChangesDialog`
+  (Keep editing / Discard / Save and leave; Save and leave is the form's own `frm.save()` and leaves only on success)
+  instead of nothing / the native confirm. The native prompt stays only for reload / tab close (`beforeunload`).
+  `leaveGuard={false}` (FrappeRecordPage, new) turns it off. New: `useUnsavedChangesDialog` (async API next to the
+  synchronous `useUnsavedChangesBlocker`, which a router's `useBlocker` still uses), `UnsavedChangesDialog canSave`,
+  and the leave-guard registry `addLeaveGuard` / `runGuarded` / `hasLeaveGuards` (`@solvfast/ui` navigation). Not
+  covered: the browser's own Back / Forward buttons (popstate) — an app's router blocker covers those.
+- **(L) one Back on phones:** decision — the record toolbar's Back is kept (it guards unsaved edits and knows the list);
+  the shell yields. `RecordPage` claims `ShellOwnBackContext` (new: `useShellOwnBack` / `useShellOwnBackHost`) while it
+  has a Back and marks its root `data-record-back`; the shell side (AppShell hiding its phone Back while claimed) is the
+  shell's.
+- **Default change (A), complete rail:** `FrappeRecordPage` offers every built-in section by default
+  (`DEFAULT_FRAPPE_RECORD_SECTIONS` = all: Lifecycle, Assignment, **Tasks** (new), Comments, Attachments, Tags, Shared With,
+  Followed By, Seen By, Likes; each still needs its DocType feature / readable data). Opt out per section with
+  `sections={{ likes: false }}` (new boolean keys) or `exclude`; `LEGACY_FRAPPE_RECORD_SECTIONS` is the record.2 set.
+  `SayrRecordPage`: `railExtras` defaults to `DEFAULT_SAYR_RAIL_EXTRAS` (tags, share, followers, seenBy, likes,
+  headerImage; See on Website stays opt-in) — `railExtras={false}` is record.2; SLA / Playbook cards are absent where Sayr
+  deployed none instead of placeholder cards (`railPlaceholders` keeps them); `slaCountdown` defaults on (the timers
+  tick; `slaCountdown={false}` = record.2).
+- Tasks (new `FrappeRecordTasks`, `useRecordTasks`): the record's ToDos with Add (a ToDo with no allocated user — a
+  task, not an assignment) and Done / Reopen, with the record's `write` right (fail closed); used by both bindings.
+- Simulator: `sayrHandlers(config)` (`@solvfast/ui/frappe/testing`) — a doctype-agnostic SIMULATED Sayr engine
+  (record_page, execute_transition, open_checklist, tick_step, type_preview) from a per-DocType config (lifecycle states /
+  transitions / playbooks, SLA policy with a computed clock). The simulator now ships a ToDo meta; `_assign` counts only
+  ToDos with an allocated user. The Showcase Sayr site runs on it.
+- (E, FV-145) FrappeRecordPage's header has the image's Change / Remove (`FrappeHeaderImageMenu`, moved from
+  sayr/railExtras where `HeaderImageMenu` stays as an alias): `image_field` + `write` known, disabled while dirty, saved
+  through the existing attach / upload flow, then the record is read again. `headerImage={false}` (new) leaves it out.
+- (A) **`sayr` capability:** `FrappeCapabilities` (`createFrappeClient({ capabilities })`, `FrappeProvider capabilities`,
+  `useFrappeCapabilities`; `{ sayr: true | { recordPageMethod } }`). Declared, never probed. With it FrappeRecordPage adds
+  Sayr's Lifecycle (it supersedes a Frappe Workflow's card), SLA and Playbook cards by default for a DocType Sayr's
+  `record_page` knows — the same card bodies as SayrRecordPage (moved to `sayr/railCards`, unchanged). Opt out:
+  `sections={{ sla: false, playbook: false }}`. No capability → no request, no card; an error or an unknown DocType → no
+  card, no message. The simulator advertises it when its handlers answer `record_page` (e.g. `sayrHandlers(...)`).
+- (H) Undo / Redo stays field edits only: rail actions are saved on the server at once and are not on the undo stack
+  (documented in docs/components/record.md §11; no fake undo). (K) ⋯ Print opens the DS print flow (pinned by a test on
+  the simulator).
+
+### Mobile density, shell and sheet (visual / shell layer)
+- **Compact phone density standard** (`--sf-m-*` tokens in `styles/src/sf-components.css`; rules in the new
+  `styles/src/sf-mobile.css`, appended last to `glass.css`). Phones (< 768 px) and coarse pointers only; a fine-pointer
+  desktop is pixel-identical (1440 record page and app shell: 0 changed pixels). The visible control is compact and the
+  44 × 44 touch target is an invisible `::after` hit area (the P0 `sf-icon-button` mechanism, extended to compact text
+  controls): section **Edit** and the generic cards' Edit, **Customize sections** and the header quick actions 28 px
+  (text-xs); the record toolbar's text buttons (Save / Submit / Actions) 36 px; tab bars (About / History, form tabs,
+  every `TabsList`) a 36 px visible bar with 44 px tab hit areas; the record header's icon / avatar tile 44 px (68 / 56),
+  title 18 px, card header strips and header padding tighter; glass buttons a lighter bevel and lift; focus a thin
+  outline with an offset (no ring glow; no ring on a sheet's × focused after a tap); the sheet / dialog × 32 px visible.
+  Mechanism: the 0.11 coarse-pointer min-size rule now reads `min-height: var(--sf-touch-min-h, 2.75rem)` /
+  `min-width: var(--sf-touch-min-w, 2.75rem)`; a compact control sets them to 0 on itself.
+- **Sticky phone record toolbar**: `[data-record-toolbar-sticky]` (and `[data-sf-header="record-toolbar"]`) is sticky on
+  phones with a translucent page-colour band and a hairline bottom edge, z 30 (under the top bar, the bottom nav and the Details sheet). Offset
+  `--sf-record-toolbar-top` (default 0: inside AppShell `<main>` already pads under the bar).
+- **AppShell**: sets `--sf-app-top` and `--sf-shell-header-h` (top bar height) and `--sf-app-bottom` (phone bottom nav + safe-area inset) on its root
+  (`data-sf-app-shell`); `<main>`'s phone end padding now includes the safe-area inset (was `pb-16`, which the nav
+  covered on notched phones).
+- **One Back on phones**: while a record page draws its own Back (`[data-record-page][data-record-back]`, or a Back in
+  its toolbar), the shell's top-bar Back is hidden (CSS `:has`, no merge-order dependency on `ShellOwnBackContext`); a
+  record without `back` keeps the shell's.
+- **Toolbar row fits 360 px**: Back · Details · Actions · Save · ⋯ fit without sideways scrolling in en and ar
+  (toolbar text buttons 8 px inline padding, 4 px label-icon gap, 2 px gaps between controls; checked with the record
+  branch's page Save merged in).
+- **Top bar slot**: the phone Navbar wraps app `actions` in `[data-sf-header-slot]` (32 px compact, 44 px hit area);
+  new export **`HeaderIconButton`** (ghost 32 px icon button with the icon-button hook) for app top-bar controls. The
+  user avatar button is an `sf-icon-button` (32 visible, 44 hit area; its `ms-1` applies from `md`).
+- **Phone Details sheet glass**: the rail cards inside `RecordAsideSheet` now use the same record-page glass as the
+  desktop rail (identical computed background, blur, rim, shadow, radius, padding in light and dark): `extract-css.mjs`
+  gives every `.sf-record-page …` rule a twin scoped `.sf-theme:has(.sf-record-page) [data-record-aside-sheet] …`
+  (`surface="plain"` pages unaffected). The sheet is a little more opaque in dark (pane tint 22 %).
+- **List**: beside the search box the phone **Filters** button is a 32 px `sf-icon-button` (44 px hit area), the active
+  count a corner badge; without a search box it keeps its label and 44 px height.
+- **Type configuration / form builder on touch**: drag handles keep 6 px more room (their 44 px area overlapped the
+  field preview's check box) and the "Add section here" strip is 44 px tall (its button covered the section header's
+  column buttons). `touch-sweep` type-config at 390 / 768, en / ar: 0 failures (was 18 per run).
+- **Fix — AppSwitcher**: a plain click on an app row navigates again (`onNavigate`); Radix skipped the item's `onSelect`
+  because the link's `onClick` had already prevented the default. Modified / middle clicks stay the browser's.
+
+
+### List (default changes — read these before upgrading)
+
+- **⋯ menu: the complete standard menu by default.** `FrappeListView` adds **New {DocType}** (the list's create path;
+  create right; nothing without a create path), **Reload** and **Print** (the list printout) to Import / Export / the
+  setup entries. Opt out per entry: `menu={{ new: false, reload: false, print: false }}`. A read-only user now sees the
+  ⋯ menu with Reload.
+- **List Print** goes through the DS print flow: the new Core `ListPrintDialog` (`PrintDocumentsDialog` + a
+  `PrintPreviewFrame` preview of the exact document, then `printHtmlDocument` — the browser's dialog only as the last
+  step). Gated by the level-0 `print` right (known-refused: disabled with the reason). It prints the rows loaded in the
+  list (server mode: the current page) with the visible columns.
+- **Bulk Print shows a preview**: `FrappePrintDialog` (still Desk's dialog and the server's PDF) now previews the first
+  selected document in the chosen print format and letter head (`frappe.www.printview.get_html_and_style`, sandboxed
+  frame). `preview={false}` restores the dialog without it.
+- **Bulk: Desk's Actions are always on.** An app's `bulkActions` / `renderBulkActions` / `renderActionsMenu` are added
+  next to them instead of replacing them (reverses the 0.11.0-dev.18 / 2026-12-06 rule). `bulk={false}` restores "only
+  the app's"; `bulk={{ exclude }}` drops single actions. `FrappeViews` now passes Desk's Actions to the Report and Image
+  views by default as well (`bulk={false}` turns them off everywhere).
+- **Bulk Assign To / Clear Assignment need READ, not WRITE** — Frappe's own rule, as the record rail already follows
+  (docs/FRAPPE.md). Verified on Frappe v15.110: `assign_to.add_multiple` → `add` → `check_permission()` (read)
+  (`assign_to.py:67-68, 142-151`); `remove_multiple` → `set_status` → read check (`:181-192, 206-207`), skipped with
+  Desk's `ignore_permissions`. Read-only users therefore get row checkboxes and those two actions. Apply Assignment Rule
+  and Add Tags keep the WRITE gate (Frappe checks nothing there). Stricter: `bulk.rights = { assign: "write",
+  clear_assignment: "write" }`.
+- **`bulk.docstatusAware` defaults on**: Submit sends only drafts, Cancel only submitted documents, and neither is
+  offered when no checked document is eligible. `docstatusAware: false` restores Desk's send-all.
+- **Sort by on by default**: `ListView controls.sortMenu` defaults to `true` (every list wrapper); `FrappeListView`
+  fills it with Desk's sort options. `controls={{ sortMenu: false }}` hides it.
+- **One-line rows**: the desktop / tablet table draws each cell on one line — long text, links, ids (e.g. SUP-0002),
+  badges and tags end in an ellipsis with the full value as the cell's tooltip — so rows have one height. `multiline`
+  (ListView / FrappeListView) or `ColumnDef.multiline` keeps wrapping. Phone cards are unchanged.
+
+### List (added, additive)
+
+- `FrappeListView menuExtra` (Core `RecordMenuItem` shape: the app's entries after the standard ones), `menu.new`,
+  `menu.reload`, `menu.print`.
+- `FrappePrintDialog preview`. Core `ListPrintDialog`, `listCellText`; `ListView multiline`; `ColumnDef.multiline`; `useListState
+  onVisibleColumnsChange`; `FrappeViews bulk` accepts `false`.
+
+## 0.12.0-record.2 — record experience RC: honest touch hit areas, rights-gated comment boxes, read-first Frappe record (local RC, not published)
+
+Builds on 0.12.0-record.1 (below) and **includes 0.12.0-dev.3** (29b3006: the bulk Apply Assignment Rule method,
+`FrappeProvider bulkDefaults`, Sayr's `SAYR_BULK_DEFAULTS`), merged unchanged.
+
+### Default changes (read these before upgrading)
+
+- **`FrappeRecordPage` reads first by default** (`viewFirst` now defaults to `true`; it was `false` in record.1):
+  each section card shows its values and opens with its own Edit, as the CRM record page (D5). A new record is still
+  editable at once. `viewFirst={false}` keeps every field editable (the Desk-like body). `SayrRecordPage` keeps its own
+  default (always editable; `viewFirst` opt-in).
+- **The record page's comment boxes follow the user's rights** (D9). Frappe's `add_comment` needs `read`, so on
+  `FrappeRecordPage` / `SayrRecordPage`: the History tab's box is enabled when `read` is known to be granted, shown
+  disabled with "You don't have permission to comment on this record" when it is known to be refused
+  (`FrappeProvider deniedControls="hide"`: not drawn), and not drawn while the rights are unknown (fail closed). The
+  rail's Comments card (`useFrappeRecordSections`) and the Sayr Notes card draw no box unless `read` is permitted. A
+  saved record whose getdoc answer has no `docinfo.permissions` counts as known-refused (see LIMITATIONS).
+- **Touch only (coarse pointers):** the record page's phone actions row is at least 44 px tall (`min-h-11`, the
+  toolbar row's own height: nothing moves), and DataGrid's row-action column is 3.5rem wide, so the 44 × 44 hit areas
+  of icon-only controls are not clipped. Desktop / fine pointers are unchanged.
+
+### Added (additive)
+
+- `FrappeTimeline commentDisabledReason` — the box drawn disabled with a reason.
+- `FrappeRecordPage historyProps` — the History timeline's options (`showFilters`, `hiddenKinds`, `activity`,
+  `allowPublish`, `copyLinks`, …; the comment box stays rights-gated).
+- `FrappeRecordPage` draws Desk's **See on Website** in the header on desktop for a published web-view record (the
+  form's title block is not drawn in a record frame; phones keep it in the ⋯ menu). `SayrRecordPage` is unchanged: its
+  web link stays the opt-in `railExtras` one.
+
+### Fixed
+
+- **One `getdoctype` on a fresh form mount** (`FrappeForm`, `FrappeRecordPage`, `SayrRecordPage`): the workflow
+  definition of the stock client now comes from the cached meta bundle instead of a second meta read (a host's own
+  `getWorkflow` is still called). Sayr's record page makes 4 requests on mount (was 5).
+- **DS-1:** the phone toolbar's Details / ⋯ hit areas were clipped to ~32 px when the actions row held only icon
+  buttons (read-only / unknown rights).
+
+### Proofs (browser-simulated; never real-device or real-backend evidence)
+
+- `e2e/record-experience/canonical-bindings.mjs`: the touch check is an `elementFromPoint` lattice (7 × 7 over the
+  44 × 44 hit box) and runs at 360 and 390 px, in English and Arabic, on the read-only toolbar and the crowded rows
+  after an edit; new checks V1 (read first by default), E2 (read-first editing on phones), H1 (History comment box by
+  rights), P2 (RTL hit areas).
+- D8: `docs/features/canonical-mapping-0.12.tsv` maps the frozen inventory's 137 RP + 210 FV rows to their canonical
+  entry (generated by `e2e/record-experience/canonical-mapping.py`).
+- List View at 1440 vs 0.12.0-dev.3: no component renders differently
+  (`e2e/icon-standard/results/list-view-1440-vs-29b3006.txt`).
+- Desktop 1440 (fine pointer) vs record.1+dev.3 (7ca038c): 61 / 66 images identical; the 5 others are the read-first
+  body (2), the one-line-shorter request log (2) and a known 2 px flake
+  (`e2e/icon-standard/results/desktop-1440-vs-7ca038c.txt`).
+
+### No removals
+
+Nothing is removed or renamed (API report: 0 removals against 0.11.0, 0.12.0-dev.2 and 0.12.0-dev.3).
+
+## 0.12.0-record.1 — the record experience: one record page on generic data, Frappe and Sayr (local RC, not published)
+
+One `RecordPage` frame for a record, with three bindings: generic data (Core parts), `FrappeRecordPage`
+(`@solvfast/ui/frappe`) and `SayrRecordPage` / `SayrNewRecordPage` (`@solvfast/ui/sayr`). `FrappeForm` /
+`FrappeFormView` + `FrappeFormSidebar` stay as the specialised Desk-style form. The guides:
+[record-page.md](docs/guides/record-page.md), [new-app.md §6](docs/guides/new-app.md),
+[sayr-record-page.md](docs/guides/sayr-record-page.md).
+
+### Default changes (read these before upgrading)
+
+- **`SayrRecordPage` surface is glass by default** (`surface="plain"` restores the flat page).
+- **Sayr cards by default**: `SayrRecordPage` draws its rail as the canonical `RecordRail` cards (`railStyle="crm"`)
+  and its form sections as cards (`sectionStyle="card"`); `railStyle="sayr"` keeps the previous Sayr rail, plain
+  sections and plain surface.
+- **`SayrNewRecordPage` uses the canonical (CRM-style) rail cards by default** (`railStyle="crm"`; `"sayr"` kept).
+- **New-record rail in a Details sheet on phones**: below 768 px the new-record page (Sayr and
+  `FrappeNewFamilyRecord layout="record"`) puts the rail behind the toolbar's Details button, as saved records do.
+- **Customize order of rail extras**: `composeRecordSections` keeps several extras placed after one id in the order
+  given (previously they came out in reverse order).
+- **An icon's size inside `Button` / menu items is now respected** (zero-specificity 16 px default; see P0 below).
+
+### No removals
+
+Nothing is removed or renamed in this release: every 0.12.0-dev export and prop is still there, and deprecated props
+(e.g. `lifecycleHref`) are still accepted. The new-record pages keep their plain surface by default.
+
+### Record page (P1)
+
+- **`FrappeRecordPage`** + `useFrappeRecordHeader`, `useFrappeRecordSections`, `FRAPPE_RECORD_SECTIONS`: a Frappe
+  document on the frame — header card with the docstatus / workflow state drawn once (`stateInHeader="all"`), rail
+  sections (assignment, attachments, tags, share, workflow, connections …) with Customize (`sections`, `customize`,
+  `railStorageKey`), Submit / Cancel / Amend and Frappe Workflow actions; a read-only workflow rail without
+  `get_transitions`. Fails closed: unknown rights → no change control.
+- **`SayrRecordPage`** re-hosted on the same frame (one toolbar, canonical rail); the rail's write / share controls
+  need rights known to allow them (fail closed).
+- **`FrappeFormView`** (additive): `toolbarContainer`, `sectionStyle="card"`, `phoneAside="sheet"`, header ctx `doc`
+  and `notSaved`.
+- **Record core**: `RecordRail` hidden set (unknown ids kept, late sections visible, key re-read),
+  `composeRecordSections`, `RecordPage` keeps the rail mounted across the phone breakpoint, controlled Details sheet.
+- **`FrappeNewFamilyRecord layout="record"`** is hosted on `RecordPage` (`surface` prop, plain by default).
+- **One ⋯ on phones**: the record menu lists the toolbar's overflow actions (`menuTakesOverflow`).
+
+### Showcase and documentation (P2)
+
+- One canonical **Record Page** demo (`#ref-record`) with a Binding switch Generic | Frappe | Sayr on the same frame,
+  and controls for profile, rights (known / unknown), record state, lifecycle / workflow / SLA states, rail sections +
+  Customize, data states, viewport, language and theme. `#record-page-generic`, `#record-page-frappe` and
+  `#record-page-sayr` open it with that binding.
+- The Desk-style examples moved to Component Library › **Desk-style form (specialised)** (`#desk-form`, alias
+  `#desk-style-form`), including `FrappeFormView phoneAside="sheet"`; the form sidebar page (`#frappe-form-sidebar`)
+  moved with them. Every earlier Showcase address still opens.
+- Docs: the canonical path in the README, ARCHITECTURE, FRAPPE, the component and guide pages; an "Icon sizes and touch
+  targets" section.
+- **Fixes**:
+  - `FrappeRecordPage` on phones: while a workflow record has unsaved edits, the workflow Actions (which cannot run
+    until it is saved) leave the toolbar row, so Back · Details · Save · ⋯ fit 360 / 390 px in en and ar.
+  - `RecordRailCard` shows the hover drag grip only when it has a `dragHandle`; rails that cannot be reordered no
+    longer offer "Drag to reorder".
+
+### Icon sizing and touch-target standard (P0)
+
+- **Icon scale**: `--sf-icon-xs/sm/md/lg/xl` (12 / 14 / 16 / 20 / 24 px) with the classes `sf-icon-xs` … `sf-icon-xl`.
+  `ICON_SIZE`, `ICON_CLASS` and `ICON_BUTTON_CLASS` are exported. Which size to use where:
+  - xs: inline meta, sort carets;
+  - sm: rail / section headings, field status adornments, header facts;
+  - md: the default — buttons, menus, toolbars, nav, dialog close;
+  - lg: phone bottom nav, inline empty state;
+  - xl: record header icon / avatar glyph.
+
+  A glyph's size never depends on the pointer or the viewport.
+- **Button, DropdownMenuItem, DropdownMenuSubTrigger**: the 16 px icon default is now zero-specificity
+  (`[:where(&)_svg]:size-4`), so a size class on the icon always wins.
+  - **App-facing**: an icon with a size class other than 16 px inside these controls rendered at 16 px until now. From
+    this release it renders at **its own size**.
+  - Where a host keeps the old look, change the icon's class to `size-4` (or `sf-icon-md`):
+    - `<Button><X className="h-3.5 w-3.5" /></Button>` → `<X className="size-4" />`;
+    - also the `icon` you pass to `RecordMenu` items, header actions and `RecordQuickAction`-like pills.
+  - Lucide's `size={14}` prop still renders 16 px inside these controls, as before: an attribute loses to CSS.
+  - Every package call site was converted (render-identical), including the record files.
+- **Touch (coarse pointer)**: icon-only controls carry the `sf-icon-button` hook. Button `size="icon"` / `"icon-sm"` set
+  it; so do LikeToggle, the LinkInput open / clear adornments and the AttachmentList remove.
+  - A hooked control no longer grows to 44 px. It keeps its visible size (40 / 32 / 28 px) and gets an invisible
+    44 × 44 `::after` hit area.
+  - In flow, the hook reserves `(44 − width) / 2` of inline margin, so neighbouring hit areas never overlap. The block
+    direction is reserved too in table cells.
+  - Text buttons, menu rows, tabs and inputs still grow to 44 px.
+  - Hosts can add `sf-icon-button` (with a positioned element) to their own icon-only controls.
+- `npm run check:icons` flags a new `h-N w-N` icon size spelling. Write `size-N` or `sf-icon-*`; the legacy count per
+  file may only go down.
+
+## 0.12.0-dev.3 — Apply Assignment Rule on the host's method; Sayr's "Apply Assignment Profile"
+
+- `FrappeBulkOptions.assignmentRuleMethod`: the whitelisted method the selection's Apply Assignment Rule calls instead of
+  Frappe's `assignment_rule.bulk_apply`, with the same `{ doctype, docnames }`. The outcome line stays "N requested" (a
+  record the method left alone is neither a success nor a failure; the method says what it did in its own message);
+  `failed` (names) in its answer reach `onDone`, and `queued: true` says it runs in the background.
+  `bulkApplyAssignmentRule(client, doctype, names, method?)` takes the method too. Default unchanged (Frappe's).
+- `FrappeProvider bulkDefaults`: options every list's selection Actions below start from (`FrappeListView`,
+  `FrappeReportView`, `FrappeBulkActions`); the list's own `bulk` wins key by key, `labels` and `rights` entry by entry.
+  It never turns the Actions on for a list that has them off. Inherited from an outer provider.
+- `@solvfast/ui/sayr`: `SAYR_BULK_DEFAULTS` (pass as `bulkDefaults` on a Sayr site) — Apply Assignment Rule becomes
+  "Apply Assignment Profile" / «تطبيق ملف الإسناد» on `SAYR_ASSIGNMENT_METHOD`
+  (`sear_product.apis.assignment_profile.assignment_profile.apply_assignment_profiles`), offered with `write`. Sayr runs
+  each record through the assignment profile deployed on its own type, oldest first, and leaves a type without one alone;
+  Frappe's own rules never run.
 
 ## 0.12.0-dev.2 — print dropdowns readable over the preview
 

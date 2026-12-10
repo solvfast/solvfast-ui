@@ -136,14 +136,14 @@ describe("P36B.bulk the gap: Desk's Report view has the list's Actions menu (rep
   });
 
   it("LV.F8 / LV.F9 P36B.bulk.2 Report view, Accounts Manager on a submittable DocType: Actions = Desk's order with Submit and Cancel between Print and Delete", async () => {
-    mountView("report", site(), { bulk: {} });
+    mountView("report", site(), { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1");
     expect(await menuLabels()).toEqual([en("listBulkEdit"), en("listBulkExport"), en("listBulkAssign"), en("listBulkClearAssignment"), en("listBulkAssignmentRule"), en("listBulkAddTags"), en("listBulkPrint"), SUBMIT, CANCEL, en("listBulkDelete")]);
   });
 
   it("LV.F12 P36B.bulk.3 permissions: no submit / cancel right → neither offered (Desk: has_perm submit / can_cancel, list_view.js:1877-1879, 2108-2120); submit without cancel → Submit only", async () => {
-    mountView("report", site({ roles: ["Accounts User"] }), { bulk: {} });
+    mountView("report", site({ roles: ["Accounts User"] }), { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1");
     let labels = await menuLabels();
@@ -151,7 +151,7 @@ describe("P36B.bulk the gap: Desk's Report view has the list's Actions menu (rep
     expect(labels).not.toContain(CANCEL);
     expect(labels).toContain(en("listBulkEdit")); // negative control: the menu is there, only the rights differ
     cleanup();
-    mountView("report", site({ roles: ["Submitter"] }), { bulk: {} });
+    mountView("report", site({ roles: ["Submitter"] }), { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1");
     labels = await menuLabels();
@@ -160,7 +160,7 @@ describe("P36B.bulk the gap: Desk's Report view has the list's Actions menu (rep
   });
 
   it("LV.F12 P36B.bulk.4 an active Workflow hides Submit / Cancel (and Edit / Delete), and adds the workflow's actions (list_view.js:1881-1887, 2108-2125)", async () => {
-    mountView("report", site({ workflow: true, docs: DOCS().map((d) => ({ ...d, workflow_state: Number(d.docstatus) === 0 ? "Draft" : "Approved" })) }), { bulk: {} });
+    mountView("report", site({ workflow: true, docs: DOCS().map((d) => ({ ...d, workflow_state: Number(d.docstatus) === 0 ? "Draft" : "Approved" })) }), { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1");
     const labels = await menuLabels();
@@ -178,7 +178,7 @@ describe("P36B.bulk the gap: Desk's Report view has the list's Actions menu (rep
 describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED server: bulk_update.py)", () => {
   it("LV.F8 P36B.bulk.5 every document submitted: request shape = Desk's, selection cleared, the list reloaded from the server", async () => {
     const s = site();
-    mountView("report", s, { bulk: {} });
+    mountView("report", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1"); checkRow("INV-2");
     const before = s.calls("frappe.desk.reportview.get").length;
@@ -197,7 +197,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 
   it("LV.F8 P36B.bulk.6 mixed docstatus: Desk sends every checked name; the server submits the draft and reports the submitted / cancelled ones; the selection STAYS, the list reloads, the message names them", async () => {
     const s = site();
-    mountView("report", s, { bulk: {} });
+    mountView("report", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-2"); checkRow("INV-4"); checkRow("INV-6");
     const before = s.calls("frappe.desk.reportview.get").length;
@@ -215,7 +215,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 
   it("LV.F8 P36B.bulk.7 a draft that fails validation (mandatory customer) is reported per document, the others go through", async () => {
     const s = site();
-    mountView("report", s, { bulk: {} });
+    mountView("report", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1"); checkRow("INV-3");
     await runAction(SUBMIT);
@@ -228,7 +228,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 
   it("LV.F9 P36B.bulk.8 Cancel: the submitted one linked from a submitted Payment is refused (check_no_back_links_exist), the other is cancelled; selection kept", async () => {
     const s = site();
-    mountView("report", s, { bulk: {} });
+    mountView("report", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-4"); checkRow("INV-5");
     await runAction(CANCEL);
@@ -244,7 +244,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
   it("LV.F8 P36B.bulk.9 the SERVER refuses (client told it may submit, the role may not): every name reported failed; nothing cleared, nothing reloaded, no document changed", async () => {
     const s = site({ roles: ["Accounts User"] });
     // the client-side gate is overridden on purpose: only the server decides here (negative control of bulk.3)
-    mountView("report", s, { bulk: { permissions: { read: true, write: true, submit: true, cancel: true } } });
+    mountView("report", s, { bulk: { docstatusAware: false, permissions: { read: true, write: true, submit: true, cancel: true } } });
     await ready();
     checkRow("INV-1"); checkRow("INV-2");
     const before = s.calls("frappe.desk.reportview.get").length;
@@ -261,7 +261,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
   it("LV.F9 P36B.bulk.10 queued (20 names or more, bulk_update.py:58-69): 'queued' is said, the selection STAYS and nothing reloads (Desk skips done)", async () => {
     const docs = Array.from({ length: 22 }, (_, i) => inv(`Q-${String(i + 1).padStart(2, "0")}`, 0));
     const s = site({ docs });
-    mountView("report", s, { bulk: {} });
+    mountView("report", s, { bulk: { docstatusAware: false } });
     await ready(20);
     fireEvent.click(within(document.querySelector("thead")!).getAllByRole("checkbox")[0]); // the page: 20 rows
     const before = s.calls("frappe.desk.reportview.get").length;
@@ -290,7 +290,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
       const twin = [...msg.values[i]]; twin[k] = "Gadget"; twin[kn] = "child-2";
       return { ...res, message: { ...msg, values: [...msg.values.slice(0, i + 1), twin, ...msg.values.slice(i + 1)] } };
     };
-    mountView("report", s, { bulk: {} }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport });
+    mountView("report", s, { bulk: { docstatusAware: false } }, { prefs: { visible: ["ref", "Bulk Invoice Item:item"] }, transport });
     await waitFor(() => expect(bodyRows().filter((tr) => tr.textContent?.includes("ref:INV-1"))).toHaveLength(2));
     const rows = bodyRows().filter((tr) => tr.textContent?.includes("ref:INV-1"));
     for (const tr of rows) fireEvent.click(within(tr).getAllByRole("checkbox")[0]);
@@ -306,7 +306,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 
   it("P36B.bulk.12 the opt-in bar mode offers the same Submit / Cancel buttons", async () => {
     const s = site();
-    mountView("report", s, { bulk: {}, selectionMode: "bar" });
+    mountView("report", s, { bulk: { docstatusAware: false }, selectionMode: "bar" });
     await ready();
     checkRow("INV-1");
     const bar = await screen.findByRole("region", { name: /selected/ });
@@ -320,7 +320,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 
   it("P36B.bulk.13 Arabic: Desk's failure sentence in the ar catalogue", async () => {
     const s = site();
-    mountView("report", s, { bulk: {} }, { language: "ar" });
+    mountView("report", s, { bulk: { docstatusAware: false } }, { language: "ar" });
     await ready();
     checkRow("INV-2"); checkRow("INV-4");
     await runAction(defaultMessages.ar.listBulkSubmit);
@@ -333,7 +333,7 @@ describe("P36B.bulk Submit / Cancel outcomes in the Report view (SIMULATED serve
 describe("P36B.bulk FrappeListView and FrappeViews on the same simulated server", () => {
   it("LV.F8 P36B.bulk.14 List view (header default): mixed Submit → per-document result, selection kept; then all-success Cancel → cleared", async () => {
     const s = site();
-    mountView("list", s, { bulk: {} });
+    mountView("list", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1"); checkRow("INV-4");
     await runAction(SUBMIT);
@@ -350,7 +350,7 @@ describe("P36B.bulk FrappeListView and FrappeViews on the same simulated server"
 
   it("P36B.bulk.15 FrappeViews `bulk` reaches the Report view (and the List view)", async () => {
     const s = site();
-    mountView("views", s, { bulk: {} });
+    mountView("views", s, { bulk: { docstatusAware: false } });
     await ready();
     checkRow("INV-1");
     const labels = await menuLabels();
@@ -420,7 +420,7 @@ describe("P36B.bulk simulator fidelity: bulkUpdateHandler vs bulk_update.py:51-1
 
 // =====================================================================================================================
 describe("P36B.bulk Showcase (SIMULATED)", () => {
-  it("P36B.bulk.21 the Showcase page: Report view of Demo Invoice; checking a draft and a submitted invoice and submitting reports the submitted one", async () => {
+  it("P36B.bulk.21 the Showcase page: Report view of Demo Invoice; checking a draft and a submitted invoice and submitting names the submitted one as skipped (record.3 docstatusAware default)", async () => {
     render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><P36bBulkPage /></ThemeProvider>);
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     const row = (customer: string) => bodyRows().find((tr) => tr.textContent?.includes(customer))!;
@@ -428,7 +428,7 @@ describe("P36B.bulk Showcase (SIMULATED)", () => {
     fireEvent.click(within(row("Initech 3")).getAllByRole("checkbox")[0]); // INV-0003 submitted
     await runAction(SUBMIT);
     await confirm();
-    await waitFor(() => expect(status()).toContain("Cannot submit INV-0003."));
-    expect(document.body.textContent).toContain("failed: INV-0003");
+    // record.3: `bulk.docstatusAware` is on by default — the submitted INV-0003 is not sent, it is named as skipped
+    await waitFor(() => expect(status()).toContain("INV-0003 (not a draft)"));
   });
 });

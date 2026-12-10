@@ -62,15 +62,22 @@ export function Covers({ items }: { items: [id: string, what: L][] }) {
   );
 }
 
-/** The last calls the package made to the simulated server (newest first), polled. */
-export function RequestLog({ site, filter, max = 8, className }: { site: RefSite; filter?: (method: string) => boolean; max?: number; className?: string }) {
+/** Anything with a simulated transport's call log (a reference site, a SimSite, `{ transport }` of a page's own site). */
+export interface CallLogSource { transport: { store: { calls: ReadonlyArray<{ method: string; args?: unknown }> } } }
+
+/** The last calls the package made to the simulated server (newest first), polled. 0.12.0 final: the ONE request log of
+ *  the Showcase (dedup "Showcase-internal helper copies": the sidebar, attach-image, user-group and field-type pages'
+ *  copies) — `methods` / `filter` pick the calls, `max` how many, `truncate` the argument length (false = whole). */
+export function RequestLog({ site, filter, methods, max = 8, truncate = 140, label = "SIMULATED server calls (newest first):", className }: {
+  site: CallLogSource; filter?: (method: string) => boolean; methods?: readonly string[]; max?: number; truncate?: number | false; label?: string; className?: string;
+}) {
   const [, tick] = React.useState(0);
   React.useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 700); return () => clearInterval(id); }, []);
-  const short = (v: unknown) => { const s = JSON.stringify(v); return s.length > 140 ? `${s.slice(0, 140)}…` : s; };
-  const rows = site.transport.store.calls.filter((c) => !filter || filter(c.method)).slice(-max).reverse();
+  const short = (v: unknown) => { const s = JSON.stringify(v); return truncate !== false && s.length > truncate ? `${s.slice(0, truncate)}…` : s; };
+  const rows = site.transport.store.calls.filter((c) => (!filter || filter(c.method)) && (!methods || methods.includes(c.method))).slice(-max).reverse();
   return (
     <div className={cn("min-w-0", className)} data-testid="request-log">
-      <Readout label="SIMULATED server calls (newest first):">{rows.length ? rows.map((c) => `${c.method} ${short(c.args)}`).join("\n") : "—"}</Readout>
+      <Readout label={label}>{rows.length ? rows.map((c) => `${c.method} ${short(c.args)}`).join("\n") : "—"}</Readout>
     </div>
   );
 }

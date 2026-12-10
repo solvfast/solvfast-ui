@@ -11,11 +11,13 @@
  *  - the user's group separators are stripped and the decimal separator converted before parsing;
  *  - formatting groups by 3 (Indian `#,##,###.##`: 3, then 2) and prefixes `-` for negatives;
  *  - rounding methods: "Banker's Rounding (legacy)" (the System Settings default), "Banker's Rounding",
- *    "Commercial Rounding". UNVERIFIED: the exact tie-breaking epsilon of the legacy method; here legacy and
- *    banker's both round half to even.
+ *    "Commercial Rounding" — 0.12.0-record.5: Frappe's own algorithm (lib/rounding.ts, checked against
+ *    number_format.js:204-260 and utils/data.py rounded): legacy rounds an exact half to even only at precision 0.
  */
 
-export type RoundingMethod = "Banker's Rounding (legacy)" | "Banker's Rounding" | "Commercial Rounding";
+import { frappeRound, type RoundingMethod } from "../../lib/rounding";
+import { DEFAULT_NUMBER_FORMAT, numberPatternInfo } from "../../lib/numberFormat";
+export type { RoundingMethod };
 
 export interface NumberFormatInfo {
   /** Decimal separator ("" for the group-only patterns). */
@@ -27,26 +29,13 @@ export interface NumberFormatInfo {
   indian: boolean;
 }
 
-const KNOWN: Record<string, { decimal: string; group: string }> = {
-  "#,###.##": { decimal: ".", group: "," },
-  "#.###,##": { decimal: ",", group: "." },
-  "# ###.##": { decimal: ".", group: " " },
-  "# ###,##": { decimal: ",", group: " " },
-  "#'###.##": { decimal: ".", group: "'" },
-  "#, ###.##": { decimal: ".", group: ", " },
-  "#,##,###.##": { decimal: ".", group: "," },
-  "#,###.###": { decimal: ".", group: "," },
-  "#.###": { decimal: "", group: "." },
-  "#,###": { decimal: "", group: "," },
-};
+export { DEFAULT_NUMBER_FORMAT };
 
-export const DEFAULT_NUMBER_FORMAT = "#,###.##";
-
+/** 0.12.0 final: reads the one lib table (src/lib/numberFormat.ts); an empty pattern is the default one, an unknown
+ *  pattern keeps the default's precision (2) — the number inputs' rule. */
 export function numberFormatInfo(format?: string | null): NumberFormatInfo {
-  const f = format || DEFAULT_NUMBER_FORMAT;
-  const known = KNOWN[f] ?? KNOWN[DEFAULT_NUMBER_FORMAT];
-  const precision = known.decimal ? (f.split(known.decimal)[1] ?? "").length : 0;
-  return { ...known, precision: KNOWN[f] ? precision : 2, indian: f === "#,##,###.##" };
+  const { decimal, group, precision, indian } = numberPatternInfo(format || DEFAULT_NUMBER_FORMAT, { unknownPrecision: "default" });
+  return { decimal, group, precision, indian };
 }
 
 /** Eastern Arabic (٠-٩) and Persian (۰-۹) digits → ASCII, so Arabic keyboards type numbers. Arabic decimal and group
@@ -139,16 +128,9 @@ export function parseLocaleNumber(text: string | null | undefined, opts: ParseNu
 export function roundNumber(value: number, precision: number | null | undefined, method: RoundingMethod = "Banker's Rounding (legacy)"): number {
   if (precision == null || !Number.isFinite(value)) return value;
   const p = Math.max(0, Math.min(15, Math.trunc(precision)));
-  const factor = 10 ** p;
-  // the scaled value, corrected for binary noise (1.005 * 100 = 100.49999999999999)
-  const scaled = Number((Math.abs(value) * factor).toPrecision(15));
-  const floor = Math.floor(scaled);
-  const diff = scaled - floor;
-  let r: number;
-  if (method === "Commercial Rounding") r = diff >= 0.5 ? floor + 1 : floor;
-  else if (Math.abs(diff - 0.5) < 1e-9) r = floor % 2 === 0 ? floor : floor + 1;
-  else r = Math.round(scaled);
-  const out = (Math.sign(value) || 1) * (r / factor);
+  // 0.12.0-record.5: Frappe's own rounding (lib/rounding.ts, the one implementation) — the legacy method rounds an exact
+  // half UP above precision 0 (2.345 → 2.35, as the server's flt keeps it); the guards above / below stay this entry's
+  const out = frappeRound(value, p, method);
   return Object.is(out, -0) ? 0 : out;
 }
 

@@ -14,20 +14,21 @@ import type { LoadOptions } from "../list/parts/FilterBuilder";
 import type { ListQueryState } from "../list/useListState";
 import { loc, type Localized } from "../lib/localized";
 import { useLocale } from "../theme/ThemeProvider";
-import { FrappeError, type DocMeta, type FrappeClient } from "./client";
+import { toMetaBundle, type DocMeta, type FrappeClient } from "./client";
 import { useFrappeClient, useFrappeSettings } from "./FrappeProvider";
 import { buildFrappeListMeta, restrictMetaToReadable, type ListDocMeta } from "./meta";
 import { buildListRequest, type FrappeFilter } from "./query";
-import { ListCount, parseTags, RowActivity, rowMetaColumns } from "./list/cells";
+import { coloursFor, ListCount, parseTags, RowActivity, rowMetaColumns, SelectCell, semanticPill, type SelectColoursOption } from "./list/cells";
+import { StatusBadge } from "../record/StatusBadge";
 import { FrappeErrorState } from "./feedback/FrappeErrorState";
 import { Clock, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/button";
 import { datetimeEpoch, formatValue, type FormatContext } from "./services/format";
 import { useFormatContext } from "./FrappeProvider";
-import type { DocPerm, MetaBundle, RealtimePort } from "./contract";
+import { frappeKeys, type DocPerm, type MetaBundle, type RealtimePort } from "./contract";
 import { useListRealtime } from "./list/realtime";
 import { rolePermissions } from "./services/permissions";
-import { hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
+import { getIndicator as indicatorOf, hasIndicator, indicatorFields, indicatorWorkflowFromMeta, type IndicatorConfig, type IndicatorWorkflow } from "./list/indicator";
 import { commentCount, COUNT_UPPER_BOUND, reportviewCount, reportviewGet, type ReportviewUser } from "./list/reportview";
 import { applyColumnSettings, capDefaultColumns, deskColumnLimit, fetchListSettings, listedFields, type ListViewSettings } from "./list/settings";
 import { parseUrlFilters, type ParsedUrlFilters } from "./list/urlFilters";
@@ -38,6 +39,7 @@ import { DefaultCell } from "../list/parts/ListTable";
 import { Badge } from "../primitives/badge";
 import { useFrappeTranslate } from "./services/useTranslate";
 import { metaCacheKey, readMetaCache, writeMetaCache } from "./list/metaCache";
+import { intlLocale } from "../lib/intlLocale";
 
 /**
  * Desk's width-based column limit (`list_view.js:433-444`: 4 at ≤ 1366 px, 10 at ≥ 1920 px, else 6), following the
@@ -63,12 +65,14 @@ export async function loadDocTypeBundle(client: FrappeClient, doctype: string, c
     try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") us = p as Record<string, unknown>; } catch { /* keep */ }
     return { ...cached.bundle, userSettings: us };
   }
-  const docs = (res.docs ?? []) as ListDocMeta[];
-  const meta = docs.find((d) => d?.name === doctype);
-  if (!meta) throw new FrappeError(`No metadata for "${doctype}"`, 404, "DoesNotExistError", { messageKey: "feNoMetadata", messageArgs: [doctype] });
+  // 0.12.0 final (dedup "getdoctype meta loaded under two cache keys"): the ONE split of a getdoctype answer — the
+  // record's toMetaBundle (the DocType, its child tables by name, the missing-meta error). The list keeps the DocType's
+  // own `__messages` only (a top-level `__messages` is not folded in, as before), plus user_settings and revalidation.
+  const split = toMetaBundle(doctype, { ...res, __messages: undefined });
+  const meta = split.meta as unknown as ListDocMeta;
   let userSettings: Record<string, unknown> = {};
   try { const raw = res.user_settings; const p = typeof raw === "string" ? JSON.parse(raw || "{}") : raw; if (p && typeof p === "object") userSettings = p as Record<string, unknown>; } catch { /* ignore */ }
-  return { meta, children: Object.fromEntries(docs.filter((d) => d && d.name !== doctype).map((d) => [d.name, d as DocMeta])), userSettings };
+  return { meta, children: split.children as unknown as Record<string, DocMeta>, userSettings };
 }
 
 export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /** Desk's `frappe.boot.nested_set_doctypes` (Link targets that are trees). */ treeDoctypes?: readonly string[]; /** rc.4: keep the meta between page loads (localStorage, revalidated). Default true. */ metaCache?: boolean } = {}) {
@@ -82,7 +86,7 @@ export function useFrappeMeta(doctype: string, opts: { client?: FrappeClient; /*
   const cacheKey = metaCacheKey(useFrappeSettings().session?.user, language, doctype);
   const stored = React.useMemo(() => (cacheOn ? readMetaCache<DocTypeBundle>(cacheKey) : undefined), [cacheOn, cacheKey]);
   const q = useQuery({
-    queryKey: ["sf-frappe", "list-meta", doctype],
+    queryKey: frappeKeys.listMeta(doctype),
     queryFn: async () => {
       const b = await loadDocTypeBundle(client, doctype, stored);
       if (cacheOn) writeMetaCache(cacheKey, String((b.meta as { modified?: unknown }).modified ?? ""), b);
@@ -211,6 +215,15 @@ export interface FrappeListOptions<T> {
    * filters and sorting use). Default: the provider's `linkTitleDoctypes` (FrappeProvider), else none — names, as before.
    */
   linkTitleDoctypes?: readonly string[];
+  /**
+   * 0.12.0-record.4: Select values (and a `status` / `priority` field) are drawn as Desk's coloured pill —
+   * `frappe.utils.guess_colour` (list_view.js:866-872), a DocType State row for `status` — filterable on click. Default
+   * true; `false` restores the neutral badge of record.3. record.5 (§7.5): a STATUS Link (a Link named `status` /
+   * `priority`, or a Link to a "… Status" DocType) gets the same pill, with the linked record's title as its label when
+   * the list shows titles; no other Link is coloured. A map `{ fieldname: { value: colour } }` adds the app's own colours
+   * (any field it names; Desk's colour names: red, orange, green, blue, …).
+   */
+  selectColours?: SelectColoursOption;
   /** Refresh when a record of the DocType is saved (`list_update`). Default: the FrappeProvider's `realtime`; `false`:
    *  off. List View Settings "Disable Auto Refresh" turns it off too (Desk list_view.js:1479). */
   realtime?: RealtimePort | false;
@@ -241,6 +254,25 @@ const USER_NAMES_KEY = ["sf-frappe", "user-full-names"];
 /** A row-metadata column's key → its `rowMeta` option. */
 const META_KEY: Record<string, string> = { __indicator: "indicator", _assign: "assignees", _comments: "comments", _liked_by: "likes", _user_tags: "tags" };
 
+/**
+ * record.5 (dedup "List View Settings query x3"): the one List View Settings query (`get_list_settings`, base_list.js:72-78)
+ * under `frappeKeys.listSettings(doctype)` (`["sf-frappe", "list-settings", doctype]`) — the List, Report and Image views share the entry. `metaCache`
+ * (the List view, rc.4 R3): the answer is kept with the meta (localStorage) and a repeat visit starts from it.
+ */
+export function useListViewSettings(client: FrappeClient, doctype: string, o: { enabled?: boolean; metaCache?: boolean } = {}) {
+  const { language } = useLocale();
+  const providerSettings = useFrappeSettings();
+  const enabled = o.enabled !== false;
+  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, doctype)}:list-settings`;
+  const storedSettings = React.useMemo(() => (o.metaCache && enabled ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: frappeKeys.listSettings(doctype),
+    queryFn: async () => { const v = await fetchListSettings(client, doctype); if (o.metaCache) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
+    enabled, staleTime: 5 * 60_000,
+    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
+  });
+}
+
 export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const fallback = useFrappeClient();
   const client = o.client ?? fallback;
@@ -249,15 +281,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const meta = m.meta;
   // rc.4 (R3 loading, cause 3 — measured on a repeat visit): List View Settings are kept with the meta and revalidated,
   // so a repeat visit does not wait one more round trip for them before asking for the rows
-  const providerSettings = useFrappeSettings();
-  const settingsKey = `${metaCacheKey(providerSettings.session?.user, language, o.doctype)}:list-settings`;
-  const storedSettings = React.useMemo(() => (o.metaCache !== false && o.listSettings !== false ? readMetaCache<{ value: ListViewSettings | null }>(settingsKey) : undefined), [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settingsQ = useQuery({
-    queryKey: ["sf-frappe", "list-settings", o.doctype],
-    queryFn: async () => { const v = await fetchListSettings(client, o.doctype); if (o.metaCache !== false) writeMetaCache(settingsKey, "settings", { value: v }); return v; },
-    enabled: o.listSettings !== false, staleTime: 5 * 60_000,
-    ...(storedSettings ? { initialData: storedSettings.bundle.value, initialDataUpdatedAt: 0 } : {}),
-  });
+  const settingsQ = useListViewSettings(client, o.doctype, { enabled: o.listSettings !== false, metaCache: o.metaCache !== false });
   const settings = settingsQ.data ?? null;
   const settingsReady = o.listSettings === false || !settingsQ.isPending;
   useListRealtime({ port: o.realtime, doctype: o.doctype, enabled: !settings?.disable_auto_refresh, isLargeTable: meta?.isLargeTable, suppressed: o.realtimePaused, debounceMs: o.realtimeDebounceMs });
@@ -268,7 +292,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     if (!meta || !linkTitleDoctypes?.length) return [] as string[];
     return [...new Set(Object.values(meta.fieldDefs).filter((d) => d.fieldtype === "Link" && d.options && linkTitleDoctypes.includes(String(d.options))).map((d) => String(d.options)))];
   }, [meta, linkTitleDoctypes]);
-  const targetMetas = useQueries({ queries: linkTargets.map((dt) => ({ queryKey: ["sf-frappe", "list-meta", dt], queryFn: () => loadDocTypeBundle(client, dt), staleTime: 5 * 60_000, retry: false })) });
+  const targetMetas = useQueries({ queries: linkTargets.map((dt) => ({ queryKey: frappeKeys.listMeta(dt), queryFn: () => loadDocTypeBundle(client, dt), staleTime: 5 * 60_000, retry: false })) });
   const linkTitleKey = targetMetas.map((q) => (q.data ? `${q.data.meta.name}:${String(q.data.meta.title_field ?? "")}:${String((q.data.meta as { show_title_field_in_link?: unknown }).show_title_field_in_link ?? "")}` : "")).join("|");
   const linkTitleField = React.useMemo(() => {
     const byTarget = new Map<string, string>();
@@ -370,6 +394,18 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
           return <span title={key}>{userInfo[key]?.fullname || userNames[key] || formatCtx.linkTitles?.[`User::${key}`] || key}</span>;
         } };
       }
+      // record.5 (§7.5): a STATUS Link (or one the app mapped) is the semantic pill, as Select; the label stays the backend's
+      // (the linked record's title when the list shows titles, else the stored name), the colour comes from the stored value
+      if (!c.render && !c.status && df?.fieldtype === "Link" && semanticPill(f, df, o.selectColours)) {
+        const tkey = linkTitleField[f] ? `${f}_${linkTitleField[f]}` : undefined;
+        const target = String(df.options);
+        const colours = coloursFor(o.selectColours, f);
+        return { ...c, render: (row: T) => {
+          const v = (row as Row)[f];
+          const title = tkey ? linkTitles[`${target}::${String(v)}`] ?? (row as Row)[tkey] : undefined;
+          return <SelectCell value={v} label={v == null || v === "" ? undefined : title ? String(title) : String(v)} title={v == null ? undefined : String(v)} fieldname={f} states={meta?.states} colours={colours} />;
+        } };
+      }
       // DS-C1: a Link to a `show_title_field_in_link` DocType shows the linked record's title (Desk list_view.js:814-817)
       if (!c.render && df?.fieldtype === "Link" && linkTitleField[f]) {
         const tkey = `${f}_${linkTitleField[f]}`;
@@ -383,8 +419,17 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       }
       // Run 1 B-61: a Select value is shown in the session language (Desk formatters.js Select → __(value)); filtering
       // and sorting keep the stored value
-      if (!c.render && df?.fieldtype === "Select") {
-        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="font-normal">{m.translate(String(v), meta?.doctype)}</Badge>; } };
+      // record.4: in Desk's colour (`SelectCell`: guess_colour / DocType State), one line, truncated with the colour kept; a
+      // curated column's own `status` colouring (ColumnDef.status) is kept as given
+      // a curated `status` colouring on a Select column: its own colour / tone, the value still in the session language
+      if (!c.render && c.status && df?.fieldtype === "Select") {
+        const st = c.status;
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <StatusBadge label={m.translate(String(v), meta?.doctype)} color={st.color?.(v, row)} tone={st.tone?.(v, row)} variant={st.variant} />; } };
+      }
+      if (!c.render && !c.status && (df?.fieldtype === "Select" || (o.selectColours !== false && df?.fieldtype !== "Link" && semanticPill(f, df, o.selectColours)))) {
+        if (o.selectColours === false) return { ...c, render: (row: T) => { const v = (row as Row)[f]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <Badge variant="secondary" className="max-w-full font-normal"><span className="truncate">{m.translate(String(v), meta?.doctype)}</span></Badge>; } };
+        const colours = coloursFor(o.selectColours, f);
+        return { ...c, render: (row: T) => { const v = (row as Row)[f]; return <SelectCell value={v} label={v == null || v === "" ? undefined : m.translate(String(v), meta?.doctype)} fieldname={f} states={meta?.states} colours={colours} />; } };
       }
       if (c.render || !df || !FORMATTED.has(df.fieldtype)) return c;
       return { ...c, render: (row: T) => { const v = (row as Row)[fieldOf(c)]; return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : <span dir="ltr" className="whitespace-nowrap tabular-nums">{formatValue(v, df, row as never, formatCtx)}</span>; } };
@@ -398,7 +443,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
       settingsFields: listedFields(settings), uncounted: ["_assign", "_comments", "_liked_by", "_user_tags"],
       nameColumn: !o.hideNameColumn && !!rawTitle && rawTitle !== "name" && meta.hasField(rawTitle),
     });
-  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField, linkTitles]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formatCtx, meta, o.columns, o.rowMeta, label, indicatorCfg, userInfo, userNames, commentsOff, settings, t, widthCap, widthLimit, deskIndicator, o.hideNameColumn, m.doc, m.translate, linkTitleField, linkTitles, o.selectColours]); // eslint-disable-line react-hooks/exhaustive-deps
   const filterFields = React.useMemo(() => (meta?.filterFields ?? []).map((f) => ({ ...f, label: label(f.name, f.label) })), [meta, label]);
 
   const [state, setState] = React.useState<ListQueryState | null>(null);
@@ -471,7 +516,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   );
 
   const list = useInfiniteQuery({
-    queryKey: ["sf-frappe", "list", o.doctype, req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
+    queryKey: [...frappeKeys.list(o.doctype), req && [req.fields, req.filters, req.or_filters, req.order_by, req.limit_start, req.limit_page_length, commentsOff]],
     enabled: !!req,
     initialPageParam: req?.limit_start ?? 0,
     // Desk's own row source (`reportview.get`): comment counts and assignee profiles exist only there (docs 13 §1.3)
@@ -485,7 +530,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   });
   const countOff = !!settings?.disable_count;
   const count = useQuery({
-    queryKey: ["sf-frappe", "count", o.doctype, req && [req.filters, req.or_filters, exactCount]],
+    queryKey: [...frappeKeys.count(o.doctype), req && [req.filters, req.or_filters, exactCount]],
     enabled: !!req && !countOff,
     queryFn: () => reportviewCount(client, o.doctype, { filters: req!.filters, or_filters: req!.or_filters, distinct: req!.joinsChild, limit: exactCount ? undefined : COUNT_UPPER_BOUND }),
     placeholderData: keepPreviousData,
@@ -539,7 +584,7 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   // the header and footer show a placeholder, and a count that fails leaves the rows on screen without a total.
   const err = m.error ?? list.error;
   const counting = !countOff && !count.error && (count.isPending || count.isPlaceholderData);
-  const countNumber = (n: number) => n.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
+  const countNumber = (n: number) => n.toLocaleString(intlLocale(language));
   const countText = count.data?.capped ? `${countNumber(count.data.count - 1)}+` : countNumber(count.data?.count ?? rows.length);
   // A list still loading after a few seconds asks again for what it is waiting on (a request may have gone unanswered);
   // a little later it offers Reload, which drops the list's requests and remounts it — what a page refresh would do.
@@ -549,8 +594,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
   const retryRef = React.useRef<() => void>(() => {});
   retryRef.current = () => {
     // A first load's refetch() would join the unanswered request: cancel what is still fetching, then ask again.
-    const keys = [["sf-frappe", "list-meta", o.doctype], ["sf-frappe", "list-settings", o.doctype], ["sf-frappe", "list", o.doctype],
-      ["sf-frappe", "count", o.doctype]];
+    const keys = [frappeKeys.listMeta(o.doctype), frappeKeys.listSettings(o.doctype), frappeKeys.list(o.doctype),
+      frappeKeys.count(o.doctype)];
     void Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey, fetchStatus: "fetching" }))).then(() => {
       if (m.loading) void m.refetch();
       if (o.listSettings !== false && settingsQ.isPending) void settingsQ.refetch();
@@ -569,11 +614,11 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     return () => { clearTimeout(retry); clearTimeout(notice); };
   }, [loadingNow, reloads, phase]);
   const reload = React.useCallback(() => {
-    void qc.resetQueries({ queryKey: ["sf-frappe", "list", o.doctype] });
-    void qc.resetQueries({ queryKey: ["sf-frappe", "count", o.doctype] });
+    void qc.resetQueries({ queryKey: frappeKeys.list(o.doctype) });
+    void qc.resetQueries({ queryKey: frappeKeys.count(o.doctype) });
     // Settings and meta that did load are kept: only what is still waiting is asked again.
-    if (o.listSettings !== false && settingsQ.isPending) void qc.resetQueries({ queryKey: ["sf-frappe", "list-settings", o.doctype] });
-    if (m.loading || m.error) void qc.resetQueries({ queryKey: ["sf-frappe", "list-meta", o.doctype] });
+    if (o.listSettings !== false && settingsQ.isPending) void qc.resetQueries({ queryKey: frappeKeys.listSettings(o.doctype) });
+    if (m.loading || m.error) void qc.resetQueries({ queryKey: frappeKeys.listMeta(o.doctype) });
     lastReported.current = null;
     setState(null);
     setSlow(false);
@@ -627,6 +672,8 @@ export function useFrappeList<T = Row>(o: FrappeListOptions<T>) {
     refetch: () => { if (m.error) void m.refetch(); else { void list.refetch(); void count.refetch(); } },
     /** A user's display name as far as the list knows it (assignee profiles, User lookups), else the user id. */
     userName: (id: string) => userInfo[id]?.fullname || userNames[id] || id,
+    /** 0.12.0-record.3: the row's status indicator as text (the list printout); "" without an indicator. */
+    indicatorLabel: (row: Record<string, unknown>) => (indicatorCfg ? indicatorOf(row, indicatorCfg)?.label ?? "" : ""),
     /** Props for `FrappeReportExportDialog` (fields, filters, or_filters, order_by, shownCount, totalCount); null until loaded. */
     reportExport,
     /** Run 1 (B-61): Desk's `__(text, null, context)` over the provider's translations and the meta's `__messages`. */

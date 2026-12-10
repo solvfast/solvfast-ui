@@ -4,13 +4,13 @@
  * `href` (http(s), mailto, or a site-relative path). Without a DOM parser (SSR) the tags are stripped.
  */
 import * as React from "react";
+import { htmlText } from "../../lib/htmlText";
 
 const ALLOWED = new Set(["b", "strong", "i", "em", "u", "s", "br", "p", "div", "span", "ul", "ol", "li", "a", "code", "pre", "small", "table", "thead", "tbody", "tr", "th", "td", "hr"]);
 const SAFE_HREF = /^(https?:|mailto:|\/(?!\/))/i;
 
-export function htmlToText(html: string): string {
-  return html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
-}
+/** One-line server message text: lib/htmlText's "server" policy (regex only, no DOM). */
+export function htmlToText(html: string): string { return htmlText(html, { mode: "server" }); }
 
 function toNodes(node: Node, key: string): React.ReactNode {
   if (node.nodeType === 3) return node.textContent;

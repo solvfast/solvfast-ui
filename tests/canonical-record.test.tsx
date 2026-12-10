@@ -10,12 +10,17 @@ import { ThemeProvider } from "../src";
 import { RECORD_PAGE_METHOD } from "../src/sayr";
 import { PROFILE_STORAGE_KEY, PROFILES } from "../playground/src/demo/permission-profiles";
 import { RefRecordPage } from "../showcase/src/pages/reference/record";
-import { RefSayrPage } from "../showcase/src/pages/reference/sayr";
+import { DeskFormPage } from "../showcase/src/pages/reference/desk-form";
+import { genericPresent } from "../showcase/src/pages/reference/record/GenericRecordDemo";
+import { SayrPartsPage } from "../showcase/src/pages/reference/sayr";
+import { COMPAT } from "../showcase/src/doc/compat";
+import { RECORD_CONFIG_KEY } from "../showcase/src/pages/reference/record/config";
 import { PAGES } from "../showcase/src/routes";
+import { resolveAddress } from "../showcase/src/App";
 import {
   REPAIR, SR, VARIANT_STORAGE_KEY, emptyRecordActivity, presentFor, frappeRecordSite, sayrRecordSite, seedRecordActivity, withDataState,
 } from "../showcase/src/pages/reference/record/sites";
-import { ADVANCED, frappeCode, sayrCode } from "../showcase/src/pages/reference/record/recipe";
+import { ADVANCED, frappeCode, frappePageCode, genericCode, sayrCode } from "../showcase/src/pages/reference/record/recipe";
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -29,10 +34,15 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const getdoc = (t: (m: string, a: Record<string, unknown>) => Promise<unknown>, doctype: string, name: string) => t("frappe.desk.form.load.getdoc", { doctype, name });
 const pending = async (p: Promise<unknown>) => (await Promise.race([p.then(() => "settled", () => "settled"), new Promise((r) => setTimeout(() => r("pending"), 60))])) === "pending";
 
-function renderPage(opts: { profile?: string; variant?: "frappe" | "sayr"; lang?: "en" | "ar" } = {}) {
+function renderPage(opts: { profile?: string; variant?: "generic" | "frappe" | "sayr"; lang?: "en" | "ar" } = {}) {
   if (opts.profile) localStorage.setItem(PROFILE_STORAGE_KEY, opts.profile);
   if (opts.variant) localStorage.setItem(VARIANT_STORAGE_KEY, opts.variant);
   return render(<ThemeProvider defaultTheme="light" defaultLanguage={opts.lang ?? "en"} storageKeys={null}><RefRecordPage /></ThemeProvider>);
+}
+/** The Desk-style form (#desk-form): the former "Frappe record" variant of the Record Page, moved unchanged (0.12.0 P2). */
+function renderDesk(opts: { profile?: string; lang?: "en" | "ar" } = {}) {
+  if (opts.profile) localStorage.setItem(PROFILE_STORAGE_KEY, opts.profile);
+  return render(<ThemeProvider defaultTheme="light" defaultLanguage={opts.lang ?? "en"} storageKeys={null}><DeskFormPage /></ThemeProvider>);
 }
 const pick = (testId: string, value: string) => fireEvent.click(within(screen.getByTestId(testId)).getByText((_, el) => el?.getAttribute("data-value") === value && el.tagName === "BUTTON"));
 const pickState = (name: string) => fireEvent.click(within(screen.getByTestId("canonical-data-state")).getByRole("radio", { name }));
@@ -105,7 +115,7 @@ describe("RECORD.backend the controls change the simulated backend's inputs", ()
 });
 
 describe("RECORD.page the canonical page (jsdom)", () => {
-  it("RECORD.page.1 routed as Record Page in Build an Application; the Frappe variant keeps its ids and the canonical controls", async () => {
+  it("RECORD.page.1 routed as Record Page in Build an Application; the Frappe binding (default) is FrappeRecordPage with the canonical controls", async () => {
     const route = PAGES.find((p) => p.id === "ref-record");
     expect(route?.group.id).toBe("build");
     renderPage();
@@ -115,15 +125,29 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(document.querySelector('[data-perm-profile="full"]')).toBeTruthy();
     const rec = await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
     expect(rec.getAttribute("data-record-variant")).toBe("frappe");
-    await screen.findByTestId("ref-sidebar", undefined, { timeout: 10_000 });
-    await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
-    expect(screen.getByTestId("record-honest-note").textContent).toContain("RP F-1");
+    await waitFor(() => expect(rec.querySelector("[data-record-page]")).toBeTruthy(), { timeout: 10_000 });
+    // the Binding switch: Generic | Frappe | Sayr
+    expect([...screen.getByTestId("record-variant").querySelectorAll("[data-value]")].map((e) => e.getAttribute("data-value"))).toEqual(["generic", "frappe", "sayr"]);
+    expect(screen.getByTestId("record-honest-note").textContent).toContain("FrappeRecordPage");
+    expect(screen.getByTestId("record-honest-note").querySelector('a[href="#desk-form"]')).toBeTruthy();
     for (const id of ["ref-record-recipe", "ref-record-advanced", "ref-record-supplied"]) expect(document.getElementById(id), id).toBeTruthy();
     expect(document.querySelectorAll('[id$="-content"]')).toHaveLength(0);
   }, 20_000);
 
-  it("RECORD.page.2 read-only profile: no Save / Submit / tag / attach / share / comment Edit-Delete control (the server's docinfo decides)", async () => {
-    renderPage({ profile: "read-only" });
+  it("DESK.page.1 the Desk-style form (#desk-form, Component Library) keeps the old Frappe variant's ids: sidebar, seeded timeline", async () => {
+    expect(PAGES.find((p) => p.id === "desk-form")?.group.id).toBe("desk");
+    renderDesk();
+    expect(document.querySelector('[data-canonical-controls="desk-form"]')).toBeTruthy();
+    const rec = await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
+    expect(rec.getAttribute("data-record-variant")).toBe("desk");
+    await screen.findByTestId("ref-sidebar", undefined, { timeout: 10_000 });
+    await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
+    expect(screen.getByTestId("desk-form-note").querySelector('a[href="#ref-record"]')).toBeTruthy();
+    for (const id of ["desk-form-page", "desk-form-props", "desk-form-advanced"]) expect(document.getElementById(id), id).toBeTruthy();
+  }, 20_000);
+
+  it("DESK.page.2 read-only profile: no Save / Submit / tag / attach / share / comment Edit-Delete control (the server's docinfo decides)", async () => {
+    renderDesk({ profile: "read-only" });
     await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
     const rec = screen.getByTestId("ref-record");
     for (const name of ["Save", "Submit", "Add a tag", "Attach a file", "Share this document", "Edit", "Delete"]) {
@@ -132,22 +156,22 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(document.querySelector('[data-perm-profile="read-only"]')?.getAttribute("data-perm-absent")).toContain("Save");
   }, 20_000);
 
-  it("RECORD.page.3 full profile: the mutation controls are there (negative control for .2)", async () => {
-    renderPage({ profile: "full" });
+  it("DESK.page.3 full profile: the mutation controls are there (negative control for .2)", async () => {
+    renderDesk({ profile: "full" });
     await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
     const rec = screen.getByTestId("ref-record");
     expect(within(rec).getAllByRole("button", { name: "Submit" }).length).toBeGreaterThan(0);
     expect(within(rec).getAllByRole("button", { name: "Add a tag" }).length).toBeGreaterThan(0);
   }, 20_000);
 
-  it("RECORD.page.4 Error renders the DS error state (FrappeErrorState); 403 says not permitted; Empty renders the timeline's empty state", async () => {
-    renderPage();
+  it("DESK.page.4 Error renders the DS error state (FrappeErrorState); 403 says not permitted; Empty renders the timeline's empty state", async () => {
+    renderDesk();
     await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
     pickState("Error");
-    await waitFor(() => expect(document.querySelector('#ref-record-page [role="alert"][data-kind]')).toBeTruthy(), { timeout: 10_000 });
+    await waitFor(() => expect(document.querySelector('#desk-form-page [role="alert"][data-kind]')).toBeTruthy(), { timeout: 10_000 });
     expect(screen.queryByTestId("ref-activity")).toBeNull();
     pick("record-error-kind", "403");
-    await waitFor(() => expect(document.querySelector('#ref-record-page [role="alert"][data-kind]')?.textContent).toMatch(/permission/i), { timeout: 10_000 });
+    await waitFor(() => expect(document.querySelector('#desk-form-page [role="alert"][data-kind]')?.textContent).toMatch(/permission/i), { timeout: 10_000 });
     pickState("Empty");
     // the record exists (its own "created / edited" lines stay); with nothing attached, the Comments filter is the DS empty state
     const act2 = await screen.findByTestId("ref-activity", undefined, { timeout: 10_000 });
@@ -157,12 +181,12 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     expect(screen.getByTestId("ref-sidebar").textContent).not.toContain("quote-SR-0001.pdf");
     pickState("Loading");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-    expect(document.querySelector('#ref-record-page [role="alert"][data-kind]')).toBeNull();
+    expect(document.querySelector('#desk-form-page [role="alert"][data-kind]')).toBeNull();
     expect(screen.queryByTestId("ref-activity")).toBeNull();
   }, 30_000);
 
-  it("RECORD.page.5 Frappe toggles reach FrappeFormSidebar sections, FrappeTimeline showFilters, FrappeForm connections and sectionEdit / editScope", async () => {
-    renderPage();
+  it("DESK.page.5 Frappe toggles reach FrappeFormSidebar sections, FrappeTimeline showFilters, FrappeForm connections and sectionEdit / editScope", async () => {
+    renderDesk();
     await waitFor(() => expect(screen.getByTestId("ref-activity").textContent).toContain("Parts ordered"), { timeout: 10_000 });
     const side = () => screen.getByTestId("ref-sidebar");
     expect(within(side()).getAllByRole("button", { name: "Add a tag" }).length).toBeGreaterThan(0);
@@ -181,7 +205,7 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     pick("record-edit-mode", "record");
     await waitFor(() => expect(screen.getByTestId("ref-record").querySelector("[data-record-edit]")).toBeTruthy(), { timeout: 10_000 });
     // the Recipe follows: sectionEdit editScope="record", connections canRead, sections without "tags", no showFilters
-    const code = document.querySelector("#ref-record-supplied pre")!.textContent!;
+    const code = document.querySelector("#desk-form-props pre")!.textContent!;
     expect(code).toContain('sectionEdit editScope="record"');
     expect(code).toContain("canRead");
     expect(code).toContain('sections={["assign","attachments","share","stats","meta","comments"]}');
@@ -193,16 +217,20 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     const wrap = await screen.findByTestId("ref-record-sayr", undefined, { timeout: 10_000 });
     await waitFor(() => expect(wrap.querySelector('[data-rail-card="lifecycle"]')).toBeTruthy(), { timeout: 10_000 });
     await waitFor(() => expect(wrap.querySelector('[data-rail-card="tags"]')).toBeTruthy(), { timeout: 10_000 });
-    expect(wrap.querySelector("[data-page-tabs]")).toBeNull();
+    // record.4: the standard tabs (About · History · Activity) by default; the toggle adds the app's tab
+    await waitFor(() => expect(wrap.querySelector("[data-page-tab='activity']")).toBeTruthy());
+    expect(wrap.querySelector("[data-page-tab='notes']")).toBeNull();
     pick("record-page-tabs", "on");
-    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-page-tabs]")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-page-tab='notes']")).toBeTruthy());
     pick("record-extra-cards", "on");
     await screen.findByTestId("sayr-extra-card", undefined, { timeout: 10_000 });
     pick("record-header-slots", "on");
     await screen.findByTestId("sayr-header-line", undefined, { timeout: 10_000 });
     expect(screen.getByTestId("sayr-header-action")).toBeTruthy();
-    pick("record-surface", "glass");
-    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[data-sayr-record-page][data-surface="glass"]')).toBeTruthy());
+    // 0.12.0: glass is SayrRecordPage's default; the toggle sets plain
+    expect(screen.getByTestId("ref-record-sayr").querySelector('[data-sayr-record-page][data-surface="glass"]')).toBeTruthy();
+    pick("record-surface", "plain");
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector('[data-sayr-record-page]:not([data-surface])')).toBeTruthy());
     // oneForm: the demo type has two tabs (server meta) → the record tab bar; oneForm folds them into one form
     expect(within(screen.getByTestId("ref-record-sayr")).getAllByRole("tab", { name: "Ticket" }).length).toBeGreaterThan(0);
     pick("record-one-form", "on");
@@ -212,7 +240,7 @@ describe("RECORD.page the canonical page (jsdom)", () => {
     pick("record-edit-mode", "section");
     await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-section-edit]")).toBeTruthy(), { timeout: 10_000 });
     const code = document.querySelector("#ref-record-supplied pre")!.textContent!;
-    for (const prop of ["pageTabs=", "extraCards=", "headerLine=", "headerActions=", 'surface="glass"', "viewFirst", "railExtras omitted"]) expect(code, prop).toContain(prop);
+    for (const prop of ["pageTabs=", "extraCards=", "headerLine=", "headerActions=", 'surface="plain"', "viewFirst", "railExtras omitted"]) expect(code, prop).toContain(prop);
   }, 30_000);
 
   it("RECORD.page.7 Sayr scenarios: the status picks the playbook, zero-transitions has no lifecycle action", async () => {
@@ -256,9 +284,69 @@ describe("RECORD.page the canonical page (jsdom)", () => {
   it("RECORD.page.8 Arabic: the page and its controls render translated", async () => {
     renderPage({ lang: "ar" });
     await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
-    expect(screen.getByTestId("record-variant").textContent).toContain("سجل فرابيه");
-    expect(screen.getByTestId("record-honest-note").textContent).toContain("لم يُوحَّد بعد");
+    expect(screen.getByTestId("record-variant").textContent).toContain("فرابيه");
+    expect(screen.getByTestId("record-variant").textContent).toContain("صاير");
+    expect(screen.getByTestId("record-honest-note").textContent).toContain("صفحة مركّبة"); // 0.12.0: the note now names FrappeRecordPage (RP F-1 closed)
   }, 20_000);
+});
+
+describe("RECORD.binding the three bindings on one frame (0.12.0 P2)", () => {
+  const rail = () => document.querySelector("#ref-record-page [data-record-rail]") as HTMLElement;
+  it("RECORD.binding.1 Generic: RecordPage + RecordRail on illustrative data; rail sections and Customize reach RecordRail; the stage reaches the lifecycle", async () => {
+    renderPage({ variant: "generic", profile: "full" });
+    const wrap = await screen.findByTestId("ref-record-generic", undefined, { timeout: 10_000 });
+    await waitFor(() => expect(wrap.querySelector("[data-record-page]")).toBeTruthy(), { timeout: 10_000 });
+    await waitFor(() => expect(rail().querySelector('[data-rail-card="tasks"]')).toBeTruthy(), { timeout: 10_000 });
+    expect(rail().querySelector('[data-rail-card="lifecycle"]')).toBeTruthy();
+    expect(within(wrap).getAllByRole("button", { name: /^Actions/ }).length).toBe(1);
+    expect(within(wrap).getAllByRole("button", { name: "Menu" }).length).toBe(1);
+    pick("record-rail-sections", "tasks");
+    await waitFor(() => expect(rail().querySelector('[data-rail-card="tasks"]')).toBeNull());
+    expect(within(rail()).queryAllByRole("button", { name: /Customize/ }).length).toBeGreaterThan(0);
+    pick("record-rail-customize", "off");
+    await waitFor(() => expect(within(rail()).queryAllByRole("button", { name: /Customize/ })).toHaveLength(0));
+    pick("record-lifecycle", "won");
+    await waitFor(() => expect(screen.getByTestId("ref-record-generic").getAttribute("data-stage")).toBe("won"));
+    expect(within(screen.getByTestId("ref-record-generic")).queryAllByRole("button", { name: /^Actions/ })).toHaveLength(0); // end of lifecycle: no way forward
+    const code = document.querySelector("#ref-record-supplied pre")!.textContent!;
+    expect(code).toContain('exclude: ["tasks"]');
+    expect(code).toContain("customize={false}");
+  }, 30_000);
+
+  it("RECORD.binding.2 Generic × read-only / unknown rights: no Save, no Actions, no ⋯, no editable card; unknown says so", async () => {
+    for (const [profile, unknownRights] of [["read-only", false], ["full", true]] as const) {
+      renderPage({ variant: "generic", profile });
+      if (unknownRights) pick("record-rights", "unknown");
+      const wrap = await screen.findByTestId("ref-record-generic", undefined, { timeout: 10_000 });
+      await waitFor(() => expect(screen.getByTestId("ref-record-generic").querySelector("[data-record-page] [data-record-header]") ?? screen.getByTestId("ref-record-generic").querySelector("[data-record-page]")).toBeTruthy(), { timeout: 10_000 });
+      await waitFor(() => expect(within(screen.getByTestId("ref-record-generic")).getAllByText("Annual Corporate Travel Contract").length).toBeGreaterThan(0), { timeout: 10_000 });
+      const w = screen.getByTestId("ref-record-generic");
+      for (const name of ["Save", "Menu", "Edit", "Log Call"]) expect(within(w).queryAllByRole("button", { name }), `${profile} ${name}`).toHaveLength(0);
+      expect(within(w).queryAllByRole("button", { name: /^Actions/ })).toHaveLength(0);
+      expect(!!w.querySelector("[data-permissions='unknown']"), profile).toBe(unknownRights);
+      void wrap;
+      cleanup(); localStorage.clear();
+    }
+  }, 30_000);
+
+  it("RECORD.binding.3 Frappe binding × unknown rights (no roles in the session), a new record: no Save, the read-only notice (fail closed)", async () => {
+    renderPage({ variant: "frappe", profile: "full" });
+    pick("record-rights", "unknown");
+    pick("record-docstatus", "new");
+    const rec = await screen.findByTestId("ref-record", undefined, { timeout: 10_000 });
+    await waitFor(() => expect(document.querySelector("#ref-record-page [data-permissions='unknown']")).toBeTruthy(), { timeout: 15_000 });
+    for (const name of ["Save", "Submit", "Add a tag", "Attach a file"]) expect(within(screen.getByTestId("ref-record")).queryAllByRole("button", { name }), name).toHaveLength(0);
+    void rec;
+  }, 30_000);
+
+  it("RECORD.binding.4 Sayr binding, Record: New → SayrNewRecordPage on the same frame", async () => {
+    renderPage({ variant: "sayr" });
+    await screen.findByTestId("ref-record-sayr", undefined, { timeout: 10_000 });
+    pick("record-state", "new");
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").getAttribute("data-record-state")).toBe("new"));
+    await waitFor(() => expect(screen.getByTestId("ref-record-sayr").querySelector("[data-record-page]")).toBeTruthy(), { timeout: 10_000 });
+    expect(document.querySelector("#ref-record-supplied pre")!.textContent).toContain("SayrNewRecordPage");
+  }, 30_000);
 });
 
 describe("RECORD.perm present names of this surface (PermissionScope present); absent never narrowed", () => {
@@ -275,6 +363,13 @@ describe("RECORD.perm present names of this surface (PermissionScope present); a
     expect(presentFor("sayr", "restricted-actions", d)).toEqual(["Ask the customer", "سؤال العميل"]);
     expect(presentFor("sayr", "zero-transitions", d)).toEqual([]);
     expect(presentFor("sayr", "full", { ...d, lifecycle: "Triage" })).toEqual([]);
+    // unknown rights: nothing is present in any binding
+    expect(presentFor("frappe", "full", { ...d, unknownRights: true })).toEqual([]);
+    expect(presentFor("sayr", "full", { ...d, unknownRights: true })).toEqual([]);
+    expect(genericPresent({ known: true, write: true, transitions: true }, "negotiation", "saved")).toContain("Mark as won");
+    expect(genericPresent({ known: true, write: true, transitions: "limited" }, "negotiation", "saved")).not.toContain("Mark as won");
+    expect(genericPresent({ known: false, write: true, transitions: true }, "negotiation", "saved")).toEqual([]);
+    expect(genericPresent({ known: true, write: true, transitions: true }, "won", "saved")).toEqual([]);
   });
 
   it("RECORD.perm.2 the page's wrapper carries the surface's present list and the profile's full absent list", async () => {
@@ -305,25 +400,43 @@ describe("RECORD.recipe recipe and advanced examples", () => {
     expect(s).toContain("railExtras={{");
     expect(s).toContain("oneForm");
     expect(s).not.toContain("viewFirst");
+    expect(frappePageCode({ record: "new", editMode: "always", timelineFilters: true, connections: "off", railSections: ["lifecycle"], customize: false })).toMatch(/new document[\s\S]*sections: \["lifecycle"\][\s\S]*customize=\{false\}/);
+    expect(genericCode({ record: "saved", stage: "won", sections: ["assignment"], customize: true, editMode: "always" })).toContain('exclude: ["organization","tasks"]');
+    expect(frappeCode({ record: "SR-0001", editMode: "always", timelineFilters: false, connections: "off", phoneAside: "sheet" }, false)).toContain('phoneAside="sheet"');
   });
 
-  it("RECORD.recipe.2 every advanced link the brief lists (plus the RP rows' other sections) resolves to a route", () => {
+  it("RECORD.recipe.2 every advanced link resolves; the merged record demos open the Record Page or their component doc (record.5)", () => {
     const ids = ADVANCED.map((a) => a.id);
-    for (const id of ["ref-sayr", "ref-sayr-create", "frappe-record", "frappe-record-actions", "frappe-form-sidebar", "p36b-social", "frappe-assign", "frappe-assign-user-group", "frappe-workflow", "record-page-crm", "type-config", "record-p35", "record-extras", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
+    // record.5: ref-sayr / ref-sayr-create / record-page-crm are configurations of this page now; record-extras and
+    // frappe-assign-user-group are parts of #frappe-assign; the Sayr pieces are #sayr-parts, the hand-composed parts #record-parts
+    for (const id of ["desk-form", "sayr-parts", "frappe-record", "frappe-record-actions", "frappe-assign", "frappe-workflow", "record-parts", "type-config", "record-p35", "release-010", "ref-permissions", "print-p36e", "responsive-headers", "ref-coverage"]) {
       expect(ids, id).toContain(id);
       expect(PAGES.some((p) => p.id === id), `route ${id}`).toBe(true);
     }
+    for (const id of ids) expect(resolveAddress(id), id).not.toBeNull();
+    expect(resolveAddress("ref-sayr")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("ref-sayr-create")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("record-page-crm")).toEqual(["ref-record", "ref-record-page"]);
+    expect(resolveAddress("record-extras")).toEqual(["frappe-assign", "record-extras"]);
+    // 0.12.0 final (§5): the Desk sidebar page and its social part are parts of #desk-form (no separate sidebar entry)
+    expect(resolveAddress("frappe-form-sidebar")).toEqual(["desk-form", "frappe-form-sidebar"]);
+    expect(resolveAddress("p36b-social")).toEqual(["desk-form", "p36b-social"]);
+    expect(resolveAddress("frappe-assign-user-group")).toEqual(["frappe-assign", "frappe-assign-user-group"]);
   });
 });
 
-describe("RECORD.sayr #ref-sayr keeps working (the composition moved to a shared module)", () => {
-  it("RECORD.sayr.1 #ref-sayr renders ref-sayr-record with the SayrRecordPage and ref-sayr-parts", async () => {
-    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><RefSayrPage /></ThemeProvider>);
-    const rec = await screen.findByTestId("ref-sayr-record");
+describe("RECORD.sayr #ref-sayr keeps working (record.5: the Record Page under the Sayr binding, preset by compat.json)", () => {
+  it("RECORD.sayr.1 #ref-sayr's preset renders SayrRecordPage RT-0001 (SLA at risk) in the Record Page; the pieces are #sayr-parts", async () => {
+    localStorage.setItem(RECORD_CONFIG_KEY, JSON.stringify(COMPAT["ref-sayr"].record));
+    renderPage();
+    const rec = await screen.findByTestId("record-binding");
+    expect(rec.getAttribute("data-binding")).toBe("sayr");
     await waitFor(() => expect(rec.querySelector('[data-rail-card="lifecycle"]')).toBeTruthy(), { timeout: 10_000 });
     await waitFor(() => expect(rec.querySelector('[data-rail-card="tags"]')).toBeTruthy(), { timeout: 10_000 });
     expect(rec.querySelector("[data-sla-at-risk]")).toBeTruthy();
-    expect(document.getElementById("ref-sayr-record")).toBeTruthy();
-    expect(document.getElementById("ref-sayr-parts")).toBeTruthy();
+    cleanup();
+    render(<ThemeProvider defaultTheme="light" defaultLanguage="en" storageKeys={null}><SayrPartsPage /></ThemeProvider>);
+    expect(document.getElementById("sayr-parts-pieces")).toBeTruthy();
+    expect(screen.getByTestId("playbook-standalone")).toBeTruthy();
   }, 20_000);
 });

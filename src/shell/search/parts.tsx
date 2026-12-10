@@ -1,6 +1,8 @@
 /** Small render helpers shared by the search bar and dialog (P36b). Core. */
 import * as React from "react";
 import { cn } from "../../lib/cn";
+import { isTypingTarget } from "../../lib/typingTarget";
+import { initials } from "../../lib/initials";
 import { markSegments } from "./marks";
 import type { SearchItem } from "./types";
 
@@ -37,10 +39,9 @@ export function ItemDescription({ item, className }: { item: SearchItem; classNa
 /** Initials or image avatar (Desk: `frappe.get_avatar("avatar-medium", label, image)`, SD:333-341). */
 export function ItemAvatar({ item }: { item: SearchItem }) {
   if (item.image === undefined) return null;
-  const initials = item.label.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
   return (
     <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-medium text-muted-foreground" aria-hidden>
-      {item.image ? <img src={item.image} alt="" className="h-full w-full object-cover" /> : initials}
+      {item.image ? <img src={item.image} alt="" className="h-full w-full object-cover" /> : initials(item.label, { fallback: "" })}
     </span>
   );
 }
@@ -53,8 +54,5 @@ export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|
 
 /** Desk's shortcut handler skips inputs (keyboard.js:43-47). */
 export function isEditableTarget(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  const tag = el.tagName.toLowerCase();
-  return tag === "input" || tag === "textarea" || tag === "select" || el.isContentEditable;
+  return isTypingTarget(t); // 0.12.0-record.5: the one check (lib/typingTarget.ts), + inside a contenteditable editor
 }

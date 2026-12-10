@@ -5,6 +5,8 @@
  * Minimal allow-list HTML sanitiser for comment bodies (Frappe stores comments as HTML; the server removes form
  * controls but the client must still not trust it). Keeps basic formatting, links, images and `span.mention`.
  */
+import { htmlText } from "../lib/htmlText";
+
 const TAGS = new Set(["A", "B", "STRONG", "I", "EM", "U", "S", "DEL", "P", "BR", "UL", "OL", "LI", "BLOCKQUOTE", "CODE", "PRE", "SPAN", "DIV", "H1", "H2", "H3", "H4", "IMG"]);
 const SAFE_URL = /^(https?:|mailto:|\/|#|data:image\/(png|jpe?g|gif|webp);)/i;
 
@@ -35,9 +37,5 @@ export function sanitizeCommentHtml(html: string): string {
   return doc.body.innerHTML;
 }
 
-/** Plain text of an HTML fragment (mentions kept as their `@label` text). */
-export function htmlToText(html: string): string {
-  if (typeof DOMParser === "undefined") return html.replace(/<[^>]*>/g, "");
-  const doc = new DOMParser().parseFromString(`<body>${html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n")}</body>`, "text/html");
-  return (doc.body.textContent ?? "").replace(/\n+$/, "");
-}
+/** Plain text of an HTML fragment (mentions kept as their `@label` text): lib/htmlText's "block" policy. */
+export function htmlToText(html: string): string { return htmlText(html, { mode: "block" }); }

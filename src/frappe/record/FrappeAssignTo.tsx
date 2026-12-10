@@ -1,4 +1,6 @@
 import * as React from "react";
+import { safeErrorText } from "../feedback/FrappeErrorState";
+import { permitted } from "../services/permissions";
 import { UserPlus } from "lucide-react";
 import { AssigneeGroup, type AssigneeGroupProps } from "../../record/AssigneeGroup";
 import { AssignDialog } from "../../record/AssignDialog";
@@ -37,6 +39,9 @@ export interface FrappeAssignToProps extends Pick<AssigneeGroupProps, "variant" 
    * (`assign_to.close`, :344-356) and remove for the assignee or a user with write (:358-370). Default "group" (unchanged).
    */
   layout?: "group" | "sidebar";
+  /** 0.12.0-record.4 (E10): read-only — the list only: no Add, no Done, no Remove (also on the user's own assignment).
+   *  A record page sets it while the user's rights are unknown or the rail is read-only (fail closed). */
+  readOnly?: boolean;
   /** P36b: offer "Done" on the session user's own assignment (default: on in the sidebar layout). */
   allowComplete?: boolean;
   /** P36b: the meta, for the title field that prefills the dialog's Comment (sidebar layout). */
@@ -54,7 +59,7 @@ export interface FrappeAssignToProps extends Pick<AssigneeGroupProps, "variant" 
  * ToDo-based assignment. List from `docinfo.assignments` (uncapped); after add / remove the docinfo is re-fetched — the
  * 5-row list `assign_to.add` returns is never used as the source of truth (docs 14 A2). Unsaved documents cannot be assigned.
  */
-export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: canAssignProp, canWrite: canWriteProp, searchUsers, onChanged, layout = "group", allowComplete, bundle, userGroups = true, comment, threePriorities, ...rest }: FrappeAssignToProps) {
+export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: canAssignProp, canWrite: canWriteProp, readOnly = false, searchUsers, onChanged, layout = "group", allowComplete, bundle, userGroups = true, comment, threePriorities, ...rest }: FrappeAssignToProps) {
   const { t } = useLocale();
   const c = useRecordApi();
   const actions = useDocAction();
@@ -65,13 +70,15 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
   // Desk's frm.perm needs the DocType's permission rows: loaded only when the host did not decide (`canWrite` omitted)
   const metaQ = useMetaBundle(canWriteProp === undefined && !bundle && !doc.__islocal ? doc.doctype : undefined);
   const perms = usePermissions(bundle ?? metaQ.data, doc, info);
-  const canWrite = canWriteProp ?? (perms.known && !!perms.can?.("write"));
+  const canWrite = canWriteProp ?? permitted(perms, "write");
   // 0.11.0 (owner task §5.1 / §5.2 — match the server, fail closed): Frappe's assign_to.add checks only READ on the record
   // (frappe/desk/form/assign_to.py:67-68 `check_permission()`, default "read"; an assignee without access gets a share with
   // ignore_share_permission) and Desk shows the "+" to every reader (form_sidebar.html:50). So "Add to ToDo" needs the read
   // right as KNOWN for this record — unknown / loading / errored rights → hidden — unless the host decides (`canAssign`).
   // Before: true by default, also while nothing was known.
-  const canAssign = canAssignProp ?? (canWriteProp === true || (perms.known && !!perms.can?.("read")));
+  const canAssign = !readOnly && (canAssignProp ?? (canWriteProp === true || permitted(perms, "read")));
+  // Desk: remove for the assignee or a user with write; Done for the assignee — never while read-only (E10)
+  const mayRemove = (a: { id: string }) => !readOnly && (a.id === user || canWrite);
   const assignees = React.useMemo(
     () => (info?.assignments ?? []).filter((a: AssignmentInfo) => !!a.owner).map((a) => ({
       id: a.owner, name: info?.user_info?.[a.owner]?.fullname ?? a.owner, image: info?.user_info?.[a.owner]?.image ?? null,
@@ -101,13 +108,13 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
       <SidebarSection id="assign" label={rest.heading ?? t("sbAssignedTo")} icon={UserPlus} busy={q.isLoading} className={rest.className}
         action={canAssign ? { label: t("sbAssignAdd"), onClick: () => setDialog(true) } : undefined}>
         {q.isLoading ? <Skeleton className="h-7 w-24" /> : q.error && !info ? (
-          <p role="alert" className="text-xs text-destructive">{q.error.message || t("sbLoadFailed")}</p>
+          <p role="alert" className="text-xs text-destructive">{safeErrorText(q.error, t("sbLoadFailed"))}</p>
         ) : (
           <AssigneeGroup assignees={assignees} searchUsers={search} variant="list" hideHeading heading={rest.heading ?? t("sbAssignedTo")} labels={rest.labels}
-            onRemove={async (a) => { await actions.unassign.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); }}
-            canRemove={(a) => a.id === user || canWrite}
-            onComplete={complete ? async (a) => { await sidebarActions.closeAssignment.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); } : undefined}
-            canComplete={(a) => a.id === user} />
+            onRemove={readOnly ? undefined : async (a) => { await actions.unassign.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); }}
+            canRemove={mayRemove}
+            onComplete={complete && !readOnly ? async (a) => { await sidebarActions.closeAssignment.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); } : undefined}
+            canComplete={(a) => !readOnly && a.id === user} />
         )}
         {canAssign ? (
           <AssignDialog open={dialog} onOpenChange={setDialog} searchUsers={search} onAssign={assign} me={{ id: user, label: userFullName ?? user }}
@@ -119,7 +126,7 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
   }
   if (q.isLoading) return <Skeleton className="h-7 w-24" />;
   // Run 1 D-01: a failed get_docinfo is shown, not read as "nobody assigned"
-  if (q.error && !info) return <p role="alert" className={rest.className ? `text-xs text-destructive ${rest.className}` : "text-xs text-destructive"}>{q.error.message || t("sbLoadFailed")}</p>;
+  if (q.error && !info) return <p role="alert" className={rest.className ? `text-xs text-destructive ${rest.className}` : "text-xs text-destructive"}>{safeErrorText(q.error, t("sbLoadFailed"))}</p>;
   const unsaved = !!doc.__islocal;
   return (
     <AssigneeGroup
@@ -130,12 +137,12 @@ export function FrappeAssignTo({ doc, user, userFullName, docinfo, canAssign: ca
         await actions.assign.mutateAsync({ doctype: doc.doctype, name: doc.name, users: users.map((u) => u.id), ...details });
         onChanged?.();
       } : undefined}
-      onRemove={async (a) => {
+      onRemove={readOnly ? undefined : async (a) => {
         await actions.unassign.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id });
         onChanged?.();
       }}
-      canRemove={(a) => a.id === user || canWrite}
-      {...(allowComplete ? { onComplete: async (a: { id: string }) => { await sidebarActions.closeAssignment.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); }, canComplete: (a: { id: string }) => a.id === user } : {})}
+      canRemove={mayRemove}
+      {...(allowComplete && !readOnly ? { onComplete: async (a: { id: string }) => { await sidebarActions.closeAssignment.mutateAsync({ doctype: doc.doctype, name: doc.name, user: a.id }); onChanged?.(); }, canComplete: (a: { id: string }) => a.id === user } : {})}
       {...(unsaved ? { disabled: true, disabledReason: t("recSaveBeforeAssign") } : {})}
     />
   );

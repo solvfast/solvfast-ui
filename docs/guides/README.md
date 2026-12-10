@@ -22,13 +22,18 @@ backend. See [LIMITATIONS.md](../LIMITATIONS.md).
 
 Start with [new-app.md](./new-app.md).
 
+Record pages (0.12.0, owner-approved): generic data → `RecordPage` + `RecordRail`; a Frappe document →
+`FrappeRecordPage`; a Sayr lifecycle record → `SayrRecordPage` / `SayrNewRecordPage`. `FrappeForm` +
+`FrappeFormSidebar` is the specialised Desk-style form. Showcase: `#ref-record` (record page), `#desk-form` (Desk-style
+form).
+
 | Guide | Components | Entry point |
 |---|---|---|
 | [new-app.md](./new-app.md) | Step-by-step for a new app: install, boot, providers, shell, list, record, permissions, i18n, mobile, testing, what stays out of the DS | all |
 | [frappe-provider.md](./frappe-provider.md) | `FrappeProvider`, `readFrappeBoot`, `tracebackRoleCheck` / `DEFAULT_TRACEBACK_ROLES`, `useFrappeSocketRealtime`, `createUserPrefs` | `@solvfast/ui/frappe` |
 | [list-view.md](./list-view.md) | `FrappeListView`, `FrappeViews` (Report / Kanban / Calendar / Image), `FrappeGroupBySidebar`, `quickEntryFields`, core `ListView` | `@solvfast/ui/frappe`, `@solvfast/ui` |
-| [form.md](./form.md) | `FrappeForm`, `FrappeFormView`, `FrappeField`, `FrappeQuickEntry`, `FrappeFormServices` | `@solvfast/ui/frappe` |
-| [record-page.md](./record-page.md) | `RecordPage`, `RecordRail`, `RecordHeaderCard` (core); `FrappeRecordMenu`, `FrappeFormSidebar`, `FrappeTimeline`, `FrappeComments`, `FrappeAssignTo`, `FrappeAttachments`, `FrappeDocTags`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeConnections`, `FrappeEmailComposer`, `FrappeFormPrint`, `FrappeReminder`, `FrappeWorkflowActions` | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [form.md](./form.md) | `FrappeForm`, `FrappeFormView`, `FrappeField`, `FrappeQuickEntry`, `FrappeFormServices` (the form engine; alone, the specialised Desk-style form) | `@solvfast/ui/frappe` |
+| [record-page.md](./record-page.md) | **The record page:** `RecordPage`, `RecordRail`, `RecordHeaderCard`, `RecordTabs`, `RecordEditSession` (core, generic data); `FrappeRecordPage`, `useFrappeRecordHeader`, `useFrappeRecordSections` (Frappe); the Frappe pieces `FrappeRecordMenu`, `FrappeFormSidebar`, `FrappeTimeline`, `FrappeComments`, `FrappeAssignTo`, `FrappeAttachments`, `FrappeDocTags`, `FrappeSidebarShare`, `FrappeSidebarLikes`, `FrappeConnections`, `FrappeEmailComposer`, `FrappeFormPrint`, `FrappeReminder`, `FrappeWorkflowActions` | `@solvfast/ui`, `@solvfast/ui/frappe` |
 | [errors-and-feedback.md](./errors-and-feedback.md) | `FrappeError` kinds, `FrappeErrorState`, `FrappeDoctypeNames`, `FrappeMessagesProvider` / `useFrappeMessages`, `FrappeTracebackDialog`, `createRefusalDialogs`; dialog vs toast | `@solvfast/ui/frappe`, `@solvfast/ui/toast` |
 | [sayr-record-page.md](./sayr-record-page.md) | `SayrRecordPage`, `SayrNewRecordPage`, `SayrTypeFinder`, `LifecycleGraphDialog`, rail extras, `RecordPageData` | `@solvfast/ui/sayr` |
 | [family-and-type-config.md](./family-and-type-config.md) | `FrappeNewFamilyRecord`, `FrappeFamilyRecord`, `FrappeTypeForm`, `TypeConfigPage`, `FieldDesigner`, `SayrFieldDesigner` | `@solvfast/ui/frappe`, `@solvfast/ui`, `@solvfast/ui/sayr` |

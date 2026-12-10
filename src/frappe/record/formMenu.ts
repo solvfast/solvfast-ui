@@ -73,15 +73,19 @@ export interface FormMenuInput {
   known?: boolean;
 }
 
-const on = (v: unknown) => v === true || v === 1 || v === "1";
+/** A Frappe Check value that is on (1 / "1" / true). 0.12.0 final (dedup "Checkbox-ish option helper on() x2"): the ONE
+ *  reading for the form menu and the list's print helpers (list/print.ts imports it). Internal (not re-exported). */
+export const on = (v: unknown): boolean => v === true || v === 1 || v === "1";
 const isNew = (doc: FrappeDoc) => on(doc.__islocal);
 
 /** Desk's print status rule (toolbar.js:345-355). */
-export function printAllowedForStatus(meta: DocTypeMeta, doc: FrappeDoc, settings?: PrintSettingsInput): boolean {
+export function printAllowedForStatus(meta: DocTypeMeta, doc: FrappeDoc, settings?: PrintSettingsInput, opts: { administrator?: boolean } = {}): boolean {
   const ds = Number(doc.docstatus ?? 0);
   const draft = settings?.allow_print_for_draft ?? 1;
   const cancelled = settings?.allow_print_for_cancelled ?? 0;
-  return !on(meta.is_submittable) || ds === 1 || (on(cancelled) && ds === 2) || (on(draft) && ds === 0);
+  // 0.12.0-record.5 (dedup #12): the ONE draft / cancelled print rule; `administrator` is Desk's bulk-print bypass
+  // (bulk_operations.js:16-45 `frappe.user.has_role("Administrator")`) for the list's checkPrintable — the form has none
+  return !on(meta.is_submittable) || ds === 1 || (on(cancelled) && ds === 2) || (on(draft) && ds === 0) || !!opts.administrator;
 }
 
 /**

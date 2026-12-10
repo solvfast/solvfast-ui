@@ -16,6 +16,7 @@
  * system / user time zones from boot are not available here (UNVERIFIED for sites whose zones differ).
  * The server fills only keys still None on save, so client defaults sent in the payload win.
  */
+import { toDateValue, toFrappeDatetime, toFrappeTime } from "../../../lib/datetime";
 import type { DocTypeMeta, FrappeDoc, FrappeDocField, MetaBundle } from "../../contract";
 import { FLOAT_TYPES, INT_TYPES, NO_VALUE_TYPES, TABLE_TYPES, newLocalName } from "./fieldtypes";
 
@@ -32,10 +33,10 @@ export interface DefaultsContext {
   onUnsupported?: (df: FrappeDocField, reason: string) => void;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-export const todayString = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const nowTimeString = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-export const nowDatetimeString = (d = new Date()) => `${todayString(d)} ${nowTimeString(d)}`;
+// dedup row 49: the local date / time strings come from lib/datetime (one formatter each); these names stay exported.
+export const todayString = (d = new Date()) => toDateValue(d);
+export const nowTimeString = (d = new Date()) => toFrappeTime(d);
+export const nowDatetimeString = (d = new Date()) => toFrappeDatetime(d);
 
 const castDefault = (df: FrappeDocField, v: unknown): unknown => {
   if (v == null || v === "") return v;

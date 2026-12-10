@@ -25,6 +25,7 @@ import { FrappeForm } from "../src/frappe/form";
 import type { FrappeApi } from "../src/frappe/client";
 import type { DocInfo, DocTypeMeta, FrappeDoc, MetaBundle } from "../src/frappe/contract";
 import { createFixtureTransport } from "../src/frappe/testing";
+import { undoIconStandard } from "./helpers/icon-standard";
 
 type RecordClient = Partial<FrappeApi>;
 
@@ -40,7 +41,8 @@ const FIXTURE = path.resolve(__dirname, "fixtures/workflow-actions-compact.befor
 const CAPTURE = process.env.SF_CAPTURE_COMPACT_FIXTURE === "1";
 const captured: Record<string, string> = {};
 const before: Record<string, string> = CAPTURE ? {} : JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
-const norm = (html: string) => html.replace(/radix-:r[0-9a-z]+:/g, "radix-:id:").replace(/:r[0-9a-z]+:/g, ":id:");
+// 0.12 icon standard: the Button / menu item deliberate class changes are mapped back (tests/helpers/icon-standard.ts)
+const norm = (html: string) => undoIconStandard(html).replace(/radix-:r[0-9a-z]+:/g, "radix-:id:").replace(/:r[0-9a-z]+:/g, ":id:");
 /** Records (capture mode) or compares (normal mode) one scenario's HTML. */
 function same(name: string, html: string) {
   const h = norm(html);

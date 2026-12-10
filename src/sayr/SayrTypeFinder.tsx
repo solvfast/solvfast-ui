@@ -86,9 +86,9 @@ export function SayrTypeFinder({ tree, registry, types, onChoose }: SayrTypeFind
               )) : <p role="alert" className="text-sm text-destructive">{step.message}</p>}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={!answers.length}
-                onClick={() => setAnswers((a) => a.slice(0, -1))}><Undo2 className="h-3.5 w-3.5" aria-hidden />{t("tfBack")}</Button>
+                onClick={() => setAnswers((a) => a.slice(0, -1))}><Undo2 className="size-4" aria-hidden />{t("tfBack")}</Button>
               <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={!answers.length}
-                onClick={() => setAnswers([])}><RotateCcw className="h-3.5 w-3.5" aria-hidden />{t("tfRestart")}</Button>
+                onClick={() => setAnswers([])}><RotateCcw className="size-4" aria-hidden />{t("tfRestart")}</Button>
             </div>
           </div>
         </DialogContent>

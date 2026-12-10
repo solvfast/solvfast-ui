@@ -17,6 +17,8 @@
  * an error (as in JS); the caller reports it.
  */
 
+import { errorText } from "../../../lib/errorText";
+
 export type ExprValue = unknown;
 export type Scope = Record<string, unknown>;
 
@@ -336,7 +338,7 @@ export function compileExpression(src: string, mode: EvalMode = "interpreter", n
       const fn = new Function(...names, `return (${src});`) as (...a: unknown[]) => unknown;
       out = { ok: true, run: (s) => fn(...names.map((n) => s[n])) };
     } catch (e) {
-      out = { ok: false, reason: e instanceof Error ? e.message : String(e) };
+      out = { ok: false, reason: errorText(e, { stringify: true }) };
     }
   } else {
     try {
@@ -347,7 +349,7 @@ export function compileExpression(src: string, mode: EvalMode = "interpreter", n
       if (unknown.length) throw new Error(`${unknown.map((n) => `"${n}"`).join(", ")} ${unknown.length > 1 ? "are" : "is"} not available to expressions`);
       out = { ok: true, run: node };
     } catch (e) {
-      out = { ok: false, reason: e instanceof Error ? e.message : String(e) };
+      out = { ok: false, reason: errorText(e, { stringify: true }) };
     }
   }
   if (cache.size > 2000) cache.clear();

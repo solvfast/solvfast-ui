@@ -15,7 +15,8 @@ export { lifecycleTone, lifecycleRoots, lifecyclePath, lifecycleTransitionsFrom,
 export type { LifecycleDefinition, LifecycleStateDef, LifecycleTransitionDef, LifecycleNextItem, LifecycleGraph } from "./lifecycle";
 export { RecordHeaderCard, RecordHeaderIcon } from "./RecordHeaderCard";
 // RecordPage — the CRM record page layout (toolbar, 3 + 1 grid) and its header quick actions. docs/components/record.md §11
-export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs } from "./RecordPage";
+export { RecordPage, RecordQuickAction, RecordQuickActionMenu, RecordTabs, recordRailCustomizeOptions } from "./RecordPage";
+export type { RecordPageRail } from "./RecordPage";
 export type { RecordPageProps, RecordPageSurface, RecordQuickActionProps, RecordQuickActionMenuProps, RecordQuickActionMenuItem, RecordTab, RecordTabsProps } from "./RecordPage";
 export { RecordEditSession, RecordEditableCard, RecordNotSavedPill, RecordSaveButton, useRecordEditSession } from "./RecordEditSession";
 export type { RecordEditSessionProps, RecordEditSessionApi, RecordEditSessionLabels, RecordSaveRegion, RecordEditableCardProps, RecordUnsavedDialogProps } from "./RecordEditSession";
@@ -44,9 +45,15 @@ export type { FieldDefinition, FieldLinkFilter, FieldTypeProperty, FieldTypeInfo
 export { toLayout, fromLayout, insertItem, moveItem, moveTab, stepItem, locateField, insertSectionAfter, appendTab, removeSection, removeTab, previousId, kindOfFieldtype } from "./fieldLayout";
 export type { DesignerItem, DesignerKind, DropSlot, LayoutTab, LayoutSection, LayoutColumn } from "./fieldLayout";
 // RecordRail — the CRM record page's right rail (docs/components/record.md §10)
-export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./RecordRail";
+export { RecordRail, RecordRailCard, RecordRailSection, RecordRailRow, RecordRailCustomize, RecordRailCustomizeList, RecordRailCustomizeDialog, RecordRailFooter, RecordRailAssignment, RecordRailLinkedRecord, RecordRailTasks, RecordRailArticles, RecordRailArticleReader, recordRailCardClass, RECORD_RAIL_DEFAULT_ACCENT } from "./RecordRail";
+// 0.12.0: the rail's hidden-set (kept unknown ids, late sections visible) and the section composition of record pages
+export { useRecordRailHidden, recordRailStorageName, composeRecordSections } from "./RecordRail";
+// 0.12.0-record.5: the rail's order (Customize sections reorder) and its one customization controller
+export { useRecordRailOrder, useRecordRailPreferences, applyRecordRailOrder, recordRailOrderStorageName, moveRecordRailId } from "./RecordRail";
+export type { RecordRailOrderState, RecordRailPreferences, RecordRailLook } from "./RecordRail";
+export type { RecordRailHiddenState, RecordSectionsOptions } from "./RecordRail";
 export type {
-  RecordRailProps, RecordRailSectionDef, RecordRailCardProps, RecordRailDragHandle, RecordRailSectionProps, RecordRailSectionSpec, RecordRailSectionLabels, RecordRailSectionIcons, RecordRailRowProps, RecordRailCustomizeProps, RecordRailCustomizeOption, RecordRailFooterProps, RecordRailFooterLine, RecordRailAssignmentProps, RecordRailLinkedRecordProps, RecordRailTasksProps, RecordRailTask, RecordRailArticlesProps, RecordRailArticle, RecordRailArticleReaderProps,
+  RecordRailProps, RecordRailSectionDef, RecordRailCardProps, RecordRailDragHandle, RecordRailSectionProps, RecordRailSectionSpec, RecordRailSectionLabels, RecordRailSectionIcons, RecordRailRowProps, RecordRailCustomizeProps, RecordRailCustomizeDialogProps, RecordRailCustomizeOption, RecordRailFooterProps, RecordRailFooterLine, RecordRailAssignmentProps, RecordRailLinkedRecordProps, RecordRailTasksProps, RecordRailTask, RecordRailArticlesProps, RecordRailArticle, RecordRailArticleReaderProps,
 } from "./RecordRail";
 export { ActionBar } from "./ActionBar";
 export type { ActionBarProps, ActionBarLabels } from "./ActionBar";

@@ -8,6 +8,8 @@
  * seconds are hidden — this truncates.
  */
 import { normalizeDigits } from "./number";
+import { toTimeValue } from "../../lib/datetime";
+import { DURATION_UNITS_EN, durationParts, durationText, type DurationParts, type DurationUnits } from "../../lib/duration";
 
 export interface TimeParts { h: number; m: number; s: number }
 
@@ -46,7 +48,7 @@ export function parseTimeText(text: string | null | undefined): TimeParts | null
 }
 
 /** Parts → stored value: `HH:mm:ss` (or `HH:mm`). */
-export const toTimeString = (p: TimeParts, withSeconds = true) => (withSeconds ? `${pad(p.h)}:${pad(p.m)}:${pad(p.s)}` : `${pad(p.h)}:${pad(p.m)}`);
+export const toTimeString = (p: TimeParts, withSeconds = true) => (withSeconds ? `${toTimeValue(p.h, p.m)}:${pad(p.s)}` : toTimeValue(p.h, p.m)); // HH:mm: the one lib/datetime toTimeValue
 
 /** Display text for a stored time: 24-hour `HH:mm[:ss]`, or 12-hour with a localized AM/PM. */
 export function formatTimeText(value: string | null | undefined, opts: { withSeconds?: boolean; hour12?: boolean; language?: "en" | "ar" } = {}): string {
@@ -63,32 +65,22 @@ export const nowTimeParts = (d = new Date()): TimeParts => ({ h: d.getHours(), m
 
 // ---- duration --------------------------------------------------------------------------------------------------
 
-export interface DurationParts { days: number; hours: number; minutes: number; seconds: number }
+export type { DurationParts };
 export interface DurationOptions { hideDays?: boolean; hideSeconds?: boolean }
 
+/** The Duration input's boxes: whole seconds, clamped at 0; `hideSeconds` drops the seconds. 0.12.0 final: the one
+ *  lib/duration.ts, mode "editor". */
 export function secondsToDuration(total: number | null | undefined, opts: DurationOptions = {}): DurationParts {
-  const v = Math.max(0, Math.trunc(Number(total) || 0));
-  const days = opts.hideDays ? 0 : Math.floor(v / 86400);
-  const hours = opts.hideDays ? Math.floor(v / 3600) : Math.floor((v % 86400) / 3600);
-  const minutes = Math.floor((v % 3600) / 60);
-  const seconds = opts.hideSeconds ? 0 : v % 60;
-  return { days, hours, minutes, seconds };
+  return durationParts(total, { hideDays: opts.hideDays, hideSeconds: opts.hideSeconds, mode: "editor" });
 }
 
 export const durationToSeconds = (p: Partial<DurationParts>) =>
   Math.max(0, Math.trunc((p.days ?? 0) * 86400 + (p.hours ?? 0) * 3600 + (p.minutes ?? 0) * 60 + (p.seconds ?? 0)));
 
-export interface DurationUnits { d: string; h: string; m: string; s: string }
-export const EN_UNITS: DurationUnits = { d: "d", h: "h", m: "m", s: "s" };
+export type { DurationUnits };
+export const EN_UNITS: DurationUnits = DURATION_UNITS_EN;
 
-/** `1d 2h 3m 4s` (zero parts omitted); `0s` for empty / zero. */
+/** `1d 2h 3m 4s` (zero parts omitted); `0s` for empty / zero. 0.12.0 final: lib/duration.ts, mode "editor". */
 export function formatDuration(total: number | null | undefined, opts: DurationOptions & { units?: DurationUnits } = {}): string {
-  const u = opts.units ?? EN_UNITS;
-  const p = secondsToDuration(total, opts);
-  const parts: string[] = [];
-  if (p.days) parts.push(`${p.days}${u.d}`);
-  if (p.hours) parts.push(`${p.hours}${u.h}`);
-  if (p.minutes) parts.push(`${p.minutes}${u.m}`);
-  if (p.seconds) parts.push(`${p.seconds}${u.s}`);
-  return parts.length ? parts.join(" ") : `0${u.s}`;
+  return durationText(total, { hideDays: opts.hideDays, hideSeconds: opts.hideSeconds, units: opts.units, mode: "editor" });
 }

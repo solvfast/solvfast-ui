@@ -16,7 +16,7 @@
  * - @mentions: `span.mention[data-id]` (and `data-is-group="true"` for a User Group) in the content; the server notifies
  *   the mentioned users after insert (comment.py:58-60 → desk/notifications.py:390-440).
  */
-import type { FrappeSession } from "../services/permissions";
+import { actsAsSystemManagerFor, type FrappeSession } from "../services/permissions";
 
 export const ADD_COMMENT_METHOD = "frappe.desk.form.utils.add_comment";
 export const UPDATE_COMMENT_METHOD = "frappe.desk.form.utils.update_comment";
@@ -36,7 +36,7 @@ export function commentRights(session: FrappeSession | undefined, override?: Par
   const admin = session?.user === "Administrator";
   const roles = session?.roles ?? [];
   return {
-    isSystemManager: override?.isSystemManager ?? (admin || roles.includes("System Manager")),
+    isSystemManager: override?.isSystemManager ?? actsAsSystemManagerFor(session),
     canDeleteComment: override?.canDeleteComment ?? (admin || roles.some((r) => COMMENT_DELETE_ROLES.includes(r))),
   };
 }

@@ -25,7 +25,8 @@ const BASE = arg("base", "http://127.0.0.1:4863/cur/");
 /** A section id (its "<id>-content" is the root), or "demo-perm-app@<profile>": the full-screen app demo under the stored
  *  profile (localStorage sfui-showcase-perm-profile), rooted at <body>. */
 const PROFILES = ["full", "read-only", "restricted-actions", "zero-transitions", "limited-fields", "mixed-records", "admin", "developer"];
-const SECTIONS = arg("sections", ["ref-permissions", ...PROFILES.map((p) => `demo-perm-app@${p}`), "responsive-list", "frappe-permissions", "ref-record", "ref-sayr", "ref-list", "frappe-record-actions", "record-page-crm"].join(",")).split(",");
+// record.5: ref-sayr and record-page-crm are the Record Page (#ref-record) under a binding; responsive-list is a List View scenario
+const SECTIONS = arg("sections", ["ref-permissions", ...PROFILES.map((p) => `demo-perm-app@${p}`), "responsive-list", "frappe-permissions", "ref-record", "desk-form", "ref-list", "frappe-record-actions"].join(",")).split(",");
 const WIDTHS = arg("widths", "360,375,390,414,430,768,1024t,1024,1280,1440").split(",");
 const LANGS = arg("langs", "en,ar").split(",");
 const THEMES = arg("themes", "light,dark").split(",");
