@@ -18,6 +18,7 @@ import { Skeleton } from "../primitives/skeleton";
 import { useLocale } from "../theme/ThemeProvider";
 import type { Messages } from "../theme/messages";
 import { cn } from "../lib/cn";
+import { browserLocale } from "../lib/intlLocale";
 import { relativeTime } from "../lib/relative-time";
 import { fmt } from "./format";
 import type { FormSidebarStamp, FormSidebarUserAction } from "./FormSidebar";
@@ -112,7 +113,7 @@ export function RecordStamps({ created, modified, now, className }: { created?: 
   const stamp = (s: FormSidebarStamp | undefined, you: string, other: string, kind: string) => (s ? (
     <li data-stamp={kind}>
       {s.isYou ? you : fmt(other, s.name)}
-      {s.at ? <time dateTime={new Date(s.at).toISOString()} title={new Date(s.at).toLocaleString()}>{` · ${relativeTime(s.at, isRTL, now)}`}</time> : null}
+      {s.at ? <time dateTime={new Date(s.at).toISOString()} title={new Date(s.at).toLocaleString(browserLocale())}>{` · ${relativeTime(s.at, isRTL, now)}`}</time> : null}
     </li>
   ) : null);
   return (

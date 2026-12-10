@@ -16,7 +16,7 @@ import { initials } from "../lib/initials";
 import { sanitizeCommentHtml } from "./sanitize";
 import { PILL } from "./StatusBadge";
 import type { MentionOption, TimelineItem, TimelineKind, Tone } from "./types";
-import { intlLocale } from "../lib/intlLocale";
+import { browserLocale, intlLocale } from "../lib/intlLocale";
 
 export type TimelineFilter = "all" | "comments" | "changes";
 
@@ -144,7 +144,7 @@ export function deskRelativeTime(at: number, t: (key: "hisJustNow" | "hisMinuteA
 export function absoluteTime(at: number, language?: string): string {
   try {
     return new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
-  } catch { return new Date(at).toLocaleString(); }
+  } catch { return new Date(at).toLocaleString(browserLocale()); }
 }
 
 function ActorAvatar({ item }: { item: TimelineEntry }) {

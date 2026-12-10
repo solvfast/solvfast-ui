@@ -26,3 +26,18 @@ export function intlLocale(language: string | null | undefined, options: IntlLoc
   if (language === "ar") return options.numerals === "latn" ? "ar-u-nu-latn" : "ar-EG";
   return options.english ?? "en-US";
 }
+
+/**
+ * The locale argument for the sites that INTENTIONALLY follow the browser's (runtime default) locale rather than the UI
+ * language — `undefined`, which ECMA-402 resolves to the runtime's default locale (what a missing argument and the old
+ * `"default"` tag also resolved to). Kept browser-locale (owner decision, 0.12.0: switching them to `intlLocale` changes
+ * their output):
+ * - primitives/calendar.tsx — the month dropdown names and the `data-day` attribute (shadcn/react-day-picker behaviour);
+ * - chart/chart.tsx — tooltip values;
+ * - record/railParts.tsx — the absolute-time `title` tooltip of a rail entry;
+ * - record/Timeline.tsx — `absoluteTime`'s fallback when the UI-language formatter throws.
+ * Every other site formats in the UI language through `intlLocale`. Guard: tests/final-dedup-guards.test.ts.
+ */
+export function browserLocale(): undefined {
+  return undefined;
+}

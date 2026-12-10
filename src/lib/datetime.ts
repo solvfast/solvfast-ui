@@ -12,9 +12,11 @@
  * locale that switches numeral systems). Meridiem is ص/م in Arabic.
  */
 
+import { intlLocale } from "./intlLocale";
+
 /** DS canonical: `18 Aug 2026` / `18 أغسطس 2026`. */
 export function formatDate(d: Date, isAr: boolean): string {
-  const month = d.toLocaleString(isAr ? "ar" : "en-US", { month: "short" });
+  const month = d.toLocaleString(intlLocale(isAr ? "ar" : "en", { numerals: "latn" }), { month: "short" });
   return `${d.getDate()} ${month} ${d.getFullYear()}`;
 }
 
