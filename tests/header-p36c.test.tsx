@@ -70,8 +70,8 @@ describe("P36c header — more title room on phones, search kept", () => {
   });
 
   it("P36C.header.3 negative control: the default Navbar search, title and toggles are otherwise unchanged", () => {
-    render(<ThemeProvider storageKeys={null}><Navbar title="T" /></ThemeProvider>);
-    // default (behaviour-less) input stays desktop-only, inside the same right group
+    render(<ThemeProvider storageKeys={null}><Navbar title="T" search={{ onChange: () => {} }} /></ThemeProvider>);
+    // the built-in (wired) input stays desktop-only, inside the same right group
     const box = screen.getByRole("searchbox");
     expect(box.parentElement?.className).toMatch(/hidden md:block/);
     expect(tokens(pane().children[1])).toEqual(expect.arrayContaining(["gap-0.5", "md:gap-1"]));

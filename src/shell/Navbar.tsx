@@ -51,8 +51,9 @@ export interface NavbarProps {
   /** Mobile-only brand logo (desktop shows it in the sidebar). */
   logo?: { src: string; alt: string; onClick?: () => void };
   /**
-   * Search box. Default: Sear's search input with no behaviour. Pass an object to make it controlled, a node to
-   * replace it, or `false` to hide it.
+   * Search box. Pass an object with `onChange` and/or `onSubmit` to show the DS search field wired to them, a node (or
+   * `{ slot }`) to replace it, or `false` to hide it. 0.12.0 final: with no handler (omitted, or an object with neither
+   * `onChange` nor `onSubmit`) nothing is shown — the bar never presents a search box that does nothing.
    */
   search?: NavbarSearch | NavbarSearchSlot | React.ReactNode | false;
   /** Bell + panel props, a custom node, or `false` (default: hidden). */
@@ -79,6 +80,10 @@ export interface NavbarProps {
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !React.isValidElement(v) && !Array.isArray(v);
+/** 0.12.0 final: the built-in search field is shown only when it is wired (an `onChange` or `onSubmit` handler). */
+const wiredSearch = (search: NavbarProps["search"]): NavbarSearch | null =>
+  isPlainObject(search) && !("slot" in search) && (typeof search.onChange === "function" || typeof search.onSubmit === "function")
+    ? (search as NavbarSearch) : null;
 
 export function Navbar(props: NavbarProps) {
   const phone = useIsPhone();
@@ -106,8 +111,8 @@ function PhoneNavbar({
   let searchBox: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
     searchEl = (search as unknown as NavbarSearchSlot).slot; // the slot manages its own phone layout
-  } else if (search === undefined || isPlainObject(search)) {
-    const s = (search ?? {}) as NavbarSearch;
+  } else if (wiredSearch(search)) {
+    const s = wiredSearch(search)!;
     const name = s.placeholder ?? t("search");
     searchEl = (
       <Button ref={openerRef} variant="ghost" size="icon-sm" className="!rounded-lg text-muted-foreground hover:bg-muted" aria-label={name}
@@ -189,8 +194,8 @@ function DesktopNavbar({
   let searchEl: React.ReactNode = null;
   if (isPlainObject(search) && "slot" in search) {
     searchEl = (search as unknown as NavbarSearchSlot).slot; // P36b search
-  } else if (search === undefined || isPlainObject(search)) {
-    const s = (search ?? {}) as NavbarSearch;
+  } else if (wiredSearch(search)) {
+    const s = wiredSearch(search)!;
     searchEl = (
       <div className="relative hidden md:block">
         <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -206,7 +211,7 @@ function DesktopNavbar({
         />
       </div>
     );
-  } else if (search !== false) {
+  } else if (search !== false && search !== undefined && !isPlainObject(search)) {
     searchEl = <div className="hidden md:block">{search as React.ReactNode}</div>;
   }
 
