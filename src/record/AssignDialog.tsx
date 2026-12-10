@@ -29,6 +29,7 @@ import type { SearchFn, Suggestion } from "../fields/autocomplete";
 import { fmt } from "./format";
 import type { AssignDetails, Assignee, UserOption } from "./types";
 import { useAsyncOptions } from "./useAsyncOptions";
+import { errorText } from "../lib/errorText";
 
 export interface AssignDialogLabels {
   title?: string; forCount?: string; toMe?: string; users?: string; search?: string; noMatches?: string; current?: string; none?: string;
@@ -218,7 +219,7 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
   const searchGroups = React.useCallback<SearchFn>(async (txt) => {
     if (!groups) return [];
     try { const r = await groups.search(txt); setGroupMsg((m) => (m?.error ? null : m)); return r; }
-    catch (e) { setGroupMsg({ error: true, text: e instanceof Error ? e.message : String(e) }); throw e; }
+    catch (e) { setGroupMsg({ error: true, text: errorText(e, { stringify: true }) }); throw e; }
   }, [groups]);
 
   // Desk's `user_group_list` (assign_to.js:142-160): runs on a CHANGED group only (a Link's onchange); an emptied group
@@ -238,7 +239,7 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
         setPicked(list);
         setGroupMsg({ error: false, text: list.length ? fmt(t("sbAssignGroupMembers"), label, list.length) : fmt(t("sbAssignGroupEmpty"), label) });
       },
-      (e) => { if (req === groupReq.current) setGroupMsg({ error: true, text: e instanceof Error ? e.message : String(e) }); },
+      (e) => { if (req === groupReq.current) setGroupMsg({ error: true, text: errorText(e, { stringify: true }) }); },
     ).finally(() => { if (req === groupReq.current) setGroupBusy(false); });
   };
 
@@ -248,7 +249,7 @@ export function AssignDialog({ open, onOpenChange, searchUsers, onAssign, me, si
     if (!picked.length) return;
     setBusy(true); setError("");
     try { await onAssign(picked, d); onOpenChange(false); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    catch (e) { setError(errorText(e, { stringify: true })); }
     finally { setBusy(false); }
   };
 

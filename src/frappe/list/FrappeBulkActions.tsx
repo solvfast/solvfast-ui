@@ -49,6 +49,7 @@ import { FrappePrintDialog } from "./FrappePrintDialog";
 import { bulkWorkflowApproval, commonTransitionActions, workflowDocs } from "./workflowBulk";
 import { commaAnd } from "../record/timeline";
 import { userGroupSource } from "../record/userGroups";
+import { errorText } from "../../lib/errorText";
 
 export interface FrappeBulkOptions {
   /** The user's rights on the DocType (`usePermissions().levels[0]` or `can`). Without it no action is offered. */
@@ -292,7 +293,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       if (after.refresh) await invalidateFrappeList(qc, doctype);
     } catch (e) {
       options.onError?.(e, kind);
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(errorText(e, { stringify: true }));
     } finally {
       setBusy(null); onBusy?.(false);
       // the selection may stay (Edit / Workflow / a partly failed Submit): its transitions changed — ask again, quietly
@@ -363,7 +364,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
       setWf({ loading: false, actions: [] });
       if (silent) return;
       options.onError?.(e, "workflow");
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(errorText(e, { stringify: true }));
     }
   };
 
@@ -378,7 +379,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     const sig = keys.join("\u0001");
     setBusy(k);
     options.prepare(k, [...keys]).then((veto) => { prepared.current = { kind: k, sig, veto: veto ?? {} }; setBusy(null); open(k); },
-      (e) => { prepared.current = null; setBusy(null); options.onError?.(e, k); setMessage(e instanceof Error ? e.message : String(e)); });
+      (e) => { prepared.current = null; setBusy(null); options.onError?.(e, k); setMessage(errorText(e, { stringify: true })); });
   };
   const open = (k: ListActionKind) => {
     if (k === "edit" || k === "add_tags") setForm(k);
@@ -492,7 +493,7 @@ export function useFrappeBulkActions<T = Record<string, unknown>>({ client, meta
     if (!options.prepare) { go(); return; }
     const sig = keys.join("\u0001");
     options.prepare("workflow", [...keys]).then((veto) => { prepared.current = { kind: "workflow", sig, veto: veto ?? {} }; go(); },
-      (e) => { prepared.current = null; options.onError?.(e, "workflow"); setMessage(e instanceof Error ? e.message : String(e)); });
+      (e) => { prepared.current = null; options.onError?.(e, "workflow"); setMessage(errorText(e, { stringify: true })); });
   };
   return { kinds, actions, workflowMenu, onMenuOpenChange, dialogs, busy, trigger, searchUsers, assignTo, labelOf, wf, loadWorkflowActions, runWorkflow };
 }

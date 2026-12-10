@@ -26,6 +26,7 @@ import { fieldOf, type ColumnDef } from "../model/columns";
 import { RadioGroup, RadioGroupItem } from "../../primitives/radio-group";
 import { Loader2 } from "lucide-react";
 import { intlLocale } from "../../lib/intlLocale";
+import { errorText } from "../../lib/errorText";
 
 const NUMERIC = new Set(["Int", "Float", "Currency", "Percent"]);
 
@@ -115,7 +116,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
     }, (e: unknown) => {
       if (my !== seq.current) return;
       setLoading(false);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e, { stringify: true }));
     });
   }, [open, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const printRows = kind === "page" ? rows : loaded?.kind === kind ? loaded.rows : [];
@@ -172,7 +173,7 @@ export function ListPrintDialog<T>({ open, onOpenChange, title, subtitle, column
         const doc = docFor(v);
         if (!doc) return;
         // the browser's print dialog is the LAST step (a hidden frame prints only this document)
-        printHtmlDocument(doc).then(() => onOpenChange(false), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+        printHtmlDocument(doc).then(() => onOpenChange(false), (e: unknown) => setError(errorText(e, { stringify: true })));
       }} />
   );
 }

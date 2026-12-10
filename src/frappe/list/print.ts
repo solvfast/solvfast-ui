@@ -32,6 +32,7 @@ export const PRINT_METHODS = {
  *  (src/record/printDocument.ts — browser printing uses them too); re-exported here unchanged. */
 export { MAX_PRINT_LIMIT, NO_LETTERHEAD, PRINT_PAGE_SIZES } from "../../record/printDocument";
 import { MAX_PRINT_LIMIT, NO_LETTERHEAD } from "../../record/printDocument";
+import { errorText } from "../../lib/errorText";
 export const BACKGROUND_PRINT_THRESHOLD = 25;
 
 /**
@@ -137,7 +138,7 @@ export function useLetterheads(api: Pick<FrappeClient, "getList">, open: boolean
     setError("");
     let live = true;
     letterheadOptions(api).then((opts) => { if (live) { setLetterheads(opts); chosen.current(opts[0]); } })
-      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); chosen.current(NO_LETTERHEAD); setError(e instanceof Error ? e.message : String(e)); } });
+      .catch((e: unknown) => { if (live) { setLetterheads([NO_LETTERHEAD]); chosen.current(NO_LETTERHEAD); setError(errorText(e, { stringify: true })); } });
     return () => { live = false; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return { letterheads, error };

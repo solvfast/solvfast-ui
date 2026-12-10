@@ -13,6 +13,7 @@ import { useLocale } from "../theme/ThemeProvider";
 import { fmt } from "./format";
 import type { AssignDetails, Assignee, UserOption } from "./types";
 import { useAsyncOptions } from "./useAsyncOptions";
+import { errorText } from "../lib/errorText";
 
 export interface AssignLabels {
   assignedTo?: string; none?: string; add?: string; search?: string; toMe?: string; confirm?: string; description?: string; due?: string;
@@ -78,7 +79,7 @@ export function AssignPicker({ searchUsers, onAssign, exclude = [], me, single, 
     if (!users.length) return;
     setSubmitting(true); setError("");
     try { await onAssign(users, details); setOpen(false); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    catch (e) { setError(errorText(e, { stringify: true })); }
     finally { setSubmitting(false); }
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -172,12 +173,12 @@ export function AssigneeGroup({
   const remove = async (a: Assignee) => {
     if (!onRemove) return;
     setRemoving(a.id); setError("");
-    try { await onRemove(a); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setRemoving(""); }
+    try { await onRemove(a); } catch (e) { setError(errorText(e, { stringify: true })); } finally { setRemoving(""); }
   };
   const complete = async (a: Assignee) => {
     if (!onComplete) return;
     setRemoving(a.id); setError("");
-    try { await onComplete(a); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setRemoving(""); }
+    try { await onComplete(a); } catch (e) { setError(errorText(e, { stringify: true })); } finally { setRemoving(""); }
   };
   const { t } = useLocale();
   const picker_ = onAssign ? (

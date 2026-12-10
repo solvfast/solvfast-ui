@@ -49,6 +49,7 @@ import { useMetaBundle } from "../hooks/useDoc";
 import { isAdministrator, rolePermissions } from "../services/permissions";
 import { quickEntryFields } from "./model/quickEntry";
 import { FrappeLinkSearchDialog } from "../search/FrappeLinkSearchDialog";
+import { errorText } from "../../lib/errorText";
 
 
 type FilterDict = Record<string, unknown>;
@@ -188,7 +189,7 @@ export function FrappeLinkField({
     } catch (e) {
       // R1-F11: Desk shows the request error (e.g. the 403 "You do not have Read or Select Permissions" dialog,
       // client.py:443-454); the typed value stays — the server re-validates links on save
-      if (id === req.current) messages.show(e instanceof FrappeError && e.messages.length ? e.messages : [{ message: e instanceof Error ? e.message : String(e), indicator: "red" }]);
+      if (id === req.current) messages.show(e instanceof FrappeError && e.messages.length ? e.messages : [{ message: errorText(e, { stringify: true }), indicator: "red" }]);
     } finally {
       if (id === req.current) setBusy(false);
     }

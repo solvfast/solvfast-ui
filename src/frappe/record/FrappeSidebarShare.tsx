@@ -37,6 +37,7 @@ import {
   SHARE_ADD_METHOD, SHARE_GET_USERS_METHOD, SHARE_SET_PERMISSION_METHOD, canShareDocument, mergeShareAnswer, setPermissionArgs, shareAddArgs, shareEntries,
   shareRows, type DocShareRow,
 } from "./share";
+import { errorText } from "../../lib/errorText";
 
 export interface FrappeSidebarShareProps {
   doctype: string;
@@ -93,7 +94,7 @@ export function FrappeSidebarShare({ doctype, name, readOnly, docinfo, sharingDi
       const res = await api.call(methods?.getUsers ?? SHARE_GET_USERS_METHOD, { doctype, name });
       if (id === seq.current) setRows(shareRows(res.message));
     } catch (e) {
-      if (id === seq.current) setLoadError(e instanceof Error ? e.message : String(e));
+      if (id === seq.current) setLoadError(errorText(e, { stringify: true }));
     } finally {
       if (id === seq.current) setLoading(false);
     }

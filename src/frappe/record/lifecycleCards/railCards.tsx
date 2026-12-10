@@ -30,6 +30,7 @@ import { openLifecycleHref, sayrPhase, warnLifecycleHrefDeprecated } from "./lif
 import { PlaybookChecklist, SlaCountdown, slaDue, slaTiming, useTicker } from "./presentational";
 import { OPEN_CHECKLIST_METHOD, TICK_STEP_METHOD, TRANSITION_METHOD, type ChecklistData, type RecordPageData, type SayrTransitionAction, type SlaTargetClock } from "./recordPage";
 import { Empty, dateTime, duration, type T } from "./rail";
+import { intlLocale } from "../../../lib/intlLocale";
 
 export interface SlaCountdownOptions {
   atRiskRatio?: number;
@@ -336,7 +337,7 @@ export function recordLifecyclePath(lc: NonNullable<RecordPageData["lifecycle"]>
   const step = (s: typeof lc.states[number], e?: { by: string; at: number }) => ({
     id: s.state_key,
     label: label(s),
-    meta: e ? `${e.by.split(/\s+/)[0]} · ${new Intl.DateTimeFormat(language, { month: "short", day: "numeric" }).format(new Date(e.at))}` : undefined,
+    meta: e ? `${e.by.split(/\s+/)[0]} · ${new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { month: "short", day: "numeric" }).format(new Date(e.at))}` : undefined,
     metaTitle: e ? `${e.by} · ${dateTime(e.at, language)}` : undefined,
   });
   return [...visited.map((v) => step(v.state, v.entry)), ...(current ? [step(current, currentEntry)] : [])];

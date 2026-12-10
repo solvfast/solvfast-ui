@@ -5,6 +5,7 @@
 import * as React from "react";
 import { fmt } from "../../../record/format";
 import { useLocale } from "../../../theme/ThemeProvider";
+import { intlLocale } from "../../../lib/intlLocale";
 
 /** The Sayr record page's own rail cards (ids). */
 export type SayrRailCardId = "assignment" | "sla" | "playbook" | "tasks" | "notes" | "attachments";
@@ -50,7 +51,7 @@ export function railLabel(card: SayrRailCardId, t: T): string {
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-xs text-muted-foreground">{children}</p>;
 
 export const dateTime = (at: number, language: string) =>
-  new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
+  new Intl.DateTimeFormat(intlLocale(language, { numerals: "latn", english: "en" }), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 
 export const duration = (seconds: number, t: T) =>
   seconds >= 3600 && seconds % 3600 === 0 ? fmt(t("rpHours"), seconds / 3600) : fmt(t("rpMinutes"), Math.round(seconds / 60));
