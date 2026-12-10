@@ -43,6 +43,9 @@ const RULES = {
   // 0.11.0-rc.4 (round 3): router-free navigation contracts (NavigationAdapter, Back, URL list state) — React + the list
   // model's types only; never React Query, a router or the Frappe layer
   navigation: { deny: [/^@tanstack/, /frappe/, /react-router/, /^sonner/, /^recharts/, /^react-hook-form/, /^\.\.\/(shell|frappe|toast|chart|form|cards|record|primitives)/] },
+  // 0.13.0: AI Copilot layer (agent-core + its React bindings and on-page overlay): React, theme, primitives and lib only —
+  // never React Query, a router, the Frappe layer, the shell, the list or the optional entries
+  agent: { deny: [/^@tanstack/, /frappe/, /react-router/, /^sonner/, /^recharts/, /^react-hook-form/, /^\.\.\/(shell|list|frappe|toast|chart|form|cards|record|fields|navigation)/] },
   "index.ts": { deny: [/^@tanstack/, /^\.\/(frappe|toast|chart|form)/, /^sonner/, /^recharts/, /^react-hook-form/] },
   // @solvfast/ui/lifecycle-diagram (Run 1 I1): React Flow + dagre (optional peers) over Core's lifecycle contract and
   // look; never React Query, the Frappe layer, the shell, the List View or the other optional entries

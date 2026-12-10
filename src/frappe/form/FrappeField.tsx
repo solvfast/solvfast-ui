@@ -64,6 +64,8 @@ import { useFrappeMessages } from "../feedback/messages";
 import { CODE_LIKE, CodeLikeExtras, PasswordExtras, isValidJson } from "./fieldExtras";
 
 export interface FrappeFieldProps {
+  /** 0.13.0: the AI Copilot layer's id (`<formId>.<fieldname>`), set by FrappeFormView. */
+  agentId?: string;
   df: EffectiveField;
   value: unknown;
   onChange: (value: unknown) => void;
@@ -211,7 +213,7 @@ function AutocompleteControl({ df, value, onChange, translate, invalid, placehol
 const num = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 export function FrappeField(props: FrappeFieldProps) {
-  const { df, value, onChange, doc, parent, bundle, onlyInput, markMissing = true, error, className } = props;
+  const { df, value, onChange, doc, parent, bundle, onlyInput, markMissing = true, error, className, agentId } = props;
   const { t } = useLocale();
   const s = useFormServices();
   const messages = useFrappeMessages();
@@ -244,8 +246,8 @@ export function FrappeField(props: FrappeFieldProps) {
     }
   } : undefined;
   const shell = (control: React.ReactNode, opts: { inline?: boolean; noLabelFor?: boolean } = {}) =>
-    onlyInput ? <div className={className}>{control}</div> : (
-      <FieldShell label={label} htmlFor={opts.noLabelFor ? undefined : id} labelId={`${id}-label`} required={required} bold={!!df.bold}
+    onlyInput ? <div className={className} data-agent-id={agentId}>{control}</div> : (
+      <FieldShell agentId={agentId} label={label} htmlFor={opts.noLabelFor ? undefined : id} labelId={`${id}-label`} required={required} bold={!!df.bold}
         description={description} error={error} describedById={errId} inline={opts.inline} className={className}>
         {control}
       </FieldShell>

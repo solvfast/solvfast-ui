@@ -8,6 +8,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "../lib/cn"
+import { useAgentSurface, useComposedRefs } from "../agent/hooks"
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider"
 import { useIsPhone } from "../theme/breakpoints"
 import { compose, usePhoneSheet } from "./phone-sheet"
@@ -79,11 +80,12 @@ const SheetContent = React.forwardRef<
   const effective = (isPhone && phoneSide) || side || "right"
   const bottom = effective === "bottom"
   const sheet = usePhoneSheet({ presentation: bottom ? "sheet" : "dialog" })
+  const agentMerged = useComposedRefs(ref, useAgentSurface("drawer") as React.Ref<HTMLDivElement>)
   return (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
-      ref={ref}
+      ref={agentMerged}
       className={cn(sheetVariants({ side: effective }), className)}
       data-side={phoneSide ? effective : undefined}
       onPointerDown={compose(onPointerDown, sheet.onPointerDown)}

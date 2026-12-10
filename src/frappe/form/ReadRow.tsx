@@ -64,15 +64,15 @@ export function latinLabels(language: string, isRTL: boolean): boolean {
   return !isRTL && !/^ar(\b|-|_)/i.test(language);
 }
 
-export function ReadRow({ df, label, empty, notProvided, children }: {
-  df: FrappeDocField; label: string; empty: boolean; notProvided: string; children: React.ReactNode;
+export function ReadRow({ df, label, empty, notProvided, agentId, children }: {
+  df: FrappeDocField; label: string; empty: boolean; notProvided: string; agentId?: string; children: React.ReactNode;
 }) {
   const { language, isRTL } = useLocale();
   const { Icon, tone } = readIcon(df);
   const latin = latinLabels(language, isRTL);
   return (
     <div className={cn("relative min-w-0 border-b border-border/40 py-2.5 ps-11", WIDE_READ_TYPES.has(df.fieldtype) && "sm:col-span-2")}
-      data-read-row={df.fieldname}>
+      data-read-row={df.fieldname} data-agent-id={agentId}>
       <dt className={cn("text-muted-foreground", latin ? "text-[11px] uppercase tracking-wide" : "text-xs")} data-read-label>
         <span className={cn("absolute start-0 top-2.5 flex h-8 w-8 items-center justify-center rounded-lg ring-1", TONES[tone])} data-read-tone={tone} aria-hidden>
           <Icon className="h-4 w-4" strokeWidth={1.75} />

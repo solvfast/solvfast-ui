@@ -90,6 +90,13 @@ import { HeaderOverflowMenu, type HeaderAction } from "../../primitives/header-a
 import { RecordAsideButton, RecordAsideSheet, RecordTabs, useRecordAsideHost } from "../../record/RecordPage";
 import { WIDE_READ_TYPES } from "./ReadRow";
 import { initials } from "../../lib/initials";
+import { agentSlug, useAgent, useAgentForm } from "../../agent/hooks";
+import type { AgentFieldState } from "../../agent/types";
+import { errorText } from "../../lib/errorText";
+
+/** Layout and display-only fieldtypes the agent never sees as fields. */
+const AGENT_SKIP_TYPES = new Set(["Section Break", "Column Break", "Tab Break", "Fold", "Page Break", "HTML", "Heading", "Button", "Image"]);
+const AGENT_ROW_META = new Set(["doctype", "parent", "parenttype", "parentfield", "owner", "creation", "modified", "modified_by", "docstatus"]);
 
 /** What the form needs from `usePermissions` (foundation). */
 export interface FormPermissions {
@@ -230,6 +237,14 @@ export interface FrappeFormViewProps extends FormEventsConfig {
   onActiveTabChange?: (key: string) => void;
   /** Draw a field the host's way (e.g. an icon and its colour as one picker): return a node, or `undefined` for the
    *  form's own control. `setValue` writes any field of the document, as the form's controls do. */
+  /** 0.13.0 AI Copilot layer: the form's id for the agent (fields are `<agentId>.<fieldname>`). Default: the DocType
+   *  in lower case with "_" (`sales_invoice`); `false` keeps this form out of the agent's view. No effect outside an
+   *  AgentProvider. */
+  agentId?: string | false;
+  /** 0.13.0: what the agent's `delete` tool runs (after the person confirms). Without it the tool is refused. */
+  agentDelete?: () => Promise<void>;
+  /** 0.13.0: describes the form to the agent. */
+  agentDescription?: string;
   renderField?: (df: FrappeDocField, context: { value: unknown; doc: FrappeDoc; setValue: (fieldname: string, value: unknown) => void; status: FieldDisplayStatus }) => React.ReactNode | undefined;
   /** Desk's keyboard shortcuts while this form is the topmost one mounted: Ctrl/⌘+S runs the visible primary action
    *  (desk.js `trigger_primary_action`), Ctrl/⌘+Z undo, Ctrl/⌘+Shift+Z or Ctrl/⌘+Y redo (outside text inputs).
@@ -331,6 +346,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   const { t, isRTL } = useLocale();
   const s = useFormServices();
   const meta = bundle.meta;
+  const agentFormId = props.agentId === false ? null : props.agentId ?? agentSlug(meta.name);
   const [store] = React.useState<DocStore>(() => createDocStore(bundle, docProp, props.defaults));
   const doc = React.useSyncExternalStore(store.subscribe, store.getDoc, store.getDoc);
   const [overrides, setOverrides] = React.useState<Overrides>({});
@@ -1035,7 +1051,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     const isTable = TABLE_TYPES.has(df.fieldtype);
     if (sectionEdit && st === "Read" && !isTable) {
       return (
-        <ReadRow key={df.fieldname} df={e} label={s.translate(bundle, e.label || e.fieldname)} notProvided={t("formNotProvided")}
+        <ReadRow key={df.fieldname} agentId={agentFormId ? `${agentFormId}.${df.fieldname}` : undefined} df={e} label={s.translate(bundle, e.label || e.fieldname)} notProvided={t("formNotProvided")}
           empty={e.fieldtype !== "Check" && isEmptyValue(doc[df.fieldname])}>
           <FrappeField df={e} value={doc[df.fieldname]} onChange={() => undefined} doc={doc} bundle={bundle} status="Read" onlyInput readAlign="start" {...linkProps(e, meta.name)} />
         </ReadRow>
@@ -1044,6 +1060,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     return (
       <FrappeField
         key={df.fieldname}
+        agentId={agentFormId ? `${agentFormId}.${df.fieldname}` : undefined}
         df={e}
         value={doc[df.fieldname]}
         onChange={(v) => store.setValue(df.fieldname, v, undefined, { record: true })}
@@ -1231,6 +1248,123 @@ export function FrappeFormView(props: FrappeFormViewProps) {
   ) : undefined;
   const headerPlacesEdit = typeof props.header === "function";
   const header = typeof props.header === "function" ? props.header({ editAction, editing: recordEditing, doc, notSaved: notSavedElsewhere && ind?.builtin === "notSaved" && !ownSave }) : props.header;
+
+  // ---- 0.13.0 AI Copilot layer: this form's state and actions for the agent (no re-render: read on demand) ----
+  const agentFocus = React.useRef<string | null>(null);
+  const agentWriting = React.useRef(false);
+  const agent = useAgent();
+  React.useEffect(() => {
+    if (!agent || !agentFormId) return;
+    const prefix = `${agentFormId}.`;
+    const onFocus = (e: FocusEvent) => {
+      const id = (e.target as HTMLElement | null)?.closest?.("[data-agent-id]")?.getAttribute("data-agent-id");
+      if (id?.startsWith(prefix)) agentFocus.current = id.slice(prefix.length);
+    };
+    document.addEventListener("focusin", onFocus);
+    const offChange = store.onFieldChange((c) => { if (!agentWriting.current && !c.parentfield && !c.unchanged) agent.log(`changed: ${prefix}${c.fieldname}`); });
+    return () => { document.removeEventListener("focusin", onFocus); offChange(); };
+  }, [agent, agentFormId, store]);
+  const agentFields = () => {
+    const current = store.getDoc();
+    const check = checkMandatory(bundle, current, { ...evaluator, overrides, translate: (l) => s.translate(bundle, l) });
+    const missingSet = new Set(check.missing.map((m) => m.parentfield ?? m.fieldname));
+    const out: AgentFieldState[] = [];
+    for (const tab of layout.tabs) {
+      for (const sec of tab.sections) {
+        for (const df of sectionFields(sec)) {
+          if (AGENT_SKIP_TYPES.has(df.fieldtype)) continue;
+          const e = df.fieldname === "__newname" ? df : eff.get(df.fieldname) ?? df;
+          const st = ownStatus(df);
+          const isTable = TABLE_TYPES.has(df.fieldtype);
+          const rows = isTable ? (Array.isArray(current[df.fieldname]) ? (current[df.fieldname] as unknown[]).length : 0) : undefined;
+          out.push({
+            name: df.fieldname, label: s.translate(bundle, e.label || e.fieldname), type: df.fieldtype,
+            value: isTable ? undefined : current[df.fieldname], rows,
+            required: !!e.reqd || missingSet.has(df.fieldname), visible: st !== "None" && tabVisible(tab), readOnly: st !== "Write",
+            error: fieldErrors[df.fieldname] ?? null, options: df.fieldtype === "Select" || df.fieldtype === "Link" || isTable ? e.options : undefined,
+            description: e.description ? s.translate(bundle, String(e.description)) : undefined,
+            tab: layout.hasTabs ? tabLabel(tab) : undefined,
+          });
+        }
+      }
+    }
+    return out;
+  };
+  useAgentForm(agentFormId, () => ({
+    guardsLeave: true,
+    getState: () => {
+      const d = store.getDoc();
+      const shown = props.activeTab ?? activeTab ?? visibleTabs[0]?.key;
+      return {
+        title: d.__islocal ? `${s.translate(bundle, meta.name)} (new)` : String((meta.title_field && d[meta.title_field]) || d.name || meta.name),
+        entity: meta.name, record: d.__islocal ? null : String(d.name ?? ""), isNew: !!d.__islocal, unsaved: !!d.__unsaved || !!props.alsoSave?.dirty,
+        status: (ind && !ind.builtin ? s.translate(bundle, ind.label) : null) ?? (d.docstatus === 1 ? "Submitted" : d.docstatus === 2 ? "Cancelled" : null),
+        activeTab: layout.hasTabs ? (visibleTabs.find((x) => x.key === shown) ? tabLabel(visibleTabs.find((x) => x.key === shown)!) : null) : null,
+        tabs: layout.hasTabs ? visibleTabs.map(tabLabel) : undefined,
+        fields: agentFields(), focused: agentFocus.current, description: props.agentDescription,
+      };
+    },
+    setValues: (values) => {
+      const applied: string[] = [];
+      const refused: Record<string, string> = {};
+      agentWriting.current = true;
+      try {
+        for (const [name, raw] of Object.entries(values)) {
+          const df = meta.fields.find((f) => f.fieldname === name);
+          if (!df || AGENT_SKIP_TYPES.has(df.fieldtype)) { refused[name] = "no such field"; continue; }
+          if (TABLE_TYPES.has(df.fieldtype)) { refused[name] = "a table: use add_row"; continue; }
+          const st = ownStatus(df);
+          if (st !== "Write") { refused[name] = st === "None" ? "hidden" : "read only"; continue; }
+          const value = df.fieldtype === "Check" ? (raw === true || raw === 1 || raw === "1" || raw === "true" ? 1 : 0) : raw;
+          store.setValue(name, value, undefined, { record: true });
+          applied.push(name);
+        }
+      } finally { agentWriting.current = false; }
+      if (applied[0]) scrollToField(applied[0]);
+      return { applied, refused };
+    },
+    addRow: (table, values) => {
+      const tdf = meta.fields.find((f) => f.fieldname === table && f.fieldtype === "Table");
+      if (!tdf || ownStatus(tdf) !== "Write") return;
+      const row = tableController(tdf).add(undefined, values);
+      return { row: String(row.name ?? "") };
+    },
+    removeRow: (table, row) => {
+      const rows = store.getRows(table);
+      const i = typeof row === "number" ? row : rows.findIndex((r) => r.name === row);
+      if (i < 0 || i >= rows.length) return false;
+      store.deleteRows(table, [i]);
+      return true;
+    },
+    getRows: (table, from, to, fields) => store.getRows(table).slice(from, to).map((r) =>
+      Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("__") && !AGENT_ROW_META.has(k) && (!fields || fields.includes(k))))),
+    switchTab: (label) => {
+      const want = label.trim().toLowerCase();
+      const tab = visibleTabs.find((x) => tabLabel(x).toLowerCase() === want || x.key.toLowerCase() === want);
+      if (!tab) return false;
+      goTab(tab.key);
+      return true;
+    },
+    reveal: (fieldname) => scrollToField(fieldname),
+    runAction: async (action) => {
+      const d = store.getDoc();
+      if (action === "save") {
+        const a: SaveAction = (d.docstatus ?? 0) === 1 ? "Update" : "Save";
+        return { ok: await save(a, true) };
+      }
+      if (action === "submit") {
+        if (!meta.is_submittable || (d.docstatus ?? 0) !== 0) return { ok: false, message: "This record cannot be submitted." };
+        return { ok: await save("Submit", true) };
+      }
+      if (action === "cancel") {
+        if ((d.docstatus ?? 0) !== 1) return { ok: false, message: "Only a submitted record can be cancelled." };
+        await cancelDoc();
+        return { ok: (store.getDoc().docstatus ?? 0) === 2 };
+      }
+      if (!props.agentDelete || d.__islocal) return { ok: false, message: "Deleting is not offered on this form." };
+      try { await props.agentDelete(); return { ok: true }; } catch (e) { return { ok: false, message: errorText(e) }; }
+    },
+  }));
 
   const liveCtx = (): FrappeFormMenuContext => ({
     frm: frmRef.current!, doc, dirty: unsaved, reload: props.onReload ? () => reload() : undefined, showTab: (key) => goTab(key),

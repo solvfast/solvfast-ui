@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Loader2 } from "lucide-react"
 
 import { cn } from "../lib/cn"
+import { useAgentActionRef, useComposedRefs } from "../agent/hooks"
 
 /**
  * SOLV FAST premium Button — enterprise-grade (Linear/Stripe/Vercel quality).
@@ -79,15 +80,21 @@ export interface ButtonProps
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
   loading?: boolean
+  /** 0.13.0 AI Copilot layer: registers the button under this id, so the assistant's `click_action` may press it
+   *  (`data-agent-id` too). Without it the agent can never press the button. */
+  agentAction?: string
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, shape, fullWidth, asChild = false, loading = false, disabled, children, ...props }, ref) => {
+  ({ className, variant, size, shape, fullWidth, asChild = false, loading = false, disabled, children, agentAction, ...props }, ref) => {
     const Comp = asChild ? Slot : "button"
+    const agentRef = useAgentActionRef(agentAction)
+    const merged = useComposedRefs(ref, agentRef as React.Ref<HTMLButtonElement>)
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, shape, fullWidth, className }))}
-        ref={ref}
+        ref={merged}
+        data-agent-id={agentAction}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         {...props}

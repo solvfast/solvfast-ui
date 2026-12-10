@@ -11,6 +11,9 @@
 import type { FrappeBulkOptions } from "./list/FrappeBulkActions";
 import * as React from "react";
 import { useLocale } from "../theme/ThemeProvider";
+import { announceShellAssistant, readShellAssistant } from "../lib/assistant";
+
+let assistantAsked = false;
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import { createFrappeClient, FrappeError, withFrappeApi, type FrappeApi, type FrappeCapabilities, type FrappeClient } from "./client";
 import { frappeKeys, type FrappeMessage, type RealtimePort } from "./contract";
@@ -101,6 +104,9 @@ export function createFrappeQueryClient(): QueryClient {
 }
 
 export interface FrappeProviderProps {
+  /** 0.13.0: when the page boot names no assistant, ask the server's `sf_assistant` method once per page and show the
+   *  AssistantLauncher it answers (any installed app may answer; Frappe's override_whitelisted_methods). Default false. */
+  discoverAssistant?: boolean;
   /** Default: a same-origin client (session cookie + CSRF from `window.csrf_token`). */
   client?: FrappeClient;
   /** Use this React Query client. Default: the app's, if there is one above; otherwise a new one. */
@@ -224,7 +230,7 @@ export function loginRedirectUrl(loc: Pick<Location, "pathname" | "search"> = ty
   return `/login?redirect-to=${encodeURIComponent(loc.pathname + loc.search)}`;
 }
 
-export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, capabilities, doctypeLabels, doctypeNames, children }: FrappeProviderProps) {
+export function FrappeProvider({ client, queryClient, session, translations, translatedDoctypes, formatContext, boot, userDefaults, serverMessages = "show", onAlert, applyBootLanguage = true, onSessionExpired, developerMode, canSeeTraceback, linkTitleDoctypes, realtime, deniedControls, bulkDefaults, capabilities, doctypeLabels, doctypeNames, discoverAssistant = false, children }: FrappeProviderProps) {
   // Run 1 A-22: the boot language reaches the ThemeProvider ONCE per page load and language (several providers, or one
   // remounted per page, never reset a language the user switched to afterwards)
   const { setLocale } = useLocale();
@@ -242,6 +248,16 @@ export function FrappeProvider({ client, queryClient, session, translations, tra
     () => withFrappeApi(client ?? createFrappeClient(boot ? { csrfToken: boot.csrfToken, session: { user: boot.session.user, fullName: boot.session.fullName } } : {})),
     [client, boot],
   );
+  // 0.13.0 (`discoverAssistant`): the site's assistant, once per page, when the page boot does not name it (AssistantLauncher v2): any installed
+  // app may answer `sf_assistant` (Frappe's override_whitelisted_methods); AppShell shows the launcher once announced.
+  React.useEffect(() => {
+    const g = globalThis as { __sf_boot?: { assistant?: unknown } | null };
+    if (!discoverAssistant || assistantAsked || (g.__sf_boot && "assistant" in g.__sf_boot)) return;
+    assistantAsked = true;
+    void Promise.resolve(value.call("sf_assistant", {}))
+      .then((r) => announceShellAssistant(readShellAssistant(r?.message) ?? null))
+      .catch(() => announceShellAssistant(null));
+  }, [value, discoverAssistant]);
   const outer = React.useContext(SettingsContext);
   const settings = React.useMemo(
     () => ({

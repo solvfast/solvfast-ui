@@ -38,6 +38,7 @@ form).
 | [sayr-record-page.md](./sayr-record-page.md) | `SayrRecordPage`, `SayrNewRecordPage`, `SayrTypeFinder`, `LifecycleGraphDialog`, rail extras, `RecordPageData` | `@solvfast/ui/sayr` |
 | [family-and-type-config.md](./family-and-type-config.md) | `FrappeNewFamilyRecord`, `FrappeFamilyRecord`, `FrappeTypeForm`, `TypeConfigPage`, `FieldDesigner`, `SayrFieldDesigner` | `@solvfast/ui/frappe`, `@solvfast/ui`, `@solvfast/ui/sayr` |
 | [search-and-shell.md](./search-and-shell.md) | `AppShell`, `Sidebar`, `Navbar`, `UserMenu`, `MobileNav`, `GlobalSearchBar`, `useFrappeGlobalSearch`, `useFrappeNotifications`, `ThemeProvider` | `@solvfast/ui`, `@solvfast/ui/frappe` |
+| [ai-copilot.md](./ai-copilot.md) | 0.13.0 AI Copilot layer: `AgentProvider`, the `context_v1` snapshot, UI tools, `useAgentContext` / `useAgentAction` / `useAgentElement`, `agentAction`, the assistant panel bridge | `@solvfast/ui` |
 | [optional-fields.md](./optional-fields.md) | `CodeEditor` (CodeMirror 6), `GeolocationMap` (Leaflet + leaflet-draw), `FieldControlProps` | `@solvfast/ui/fields/code`, `@solvfast/ui/fields/map` |
 
 ## Deep docs

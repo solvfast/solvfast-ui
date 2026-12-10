@@ -3,8 +3,19 @@ import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 
 import { cn } from "../lib/cn"
+import { useAgentTabsRef, useComposedRefs } from "../agent/hooks"
 
-const Tabs = TabsPrimitive.Root
+/** Tabs root. 0.13.0: registers its tab bar with the AI Copilot layer (active tab, `switch_tab`); `agentId` names it,
+ *  `agentId={false}` keeps it out. */
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root> & { agentId?: string | false }
+>(({ agentId, ...props }, ref) => {
+  const agentRef = useAgentTabsRef(agentId)
+  const merged = useComposedRefs(ref, agentRef as React.Ref<HTMLDivElement>)
+  return <TabsPrimitive.Root ref={merged} data-sf-tabs="" {...props} />
+})
+Tabs.displayName = TabsPrimitive.Root.displayName
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,

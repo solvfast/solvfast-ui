@@ -21,7 +21,7 @@ import { chainTo, loc, titleItem, visibleNavItems, type IsActive, type Localized
 import { useIsPhone } from "../theme/breakpoints";
 import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
 import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
-import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
+import { AssistantLauncher, useShellAssistant, type AssistantContext, type ShellAssistant } from "./AssistantLauncher";
 import { runGuarded } from "../navigation/leaveGuard";
 import { useListScrollRestoration } from "./scrollRestore";
 
@@ -68,6 +68,8 @@ export interface AppShellProps
    *  boot announces, `window.__sf_boot.assistant`, so every app on the site shows it while the assistant is installed;
    *  `false` hides it. */
   assistant?: ShellAssistant | false;
+  /** 0.13.0: the record the page shows, told to the assistant (`setAssistantRecord` does the same without AppShell). */
+  assistantContext?: AssistantContext;
   /** 0.12.0 final (D5): Back / Forward to a list puts <main>'s scroll back where it was on that history entry (per
    *  URL, so per list state), once the list has rendered its rows; a fresh navigation never moves it, and any user
    *  scroll / input first cancels it. `false`: off (e.g. the app restores scroll itself). Default `true`. */
@@ -99,7 +101,7 @@ export function AppShell({
   brand, items, routes, currentPath, onNavigate: navigateTo, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
   mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
-  back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, pagePadding = false,
+  back = {}, primaryAction, overflowActions, assistant: assistantProp, assistantContext, breadcrumbs = false, pagePadding = false,
   restoreListScroll = true, children,
 }: AppShellProps) {
   const phone = useIsPhone();
@@ -125,10 +127,8 @@ export function AppShell({
     onCollapsedChange?.(next);
   };
 
-  const assistant = React.useMemo(
-    () => (assistantProp === false ? undefined : assistantProp ?? readShellAssistant((globalThis as { __sf_boot?: { assistant?: unknown } | null }).__sf_boot?.assistant)),
-    [assistantProp],
-  );
+  // 0.13.0: also found without a host app — `boot.assistant`, then `GET /api/method/sf_assistant` (AssistantLauncher v2)
+  const assistant = useShellAssistant(assistantProp);
   const brandName = loc(brand.name, language);
   // 0.11.0 final acceptance: the page title / breadcrumb trail come from the VISIBLE tree only (no hidden module named)
   const shown = React.useMemo(() => visibleNavItems(items), [items]);
@@ -219,7 +219,7 @@ export function AppShell({
         items={items} currentPath={currentPath} onNavigate={onNavigate} isActive={isActive}
         brand={{ name: brand.name, logoSrc: brand.logoSrc }} exit={mobile?.exit} maxItems={mobile?.maxItems} primary={mobile?.primary}
       />
-      {assistant && <AssistantLauncher assistant={assistant} />}
+      {assistant && <AssistantLauncher assistant={assistant} context={assistantContext} />}
     </div>
   );
 }

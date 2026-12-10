@@ -23,6 +23,19 @@ import { isActionAllowed } from "../lib/actions";
 import { GroupedListTable, ListTable, type ListActivity, type ListLikeConfig } from "./parts/ListTable";
 import { ColumnManager, GroupByMenu, QuickFilters, SavedFilters, SortMenu } from "./parts/Toolbar";
 import { useListState, type UseListStateOptions } from "./useListState";
+import { agentSlug, useAgentList } from "../agent/hooks";
+import type { FilterCondition } from "./model/filters";
+
+const AGENT_OPS: Record<string, Operator> = {
+  "=": "equals", "==": "equals", equals: "equals", is: "equals", "!=": "not_equals", not_equals: "not_equals",
+  like: "like", contains: "like", "not like": "not_like", not_like: "not_like", in: "in", "not in": "not_in", not_in: "not_in",
+  ">": "gt", gt: "gt", "<": "lt", lt: "lt", ">=": "gte", gte: "gte", "<=": "lte", lte: "lte",
+  set: "is_set", is_set: "is_set", "not set": "is_not_set", is_not_set: "is_not_set", between: "between", timespan: "timespan",
+};
+/** The agent's operator words ("=", ">", "like", "in"…) as the list's operators; default equals (in for a list). */
+function agentOperator(op: string | undefined, value: unknown): Operator {
+  return AGENT_OPS[String(op ?? "").trim().toLowerCase()] ?? (Array.isArray(value) ? "in" : "equals");
+}
 import type { FiscalYear, Operator } from "./model/filters";
 import { ListActionsContext } from "./ListActionsContext";
 import { EMPTY_QUERY } from "./model/filters";
@@ -66,6 +79,11 @@ export interface ListViewControls {
 }
 
 export interface ListViewProps<T> extends UseListStateOptions<T> {
+  /** 0.13.0 AI Copilot layer: this list's id for the agent (default `<agentEntity>_list` or `list`); `false` keeps it out
+   *  of the agent's view. No effect outside an AgentProvider. */
+  agentId?: string | false;
+  /** 0.13.0: the entity (DocType) the list shows, for the agent's snapshot. */
+  agentEntity?: string;
   /** Desk's Like heart per row and "Liked by me" header toggle (`ListTable`'s `like`). */
   like?: ListLikeConfig<T>;
   /** Desk's header count and row activity in the last cell, before the heart (`ListTable`'s `activity`). */
@@ -251,6 +269,37 @@ export function ListView<T>(props: ListViewProps<T>) {
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const totalsCfg = props.totals ? (props.totals === true ? {} : props.totals) : null;
   const s = useListState({ ...props, totalsDefaultShown: totalsCfg?.defaultShown });
+  // 0.13.0 AI Copilot layer: the list's filters, sort, counts and selection, and filter / select for the agent
+  useAgentList(props.agentId === false ? null : props.agentId ?? (props.agentEntity ? `${agentSlug(props.agentEntity)}_list` : "list"), () => ({
+    getState: () => ({
+      entity: props.agentEntity,
+      filters: s.query.conditions.map((c) => ({ field: c.field, operator: c.operator, value: c.value })),
+      sort: s.sort?.key ? { field: s.sort.key, dir: s.sort.dir } : null,
+      rowCount: s.rows.length, total: s.total, selected: [...s.selected],
+    }),
+    setFilters: (filters) => {
+      const refused: string[] = [];
+      const conditions: FilterCondition[] = [];
+      filters.forEach((f, i) => {
+        const ff = s.filterFields.find((x) => x.name === f.field || x.label.toLowerCase() === String(f.field).toLowerCase());
+        if (!ff) { refused.push(String(f.field)); return; }
+        conditions.push({ id: `agent-${Date.now()}-${i}`, field: ff.name, operator: agentOperator(f.operator, f.value), value: Array.isArray(f.value) ? f.value.join(",") : f.value == null ? "" : String(f.value) });
+      });
+      if (conditions.length || !filters.length) s.setQuery({ conjunction: "and", conditions });
+      return { applied: conditions.length, refused };
+    },
+    selectRows: (ids, on = true) => {
+      const want = new Set(ids);
+      const rows = s.rows.filter((r) => want.has(props.rowKey(r)));
+      s.setRowsSelected(rows, on);
+      return rows.length;
+    },
+    getRows: (from, to, fields) => s.rows.slice(from, to).map((r) => {
+      const o = r as unknown as Record<string, unknown>;
+      const keys = fields ?? s.visibleColumns.map((c) => c.field ?? c.key);
+      return Object.fromEntries(keys.map((k) => [k, o[k]]));
+    }),
+  }));
   const c = { search: true, savedFilters: true, filter: true, columns: true, sortMenu: true, quickFiltersCustomizable: false, ...controls };
 
   // Row actions stay the last column and are not offered in the column manager, filters or sort (Sear's Field Library

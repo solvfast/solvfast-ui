@@ -525,6 +525,7 @@ function Inner<T>({ like = true, onLikeError, doctype, columns, baseFilters, sea
       // remount once the DocType is known, so default columns and quick filters initialise from it
       // rc.4: and again when the URL changed under it (Back / Forward with `urlState`), so it restarts from the URL
       key={`${f.ready ? "ready" : "meta"}-${f.reloads}-${f.urlGeneration}`}
+      agentEntity={doctype}
       viewKey={doctype}
       quickFilterFields={rest.quickFilterFields ?? quickFilterFields}
       loadOptions={rest.loadOptions ?? loadOptions}

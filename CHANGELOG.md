@@ -4,6 +4,47 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
+## 0.13.0 — AI Copilot layer (2026-12-10)
+
+Minor (additive): no existing prop, export or default changed meaning. Guide: [docs/guides/ai-copilot.md](docs/guides/ai-copilot.md).
+
+### Added
+- **`AgentProvider`** and **agent-core** (SRS "AI Copilot Layer" v0.1): a registry outside React state (no re-renders),
+  the `context_v1` snapshot (redaction of passwords / api keys / tokens / secrets and `agentSensitive` fields, 120-character
+  trimming, rich-text and attachment descriptions, table row counts, a hard 1,000-token cap, diffs after the first
+  message), a 20-event log, a tool registry with JSON Schema validation, an audit hook (`onAudit`, params redacted).
+- **Built-in UI tools**: `get_page_context`, `get_form_values`, `get_field_info`, `get_table_rows`, `find_page`,
+  `get_element_text`, `navigate`, `open_record`, `new_record`, `highlight`, `start_tour`, `toast`, `set_values`, `add_row`,
+  `remove_row`, `switch_tab`, `scroll_to`, `set_list_filters`, `select_rows`, `click_action`, `save`, `submit`, `cancel`,
+  `delete`. Save / submit / cancel / delete always ask in a confirmation card (delete cannot be turned off).
+- **Hooks**: `useAgentContext`, `useAgentAction`, `useAgentElement`, `useAgent`; `<AgentIgnore>`; `getActiveAgent()` /
+  `createAgentRegistry()` for non-React hosts (Frappe Desk).
+- **Registration by DS components**: `FrappeFormView` / `FrappeForm` (fields, values, required-now, errors, tabs, status,
+  focus; `set_values` through the form's own state; save / submit / cancel / delete; props `agentId`, `agentDescription`,
+  `agentDelete`), `ListView` / `FrappeListView` (filters, sort, counts, selection; `agentId`, `agentEntity`), `Tabs`
+  (`agentId`), `Dialog` / `AlertDialog` / `Sheet` content, `Button agentAction`, `FieldShell agentId`. Every field of a
+  Frappe form carries `data-agent-id="<formId>.<fieldname>"`.
+- **On-page parts** (lazy-loaded): Sky Blue highlight with its message, step tour (Next / Back / Finish), Flame Orange
+  confirmation card, toast; RTL, dark mode, keyboard (Esc), and a polite live region. en + ar messages.
+- **AssistantLauncher v2 + bridge v3**: the panel reads the snapshot and runs tools (`agent_snapshot`, `agent_call`,
+  `agent_stop`); the panel is told the page, record, theme and language (`context`), and whether it shows; `prompt`,
+  `unread`, resizable 360–720 px, full screen on phones, hidden on `assistant.exclude` paths. `AppShell assistantContext`,
+  `setAssistantRecord`, `announceShellAssistant`, `useShellAssistant`. `FrappeProvider discoverAssistant` asks the server's
+  `sf_assistant` once per page when the boot names no assistant (Frappe's `override_whitelisted_methods` lets any app answer).
+
+### Migration (Sayr, ServeFast, new apps)
+1. `npm install @solvfast/ui@0.13.0`.
+2. Wrap the app: `<AgentProvider appId="…" navigate={…} siteMap={…}>` around AppShell. Forms, lists, tabs and dialogs need
+   no change.
+3. Give buttons the assistant may press an `agentAction` id; mark secret fields `Password` (or name them so);
+   add `confirm: true` to every `useAgentAction` that changes data.
+4. Sayr: the assistant is found through `sf_assistant` (or `boot.assistant`); Sayr's own `engines/assistant.py` can go once
+   Sayr is on 0.13.0.
+
+### Not in 0.13.0
+- react-hook-form `Form` fields do not register values; Undo of agent actions, `screenshot`, Site Map generation and
+  metrics come later (guide §9).
+
 ## 0.12.0 — release (2026-12-10)
 
 0.12.0 is 0.12.0-rc.1 (verified `d48eb5c`) plus the final fast fix pass below. Verification is local and simulated:

@@ -7,6 +7,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "../lib/cn"
+import { useAgentSurface, useComposedRefs } from "../agent/hooks"
 import { useLocale, usePortalContainer } from "../theme/ThemeProvider"
 import { StatusDot } from "./status-dot"
 import { compose, usePhoneSheet, type PhonePresentation } from "./phone-sheet"
@@ -64,11 +65,12 @@ const DialogContent = React.forwardRef<
   const sheet = usePhoneSheet({ presentation: phone, draggable: dismissible })
   const { t } = useLocale()
   const keep = (e: Event) => { if (!dismissible) e.preventDefault() }
+  const agentMerged = useComposedRefs(ref, useAgentSurface("dialog") as React.Ref<HTMLDivElement>)
   return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
-      ref={ref}
+      ref={agentMerged}
       {...focus}
       onEscapeKeyDown={(e) => { onEscapeKeyDown?.(e); keep(e) }}
       onPointerDownOutside={(e) => { onPointerDownOutside?.(e); keep(e) }}

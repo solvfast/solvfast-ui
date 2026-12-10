@@ -130,8 +130,10 @@ export { useShellCrumb, ShellCrumbContext, useShellCrumbHost } from "./primitive
 // 0.12.0-record.3 (L): a page with its own Back makes the shell's phone Back yield (one Back)
 export { useShellOwnBack, useShellOwnBackHost, ShellOwnBackContext } from "./primitives/shell-back";
 export type { ShellOwnBackApi } from "./primitives/shell-back";
-export { AssistantLauncher, readShellAssistant } from "./shell/AssistantLauncher";
-export type { AssistantLauncherProps, ShellAssistant } from "./shell/AssistantLauncher";
+export { AssistantLauncher, readShellAssistant, useShellAssistant, announceShellAssistant, setAssistantRecord } from "./shell/AssistantLauncher";
+export type { AssistantLauncherProps, ShellAssistant, AssistantRecord, AssistantContext } from "./shell/AssistantLauncher";
+// 0.13.0: AI Copilot layer (agent-core + AgentProvider + hooks; docs/guides/ai-copilot.md)
+export * from "./agent";
 export { Navbar } from "./shell/Navbar";
 export type { NavbarProps, NavbarSearch } from "./shell/Navbar";
 export { Sidebar } from "./shell/Sidebar";

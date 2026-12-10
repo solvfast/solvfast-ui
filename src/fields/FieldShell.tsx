@@ -24,11 +24,13 @@ export interface FieldShellProps {
   inline?: boolean;
   hideLabel?: boolean;
   className?: string;
+  /** 0.13.0: the AI Copilot layer's id for this field (`data-agent-id`: highlight, scroll_to). */
+  agentId?: string;
   children: React.ReactNode;
 }
 
 export function FieldShell({
-  label, htmlFor, labelId, required, bold, description, error, describedById, inline, hideLabel, className, children,
+  label, htmlFor, labelId, required, bold, description, error, describedById, inline, hideLabel, className, agentId, children,
 }: FieldShellProps) {
   const labelEl = label != null && label !== "" ? (
     <Label id={labelId} htmlFor={htmlFor} className={cn("text-xs", (bold || required) && "font-semibold", hideLabel && "sr-only", inline && "text-sm font-normal")}>
@@ -37,7 +39,7 @@ export function FieldShell({
     </Label>
   ) : null;
   return (
-    <div className={cn("min-w-0 space-y-1.5", className)} data-sf-field="">
+    <div className={cn("min-w-0 space-y-1.5", className)} data-sf-field="" data-agent-id={agentId}>
       {inline ? (
         <div className="flex items-center gap-2">{children}{labelEl}</div>
       ) : (

@@ -257,6 +257,11 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
       defaults={{ user: session?.user, userDefaults, ...rest.defaults }}
       menu={menuSlot}
       menuTakesOverflow={!!menuOpts}
+      // 0.13.0: the agent's `delete` (asked first by the agent layer); then the menu's onDeleted, as the menu's Delete does
+      agentDelete={rest.agentDelete ?? (doc && !doc.__islocal && permissions?.can?.("delete", 0) !== false ? async () => {
+        await api.deleteDoc(doctype, String(doc.name));
+        menuOpts?.onDeleted?.();
+      } : undefined)}
       extraTabs={extraTabs}
       onSave={async (d, action) => { const r = await save.mutateAsync({ doc: d, action }); locals.delete(localKey(doctype, d.name)); setSaved(r); setLocal(null); return r; }}
       onCancelDoc={async (d) => {

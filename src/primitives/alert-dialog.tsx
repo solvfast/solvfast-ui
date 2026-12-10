@@ -5,6 +5,7 @@ import { compose, usePhoneSheet, type PhonePresentation } from "./phone-sheet"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "../lib/cn"
+import { useAgentSurface, useComposedRefs } from "../agent/hooks"
 import { usePortalContainer } from "../theme/ThemeProvider"
 import { buttonVariants } from "./button"
 
@@ -44,11 +45,12 @@ const AlertDialogContent = React.forwardRef<
   // our open handler runs before Radix's (which then focuses Cancel): it only notes the opener
   const focus = useReturnFocus({ returnFocus, onOpenAutoFocus, onCloseAutoFocus })
   const sheet = usePhoneSheet({ presentation: phone, draggable: false })
+  const agentMerged = useComposedRefs(ref, useAgentSurface("alert") as React.Ref<HTMLDivElement>)
   return (
   <AlertDialogPortal>
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
-      ref={ref}
+      ref={agentMerged}
       {...focus}
       data-sf-phone={phone === "sheet" ? undefined : phone}
       onFocus={compose(onFocus, sheet.onFocus)}
