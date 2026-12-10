@@ -20,6 +20,7 @@ import { Card } from "../../primitives/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../../primitives/dropdown-menu";
 import { Skeleton } from "../../primitives/skeleton";
 import { cn } from "../../lib/cn";
+import { errorText } from "../../lib/errorText";
 import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import { useIsPhone } from "../../theme/breakpoints";
@@ -45,7 +46,8 @@ export interface KanbanBoardProps<T> {
   renderCard?: (row: T) => React.ReactNode;
   /** Card order per column (row keys); cards not listed follow in `rows` order. */
   order?: Record<string, string[]>;
-  /** Perform a move. Omit for a read-only board. A rejection takes the move back. */
+  /** Perform a move. Omit for a read-only board. A rejection takes the move back and is announced: the rejection's
+   *  text (an Error's message or a string — e.g. the server's refusal reason) when it has one, else "Could not move …". */
   onMove?: (move: KanbanMove<T>) => void | Promise<unknown>;
   /** Per card (e.g. a submitted document cannot move). Default: every card when `onMove` is given. */
   canMove?: (row: T) => boolean;
@@ -122,13 +124,14 @@ export function KanbanBoard<T>(p: KanbanBoardProps<T>) {
     if (from === to && index === fromIndex) return;
     const name = title(row) || key;
     setPending((pnd) => ({ ...pnd, [key]: { to, index } }));
-    const done = (ok: boolean) => {
+    const done = (ok: boolean, reason = "") => {
       setPending((pnd) => { const n = { ...pnd }; delete n[key]; return n; });
-      setAnnounce((ok ? t("kanbanMoved") : t("kanbanMoveFailed")).replace("{title}", name).replace("{column}", colLabel(to)));
+      // 0.12.0 final: a refused move announces the refusal's reason (e.g. the server's message); the generic text is the fallback
+      setAnnounce(reason || (ok ? t("kanbanMoved") : t("kanbanMoveFailed")).replace("{title}", name).replace("{column}", colLabel(to)));
     };
     let result: unknown;
     try { result = onMove({ row, key, from, to, fromIndex: Math.max(0, fromIndex), toIndex: index }); } catch (e) { result = Promise.reject(e); }
-    Promise.resolve(result).then(() => done(true), () => done(false));
+    Promise.resolve(result).then(() => done(true), (e: unknown) => done(false, errorText(e).trim()));
   };
 
   const onCardKey = (e: React.KeyboardEvent, row: T) => {

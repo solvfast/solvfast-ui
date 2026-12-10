@@ -56,7 +56,7 @@ describe("LV.H2 kanban board (Core)", () => {
   });
   it("LV.H2 drag and drop onto a column / before a card; a rejected move is taken back and announced", async () => {
     let fail = false;
-    const onMove = vi.fn(() => (fail ? Promise.reject(new Error("no")) : Promise.resolve()));
+    const onMove = vi.fn(() => (fail ? Promise.reject(new Error("")) : Promise.resolve())); // no reason → the generic text
     render(theme(<KanbanBoard columns={COLS} rows={CARDS} rowKey={(c) => c.id} columnOf={(c) => c.col} title={(c) => c.t} onMove={onMove} />));
     const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k]; } };
     fireEvent.dragStart(column("To do").querySelector('[data-card-key="1"]')!, { dataTransfer: dt });

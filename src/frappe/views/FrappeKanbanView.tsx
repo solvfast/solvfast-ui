@@ -28,6 +28,8 @@ import type { SortState } from "../../list/model/sort";
 import { useLocale } from "../../theme/ThemeProvider";
 import { FrappeProvider, useFrappeClient } from "../FrappeProvider";
 import { usePermissions } from "../hooks/usePermissions";
+import { errorMessages } from "../feedback/messages";
+import { isBlockingRefusalError } from "../feedback/refusalModel";
 import { FrappeErrorState } from "../feedback/FrappeErrorState";
 import type { FrappeClient } from "../client";
 import type { FrappeDocField } from "../contract";
@@ -74,6 +76,14 @@ export interface FrappeKanbanViewProps {
   /** The applied list state after each change (to carry filters / sort to another view). */
   onQueryStateChange?: (state: ListQueryState) => void;
   className?: string;
+}
+
+/** 0.12.0 final: a refused move's reason as plain text — the server's visible messages (as the form's refusal dialog
+ *  reads them), only for refusals (permission, validation …); "" for anything else (network, server error). */
+function kanbanRefusalReason(e: unknown): string {
+  if (!isBlockingRefusalError(e)) return "";
+  const text = (errorMessages(e) ?? []).map((m) => m.message).join(" ");
+  return text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
 
 export function FrappeKanbanView(props: FrappeKanbanViewProps) {
@@ -144,11 +154,17 @@ function Board({ v, layout, field, df, titleField, cardFields, t, ...p }: Frappe
 
   const onMove = async (mv: KanbanMove<Row>) => {
     const name = String(mv.row.name);
-    if (board) {
-      const next = await moveKanbanCard(p.client, { board_name: board.name, docname: name, from_colname: mv.from, to_colname: mv.to, old_index: mv.fromIndex, new_index: mv.toIndex });
-      if (next && Array.isArray(next.columns)) { setBoard(next); v.queryClient.setQueryData(["sf-frappe", "kanban-board", board.name], next); }
-    } else {
-      await p.client.call("frappe.client.set_value", { doctype: p.doctype, name, fieldname: JSON.stringify({ [field]: mv.to }) });
+    try {
+      if (board) {
+        const next = await moveKanbanCard(p.client, { board_name: board.name, docname: name, from_colname: mv.from, to_colname: mv.to, old_index: mv.fromIndex, new_index: mv.toIndex });
+        if (next && Array.isArray(next.columns)) { setBoard(next); v.queryClient.setQueryData(["sf-frappe", "kanban-board", board.name], next); }
+      } else {
+        await p.client.call("frappe.client.set_value", { doctype: p.doctype, name, fieldname: JSON.stringify({ [field]: mv.to }) });
+      }
+    } catch (e) {
+      // 0.12.0 final: the board announces the server's refusal reason (permission / validation …); anything else
+      // (network, server error) rejects without a reason, so the board's generic "Could not move …" is announced.
+      throw new Error(kanbanRefusalReason(e));
     }
     patchCachedRows(v.queryClient, p.doctype, name, { [field]: mv.to });
     p.onCardMoved?.(mv.row, mv.to);
