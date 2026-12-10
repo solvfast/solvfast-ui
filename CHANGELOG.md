@@ -6,6 +6,31 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
 
 ## 0.12.0-rc.1 — final consolidation (local release candidate of 0.12.0, not published)
 
+### Defects found by the independent Appliance acceptance (present in record.5 too; docs/final/defects-acceptance.tsv)
+- **D2 — leaving a dirty record asks first, also through AppShell links and the browser's Back.** AppShell called the app's
+  `onNavigate` directly, so its sidebar / bottom-nav / App Switcher / brand / breadcrumb links never reached the leave guards
+  (the leave-guard contract names them); `createBrowserNavigationAdapter` followed `popstate` without asking. Now AppShell runs
+  every link through `runGuarded`, and the browser adapter holds a Back / Forward while a guard is registered: it keeps
+  answering the previous location, steps back, lets the DS Unsaved changes dialog ask (Keep editing / Discard / Save and leave)
+  and repeats the step when the user leaves. The record page's guard also reads the form's live `isDirty`, so a field committed
+  by the leaving click / Back itself counts. `useUnsavedChangesDialog` gains the optional `isDirty` (additive). Clean pages
+  leave at once; `createRouterNavigationAdapter` is unchanged (its router has its own popstate and blocker). Tests:
+  `tests/acceptance-final-leave.test.tsx` (fails on the old code).
+- **D3 — ⋯ Duplicate / New keep the copy when the host remounts the record page on its route.** A router keyed by the record
+  name (the Appliance app: `<RecordRoute key={doctype:name}>`) mounted a fresh `FrappeForm` on the copy's route, which started
+  from the defaults (an empty Customer / Service Invoice / Service Request). The opened copy is now kept per provider client
+  under its name (Desk's `locals`) until it is saved. Test: FV.K6k (fails on the old code).
+- **A1 — a denied control's reason reaches assistive technology.** `Denied` put the reason only in a `title` on its wrapper;
+  it is now also a visually hidden text that the disabled control names with `aria-describedby`. Nothing visible changes.
+  Tests: `tests/acceptance-final-defects.test.tsx` (A1, fails on the old code).
+- **R1 — a phone record tab bar brings the selected tab into view.** At 360 / 390 px a tab chosen while cut off at the bar's
+  end (Activity) stayed half hidden; `RecordTabs` now scrolls only its bar by the hidden part (never the page; a bar that fits
+  is untouched). There was no edge fade — the clipped tab read as one. Test: `tests/acceptance-final-defects.test.tsx` (R1).
+- Not changed, with evidence in the TSV: D1 Save is sticky on phones only (record.3 design), D4 comment Delete needs
+  `can_delete("Comment")` as in Desk, D6 Print on cancelled needs the host's `printSettings` (app wiring), R2 light sheets are
+  solid by the glass engine's design, R3 the Edit target is 44 px (scan artifact), D5 list scroll restore is a gap left for
+  after 0.12.0 (new capability), D7 / D8 not reproduced (the refusal and "Reminder set at …" are shown), O1 / O2 follow Frappe.
+
 ### Fixes found by the Skill evaluation (lead)
 - **⋯ Duplicate with a routing host no longer shows an empty form.** `FrappeForm` dropped the copy the menu opened whenever
   the route changed — including the route to that copy's own name, which `menu.onOpened` documents. The copy is now kept
