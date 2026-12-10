@@ -19,7 +19,7 @@ import * as React from "react";
 import { isAdministrator, rolePermissions } from "../services/permissions";
 import type { DocTypeMeta, FrappeDoc, RealtimePort } from "../contract";
 import { useRealtimeInvalidation } from "../hooks/useRealtime";
-import { useFrappeSettings } from "../FrappeProvider";
+import { useFrappeClient, useFrappeSettings } from "../FrappeProvider";
 import { useDoc, useMetaBundle } from "../hooks/useDoc";
 import { useDocAction, useSaveDoc } from "../hooks/useDocMutations";
 import { failClosedPermissions, usePermissions } from "../hooks/usePermissions";
@@ -119,6 +119,13 @@ export function canCancelDoctype(meta: DocTypeMeta, session: SessionLike): boole
 export { FormSkeleton } from "./FormSkeleton";
 import { FormSkeleton } from "./FormSkeleton";
 
+/** 0.12.0-rc.1 (acceptance D3): the unsaved documents the menu opened (Duplicate / New), per provider client — Desk's
+ *  `locals`. A host that routes to the copy (`menu.onOpened`) may REMOUNT the form there (a router keyed by the name):
+ *  the remounted form finds the copy under its name instead of starting from the defaults. Dropped once saved. */
+const openedLocals = new WeakMap<object, Map<string, FrappeDoc>>();
+const localsOf = (client: object) => { let m = openedLocals.get(client); if (!m) openedLocals.set(client, (m = new Map())); return m; };
+const localKey = (doctype: string, name: string | undefined) => `${doctype}\u0000${name ?? ""}`;
+
 export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu, connections, realtime, onRenamed, requireKnownRoles = false, workflowActions = true, ...rest }: FrappeFormProps) {
   const { session, userDefaults } = useFrappeSettings();
   const { t } = useLocale();
@@ -136,10 +143,15 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   }, [creating, bundle, fresh, session, newDocDefaults, userDefaults]);
   const [saved, setSaved] = React.useState<FrappeDoc | null>(null);
   // P35: a document the menu opened in this form (Duplicate / New) — unsaved, until it is saved or the route changes
-  const [local, setLocal] = React.useState<FrappeDoc | null>(null);
+  // 0.12.0-rc.1 (acceptance D3): kept per provider client under its name, so a form mounted afresh on that name shows it
+  const frappeClient = useFrappeClient();
+  const locals = localsOf(frappeClient);
+  const [local, setLocal] = React.useState<FrappeDoc | null>(() => (creating && name ? locals.get(localKey(doctype, name)) ?? null : null));
   // 0.12.0-rc.1: a host that routes to the opened copy (`menu.onOpened`, as documented) lands on that copy's own name — keep it
-  // (it used to be dropped there, so ⋯ Duplicate showed an empty form); any other route drops it
-  React.useEffect(() => { setLocal((l) => (l && (l.doctype !== doctype || l.name !== name) ? null : l)); }, [doctype, name]);
+  // (it used to be dropped there, so ⋯ Duplicate showed an empty form); any other route drops it (or finds that route's copy)
+  React.useEffect(() => {
+    setLocal((l) => (l && l.doctype === doctype && l.name === name ? l : creating && name ? locals.get(localKey(doctype, name)) ?? null : null));
+  }, [doctype, name]); // eslint-disable-line react-hooks/exhaustive-deps
   // 0.11.0 (§5.5): the answer to a save belongs to ITS record — after navigating to another name (or DocType) it is
   // dropped, so the form never shows (nor computes rights for, nor saves) the previous record. A just-created document
   // the host routes to under its new name is kept.
@@ -210,7 +222,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
   const wfInRow = workflowActions && !(requireKnownRoles && !rolesKnown) && !!wf.workflow && !doc.__islocal && !!session?.user
     && !(phone && rest.toolbarContainer !== undefined && (viewDirty || !!doc.__unsaved || wf.needsSave));
 
-  const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { setLocal(d); menuOpts?.onOpened?.(d, via); };
+  const openLocal = (d: FrappeDoc, via: "duplicate" | "new") => { locals.set(localKey(doctype, d.name), d); setLocal(d); menuOpts?.onOpened?.(d, via); };
   const menuOpts: FrappeFormMenuOptions | null = menu === undefined || menu === true ? {} : isMenuOptions(menu) ? menu : null;
   // rc.3: no tab when `canRead` leaves no group (it would be empty), nor — with `hideWhenEmpty` — without linked records
   const connOpts: FrappeFormConnectionsOptions | null = connections === false || !connData || !connItems.length || !connHasLinks
@@ -246,7 +258,7 @@ export function FrappeForm({ doctype, name, newDocDefaults, onOpenFullForm, menu
       menu={menuSlot}
       menuTakesOverflow={!!menuOpts}
       extraTabs={extraTabs}
-      onSave={async (d, action) => { const r = await save.mutateAsync({ doc: d, action }); setSaved(r); setLocal(null); return r; }}
+      onSave={async (d, action) => { const r = await save.mutateAsync({ doc: d, action }); locals.delete(localKey(doctype, d.name)); setSaved(r); setLocal(null); return r; }}
       onCancelDoc={async (d) => {
         const w = permissions.workflow;
         const state = w ? d[w.workflow_state_field] : undefined;

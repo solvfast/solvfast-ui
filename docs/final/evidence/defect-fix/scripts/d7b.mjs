@@ -1,0 +1,15 @@
+import { chromium } from "/home/frappe/sfui-dev/rc6-fix/node_modules/playwright-core/index.mjs";
+const base = process.argv[2] ?? "http://127.0.0.1:5185";
+const target = process.argv[3] ?? "Resolved";
+const b = await chromium.launch({ executablePath: process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome" });
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const p = await ctx.newPage();
+await p.goto(base + "/requests?_view=kanban"); await p.waitForTimeout(2500);
+await p.evaluate(() => { window.__log = []; for (const t of ["dragstart","dragover","drop","dragend"]) document.addEventListener(t, (e) => { if (t !== "dragover" || !window.__ov) { window.__log.push(t + ":" + (e.target.closest?.("[data-column]")?.getAttribute("data-column")) + ":" + e.defaultPrevented); if (t==="dragover") window.__ov=1; } }, false); const el = document.querySelector("[data-testid=sf-kanban-status]"); new MutationObserver(() => window.__log.push("live:" + el.textContent)).observe(el, { childList: true, subtree: true, characterData: true }); });
+const src = await p.locator('main li[data-card-key="SR-00001"]').boundingBox();
+const dst = await p.locator(`main [data-column="${target}"]`).boundingBox();
+await p.mouse.move(src.x + 40, src.y + 15); await p.mouse.down();
+await p.mouse.move(src.x + 60, src.y + 25, { steps: 5 });
+await p.mouse.move(dst.x + 100, dst.y + 100, { steps: 20 }); await p.mouse.up(); await p.waitForTimeout(1500);
+console.log(await p.evaluate(() => JSON.stringify(window.__log)), await p.evaluate(() => window.__simStore.docs.get("Service Request").get("SR-00001").workflow_state));
+await b.close();

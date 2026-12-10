@@ -14,6 +14,8 @@
  * `javascript:` / `data:` URLs, a path outside `basePath`) is refused, and `safeInAppHref` turns it into the app's root.
  */
 
+import { hasLeaveGuards, runGuarded } from "./leaveGuard";
+
 export interface NavigationLocation { pathname: string; search: string; hash: string }
 
 export interface NavigationAdapter {
@@ -87,18 +89,60 @@ export interface BrowserNavigationAdapterOptions {
  * The History API adapter. Nothing is written until the app navigates (an entry without a counter is depth 0, or the
  * router's index). Each push records depth + 1 and the path it came from; a replace keeps both and the rest of
  * `history.state` (e.g. a router's keys).
+ *
+ * 0.12.0-rc.1 (acceptance D2): the browser's own Back / Forward asks the leave guards too (`addLeaveGuard`: a dirty
+ * record's Unsaved changes dialog). The browser has already moved when `popstate` fires, so the adapter holds the
+ * previous location (subscribers are not told, `getLocation` keeps answering it), steps the history back to it and lets
+ * the guard ask; leaving (Discard / Save and leave) repeats the step. A field still being typed in is committed first
+ * (blurred), so its edit counts. Only entries the adapter can measure (its depth counter, or a router's index) are held.
  */
 export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOptions = {}): NavigationAdapter {
+  return browserAdapter(opts, true);
+}
+
+const isEditing = (el: Element | null | undefined): el is HTMLElement =>
+  !!el && typeof (el as HTMLElement).blur === "function"
+  && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
+
+function browserAdapter(opts: BrowserNavigationAdapterOptions, guardPop: boolean): NavigationAdapter {
   const win = opts.window ?? (typeof window === "undefined" ? undefined : window);
   const basePath = normalizeBasePath(opts.basePath);
   const listeners = new Set<() => void>();
   const emit = () => { for (const l of [...listeners]) l(); };
   const state = () => (win?.history.state ?? null) as Record<string, unknown> | null;
   const withDepth = (depth: number) => ({ ...(state() ?? {}), [NAV_DEPTH_KEY]: depth });
+  const here = (): NavigationLocation => (win ? { pathname: win.location.pathname, search: win.location.search, hash: win.location.hash } : { pathname: basePath || "/", search: "", hash: "" });
   let popListening = false;
-  const onPop = () => emit();
+  // the location subscribers know (and its depth); while a Back / Forward is held, `held` is answered instead of the URL
+  let shown = { loc: here(), depth: readNavDepth(state()) };
+  let held: NavigationLocation | null = null;
+  let restoring = false; // the step back to the held location: not a navigation
+  let passing = false;   // the step a guard allowed: no second question
+  const accept = () => { held = null; shown = { loc: here(), depth: readNavDepth(state()) }; emit(); };
+  const decide = (delta: number) => {
+    let sync = true; let allowed = false;
+    runGuarded(() => { if (sync) { allowed = true; return; } passing = true; win!.history.go(delta); });
+    sync = false;
+    if (allowed) { accept(); return; }
+    restoring = true;
+    win!.history.go(-delta);
+  };
+  const onPop = () => {
+    if (restoring) { restoring = false; held = null; return; }
+    if (!guardPop || passing || !win) { passing = false; accept(); return; }
+    const to = here();
+    const delta = readNavDepth(state()) - shown.depth;
+    // nothing measurable to step back over, or the same page (a hash change): no question
+    if (delta === 0 || (to.pathname === shown.loc.pathname && to.search === shown.loc.search)) { accept(); return; }
+    if (!hasLeaveGuards()) { accept(); return; }
+    held = shown.loc; // first: a re-render during the blur below must still see the page being left
+    // commit what is being typed (fields write on blur) before the guards look
+    const active = typeof document === "undefined" ? null : document.activeElement;
+    if (isEditing(active)) active.blur();
+    decide(delta);
+  };
   return {
-    getLocation: () => (win ? { pathname: win.location.pathname, search: win.location.search, hash: win.location.hash } : { pathname: basePath || "/", search: "", hash: "" }),
+    getLocation: () => held ?? here(),
     navigate(href, o) {
       if (!win) return;
       const target = resolveInAppHref(href, win.location.href, basePath);
@@ -106,9 +150,11 @@ export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOpt
         if (typeof console !== "undefined") console.warn(`[solvfast/ui] navigation refused (not an in-app URL): ${href}`);
         return;
       }
+      held = null; restoring = false; passing = false; // an in-app navigation ends any held Back / Forward
       const depth = readNavDepth(state());
       if (o?.replace) win.history.replaceState(withDepth(depth), "", target);
       else win.history.pushState({ [NAV_DEPTH_KEY]: depth + 1, [NAV_FROM_KEY]: win.location.pathname }, "", target);
+      shown = { loc: here(), depth: readNavDepth(state()) };
       emit();
     },
     back() { win?.history.back(); },
@@ -121,7 +167,7 @@ export function createBrowserNavigationAdapter(opts: BrowserNavigationAdapterOpt
     },
     subscribe(listener) {
       listeners.add(listener);
-      if (win && !popListening) { win.addEventListener("popstate", onPop); popListening = true; }
+      if (win && !popListening) { win.addEventListener("popstate", onPop); popListening = true; shown = { loc: here(), depth: readNavDepth(state()) }; }
       return () => {
         listeners.delete(listener);
         if (win && popListening && listeners.size === 0) { win.removeEventListener("popstate", onPop); popListening = false; }
@@ -154,7 +200,8 @@ export interface RouterNavigationAdapterOptions {
  * makes through its router directly, and not a router that updates its location asynchronously.
  */
 export function createRouterNavigationAdapter(o: RouterNavigationAdapterOptions): NavigationAdapter {
-  const browser = createBrowserNavigationAdapter({ basePath: o.basePath, window: o.window });
+  // the router follows popstate itself (and has its own blocker): the inner adapter does not hold Back / Forward
+  const browser = browserAdapter({ basePath: o.basePath, window: o.window }, false);
   const win = o.window ?? (typeof window === "undefined" ? undefined : window);
   const basePath = normalizeBasePath(o.basePath);
   const own = new Set<() => void>();

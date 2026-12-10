@@ -402,8 +402,24 @@ export interface RecordTabsProps {
 export function RecordTabs({ value, onValueChange, tabs, overflow = "fill", ariaLabel, children, className, listProps, tabProps }: RecordTabsProps) {
   const scroll = overflow === "scroll";
   const content = overflow === "content";
+  // 0.12.0-rc.1 (acceptance R1): a bar that scrolls sideways (phones) brings the selected tab fully into view — a tab
+  // chosen while cut off at the edge (Activity at 360 px) stayed half hidden. Only the bar scrolls (never the page);
+  // a bar that fits is untouched.
+  const listRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = listRef.current;
+    const tab = el?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (!el || !tab) return;
+    const sc = [el, el.parentElement].find((x): x is HTMLElement => !!x && x.scrollWidth > x.clientWidth + 1);
+    if (!sc || typeof sc.scrollBy !== "function") return;
+    const cs = getComputedStyle(sc);
+    const box = sc.getBoundingClientRect(); const r = tab.getBoundingClientRect();
+    const start = box.left + (parseFloat(cs.paddingLeft) || 0); const end = box.right - (parseFloat(cs.paddingRight) || 0);
+    const delta = r.left < start ? r.left - start : r.right > end ? r.right - end : 0;
+    if (Math.abs(delta) >= 1) sc.scrollBy({ left: delta });
+  }, [value]);
   const list = (
-    <TabsList {...listProps} className={content ? "max-w-full overflow-x-auto" : scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
+    <TabsList ref={listRef} {...listProps} className={content ? "max-w-full overflow-x-auto" : scroll ? "flex w-full min-w-max" : "flex w-full"} aria-label={ariaLabel}>
       {tabs.filter((t) => !t.hidden).map((t) => (
         <TabsTrigger {...tabProps?.(t)} key={t.value} value={t.value} className={content ? undefined : scroll ? "min-w-0 flex-1 gap-1.5 whitespace-nowrap" : "min-w-0 flex-1 gap-1.5"}>
           {t.icon ? <t.icon className="h-3.5 w-3.5" /> : null}{t.label}

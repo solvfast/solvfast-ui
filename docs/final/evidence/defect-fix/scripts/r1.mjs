@@ -1,0 +1,16 @@
+import { chromium } from "/home/frappe/sfui-dev/rc6-fix/node_modules/playwright-core/index.mjs";
+const base = process.argv[2] ?? "http://127.0.0.1:5185";
+const b = await chromium.launch({ executablePath: process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome" });
+const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+const p = await ctx.newPage();
+await p.goto(base + "/requests/SR-00012"); await p.waitForTimeout(2500);
+const info = () => p.evaluate(() => { const t = [...document.querySelectorAll("[role=tab]")].find((e) => e.innerText.trim() === "Activity"); const r = t.getBoundingClientRect(); const list = t.closest("[role=tablist]"); const lr = list.getBoundingClientRect(); const at = document.elementFromPoint(Math.min(r.left + r.width / 2, innerWidth - 1), r.top + r.height / 2); const sc = (() => { let x = t.parentElement; while (x && x.scrollWidth <= x.clientWidth) x = x.parentElement; return x; })();
+  const ls = getComputedStyle(list); const par = list.parentElement; const ps = getComputedStyle(par);
+  return `activity ${r.left.toFixed(1)}..${r.right.toFixed(1)} selected=${t.getAttribute("aria-selected")} atCenter=${at === t || t.contains(at) ? "TAB" : at?.tagName + "." + String(at?.className).slice(0, 80)} list ${lr.left.toFixed(1)}..${lr.right.toFixed(1)} scroller=${sc?.tagName}.${String(sc?.className).slice(0,60)} scrollLeft=${sc?.scrollLeft} sw=${sc?.scrollWidth}/${sc?.clientWidth} listMask=${ls.maskImage} parMask=${ps.maskImage} parBefore=${getComputedStyle(par, "::after").backgroundImage.slice(0,60)}`; });
+console.log("initial:", await info());
+const t = p.getByRole("tab", { name: "Activity" });
+const box = await t.boundingBox();
+await p.touchscreen.tap(325, box.y + box.height / 2); await p.waitForTimeout(700);
+console.log("after tap:", await info());
+await p.screenshot({ path: "r1-after-tap.png", clip: { x: 0, y: 250, width: 360, height: 150 } });
+await b.close();

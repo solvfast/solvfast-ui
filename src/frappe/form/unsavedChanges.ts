@@ -57,6 +57,10 @@ export interface UnsavedChangesDialogOptions {
   /** Ask before a navigation through the package's NavigationAdapter (`useNavigation()`, `useBackAction()`, the shell)
    *  while dirty. Default true. */
   guardNavigation?: boolean;
+  /** 0.12.0-rc.1 (acceptance D2): a live check (e.g. the form controller's `isDirty`) for an edit the `dirty` state has not
+   *  caught up with yet — a field committed by the blur that the navigation itself caused. With it the guard stays
+   *  registered while mounted and asks when this or `dirty` says something would be lost. */
+  isDirty?: () => boolean;
 }
 
 export interface UnsavedChangesDialogApi {
@@ -81,20 +85,32 @@ export function useUnsavedChangesDialog(dirty: boolean, opts: UnsavedChangesDial
   dirtyRef.current = dirty;
   const onSaveRef = React.useRef(opts.onSave);
   onSaveRef.current = opts.onSave;
+  const isDirtyRef = React.useRef(opts.isDirty);
+  isDirtyRef.current = opts.isDirty;
+  // the user chose to leave (Discard / a saved Save and leave): no second question on the way out
+  const released = React.useRef(false);
+  React.useEffect(() => { if (dirty) released.current = false; }, [dirty]);
+  const wouldLose = () => !released.current && (dirtyRef.current || !!isDirtyRef.current?.());
   const requestLeave = React.useCallback((proceed: () => void) => {
-    if (!dirtyRef.current) { proceed(); return; }
+    if (!wouldLose()) { proceed(); return; }
     setPending(() => proceed);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = opts.guardNavigation !== false;
+  const live = !!opts.isDirty;
   React.useEffect(() => {
-    if (!guard || !dirty) return;
+    if (!guard || (!dirty && !live)) return;
     return addLeaveGuard((proceed) => {
-      if (!dirtyRef.current) return true;
+      if (!wouldLose()) return true;
       setPending(() => proceed);
       return false;
     });
-  }, [guard, dirty]);
-  const leave = (go: (() => void) | null) => { setPending(null); go?.(); };
+  }, [guard, dirty, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (for the navigation under way only: a page still shown a moment later — the host did not leave — asks again)
+  const leave = (go: (() => void) | null) => {
+    setPending(null);
+    if (go) { released.current = true; setTimeout(() => { released.current = false; }, 1500); }
+    go?.();
+  };
   return {
     dirty,
     requestLeave,

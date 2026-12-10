@@ -287,7 +287,9 @@ export function FrappeRecordFrame(props: FrappeRecordPageProps & FrappeRecordFra
   const ownCtrl = React.useRef<FormController | null>(null);
   const ctrlRef = form.controllerRef ?? ownCtrl;
   const [dirty, setDirty] = React.useState(false);
-  const leave = useUnsavedChangesDialog(leaveGuard ? dirty : false, { onSave: async () => (ctrlRef.current ? ctrlRef.current.save() : false) });
+  // 0.12.0-rc.1 (acceptance D2): plus the form's live state, so an edit committed by the leaving click / Back itself counts
+  const leave = useUnsavedChangesDialog(leaveGuard ? dirty : false, { onSave: async () => (ctrlRef.current ? ctrlRef.current.save() : false),
+    isDirty: leaveGuard ? () => !!ctrlRef.current?.isDirty : undefined });
 
   const services = useFormServices();
   const headerOpts: HeaderBuildArgs = { doctype, doc, bundle: meta.data, typeLabel, headerLine, headerActions, headerFacts, headerChips, headerIcon, headerIconColor };
