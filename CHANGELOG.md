@@ -14,7 +14,9 @@ with the owner's approval. Releases are published by the owner (GitHub Packages,
   answering the previous location, steps back, lets the DS Unsaved changes dialog ask (Keep editing / Discard / Save and leave)
   and repeats the step when the user leaves. The record page's guard also reads the form's live `isDirty`, so a field committed
   by the leaving click / Back itself counts. `useUnsavedChangesDialog` gains the optional `isDirty` (additive). Clean pages
-  leave at once; `createRouterNavigationAdapter` is unchanged (its router has its own popstate and blocker). Tests:
+  leave at once; `createRouterNavigationAdapter` is unchanged (its router has its own popstate and blocker). A FrappeRecordPage now
+  keeps its guard registered while mounted (it asks only with unsaved changes), so `hasLeaveGuards()` is true on a clean record
+  page too. Sayr / generic edit sessions register no guard (unchanged). Tests:
   `tests/acceptance-final-leave.test.tsx` (fails on the old code).
 - **D3 — ⋯ Duplicate / New keep the copy when the host remounts the record page on its route.** A router keyed by the record
   name (the Appliance app: `<RecordRoute key={doctype:name}>`) mounted a fresh `FrappeForm` on the copy's route, which started

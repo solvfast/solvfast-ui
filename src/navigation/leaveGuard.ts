@@ -33,7 +33,8 @@ export function runGuarded(go: () => void): void {
   step(0);
 }
 
-/** True while a guard is registered (something would be lost by leaving). */
+/** True while a guard is registered — a page that may ask before it is left (0.12.0-rc.1: a FrappeRecordPage keeps its
+ *  guard while mounted and asks only when its form has unsaved changes; `runGuarded` tells whether anything is lost). */
 export function hasLeaveGuards(): boolean {
   return guards.size > 0;
 }

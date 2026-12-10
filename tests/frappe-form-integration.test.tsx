@@ -130,12 +130,13 @@ describe("P35 integration — FrappeForm menu + connections (SIMULATED)", () => 
     const client = createFrappeClient({ transport: t, files: t.files });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let go: (n: string) => void = () => {};
+    let copyName = "";
     function KeyedHost() {
       const [name, setName] = React.useState("D-1");
       go = setName;
       // the Appliance app's router: `<RecordRoute key={doctype:name} …>` — every route is a fresh FrappeRecordPage
       return <FrappeRecordPage key={name} doctype="Deal" name={name} onBack={() => {}} viewFirst={false} connections={false}
-        menu={{ onOpened: (d) => setName(String(d.name)) }} onSaved={(d) => { if (d.name !== name) setName(String(d.name)); }} />;
+        menu={{ onOpened: (d) => { copyName = String(d.name); setName(copyName); } }} onSaved={(d) => { if (d.name !== name) setName(String(d.name)); }} />;
     }
     render(<QueryClientProvider client={qc}><FrappeProvider client={client} queryClient={qc} session={t.store.session} serverMessages={false}>
       <ThemeProvider><KeyedHost /></ThemeProvider></FrappeProvider></QueryClientProvider>);
@@ -149,8 +150,9 @@ describe("P35 integration — FrappeForm menu + connections (SIMULATED)", () => 
     await waitFor(() => expect(t.store.docs.get("Deal")!.size).toBe(2));
     const created = [...t.store.docs.get("Deal")!.values()].find((d) => d.name !== "D-1")!;
     expect(created).toMatchObject({ title: "Big order", email_id: "client@x.org" });
-    // the copy is not kept once saved: another new route starts from the defaults
-    act(() => go("new-deal-other"));
+    // the copy is not kept once saved: its own route, opened again, starts from the defaults
+    expect(copyName).toMatch(/^new-deal-/);
+    act(() => go(copyName));
     await waitFor(() => expect(document.querySelector("[data-record-header]")?.textContent).toMatch(/New Deal/));
     expect((await titleInput()).value).toBe("");
   });

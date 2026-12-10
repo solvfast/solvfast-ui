@@ -150,6 +150,7 @@ function browserAdapter(opts: BrowserNavigationAdapterOptions, guardPop: boolean
         if (typeof console !== "undefined") console.warn(`[solvfast/ui] navigation refused (not an in-app URL): ${href}`);
         return;
       }
+      held = null; restoring = false; passing = false; // an in-app navigation ends any held Back / Forward
       const depth = readNavDepth(state());
       if (o?.replace) win.history.replaceState(withDepth(depth), "", target);
       else win.history.pushState({ [NAV_DEPTH_KEY]: depth + 1, [NAV_FROM_KEY]: win.location.pathname }, "", target);
