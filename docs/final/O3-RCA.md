@@ -9,7 +9,7 @@ Escape, which sometimes lands inside the window.
 ## Evidence
 
 Diagnostic run (same sequence as `rc-artifacts/acceptance-final/scripts/s24_s11_sequence.mjs`, candidate :5184, 16
-repeats), sampling every ~40 ms for 2.5 s after Escape: the role count, and the Actions button's state (nearest
+repeats, taken while a vitest run was also loading the machine — so the timings are under load), sampling every ~40 ms for 2.5 s after Escape: the role count, and the Actions button's state (nearest
 `aria-hidden` ancestor, `inert`, `disabled`, `aria-disabled`, the menu's `data-state`, `body.style.pointerEvents`).
 
 | | observed |
@@ -37,8 +37,9 @@ which is what pushes it past 200 ms in a busy headless run).
 
 Clearing `aria-hidden` sooner means either `modal={false}` (changes outside-click / focus-trap behaviour of every
 menu) or dropping the exit animation (a visual change) — both are frozen for 0.12.0, and the transient is Radix's
-documented behaviour, not a lost control: focus returns to the trigger, the button works for pointer and keyboard
-throughout.
+Radix's behaviour, not a lost control: in every sample the button stayed in the DOM, enabled, not `inert`, with
+`body` pointer-events already restored (focus return and real pointer / keyboard use during the window were not
+measured separately).
 
 ## Test fix (for the acceptance harness, not in this repo)
 
