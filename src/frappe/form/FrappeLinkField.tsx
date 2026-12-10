@@ -40,7 +40,7 @@ import type { Suggestion, SuggestionAction } from "../../fields/autocomplete";
 import type { FieldDisplayStatus, FrappeDoc, FrappeDocField, SearchLinkOptions, ValidateLinkResult } from "../contract";
 import { evaluateDepends, type DependsIssue } from "./model/depends";
 import { resolveLinkQuery, type LinkQuery } from "./events";
-import { useFormServices } from "./services";
+import { useFormServices, usePendingLinkWork } from "./services";
 import { useLinkTitles } from "./linkTitles";
 import { FrappeError } from "../client";
 import { useFrappeMessages } from "../feedback/messages";
@@ -173,7 +173,7 @@ export function FrappeLinkField({
     return translatedDoctypes?.includes(target) ? res.map((r) => ({ ...r, label: r.label ?? s.translate(undefined, r.value) })) : res;
   }, [target, s, searchOptions, titles, translatedDoctypes]);
 
-  const commit = React.useCallback(async (v: string | null) => {
+  const runCommit = React.useCallback(async (v: string | null) => {
     const id = ++req.current;
     if (!v) { setBusy(false); onChange(null); onValidated?.(null); return; }
     if (!target) { onChange(null); onValidated?.(null); return; }
@@ -194,6 +194,13 @@ export function FrappeLinkField({
       if (id === req.current) setBusy(false);
     }
   }, [target, df, fetchFields, onChange, onValidated, s, messages]);
+  // D9: the form's Save waits for this round trip (the validated value is what gets saved)
+  const pendingWork = usePendingLinkWork();
+  const commit = React.useCallback((v: string | null) => {
+    const work = runCommit(v);
+    pendingWork?.track(work);
+    return work;
+  }, [runCommit, pendingWork]);
 
   const knownTitle = value ? titles.get(target, value) ?? s.formatContext.linkTitles?.[`${target}::${value}`] : undefined;
   const [fetchedTitle, setFetchedTitle] = React.useState<{ key: string; title: string } | null>(null);

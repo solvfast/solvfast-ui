@@ -77,7 +77,7 @@ import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { MissingFieldsDialog } from "./MissingFieldsDialog";
 import { FrappeWebsiteLink, websiteRoute } from "../record/followSeen";
 import { frappeDocTitle } from "../record/data";
-import { FrappeFormServices, useFormServices } from "./services";
+import { FrappeFormServices, useFormServices, createPendingLinkWork, PendingLinkWorkProvider } from "./services";
 import { ReadRow } from "./ReadRow";
 import { useLinkTitles } from "./linkTitles";
 import { FrappeField, type FrappeFieldProps } from "./FrappeField";
@@ -790,6 +790,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     return false;
   };
 
+  const pendingLinks = React.useMemo(() => createPendingLinkWork(), []);
   const save = async (action: SaveAction, confirmed = false): Promise<boolean> => {
     if (savingRef.current) return false;
     const also = latestProps.current.alsoSave;
@@ -799,6 +800,9 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     setSaving(action);
     setError(null);
     try {
+      // D9: a Link validation still in flight (the blur of the Save click starts it) decides the value first — a name
+      // that does not exist is cleared before the save, not re-applied on top of the saved copy as a "late" edit
+      await pendingLinks.settled();
       if (action === "Submit" && !(await trigger("before_submit"))) return false;
       if (action !== "Update") {
         if (!(await trigger("validate"))) return false;
@@ -1442,7 +1446,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
     </div>
   );
   const body = (
-    <FrappeAttachHost value={props.attachHost === false ? null : attachHost}>
+    <PendingLinkWorkProvider value={pendingLinks}><FrappeAttachHost value={props.attachHost === false ? null : attachHost}>
       {props.aside ? (
         <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-4", className)} data-form-layout="aside">
           {form}
@@ -1451,7 +1455,7 @@ export function FrappeFormView(props: FrappeFormViewProps) {
           {props.phoneAside === "sheet" ? asideHost.portal : null}
         </div>
       ) : form}
-    </FrappeAttachHost>
+    </FrappeAttachHost></PendingLinkWorkProvider>
   );
   // A-08 (opt-in): the grids below offer Desk's bulk-edit Download / Upload
   const optIn = optInsOf((props.gridBulkEdit ? 1 : 0) + (props.fieldTypeParity ? 2 : 0) + (props.gridParity ? 4 : 0));

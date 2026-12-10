@@ -98,6 +98,37 @@ export function FrappeFormServices({ value, children }: { value: Partial<FormSer
   return <OverridesContext.Provider value={merged}>{children}</OverridesContext.Provider>;
 }
 
+/**
+ * 0.12.0 final (D9) — internal, not exported from the package: the Link validations still in flight in one form.
+ * FrappeLinkField registers each `validate_link` round trip; FrappeFormView's Save waits for them before it posts, as
+ * Desk's save waits for its pending requests (a typed value that does not exist is cleared BEFORE the save, not
+ * re-applied on top of the saved copy afterwards).
+ */
+export interface PendingLinkWork {
+  track(work: Promise<unknown>): void;
+  /** Resolves once nothing registered is still running (a failed validation counts as done). */
+  settled(): Promise<void>;
+}
+export function createPendingLinkWork(): PendingLinkWork {
+  const live = new Set<Promise<void>>();
+  return {
+    track(work) {
+      const done: Promise<void> = work.then(() => undefined, () => undefined);
+      live.add(done);
+      void done.then(() => { live.delete(done); });
+    },
+    async settled() {
+      // a validation started while waiting (a canonical name written back) is waited for too; bounded
+      for (let i = 0; i < 5 && live.size; i++) await Promise.all([...live]);
+    },
+  };
+}
+const PendingLinkContext = React.createContext<PendingLinkWork | null>(null);
+export const PendingLinkWorkProvider = PendingLinkContext.Provider;
+export function usePendingLinkWork(): PendingLinkWork | null {
+  return React.useContext(PendingLinkContext);
+}
+
 /** Desk's record URL `/app/<slug>/<name>`. */
 export const defaultLinkHref = (doctype: string, name: string) => `/app/${slug(doctype)}/${encodeURIComponent(name)}`;
 
