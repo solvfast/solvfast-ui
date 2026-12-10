@@ -24,6 +24,7 @@ import { loc, type Localized } from "../../lib/localized";
 import { useLocale } from "../../theme/ThemeProvider";
 import type { FieldControlProps } from "../controlContract";
 import { parseGeolocation, pointFeature, serializeGeolocation, type GeoFeature, type GeoFeatureCollection } from "./geojson";
+import { markerIcon } from "./marker-icon";
 
 type LeafletNS = typeof import("leaflet");
 type AnyLayer = import("leaflet").Layer & { toGeoJSON?: () => GeoFeature; getRadius?: () => number; feature?: GeoFeature };
@@ -94,7 +95,7 @@ function toLayers(L: LeafletNS, c: GeoFeatureCollection, group: import("leaflet"
       const p = (feature?.properties ?? {}) as { point_type?: string; radius?: number };
       if (p.point_type === "circle") return L.circle(latlng, { radius: Number(p.radius) || 0 });
       if (p.point_type === "circlemarker") return L.circleMarker(latlng, { radius: Number(p.radius) || 10 });
-      return L.marker(latlng);
+      return L.marker(latlng, { icon: markerIcon(L) });
     },
   });
   // flatten into the editable group (leaflet-draw edits the group's direct layers)
@@ -143,14 +144,14 @@ export function GeolocationMap({
         const Ld = L as unknown as { Control: { Draw: new (o: unknown) => import("leaflet").Control }; Draw: { Event: Record<string, string> } };
         const control = new Ld.Control.Draw({
           edit: { featureGroup: group },
-          draw: { polygon: { showArea: false }, rectangle: { showArea: false }, polyline: {}, circle: {}, marker: {}, circlemarker: {} },
+          draw: { polygon: { showArea: false }, rectangle: { showArea: false }, polyline: {}, circle: {}, marker: { icon: markerIcon(L) }, circlemarker: {} },
         });
         map.addControl(control);
         map.on(Ld.Draw.Event.CREATED, (e) => { group.addLayer((e as unknown as { layer: import("leaflet").Layer }).layer); write(); });
         map.on(Ld.Draw.Event.EDITED, write);
         map.on(Ld.Draw.Event.DELETED, write);
       } else if (m === "fallback") {
-        map.on("click", (e) => { const ll = (e as import("leaflet").LeafletMouseEvent).latlng; group.addLayer(L.marker(ll)); write(); });
+        map.on("click", (e) => { const ll = (e as import("leaflet").LeafletMouseEvent).latlng; group.addLayer(L.marker(ll, { icon: markerIcon(L) })); write(); });
         group.on("click", (e) => { group.removeLayer((e as unknown as { layer: import("leaflet").Layer }).layer); write(); });
       }
       setMode(m);

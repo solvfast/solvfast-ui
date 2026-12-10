@@ -11,6 +11,10 @@ import { DS_STATS, MODULE_CARDS } from "../../../playground/src/demo/cards-demo"
 import { Cell, Example, Props, Section } from "../doc/Doc";
 import { l, useTr } from "../i18n";
 
+// the fallback cell: an image that fails to DECODE (a truncated PNG data: URL) — the onError path runs and the initials show,
+// without a network request that 404s
+const BROKEN_IMAGE = "data:image/png;base64,AAAA";
+
 const VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "ai-outline", "text"] as const;
 
 export function Buttons() {
@@ -342,7 +346,7 @@ export function AvatarPage() {
   <AvatarFallback>SA</AvatarFallback>
 </Avatar>`}>
           <Cell label="image"><Avatar><AvatarImage src={avatarImg} alt={tr(l("Customer", "عميل"))} /><AvatarFallback>CU</AvatarFallback></Avatar></Cell>
-          <Cell label="fallback"><Avatar><AvatarImage src="/missing.png" alt="" /><AvatarFallback>{tr(l("SA", "سع"))}</AvatarFallback></Avatar></Cell>
+          <Cell label="fallback"><Avatar><AvatarImage src={BROKEN_IMAGE} alt="" /><AvatarFallback>{tr(l("SA", "سع"))}</AvatarFallback></Avatar></Cell>
           <Cell label="size via className"><Avatar className="h-14 w-14"><AvatarFallback className="text-lg">KM</AvatarFallback></Avatar></Cell>
           <Cell label="group">
             <div className="flex -space-x-2 rtl:space-x-reverse">
