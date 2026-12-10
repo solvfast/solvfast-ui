@@ -22,6 +22,7 @@ import { useIsPhone } from "../theme/breakpoints";
 import { useHeaderBack, type HeaderAction, type HeaderBack } from "../primitives/header-actions";
 import { ShellCrumbContext, useShellCrumbHost } from "../primitives/shell-crumb";
 import { AssistantLauncher, readShellAssistant, type ShellAssistant } from "./AssistantLauncher";
+import { runGuarded } from "../navigation/leaveGuard";
 
 export interface AppShellProps
   extends Pick<NavbarProps, "help" | "search" | "notifications" | "showLanguageToggle" | "showThemeToggle" | "actions" | "companyLogo" | "user"> {
@@ -90,12 +91,18 @@ function readBool(key: string | null | undefined): boolean | undefined {
 }
 
 export function AppShell({
-  brand, items, routes, currentPath, onNavigate, isActive, title, switcher, sidebarBody,
+  brand, items, routes, currentPath, onNavigate: navigateTo, isActive, title, switcher, sidebarBody,
   collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange, collapsedStorageKey = "sf-sidebar-collapsed",
   mobile, help, search, notifications, showLanguageToggle, showThemeToggle, actions, companyLogo, user, background, documentTitle = true,
   back = {}, primaryAction, overflowActions, assistant: assistantProp, breadcrumbs = false, pagePadding = false, children,
 }: AppShellProps) {
   const phone = useIsPhone();
+  // 0.12.0-rc.1 (acceptance D2): every shell link — sidebar, phone bottom nav, App Switcher, brand, breadcrumbs — asks
+  // the leave guards first (a dirty record's Unsaved changes dialog), as the leave-guard contract says; the app's
+  // `onNavigate` runs only when nothing would be lost or the user chose to leave
+  const navRef = React.useRef(navigateTo);
+  navRef.current = navigateTo;
+  const onNavigate = React.useCallback((href: string, item?: NavItem) => runGuarded(() => navRef.current(href, item)), []);
   const backNav = useHeaderBack({ back });
   const { language, isRTL, t } = useLocale();
   const mainId = React.useId();

@@ -4,10 +4,11 @@
  * shell's links and Back) asks the guards first. A guard that returns false has taken over: it shows its own question
  * (the DS `UnsavedChangesDialog`: Keep editing / Discard / Save and leave) and calls `proceed()` if the user leaves.
  *
- * Covered: navigations made through the NavigationAdapter (navigate / back). NOT covered: the browser's own Back / Forward
- * buttons (popstate happens before anyone can ask) and a router the app drives without the adapter — the app's router
- * blocker (`useUnsavedChangesBlocker`) covers those; a reload or tab close keeps the browser's native prompt
- * (`beforeunload`, which browsers require).
+ * Covered: navigations made through the NavigationAdapter (navigate / back) and AppShell's links; 0.12.0-rc.1 (acceptance
+ * D2): also the browser's own Back / Forward under `createBrowserNavigationAdapter` (it holds the step and asks). NOT
+ * covered: a router the app drives without the adapter (and `createRouterNavigationAdapter`, whose router follows popstate
+ * itself) — the app's router blocker (`useUnsavedChangesBlocker`) covers those; a reload or tab close keeps the browser's
+ * native prompt (`beforeunload`, which browsers require).
  */
 import type { NavigationAdapter } from "./adapter";
 
