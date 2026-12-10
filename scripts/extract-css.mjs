@@ -163,6 +163,31 @@ const glass = shake(postcss.root()
   .append(postcss.parse(read(path.join(root, "styles/src/sf-sayr-record-page.css"))))
   // 0.12.0-record.3: the compact phone density (tokens in sf-components.css; these rules fight the glass engine, so LAST).
   .append(postcss.parse(read(path.join(root, "styles/src/sf-mobile.css")))));
+// ---- tokens declared by both sheets ------------------------------------------------------------------------------
+// 0.12.0 final (dedup "CSS tokens theme.css / glass.css"): the pinned DS ships some `.sf-theme` tokens twice — ds.css (→
+// theme.css, in `@layer base`) and glass-ds/tokens.css (→ glass.css). Both documented load orders put glass.css AFTER the
+// theme (path A: glass is a separate stylesheet after the Tailwind one; path B: full.css = compiled theme + glass
+// appended), on the same `.sf-theme` selector, so glass's declaration is the one in effect.
+//  - SAME value in both (--z-sticky: 100, --z-tooltip: 400): one source of truth — theme.css keeps it, glass.css's copy is
+//    dropped here. Nothing changes in any load order that has theme.css (glass.css is never documented alone).
+//  - DIFFERENT value (--z-base 0→1, --z-overlay 550→300, --ease-out ease-out→cubic-bezier(0.5,0,0,1), --font-mono Geist
+//    Mono→ui-monospace…): glass.css's value is the effective one in both documented orders and stays as the intentional
+//    glass override; theme.css keeps its DS value (what a theme-only or reversed load would see). Dropping either side
+//    would change an undocumented load order, so both stay. Pinned by tests/final-css-tokens.test.ts.
+function dropTokensThemeAlreadyDeclares(glassRoot, themeRoot) {
+  const themeTokens = new Map();
+  themeRoot.walkRules((r) => {
+    if (r.selector !== ".sf-theme") return;
+    r.walkDecls(/^--/, (d) => themeTokens.set(d.prop, d.value));
+  });
+  glassRoot.each((n) => {
+    if (n.type !== "rule" || n.selector !== ".sf-theme") return;
+    n.walkDecls(/^--/, (d) => { if (themeTokens.get(d.prop) === d.value) d.remove(); });
+  });
+  return glassRoot;
+}
+dropTokensThemeAlreadyDeclares(glass, theme);
+
 const base = postcss.root().append(postcss.parse("@layer base {}"));
 base.first.append(baseRules.nodes);
 
