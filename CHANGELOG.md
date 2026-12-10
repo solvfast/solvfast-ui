@@ -4,7 +4,47 @@ Versioning: SemVer 0.x — patch = no API or visual change; minor = additive or 
 breaking changes bump the minor while in 0.x and are labelled **BREAKING**. Tags are created only on a clean tree,
 with the owner's approval. Releases are published by the owner (GitHub Packages, `@solvfast` org).
 
-## 0.12.0-rc.1 — final consolidation (local release candidate of 0.12.0, not published)
+## 0.12.0 — release (2026-12-10)
+
+0.12.0 is 0.12.0-rc.1 (verified `d48eb5c`) plus the final fast fix pass below. Verification is local and simulated:
+a real Frappe/Sayr site, real Arabic PDF output and physical devices remain unverified (docs/LIMITATIONS.md).
+
+### Final fast fix pass
+- **List scroll is restored on Back (acceptance D5).** AppShell's `<main>` is the scroller and the list remounts, so the
+  browser never restored it. AppShell now saves `<main>`'s scroll per history entry (path + query + hash, so each
+  filter/sort/page state has its own) and restores it only on a real Back/Forward, once a ListView has finished loading;
+  any user input, a later URL change or an 8 s deadline cancels it. Additive opt-out: `AppShell restoreListScroll={false}`.
+  ListView writes `data-sf-list` / `data-sf-list-loading` (no style change).
+- **A refused Kanban move shows the server's reason.** FrappeKanbanView reads the refusal (`_server_messages` /
+  `_error_message`, as the form's refusal dialog does) and shows it as one Desk alert and in the board's live region;
+  a network or server error shows the generic "Could not move {title}". Core `KanbanBoard` announces an `onMove`
+  rejection's text, with the generic text as the fallback.
+- **Saving with a Link to a nonexistent record (acceptance D9).** Save now waits for the form's Link validations still in
+  flight (as Desk's save waits for its requests). A typed Link naming no record is cleared before posting, as in Desk, and
+  a value typed in the wrong case is saved canonically; the form ends clean. A save the backend refuses still keeps the
+  form dirty with the server's message — a failed save is never shown as saved.
+- **No leave-guard gap.** The unsaved-changes check commits the field being typed in before it decides, so a navigation
+  right after typing (programmatic `navigate`, a link that takes no focus, the record's Back) asks first. Clean pages
+  still leave at once, with one dialog at most.
+- **StatusBadge brand tint renders.** `bg-primary/12` generated no CSS; now `bg-primary/[0.12]`.
+- **No inert AppShell search.** Navbar/AppShell show the built-in search field only when `search.onChange` or
+  `search.onSubmit` is given; a node, `{ slot }`, handlers and `false` behave as before. An app that passed no `search`
+  (or only a placeholder) no longer gets a box that did nothing. Types unchanged.
+- **Map markers no longer 404.** GeolocationMap gives its markers Leaflet 1.9.4's default marker inlined (byte-identical
+  images, same 25×41 geometry) instead of `L.Icon.Default`'s image-path detection, which fails once a bundler inlines or
+  hashes leaflet.css's image (every marker requested `./marker-icon.png`). Apps with a CSP need `data:` in `img-src`.
+- **Lifecycle Actions after closing ⋯ (O-3): not a DS defect.** For the 150 ms close animation Radix's modal menu keeps
+  `aria-hidden` on the header row; a role query taken 200 ms after Escape can miss it. Never stuck (docs/final/O3-RCA.md).
+- **Dedup (owner-decision groups):** one `htmlText(html, { mode: "block" | "server" | "cell" })` behind the three
+  htmlToText copies (exports unchanged, outputs proven identical); `browserLocale()` names the sites that deliberately
+  follow the browser locale; glass.css no longer repeats theme.css's `--z-sticky` / `--z-tooltip` (same values). The four
+  tokens whose values differ (`--z-base`, `--z-overlay`, `--ease-out`, `--font-mono`) stay as intentional glass overrides.
+  Computed values are unchanged in every documented load order; only glass.css loaded WITHOUT theme.css (undocumented;
+  no known consumer) loses those two z tokens.
+- Showcase: the attach-image fixture is a real image; the Avatar fallback example fails to decode instead of requesting a
+  missing file. Showcase smoke and all 199 deep links pass with no resource errors.
+
+## 0.12.0-rc.1 — final consolidation (release candidate of 0.12.0; included in 0.12.0)
 
 ### Defects found by the independent Appliance acceptance (present in record.5 too; docs/final/defects-acceptance.tsv)
 - **D2 — leaving a dirty record asks first, also through AppShell links and the browser's Back.** AppShell called the app's
